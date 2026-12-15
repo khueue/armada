@@ -1,6 +1,8 @@
-# Armada
+<p align="center">
+  <img src="assets/img/logo.smaller.png" alt="Armada" width="440">
+</p>
 
-Tiny Rex-native TUI for Claude orchestration.
+<p align="center">Tiny Rex-native TUI for Claude orchestration.</p>
 
 Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the fleet aligned.
 
