@@ -63,13 +63,13 @@ func TestAge(t *testing.T) {
 	}
 }
 
+// press sends a key: one of the named ones, or a character.
 func press(m *Model, key string) tea.Cmd {
-	var msg tea.KeyPressMsg
-	switch key {
-	case "enter":
-		msg = tea.KeyPressMsg{Code: tea.KeyEnter}
-	default:
-		msg = tea.KeyPressMsg{Code: rune(key[0]), Text: key}
+	msg := tea.KeyPressMsg{Code: rune(key[0]), Text: key}
+	if code, named := map[string]rune{
+		"enter": tea.KeyEnter, "esc": tea.KeyEscape, "backspace": tea.KeyBackspace, "up": tea.KeyUp, "down": tea.KeyDown,
+	}[key]; named {
+		msg = tea.KeyPressMsg{Code: code}
 	}
 	_, cmd := m.Update(msg)
 	return cmd
@@ -143,10 +143,15 @@ func TestModel(t *testing.T) {
 		t.Error("enter on a stopped agent does nothing")
 	}
 
-	// A small window scrolls to the selection.
-	m.Update(tea.WindowSizeMsg{Width: 80, Height: 10})
+	// A small window scrolls to the selection, and one too small for the
+	// tree still shows the selected line.
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 12})
 	if got := ansi.Strip(m.View().Content); strings.Contains(got, "solo") || !strings.Contains(got, "two") {
 		t.Errorf("small window: %s", got)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 4})
+	if got := ansi.Strip(m.View().Content); strings.Contains(got, "two") || !strings.Contains(got, "└─ admiral       ■ stopped") {
+		t.Errorf("tiny window: %s", got)
 	}
 
 	if press(m, "q") == nil {
@@ -333,7 +338,7 @@ func TestNarrowPane(t *testing.T) {
 	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       ! …") || !strings.Contains(narrow, " Voyage solo closed, \n") {
 		t.Errorf("a narrow pane cuts lines and wraps the message: %s", narrow)
 	}
-	if !strings.Contains(got, "↑↓ move · enter attach · n new") || !strings.Contains(got, "c close · r resume · d remove") || strings.Contains(got, "n new · c close") {
+	if !strings.Contains(got, "/ filter · n new · c close") || !strings.Contains(got, "r resume · d remove · q quit") || strings.Contains(got, "enter attach · / filter") {
 		t.Errorf("narrow screen: %s", got)
 	}
 }
@@ -434,5 +439,168 @@ func TestRefreshKeepsGoing(t *testing.T) {
 	// own, or every action would add a refresh every three seconds.
 	if _, cmd := m.Update(m.reload()); cmd != nil {
 		t.Error("a load between refreshes schedules one of its own")
+	}
+}
+
+func TestFilter(t *testing.T) {
+	views := sample()
+	m := NewModel("repo", func() ([]voyage.View, error) { return views, nil }, Actions{
+		New:   func(name string) (string, string, error) { return name, "started", nil },
+		Close: func(name string) (string, error) { return "closed", nil },
+	})
+	m.Update(m.refresh())
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+	shown := func() string { return ansi.Strip(m.View().Content) }
+	typeIn := func(text string) {
+		for _, r := range text {
+			if press(m, string(r)) != nil {
+				t.Errorf("%q does something in the filter", r)
+			}
+		}
+	}
+
+	// The bar stands between the repo and the tree, and "/" starts it.
+	if got := shown(); !strings.Contains(got, " repo\n\n / filter\n\n") || !strings.Contains(got, "/ filter · n new") {
+		t.Errorf("before a filter: %s", got)
+	}
+	press(m, "/")
+	if got := shown(); !strings.Contains(got, " / █\n") || !strings.Contains(got, "↑↓ move · enter keep · esc clear") {
+		t.Errorf("an empty filter: %s", got)
+	}
+
+	// The tree follows every key, in either case.
+	typeIn("ONE")
+	if got := shown(); !strings.Contains(got, " / ONE█  1 of 3\n") || !strings.Contains(got, "group/one") ||
+		strings.Contains(got, "solo") || strings.Contains(got, "group/two") {
+		t.Errorf("filtered: %s", got)
+	}
+	if name, role := m.selection(); name != "group/one" || role != "" {
+		t.Errorf("the selection goes to the first voyage left: %s %s", name, role)
+	}
+
+	// The tree's letters are text here, and the arrows still move.
+	typeIn("q")
+	if got := shown(); !strings.Contains(got, "No voyages match.") || !strings.Contains(got, "0 of 3") {
+		t.Errorf("nothing left: %s", got)
+	}
+	press(m, "backspace")
+	typeIn("n")
+	if got := shown(); strings.Contains(got, "New voyage") {
+		t.Errorf("n in the filter: %s", got)
+	}
+	press(m, "backspace")
+	press(m, "down")
+	if name, role := m.selection(); name != "group/one" || role != "admiral" {
+		t.Errorf("down: %s %s", name, role)
+	}
+	press(m, "up")
+	if name, role := m.selection(); name != "group/one" || role != "" {
+		t.Errorf("up: %s %s", name, role)
+	}
+
+	// Enter keeps the filter and gives the keys back to the tree.
+	if press(m, "enter") != nil {
+		t.Error("enter in the filter attaches")
+	}
+	if got := shown(); !strings.Contains(got, " / ONE  1 of 3\n") || !strings.Contains(got, "/ filter · esc clear · n new") {
+		t.Errorf("a kept filter: %s", got)
+	}
+	press(m, "j")
+	if name, role := m.selection(); name != "group/one" || role != "admiral" {
+		t.Errorf("j under a kept filter: %s %s", name, role)
+	}
+	press(m, "c")
+	if got := shown(); !strings.Contains(got, "Close group/one?") {
+		t.Errorf("c under a kept filter: %s", got)
+	}
+	press(m, "x")
+
+	// A refresh keeps the filter and the selection.
+	views = append(views, voyage.View{Name: "zone", Stage: voyage.StageDone, Closed: true})
+	m.Update(m.refresh())
+	if got := shown(); !strings.Contains(got, "2 of 4") || !strings.Contains(got, "zone") || strings.Contains(got, "solo") {
+		t.Errorf("after a refresh: %s", got)
+	}
+	if name, role := m.selection(); name != "group/one" || role != "admiral" {
+		t.Errorf("after a refresh: %s %s", name, role)
+	}
+
+	// Esc takes the filter away before it quits.
+	if press(m, "esc") != nil {
+		t.Error("esc quits with a filter set")
+	}
+	if got := shown(); !strings.Contains(got, " / filter\n") || !strings.Contains(got, "solo") {
+		t.Errorf("after esc: %s", got)
+	}
+	if name, role := m.selection(); name != "group/one" || role != "admiral" {
+		t.Errorf("after esc: %s %s", name, role)
+	}
+	if press(m, "esc") == nil {
+		t.Error("esc without a filter quits")
+	}
+
+	// A name is found by its letters in their order, though not side by
+	// side. The pull request and the stage are found by a piece of them as
+	// it stands. Every word must be found. Esc in the bar clears it.
+	for filter, want := range map[string]string{
+		"gpn": "group/one", "SL": "solo", "gt": "group/two",
+		"#12": "group/one", "brief": "solo", "group impl": "group/two", "pr 12": "group/one", "gp 12": "group/one",
+	} {
+		press(m, "/")
+		typeIn(filter)
+		if name, _ := m.selection(); len(m.views) != 1 || name != want {
+			t.Errorf("%q leaves %d voyages, the first %s", filter, len(m.views), name)
+		}
+		press(m, "esc")
+		if got := shown(); !strings.Contains(got, " / filter\n") || len(m.views) != 4 {
+			t.Errorf("after esc in the bar: %s", got)
+		}
+	}
+
+	// Letters out of their order find no name, and a stage or a pull
+	// request is not found by scattered letters.
+	for _, filter := range []string{"eno", "bf", "p1", "gpn brief"} {
+		press(m, "/")
+		typeIn(filter)
+		if len(m.views) != 0 {
+			t.Errorf("%q leaves %d voyages", filter, len(m.views))
+		}
+		press(m, "esc")
+	}
+
+	// With nothing left there is nothing to act on.
+	press(m, "/")
+	typeIn("zzz")
+	press(m, "enter")
+	if press(m, "enter") != nil || press(m, "c") != nil || strings.Contains(shown(), "Close") {
+		t.Errorf("keys with nothing left: %s", shown())
+	}
+	press(m, "esc")
+
+	// A voyage the filter would hide is shown when it starts: the filter
+	// goes. One that passes it leaves the filter alone.
+	start := func(name string) {
+		t.Helper()
+		press(m, "n")
+		for _, r := range name {
+			press(m, string(r))
+		}
+		views = append(views, voyage.View{Name: name, Stage: voyage.StageBrief, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}})
+		_, reload := m.Update(press(m, "enter")())
+		m.Update(reload())
+	}
+	press(m, "/")
+	typeIn("group")
+	press(m, "enter")
+	start("docs")
+	if name, _ := m.selection(); name != "docs" || !strings.Contains(shown(), " / filter\n") {
+		t.Errorf("a new voyage outside the filter: %s", shown())
+	}
+	press(m, "/")
+	typeIn("group")
+	press(m, "enter")
+	start("group/three")
+	if name, _ := m.selection(); name != "group/three" || !strings.Contains(shown(), " / group  3 of 6\n") {
+		t.Errorf("a new voyage inside the filter: %s", shown())
 	}
 }

@@ -45,6 +45,7 @@ armada
 | --- | --- |
 | `n` | Starts a voyage: a branch, a worktree and an admiral. The name is optional: the admiral settles it with the brief, and proposes another when yours does not fit. In Rex the new voyage opens at once, on the admiral's pane. |
 | Enter | Shows the voyage's agents in panes beside the tree. |
+| `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number or a stage works too. Enter keeps the filter, Esc clears it. |
 | `c` | Closes the voyage. Its agents stop. |
 | `r` | Resumes a voyage after a restart. |
 | `d` | Removes a closed voyage: folder, worktree and local branch. Asks first. |

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -59,6 +60,7 @@ const (
 	modeTree    = iota
 	modeName    // typing a new voyage's name
 	modeConfirm // asked a question about the selected voyage
+	modeFilter  // typing the filter
 )
 
 // Model is the screen.
@@ -66,7 +68,8 @@ type Model struct {
 	load     Loader
 	act      Actions
 	repo     string
-	views    []voyage.View
+	all      []voyage.View // every voyage
+	views    []voyage.View // the voyages the filter lets through
 	rows     []Row
 	selected int // index into rows
 	err      error
@@ -77,6 +80,7 @@ type Model struct {
 	mode   int
 	ask    askMsg // the question asked
 	input  string // the name being typed
+	filter string // what the shown voyages must hold
 	want   string // the voyage to select after the next load
 	busy   string // the action under way
 	said   string // how the last action went
@@ -136,6 +140,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch m.mode {
 		case modeName:
 			return m, m.typeName(msg)
+		case modeFilter:
+			m.typeFilter(msg)
+			return m, nil
 		case modeConfirm:
 			m.mode = modeTree
 			if msg.String() == "y" {
@@ -152,8 +159,17 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m *Model) key(key string) tea.Cmd {
 	name, _ := m.selection()
 	switch key {
-	case "ctrl+c", "q", "esc":
+	case "ctrl+c", "q":
 		return tea.Quit
+	case "esc":
+		// Esc takes a filter away before it quits.
+		if m.filter == "" {
+			return tea.Quit
+		}
+		m.filter = ""
+		m.show()
+	case "/":
+		m.mode = modeFilter
 	case "up", "k":
 		m.move(-1)
 	case "down", "j":
@@ -211,6 +227,57 @@ func (m *Model) typeName(msg tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
+// typeFilter handles a key while the filter is typed. The tree follows
+// every key, and the arrows still move in it, as the letters are text here.
+func (m *Model) typeFilter(msg tea.KeyPressMsg) {
+	switch msg.String() {
+	case "enter":
+		m.mode = modeTree
+		return
+	case "up":
+		m.move(-1)
+		return
+	case "down":
+		m.move(1)
+		return
+	case "esc", "ctrl+c":
+		m.mode, m.filter = modeTree, ""
+	case "backspace":
+		if r := []rune(m.filter); len(r) > 0 {
+			m.filter = string(r[:len(r)-1])
+		}
+	default:
+		m.filter += msg.Text
+	}
+	m.show()
+}
+
+// matches says whether a voyage passes the filter. Each of the filter's
+// words must be found, in either case: its letters in the voyage's name, in
+// their order though not side by side, or the word as it stands in the pull
+// request or the stage, which are too short to be guessed at.
+func matches(v voyage.View, filter string) bool {
+	name := strings.ToLower(v.Name)
+	rest := strings.ToLower(prText(v.PR) + " " + v.Stage)
+	for word := range strings.FieldsSeq(strings.ToLower(filter)) {
+		if !spelled(name, word) && !strings.Contains(rest, word) {
+			return false
+		}
+	}
+	return true
+}
+
+// spelled says whether the text holds the word's letters in their order.
+func spelled(text, word string) bool {
+	letters := []rune(word)
+	for _, r := range text {
+		if len(letters) > 0 && r == letters[0] {
+			letters = letters[1:]
+		}
+	}
+	return len(letters) == 0
+}
+
 // run starts an action, unless one is under way.
 func (m *Model) run(busy string, action func() (string, error)) tea.Cmd {
 	if m.busy != "" {
@@ -223,20 +290,37 @@ func (m *Model) run(busy string, action func() (string, error)) tea.Cmd {
 	}
 }
 
-// setViews takes a fresh load and keeps the selection on the same voyage
-// and agent where they still exist.
+// setViews takes a fresh load.
 func (m *Model) setViews(views []voyage.View, err error) {
 	m.err = err
 	m.loaded = true
 	if err != nil {
 		return
 	}
+	m.all = views
+	m.show()
+}
+
+// show lays out the voyages that pass the filter, and keeps the selection
+// on the same voyage and agent where they are still shown.
+func (m *Model) show() {
 	name, role := m.selection()
 	if m.want != "" {
-		for _, v := range views {
-			if v.Name == m.want {
-				name, role, m.want = m.want, "", ""
+		for _, v := range m.all {
+			if v.Name != m.want {
+				continue
 			}
+			name, role, m.want = v.Name, "", ""
+			if !matches(v, m.filter) {
+				m.filter = "" // a voyage just started is not hidden
+			}
+			break
+		}
+	}
+	views := make([]voyage.View, 0, len(m.all))
+	for _, v := range m.all {
+		if matches(v, m.filter) {
+			views = append(views, v)
 		}
 	}
 	m.views = views
@@ -322,14 +406,18 @@ func (m *Model) View() tea.View {
 	}
 	b.WriteString(m.cut(dimStyle.Render(m.repo)))
 	b.WriteString("\n\n")
+	b.WriteString(m.cut(m.bar()))
+	b.WriteString("\n\n")
 	switch {
 	case m.err != nil:
 		b.WriteString(needsStyle.Render(fmt.Sprintf("Error: %v", m.err)))
 		b.WriteString("\n")
 	case !m.loaded:
 		b.WriteString("Loading…\n")
-	case len(m.rows) == 0:
+	case len(m.all) == 0:
 		b.WriteString("No voyages.\n")
+	case len(m.rows) == 0:
+		b.WriteString("No voyages match.\n")
 	default:
 		for _, i := range m.visible() {
 			if i == m.selected {
@@ -345,6 +433,22 @@ func (m *Model) View() tea.View {
 	b.WriteString(m.footer())
 	view.Content = m.margin(b.String())
 	return view
+}
+
+// bar is the filter's line over the tree: what is typed, and how many of
+// the voyages it leaves.
+func (m *Model) bar() string {
+	if m.mode != modeFilter && m.filter == "" {
+		return dimStyle.Render("/ filter")
+	}
+	text := dimStyle.Render("/ ") + m.filter
+	if m.mode == modeFilter {
+		text += "█"
+	}
+	if m.filter != "" {
+		text += dimStyle.Render(fmt.Sprintf("  %d of %d", len(m.views), len(m.all)))
+	}
+	return text
 }
 
 // barMark starts the selected line, for margin to make its bar of.
@@ -399,7 +503,14 @@ func (m *Model) footer() string {
 	if m.act.Open != nil {
 		enter = "open"
 	}
-	keys := dimStyle.Render(wrap([]string{"↑↓ move", "enter " + enter, "n new", "c close", "r resume", "d remove", "q quit"}, m.room()))
+	items := []string{"↑↓ move", "enter " + enter, "/ filter", "n new", "c close", "r resume", "d remove", "q quit"}
+	switch {
+	case m.mode == modeFilter:
+		items = []string{"↑↓ move", "enter keep", "esc clear"}
+	case m.filter != "":
+		items = slices.Insert(items, 3, "esc clear")
+	}
+	keys := dimStyle.Render(wrap(items, m.room()))
 	said := lipgloss.NewStyle().Width(m.room()) // wraps to the pane
 	switch {
 	case m.said == "":
@@ -412,7 +523,12 @@ func (m *Model) footer() string {
 
 // visible returns the rows that fit the window, scrolled to the selection.
 func (m *Model) visible() []int {
-	room := m.height - len(logo) - 5 // the logo, the repo, two empty lines and the footer's two
+	// The logo, the repo, the filter and three empty lines stand around
+	// the rows, over the footer.
+	room := m.height - len(logo) - 5 - lipgloss.Height(m.footer())
+	if m.height > 0 {
+		room = max(room, 1) // the selected line at least
+	}
 	if room <= 0 || room >= len(m.rows) {
 		room = len(m.rows)
 	}

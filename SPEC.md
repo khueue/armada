@@ -159,13 +159,15 @@ state. Several voyages are usually under way at once, and
 the tree is how the user gets to the one they want. Over the tree stands
 Armada's name in three lines of box-drawing characters, the FIGlet font
 Tmplr, in the sea's blues, lighter at the top, with the repo's name under
-it:
+it, and the filter's line over the tree:
 
 ```text
           ┓
 ┏┓┏┓┏┳┓┏┓┏┫┏┓
 ┗┻┛ ┛┗┗┗┻┗┻┗┻
 infra
+
+/ filter
 
 TODAY
 api/pagination               implement
@@ -195,6 +197,19 @@ section voyages are sorted by name, so the ones that share a prefix before
 a `/` sit together. A voyage's line shows its full name. A closed voyage
 is one dim line without its agents; `r` on one resumes it. A section
 without voyages is not shown, and its heading cannot be selected.
+
+`/` starts the filter, and the tree follows every key typed. It keeps the
+voyages whose name holds the filter's letters in their order, though not
+side by side, in either case: `apr` finds `api/rate-limit`. A pull request
+or a stage is found by a piece of it as it stands: `128`, `review`. A
+space parts the text, and each part must be found: `apr 128`. The voyages
+kept have all their agents and keep their order, and the line says how
+many are left: `/ api  2 of 4`. When none is left the tree says
+so. While the filter is typed the letters are text, so only the arrows
+move; Enter keeps the filter and gives the keys back to the tree, and Esc
+clears it. Under a kept filter Esc clears it before it quits. A refresh
+keeps the filter. A voyage started with `n` that the filter would hide
+takes the filter away, so it is shown. `armada status` has no filter.
 
 - **Agent states:** working (the admiral only while it takes a turn),
   reported (its newest task has a
@@ -233,7 +248,8 @@ focuses the selected agent's pane:
 The tree keeps a fifth of its pane when the first pane opens, and the
 border is the user's to drag from there. The tree fits whatever width it
 has: a line that is too long is cut with an ellipsis, and the keys and
-messages under the tree wrap. The admiral has the left of the rest, and
+messages under the tree wrap. A tree taller than its pane scrolls to the
+selection. The admiral has the left of the rest, and
 the other agents share the right, top to bottom. One voyage is shown at a
 time: Enter on another voyage closes the panes of the one shown and opens
 the new one's. A pane is a view of a session, so closing it stops nothing,
@@ -241,9 +257,9 @@ and opening it again shows the whole conversation. Only panes Armada
 labelled are closed: the user's own panes in the tab are left alone. On a
 voyage's line Enter focuses the admiral.
 
-Keys: up and down (or `k` and `j`) move, Enter as above, `n` starts a
-voyage, `c` closes the selected one, `r` resumes it, `d` removes it, `q`
-or Esc quits.
+Keys: up and down (or `k` and `j`) move, Enter as above, `/` filters, `n`
+starts a voyage, `c` closes the selected one, `r` resumes it, `d` removes
+it, `q` or Esc quits.
 `n` asks for the name on the line under the tree, and starts the voyage
 from the default base on a branch with the voyage's name, with no message for
 the admiral. Enter on an empty line starts it without a name. In Rex a new
@@ -465,7 +481,7 @@ Built:
   outside Rex it attaches the terminal instead.
 - `armada init`, `new`, `rename`, `start`, `stop`, `wait`, `pr`, `guide`,
   `open`, `close`, `resume`, `rm`, `role ls` and `role edit`, and the
-  screen's `n`, `c`, `r` and `d` keys.
+  screen's `/`, `n`, `c`, `r` and `d` keys.
 - Roles as files in `.armada/roles/`.
 - Voyages by id, started with or without a name.
 - `make demo` shows the screen over `example/`, with a stand-in for `claude`.
