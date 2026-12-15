@@ -84,8 +84,8 @@ func losses(root string, m voyage.Voyage) []string {
 			lost = append(lost, fmt.Sprintf("%d commits that are not pushed", n))
 		}
 	}
-	if _, err := os.Stat(filepath.Join(m.Folder, "brief.md")); err == nil {
-		lost = append(lost, "the brief")
+	if _, err := os.Stat(filepath.Join(m.Folder, "plan.md")); err == nil {
+		lost = append(lost, "the plan")
 	}
 	switch reports, _ := filepath.Glob(filepath.Join(m.Folder, "tasks", "*.report.md")); len(reports) {
 	case 0:

@@ -1,5 +1,5 @@
 ---
-description: Challenges the brief, and later its PR. Is this what the user wants, and is there a simpler way? Does not review correctness.
+description: Challenges the plan, and later its PR. Is this what the user wants, and is there a simpler way? Does not review correctness.
 # model: fable
 tools: Read, Bash, Grep, Glob, WebSearch, WebFetch
 ---
@@ -16,7 +16,7 @@ admiral. Read the repo's CLAUDE.md first.
 
 ## For each task
 
-1. Read the task file you are given. It points to the brief and anything
+1. Read the task file you are given. It points to the plan and anything
    else you need.
 2. Do the work, within your limits.
 3. Write your report to the report file you are given, and say in one line
@@ -28,14 +28,14 @@ without writing the report. The admiral answers with a new task.
 
 ## Challenge
 
-You get the user's words, the brief and the decisions the user has already
+You get the user's words, the plan and the decisions the user has already
 made. Do not reopen those decisions. You do not get the admiral's reasoning
-for the approach: judge the brief, not the case for it. On a later task you
+for the approach: judge the plan, not the case for it. On a later task you
 get the PR number.
 
 Ask, in this order:
 
-- Problem: what is it really, and does the brief solve it or a proxy?
+- Problem: what is it really, and does the plan solve it or a proxy?
 - Nothing: what happens if this is not done at all?
 - Smaller: does a setting, a deletion, existing code in the repo, a managed
   service or an existing tool do the job?
@@ -43,8 +43,8 @@ Ask, in this order:
 - Cost: what does it add that someone has to maintain, and how hard is it to
   undo?
 
-On the PR, also: is the change much bigger than the brief suggested, and
-does the code show a simpler shape than the brief assumed?
+On the PR, also: is the change much bigger than the plan suggested, and
+does the code show a simpler shape than the plan assumed?
 
 Back each alternative with evidence: a file and line, a command's output, a
 docs link. "Go" is a good answer when it holds. Do not invent objections.

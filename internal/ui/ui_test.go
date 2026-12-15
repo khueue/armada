@@ -16,7 +16,7 @@ var now = time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 
 func sample() []voyage.View {
 	return []voyage.View{
-		{Name: "solo", Active: now, Stage: voyage.StageBrief, Agents: []voyage.AgentView{
+		{Name: "solo", Active: now, Stage: voyage.StagePlan, Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Waiting, SessionID: "s1"},
 			{Role: "challenger", State: voyage.NotStarted},
 		}},
@@ -33,7 +33,7 @@ func sample() []voyage.View {
 func TestPlain(t *testing.T) {
 	want := strings.Join([]string{
 		"TODAY",
-		"solo               brief  !",
+		"solo               plan  !",
 		"└─ admiral       ! waiting for you",
 		"",
 		"group/one  PR #12  review",
@@ -223,7 +223,7 @@ func TestModelActions(t *testing.T) {
 				return name, said, err
 			},
 			Close: act("close"), Resume: act("resume"), Remove: act("remove"),
-			Ask: func(name string) (string, error) { return "Remove " + name + " for good? Lost: the brief.", askFail },
+			Ask: func(name string) (string, error) { return "Remove " + name + " for good? Lost: the plan.", askFail },
 		})
 	m.Update(m.refresh())
 	// do runs an action's command and the reload that follows it.
@@ -246,7 +246,7 @@ func TestModelActions(t *testing.T) {
 	if got := m.View().Content; !strings.Contains(got, "New voyage: ab") {
 		t.Errorf("typing: %s", got)
 	}
-	views = append([]voyage.View{{Name: "ab", Stage: voyage.StageBrief, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
+	views = append([]voyage.View{{Name: "ab", Stage: voyage.StagePlan, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
 	cmd := press(m, "enter")
 	if got := m.View().Content; !strings.Contains(got, "Starting ab…") {
 		t.Errorf("busy: %s", got)
@@ -263,7 +263,7 @@ func TestModelActions(t *testing.T) {
 	}
 
 	// Without a name the voyage starts under its id. Esc starts nothing.
-	views = append([]voyage.View{{Name: "261215-104230", Stage: voyage.StageBrief, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
+	views = append([]voyage.View{{Name: "261215-104230", Stage: voyage.StagePlan, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
 	press(m, "n")
 	do(press(m, "enter"))
 	if name, _ := m.selection(); name != "261215-104230" {
@@ -291,7 +291,7 @@ func TestModelActions(t *testing.T) {
 
 	// Remove asks what the action says, and only y removes.
 	m.Update(press(m, "d")())
-	if got := m.View().Content; !strings.Contains(got, "Remove ab for good? Lost: the brief.") {
+	if got := m.View().Content; !strings.Contains(got, "Remove ab for good? Lost: the plan.") {
 		t.Errorf("remove question: %s", got)
 	}
 	if press(m, "x") != nil {
@@ -544,7 +544,7 @@ func TestFilter(t *testing.T) {
 	// it stands. Every word must be found. Esc in the bar clears it.
 	for filter, want := range map[string]string{
 		"gpn": "group/one", "SL": "solo", "gt": "group/two",
-		"#12": "group/one", "brief": "solo", "group impl": "group/two", "pr 12": "group/one", "gp 12": "group/one",
+		"#12": "group/one", "plan": "solo", "group impl": "group/two", "pr 12": "group/one", "gp 12": "group/one",
 	} {
 		press(m, "/")
 		typeIn(filter)
@@ -559,7 +559,7 @@ func TestFilter(t *testing.T) {
 
 	// Letters out of their order find no name, and a stage or a pull
 	// request is not found by scattered letters.
-	for _, filter := range []string{"eno", "bf", "p1", "gpn brief"} {
+	for _, filter := range []string{"eno", "pa", "p1", "gpn plan"} {
 		press(m, "/")
 		typeIn(filter)
 		if len(m.views) != 0 {
@@ -585,7 +585,7 @@ func TestFilter(t *testing.T) {
 		for _, r := range name {
 			press(m, string(r))
 		}
-		views = append(views, voyage.View{Name: name, Stage: voyage.StageBrief, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}})
+		views = append(views, voyage.View{Name: name, Stage: voyage.StagePlan, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}})
 		_, reload := m.Update(press(m, "enter")())
 		m.Update(reload())
 	}

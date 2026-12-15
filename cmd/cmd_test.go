@@ -862,7 +862,7 @@ func TestPRAndClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err := armada(t, dir, "status")
-	if err != nil || out != "TODAY\na  PR #34  done\n\nb          brief\n└─ admiral       ○ idle\n" {
+	if err != nil || out != "TODAY\na  PR #34  done\n\nb          plan\n└─ admiral       ○ idle\n" {
 		t.Errorf("status: %q, %v", out, err)
 	}
 }
@@ -899,7 +899,7 @@ func TestRemove(t *testing.T) {
 
 	// It says what is lost, and anything but y removes nothing.
 	for file, text := range map[string]string{
-		filepath.Join(folder, "brief.md"):                      "brief",
+		filepath.Join(folder, "plan.md"):                       "plan",
 		filepath.Join(folder, "tasks", "reviewer-1.report.md"): "fine",
 		filepath.Join(worktree, "new.txt"):                     "x",
 	} {
@@ -910,7 +910,7 @@ func TestRemove(t *testing.T) {
 	// The repo has no remote, so the first commit counts as not pushed too.
 	gitRun(t, worktree, "commit", "-q", "--allow-empty", "-m", "work")
 	out, err := armada(t, dir, "rm", "group/one")
-	want := "Remove group/one for good? Lost: changes that are not committed, 2 commits that are not pushed, the brief, 1 report. [y/N] Nothing removed.\n"
+	want := "Remove group/one for good? Lost: changes that are not committed, 2 commits that are not pushed, the plan, 1 report. [y/N] Nothing removed.\n"
 	if err != nil || out != want {
 		t.Errorf("rm without a yes: %q, %v", out, err)
 	}
@@ -1200,12 +1200,12 @@ func TestScreenActions(t *testing.T) {
 		t.Errorf("ask with nothing to lose: %q, %v", question, err)
 	}
 	m, _ := voyage.Find(dir, "one")
-	for _, file := range []string{"brief.md", "tasks/reviewer-1.report.md", "tasks/reviewer-2.report.md"} {
+	for _, file := range []string{"plan.md", "tasks/reviewer-1.report.md", "tasks/reviewer-2.report.md"} {
 		if err := os.WriteFile(filepath.Join(m.Folder, file), []byte("x"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if question, err := act.Ask("one"); err != nil || question != "Remove one for good? Lost: the brief, 2 reports." {
+	if question, err := act.Ask("one"); err != nil || question != "Remove one for good? Lost: the plan, 2 reports." {
 		t.Errorf("ask: %q, %v", question, err)
 	}
 

@@ -43,7 +43,7 @@ armada
 
 | Key | Does |
 | --- | --- |
-| `n` | Starts a voyage: a branch, a worktree and an admiral. The name is optional: the admiral settles it with the brief, and proposes another when yours does not fit. In Rex the new voyage opens at once, on the admiral's pane. |
+| `n` | Starts a voyage: a branch, a worktree and an admiral. The name is optional: the admiral settles it with the plan, and proposes another when yours does not fit. In Rex the new voyage opens at once, on the admiral's pane. |
 | Enter | Shows the voyage's agents in panes beside the tree. |
 | `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number or a stage works too. Enter keeps the filter, Esc clears it. |
 | `c` | Closes the voyage. Its agents stop. |
@@ -51,7 +51,7 @@ armada
 | `d` | Removes a closed voyage: folder, worktree and local branch. Asks first. |
 | `q` | Quits. The agents keep running. |
 
-Open the admiral and tell it the change. It writes a brief, asks for your go,
+Open the admiral and tell it the change. It writes a plan, asks for your go,
 and runs the rest. Merging stays with you, and so does closing the voyage:
 the admiral never does.
 
@@ -65,12 +65,12 @@ your own, or remove one:
 
 ```markdown
 ---
-description: Reviews the draft PR against the brief. Does not edit.
+description: Reviews the draft PR against the plan. Does not edit.
 model: opus
 tools: Read, Bash, Grep, Glob
 ---
 
-You review one change against its brief…
+You review one change against its plan…
 ```
 
 `description` tells the admiral when to use the role. `model` and `tools` are

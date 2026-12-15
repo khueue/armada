@@ -56,7 +56,7 @@ const (
 
 // Voyage stages.
 const (
-	StageBrief     = "brief"
+	StagePlan      = "plan"
 	StageImplement = "implement"
 	StageReview    = "review"
 	StageComments  = "comments"
@@ -191,7 +191,7 @@ func (m Voyage) Stage() string {
 	case has["implementor"]:
 		return StageImplement
 	default:
-		return StageBrief
+		return StagePlan
 	}
 }
 

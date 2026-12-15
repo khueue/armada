@@ -67,8 +67,8 @@ func TestStage(t *testing.T) {
 		m    Voyage
 		want string
 	}{
-		{Voyage{}, StageBrief},
-		{Voyage{Tasks: []Task{task("challenger")}}, StageBrief},
+		{Voyage{}, StagePlan},
+		{Voyage{Tasks: []Task{task("challenger")}}, StagePlan},
 		{Voyage{Tasks: []Task{task("implementor")}}, StageImplement},
 		{Voyage{Tasks: []Task{task("implementor"), task("reviewer")}}, StageReview},
 		{Voyage{Tasks: []Task{task("reviewer")}, HasComments: true}, StageComments},

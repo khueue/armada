@@ -42,7 +42,7 @@ runs it to start the other agents and wait for them.
 The name is Armada in prose and `armada` as the command.
 
 - **Voyage:** one change to the repo, of code or anything else in it, from
-  brief to merged PR. It has an id, a name, a worktree, a folder and a
+  plan to merged PR. It has an id, a name, a worktree, a folder and a
   fleet.
 - **Id:** what a voyage is, and never changes: the time it started, such as
   `261215-104230`, with a letter added when two start in the same second. Its
@@ -73,7 +73,7 @@ The name is Armada in prose and `armada` as the command.
   voyages/
     <id>/
       voyage.json     # the voyage: name, branch, base, worktree, agents, tasks
-      brief.md        # the admiral's brief
+      plan.md         # the admiral's plan
       notes.md        # decisions, open questions, steps left to the user
       comments.md     # PR comments: verdict, commit, reply, state
       tasks/
@@ -181,7 +181,7 @@ api/rate-limit      PR #128  review
 ├─ implementor   ✓ reported
 └─ reviewer      ● working  12m
 
-docs-install-guide           brief  !
+docs-install-guide           plan  !
 └─ admiral       ! waiting for you
 
 OLDER
@@ -218,7 +218,7 @@ takes the filter away, so it is shown. `armada status` has no filter.
   permission prompt), asking (it ended its turn with a question and no
   report), stopped (the session is gone or was stopped, and can be
   resumed).
-- **Voyage stage:** brief until the implementor has a task, implement until
+- **Voyage stage:** plan until the implementor has a task, implement until
   the reviewer has one, then review; comments once `comments.md` exists, and
   done when the voyage is closed.
 - The admiral comes first, then the other agents in the order they got their
@@ -288,11 +288,11 @@ the voyage, or says that it has no name yet, names its folder and says to
 run `armada guide` and follow it, then carries the user's text. Without text, the admiral asks the user what the
 change is.
 
-**Brief.** The admiral follows the guide: gathers facts, asks the user one
-question at a time, writes `brief.md`, starts the challenger on it and stops
-for the user's go. It settles the voyage's name with the brief: it
+**Plan.** The admiral follows the guide: gathers facts, asks the user one
+question at a time, writes `plan.md`, starts the challenger on it and stops
+for the user's go. It settles the voyage's name with the plan: it
 proposes one for a voyage without a name, and a better one when the name
-the voyage was started with does not say what the brief does. On the
+the voyage was started with does not say what the plan does. On the
 user's yes it runs `armada rename` before it starts any agent.
 
 **Implement and review.** The admiral writes a task file per agent, calls
@@ -319,7 +319,7 @@ the voyage shows as done.
 it still has, its worktree with whatever is in it, its local branch and its
 folder. The remote branch and the PR are left alone. An open voyage is
 refused: close it first. Before removing, it names what exists nowhere
-else: changes that are not committed, commits that no remote has, the brief
+else: changes that are not committed, commits that no remote has, the plan
 and the reports.
 
 Deleting `.armada/` by hand takes the worktrees with it, and whatever in
@@ -345,12 +345,12 @@ hand:
 
 ```markdown
 ---
-description: Reviews the draft PR against the brief. Does not edit.
+description: Reviews the draft PR against the plan. Does not edit.
 model: opus
 tools: Read, Bash, Grep, Glob
 ---
 
-You review one change against its brief…
+You review one change against its plan…
 ```
 
 - **`description`:** one line. The admiral reads it to decide when to use the
@@ -399,7 +399,7 @@ role is there and what it is for. Where in the procedure it is used, what
 its task holds and what happens with its report are for the admiral's file
 to say, and `armada role edit` asks about each.
 
-The admiral's guide, as Armada comes with it, covers: facts first, the brief
+The admiral's guide, as Armada comes with it, covers: facts first, the plan
 and its gate, the challenger, one question at a time, the draft PR, review
 and fix rounds, PR comments, and saving notes. It says when to use
 `armada stop`, and that ending the voyage is the user's, from the screen:
@@ -488,7 +488,7 @@ Built:
 
 Not built: nothing sets a task's blocked-by or the open status.
 
-Tried on real voyages: a voyage from `n` through brief, challenger,
+Tried on real voyages: a voyage from `n` through plan, challenger,
 implementor, draft PR and review; a second task continuing an agent's
 conversation; every exit code of `armada wait`; `armada stop`; swapping the
 voyage shown beside the tree; quitting the tree; close and resume from the
@@ -530,8 +530,8 @@ Covered by tests only:
   reviewer at each step, and a voyage's stage is taken from the last two
   names. A role the user adds is a line in the admiral's list until
   `admiral.md` gives it a step, and with other names for those two the stage
-  stays at brief. Should roles be handled a lot more generally: the guide
-  says what must hold (the brief and its gate, what stays with the user,
+  stays at plan. Should roles be handled a lot more generally: the guide
+  says what must hold (the plan and its gate, what stays with the user,
   what a role is not shown) and the admiral picks the roles by their
   descriptions? The stage would then need another source than the names: a
   setting in the role file, or what the voyage holds, such as its PR.
