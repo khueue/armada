@@ -37,17 +37,17 @@ func TestLoad(t *testing.T) {
 
 	base := filepath.Join(root, Dir, "voyages")
 	write(t, filepath.Join(base, "b", "voyage.json"), `{"name":"b"}`)
-	write(t, filepath.Join(base, "261215-1042", "voyage.json"), `{"name":"group/a"}`)
-	write(t, filepath.Join(base, "261215-1042", "comments.md"), "")
-	write(t, filepath.Join(base, "261215-1043", "voyage.json"), `{}`)
+	write(t, filepath.Join(base, "261215-104230", "voyage.json"), `{"name":"group/a"}`)
+	write(t, filepath.Join(base, "261215-104230", "comments.md"), "")
+	write(t, filepath.Join(base, "261215-104301", "voyage.json"), `{}`)
 	voyages, err = Load(root)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Sorted by name; a voyage's id is its folder's name, and its name
 	// too until it gets one.
-	if len(voyages) != 3 || voyages[0].Name != "261215-1043" || !voyages[0].Unnamed() || voyages[1].Name != "b" ||
-		voyages[2].Name != "group/a" || voyages[2].ID != "261215-1042" || voyages[2].Unnamed() {
+	if len(voyages) != 3 || voyages[0].Name != "261215-104301" || !voyages[0].Unnamed() || voyages[1].Name != "b" ||
+		voyages[2].Name != "group/a" || voyages[2].ID != "261215-104230" || voyages[2].Unnamed() {
 		t.Fatalf("got %+v", voyages)
 	}
 	voyages = voyages[1:]
@@ -218,7 +218,7 @@ func TestViewFromFiles(t *testing.T) {
 }
 
 func TestCheckName(t *testing.T) {
-	for _, name := range []string{"one", "A", "api/rate-limit", "a/b/c", "v1.2_x-y", "261215-1042"} {
+	for _, name := range []string{"one", "A", "api/rate-limit", "a/b/c", "v1.2_x-y", "261215-104230"} {
 		if err := CheckName(name); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -272,7 +272,7 @@ func TestNewID(t *testing.T) {
 }
 
 func TestTasks(t *testing.T) {
-	m := Voyage{Folder: filepath.Join("repo", Dir, "voyages", "261215-1042")}
+	m := Voyage{Folder: filepath.Join("repo", Dir, "voyages", "261215-104230")}
 	now := time.Date(2026, 12, 15, 10, 42, 30, 500, time.FixedZone("east", 3600))
 
 	// Tasks are numbered per role, and start as working.
@@ -301,7 +301,7 @@ func TestTasks(t *testing.T) {
 		t.Errorf("statuses: %v", statuses)
 	}
 
-	tasks := filepath.Join("repo", Dir, "voyages", "261215-1042", "tasks")
+	tasks := filepath.Join("repo", Dir, "voyages", "261215-104230", "tasks")
 	if got := m.TaskFile("reviewer-2"); got != filepath.Join(tasks, "reviewer-2.task.md") {
 		t.Errorf("task file: %s", got)
 	}
@@ -315,7 +315,7 @@ func TestSaveAndFind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const id = "261215-1042"
+	const id = "261215-104230"
 	m := Voyage{
 		ID:       id,
 		Name:     "api/rate-limit",

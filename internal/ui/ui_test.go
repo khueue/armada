@@ -213,7 +213,7 @@ func TestModelActions(t *testing.T) {
 			New: func(name string) (string, string, error) {
 				said, err := act("new")(name)
 				if name == "" {
-					name = "261215-1042"
+					name = "261215-104230"
 				}
 				return name, said, err
 			},
@@ -258,10 +258,10 @@ func TestModelActions(t *testing.T) {
 	}
 
 	// Without a name the voyage starts under its id. Esc starts nothing.
-	views = append([]voyage.View{{Name: "261215-1042", Stage: voyage.StageBrief, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
+	views = append([]voyage.View{{Name: "261215-104230", Stage: voyage.StageBrief, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
 	press(m, "n")
 	do(press(m, "enter"))
-	if name, _ := m.selection(); name != "261215-1042" {
+	if name, _ := m.selection(); name != "261215-104230" {
 		t.Errorf("selected after new without a name: %s", name)
 	}
 	press(m, "j")

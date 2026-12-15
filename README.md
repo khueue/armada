@@ -51,7 +51,8 @@ armada
 | `q` | Quits. The agents keep running. |
 
 Open the admiral and tell it the change. It writes a brief, asks for your go,
-and runs the rest. Merging stays with you.
+and runs the rest. Merging stays with you, and so does closing the voyage:
+the admiral never does.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first message>]`,
 `armada status`, `armada open|close|resume|rm <name>`.

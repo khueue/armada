@@ -989,7 +989,7 @@ func TestUnnamedAndRename(t *testing.T) {
 		!strings.Contains(string(calls), "the ticket") {
 		t.Errorf("calls: %s", calls)
 	}
-	// A second one in the same minute gets another id.
+	// A second one at the same moment gets another id.
 	if _, err := armada(t, dir, "new", "--base", "main"); err != nil {
 		t.Fatal(err)
 	}

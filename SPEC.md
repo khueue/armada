@@ -168,8 +168,10 @@ it:
 infra
 
 TODAY
-docs-install-guide           brief  !
-└─ admiral       ! waiting for you
+api/pagination               implement
+├─ admiral       ○ idle
+├─ challenger    ■ stopped
+└─ implementor   ? asking
 
 api/rate-limit      PR #128  review
 ├─ admiral       ○ idle
@@ -177,9 +179,14 @@ api/rate-limit      PR #128  review
 ├─ implementor   ✓ reported
 └─ reviewer      ● working  12m
 
+docs-install-guide           brief  !
+└─ admiral       ! waiting for you
+
 OLDER
 fix-login-redirect  PR #117  done
 ```
+
+`make demo` shows this tree, over the voyages in `example/`.
 
 The tree has two sections: **TODAY** for voyages that changed today, and
 **OLDER** for the rest. A voyage changes when it is created, when a task

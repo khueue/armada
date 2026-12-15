@@ -84,12 +84,22 @@ upgrade:
 	$(GOCMD) get -u ./... tool
 	$(GOCMD) mod tidy
 
-# The screen over the example voyages, with a stand-in for claude.
+# The screen over the example voyages, with a stand-in for claude: the tree
+# of the spec's example. The copy is made anew each time. In it the
+# reviewer's task started twelve minutes ago, and the closed voyage last
+# changed on an earlier day.
 # "make demo args=status" prints the tree instead.
 DEMO_DIR=$(CURDIR)/$(BUILD_DIR)/demo
+DEMO_VOYAGES=$(DEMO_DIR)/.armada/voyages
+DEMO_REVIEW=261214-091042/voyage.json
 
 demo: build
+	@ rm -rf $(DEMO_VOYAGES)
 	@ mkdir -p $(DEMO_DIR)/.armada
 	@ git init -q $(DEMO_DIR)
 	@ cp -R example/voyages $(DEMO_DIR)/.armada/
+	@ t=$$(( $$(date +%s) - 720 )); \
+		started=$$(date -u -r $$t +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d @$$t +%Y-%m-%dT%H:%M:%SZ); \
+		sed "s/2026-12-14T22:00:00Z/$$started/" example/voyages/$(DEMO_REVIEW) > $(DEMO_VOYAGES)/$(DEMO_REVIEW)
+	@ touch -t 202612031600 $(DEMO_VOYAGES)/261203-141526/voyage.json
 	@ cd $(DEMO_DIR) && PATH="$(CURDIR)/example:$$PATH" $(CURDIR)/$(BUILD_DIR)/$(BINARY_NAME) $(args)

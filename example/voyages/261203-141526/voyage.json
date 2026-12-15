@@ -1,0 +1,16 @@
+{
+  "name": "fix-login-redirect",
+  "branch": "fix-login-redirect",
+  "base": "origin/main",
+  "worktree": ".armada/worktrees/261203-141526",
+  "pr": 117,
+  "closed": true,
+  "agents": {
+    "admiral": { "sessionId": "44444444-0000-0000-0000-000000000001" }
+  },
+  "tasks": [
+    { "id": "challenger-1", "role": "challenger", "status": "reported", "startedAt": "2026-12-03T14:30:00Z" },
+    { "id": "implementor-1", "role": "implementor", "status": "reported", "startedAt": "2026-12-03T14:50:00Z" },
+    { "id": "reviewer-1", "role": "reviewer", "status": "reported", "blockedBy": ["implementor-1"], "startedAt": "2026-12-03T15:20:00Z" }
+  ]
+}
