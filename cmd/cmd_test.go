@@ -37,7 +37,7 @@ var stdin string
 func armada(t *testing.T, dir string, args ...string) (string, error) {
 	t.Helper()
 	t.Chdir(dir)
-	newBase, newBranch, startTask, statusJSON, rmYes = "", "", "", false, false
+	newBase, newBranch, startTask, statusJSON, rmYes, initNoIgnore = "", "", "", false, false, false
 	newFlags()
 	rootCmd.SetIn(strings.NewReader(stdin))
 	stdin = ""
@@ -220,6 +220,22 @@ func TestInit(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(other, ".gitignore")); err == nil {
 		t.Error("init wrote a .gitignore the repo did not need")
+	}
+
+	// --no-ignore leaves .gitignore to the user, and init without it adds
+	// the folder as before.
+	third := repo(t)
+	if out, err := armada(t, third, "init", "--no-ignore"); err != nil || !strings.Contains(out, "Roles written to") {
+		t.Errorf("init --no-ignore: %q, %v", out, err)
+	}
+	if _, err := os.Stat(filepath.Join(third, ".gitignore")); err == nil {
+		t.Error("init --no-ignore wrote a .gitignore")
+	}
+	if _, err := armada(t, third, "init"); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(third, ".gitignore")); string(data) != ".armada/\n" {
+		t.Errorf(".gitignore after a plain init: %q", data)
 	}
 }
 

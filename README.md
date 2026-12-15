@@ -32,6 +32,9 @@ In a repo, once:
 armada init
 ```
 
+It adds `.armada/` to `.gitignore`. `armada init --no-ignore` leaves that
+to you.
+
 Then:
 
 ```sh

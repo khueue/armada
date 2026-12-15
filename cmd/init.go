@@ -13,6 +13,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var initNoIgnore bool
+
 var initCmd = &cobra.Command{
 	Use:   "init",
 	Short: "Create .armada/ in the repo with the default roles, and add it to .gitignore",
@@ -26,7 +28,7 @@ var initCmd = &cobra.Command{
 			return err
 		}
 		// A repo that ignores the folder some other way is left as it is.
-		if !git.Ignored(root, voyage.Dir) {
+		if !initNoIgnore && !git.Ignored(root, voyage.Dir) {
 			if err := ignore(filepath.Join(root, ".gitignore"), voyage.Dir+"/"); err != nil {
 				return err
 			}
@@ -62,5 +64,6 @@ func ignore(file, entry string) error {
 }
 
 func init() {
+	initCmd.Flags().BoolVar(&initNoIgnore, "no-ignore", false, "leave .gitignore as it is")
 	rootCmd.AddCommand(initCmd)
 }
