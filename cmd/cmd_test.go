@@ -559,7 +559,7 @@ func TestPanes(t *testing.T) {
 		return string(data)
 	}
 	split := func(anchor, direction string, ratio int, role, id string) string {
-		return fmt.Sprintf("split -b %s --split=%s --ratio %d --label one %s --focus=false -c %s --json -- claude attach %s\n",
+		return fmt.Sprintf("split -b %s --split=%s --ratio %d --label %s · one --focus=false -c %s --json -- claude attach %s\n",
 			anchor, direction, ratio, role, worktree, id)
 	}
 	tab := func(panes ...string) string {
@@ -568,7 +568,7 @@ func TestPanes(t *testing.T) {
 			id, label, _ := strings.Cut(p, "=")
 			blocks = append(blocks, `{"block_id":"block:`+id+`","label":"`+label+`"}`)
 		}
-		return `{"windows":[{"window_id":"window:other","layers":[{"blocks":[{"block_id":"block:x","label":"two admiral"}]}]},` +
+		return `{"windows":[{"window_id":"window:other","layers":[{"blocks":[{"block_id":"block:x","label":"admiral · two"}]}]},` +
 			`{"window_id":"window:w","layers":[{"blocks":[` + strings.Join(blocks, ",") + `]}]}]}`
 	}
 
@@ -593,14 +593,14 @@ func TestPanes(t *testing.T) {
 	}
 	want := "window ls --json\n" +
 		split("block:test", "right", 80, "admiral", "aaaaaaaa") +
-		split("block:one admiral", "right", 50, "implementor", "bbbbbbbb") +
-		"focus block:one admiral\n"
+		split("block:admiral · one", "right", 50, "implementor", "bbbbbbbb") +
+		"focus block:admiral · one\n"
 	if got := calls(); got != want {
 		t.Errorf("open:\n%s\nwant:\n%s", got, want)
 	}
 
 	// With the voyage shown, a start adds the agent's pane below the last.
-	fakerex.SetWindows(t, tab("l=one admiral", "i=one implementor"))
+	fakerex.SetWindows(t, tab("l=admiral · one", "i=implementor · one"))
 	t.Setenv(fakeclaude.IDEnv, "cccccccc")
 	if _, err := armada(t, worktree, "start", "reviewer", "--task", task); err != nil {
 		t.Fatal(err)
@@ -611,13 +611,13 @@ func TestPanes(t *testing.T) {
 	}
 
 	// Opening swaps: another voyage's panes in this tab close first. A
-	// pane counts as a voyage's when its label starts with the name of one.
+	// pane counts as a voyage's when its label names one.
 	two := voyage.Voyage{Name: "two", Folder: voyage.FolderOf(dir, "two")}
 	if err := two.Save(); err != nil {
 		t.Fatal(err)
 	}
 	// lost admiral comes back on the left, and the asked-for pane is focused.
-	fakerex.SetWindows(t, tab("i=one implementor", "r=one reviewer", "o1=two admiral", "o2=two reviewer", "u=my notes"))
+	fakerex.SetWindows(t, tab("i=implementor · one", "r=reviewer · one", "o1=admiral · two", "o2=reviewer · two", "u=my notes"))
 	if err := openVoyage(dir, "one", "reviewer"); err != nil {
 		t.Fatal(err)
 	}
@@ -627,11 +627,11 @@ func TestPanes(t *testing.T) {
 	}
 
 	// A pane that went comes back above the one that was below it.
-	fakerex.SetWindows(t, tab("l=one admiral", "r=one reviewer"))
+	fakerex.SetWindows(t, tab("l=admiral · one", "r=reviewer · one"))
 	if err := openVoyage(dir, "one", "implementor"); err != nil {
 		t.Fatal(err)
 	}
-	want = "window ls --json\n" + split("block:r", "above", 50, "implementor", "bbbbbbbb") + "focus block:one implementor\n"
+	want = "window ls --json\n" + split("block:r", "above", 50, "implementor", "bbbbbbbb") + "focus block:implementor · one\n"
 	if got := calls(); got != want {
 		t.Errorf("open with a pane gone:\n%s\nwant:\n%s", got, want)
 	}
@@ -639,7 +639,7 @@ func TestPanes(t *testing.T) {
 	// A session that Rex cannot place, as the admiral's is, looks in every
 	// Rex session for the tab that shows the voyage.
 	t.Setenv(fakerex.LostEnv, "1")
-	fakerex.SetWindows(t, tab("l=one admiral", "i=one implementor"))
+	fakerex.SetWindows(t, tab("l=admiral · one", "i=implementor · one"))
 	if _, err := armada(t, worktree, "start", "reviewer", "--task", task); err != nil {
 		t.Fatal(err)
 	}
@@ -651,7 +651,7 @@ func TestPanes(t *testing.T) {
 
 	// Leaving the screen closes the agents' panes in its tab, of any
 	// voyage, and nothing else.
-	fakerex.SetWindows(t, tab("l=one admiral", "o=two reviewer", "u=my notes"))
+	fakerex.SetWindows(t, tab("l=admiral · one", "o=reviewer · two", "u=my notes"))
 	if err := closePanes(dir); err != nil {
 		t.Fatal(err)
 	}
@@ -1006,7 +1006,7 @@ func TestUnnamedAndRename(t *testing.T) {
 	worktree := filepath.Join(dir, v.Worktree)
 	rexLog := fakerex.Install(t)
 	fakerex.SetWindows(t, `{"windows":[{"window_id":"window:w","layers":[{"blocks":[`+
-		`{"block_id":"block:a","label":"`+v.ID+` admiral"},{"block_id":"block:o","label":"`+other.ID+` admiral"}]}]}]}`)
+		`{"block_id":"block:a","label":"admiral · `+v.ID+`"},{"block_id":"block:o","label":"admiral · `+other.ID+`"}]}]}]}`)
 	for name, want := range map[string]string{"Bad Name": "invalid voyage name", other.ID: "exists already"} {
 		if _, err := armada(t, worktree, "rename", name); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("rename to %q: %v", name, err)
@@ -1016,7 +1016,7 @@ func TestUnnamedAndRename(t *testing.T) {
 	if out, err := armada(t, worktree, "rename", "cloud/tidy"); err != nil || out != "Voyage cloud/tidy: branch cloud/tidy\n" {
 		t.Fatalf("rename: %q, %v", out, err)
 	}
-	if calls, _ := os.ReadFile(rexLog); !strings.Contains(string(calls), "block rename block:a cloud/tidy admiral\n") || strings.Contains(string(calls), "block:o") {
+	if calls, _ := os.ReadFile(rexLog); !strings.Contains(string(calls), "block rename block:a admiral · cloud/tidy\n") || strings.Contains(string(calls), "block:o") {
 		t.Errorf("rex calls: %s", calls)
 	}
 	named, err := voyage.Find(dir, "cloud/tidy")
@@ -1235,14 +1235,14 @@ func TestScreenActions(t *testing.T) {
 	if err := act.Open("one", "reviewer"); err != nil {
 		t.Errorf("open: %v", err)
 	}
-	if got := calls(); !strings.Contains(got, " --label one admiral ") || !strings.HasSuffix(got, "focus block:one admiral\n") {
+	if got := calls(); !strings.Contains(got, " --label admiral · one ") || !strings.HasSuffix(got, "focus block:admiral · one\n") {
 		t.Errorf("open: %s", got)
 	}
 	// A resumed voyage is shown at once.
 	if said, err := act.Resume("one"); err != nil || said != "Voyage one: nothing to restart" {
 		t.Errorf("resume in Rex: %q, %v", said, err)
 	}
-	if got := calls(); !strings.HasSuffix(got, "focus block:one admiral\n") {
+	if got := calls(); !strings.HasSuffix(got, "focus block:admiral · one\n") {
 		t.Errorf("resume in Rex: %s", got)
 	}
 	// So is a new one: its admiral's pane opens and gets the focus.
@@ -1250,7 +1250,7 @@ func TestScreenActions(t *testing.T) {
 	if err != nil || created != "two" || said != "Voyage two started on branch two" {
 		t.Errorf("new in Rex: %q, %q, %v", created, said, err)
 	}
-	if got := calls(); !strings.Contains(got, " --label two admiral ") || !strings.HasSuffix(got, "focus block:two admiral\n") {
+	if got := calls(); !strings.Contains(got, " --label admiral · two ") || !strings.HasSuffix(got, "focus block:admiral · two\n") {
 		t.Errorf("new in Rex: %s", got)
 	}
 	// When it cannot be shown, the line still says what was restarted.
@@ -1292,10 +1292,10 @@ func TestCloseAndRemoveCloseThePanes(t *testing.T) {
 
 	// The voyage's panes close in whatever tab they are, and no others.
 	fakerex.SetWindows(t, `{"windows":[`+
-		`{"window_id":"window:a","layers":[{"blocks":[{"block_id":"block:l","label":"one admiral"},`+
+		`{"window_id":"window:a","layers":[{"blocks":[{"block_id":"block:l","label":"admiral · one"},`+
 		`{"block_id":"block:u","label":"one"},{"block_id":"block:n","label":"my notes"}]}]},`+
-		`{"window_id":"window:b","layers":[{"blocks":[{"block_id":"block:r","label":"one reviewer"},`+
-		`{"block_id":"block:o","label":"onefold admiral"}]}]}]}`)
+		`{"window_id":"window:b","layers":[{"blocks":[{"block_id":"block:r","label":"reviewer · one"},`+
+		`{"block_id":"block:o","label":"admiral · onefold"}]}]}]}`)
 	if _, err := armada(t, dir, "close", "one"); err != nil {
 		t.Fatal(err)
 	}
@@ -1308,12 +1308,12 @@ func TestCloseAndRemoveCloseThePanes(t *testing.T) {
 	if out, err := armada(t, dir, "resume", "one"); err != nil || out != "Voyage one: nothing to restart\n" {
 		t.Errorf("resume: %q, %v", out, err)
 	}
-	if got := calls(); !strings.Contains(got, " --label one admiral ") || !strings.HasSuffix(got, "focus block:one admiral\n") {
+	if got := calls(); !strings.Contains(got, " --label admiral · one ") || !strings.HasSuffix(got, "focus block:admiral · one\n") {
 		t.Errorf("resume: %s", got)
 	}
 
 	// Leaving the screen from a pane that is in no tab closes nothing.
-	fakerex.SetWindows(t, `{"windows":[{"window_id":"window:a","layers":[{"blocks":[{"block_id":"block:l","label":"one admiral"}]}]}]}`)
+	fakerex.SetWindows(t, `{"windows":[{"window_id":"window:a","layers":[{"blocks":[{"block_id":"block:l","label":"admiral · one"}]}]}]}`)
 	if err := closePanes(dir); err != nil {
 		t.Errorf("close panes: %v", err)
 	}
@@ -1340,7 +1340,7 @@ func TestCloseAndRemoveCloseThePanes(t *testing.T) {
 	if _, err := voyage.Find(dir, "one"); err != nil {
 		t.Fatalf("the voyage went though Rex failed: %v", err)
 	}
-	fakerex.SetWindows(t, windows("l=one admiral", "n=my notes"))
+	fakerex.SetWindows(t, windows("l=admiral · one", "n=my notes"))
 	calls()
 	if out, err := armada(t, dir, "rm", "one", "--yes"); err != nil || out != "Voyage one removed\n" {
 		t.Errorf("rm: %q, %v", out, err)

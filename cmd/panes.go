@@ -17,16 +17,28 @@ import (
 // from there.
 const treeShare = 80
 
-// paneLabel is how Armada labels, and finds, an agent's pane.
+// paneSep stands between the role and the voyage in a pane's label. Neither
+// a role's name nor a voyage's can hold it.
+const paneSep = " · "
+
+// paneLabel is how Armada labels, and finds, an agent's pane. The role
+// comes first: it tells a voyage's panes apart, also when a narrow pane
+// cuts its label short.
 func paneLabel(name, role string) string {
-	return name + " " + role
+	return role + paneSep + name
+}
+
+// paneParts splits a label as paneLabel makes it into voyage and role.
+func paneParts(label string) (name, role string, ok bool) {
+	role, name, ok = strings.Cut(label, paneSep)
+	return name, role, ok && role != "" && name != ""
 }
 
 // paneOf splits a pane's label into voyage and role, if Armada made it:
 // if it names one of the voyages.
 func paneOf(label string, voyages []voyage.Voyage) (name, role string, ok bool) {
-	name, role, ok = strings.Cut(label, " ")
-	return name, role, ok && role != "" &&
+	name, role, ok = paneParts(label)
+	return name, role, ok &&
 		slices.ContainsFunc(voyages, func(m voyage.Voyage) bool { return m.Name == name })
 }
 
@@ -209,7 +221,7 @@ func closeVoyagePanes(name string) error {
 	var mine []string
 	for _, tab := range tabs {
 		for _, p := range tab.Panes {
-			if n, role, ok := strings.Cut(p.Label, " "); ok && n == name && role != "" {
+			if n, _, ok := paneParts(p.Label); ok && n == name {
 				mine = append(mine, p.ID)
 			}
 		}

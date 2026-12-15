@@ -3,7 +3,6 @@ package cmd
 import (
 	"fmt"
 	"os/exec"
-	"strings"
 
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/rex"
@@ -62,7 +61,7 @@ func relabelPanes(old, name string) error {
 	}
 	for _, tab := range tabs {
 		for _, p := range tab.Panes {
-			if n, role, ok := strings.Cut(p.Label, " "); ok && n == old && role != "" {
+			if n, role, ok := paneParts(p.Label); ok && n == old {
 				if err := rex.Relabel(p.ID, paneLabel(name, role)); err != nil {
 					return err
 				}

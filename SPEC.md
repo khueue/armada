@@ -24,8 +24,9 @@ runs it to start the other agents and wait for them.
 3. **The terminal draws the panes.** Armada draws the tree of voyages and
    agents. Rex opens the panes, each running `claude attach`, to the right
    of the tree in the same tab. Armada keeps no Rex ids: a pane is labelled
-   `<voyage> <role>`, and Armada finds it by that label: a pane is
-   Armada's when its label starts with the name of one of the voyages.
+   `<role> · <voyage>`, the role first as it tells a voyage's panes apart
+   when the label is cut short, and Armada finds the pane by that label: a
+   pane is Armada's when its label names one of the voyages.
 4. **Plain files between agents.** An agent reads its task from a file and
    writes its report to a file, both in the voyage's folder. An agent needs
    to know nothing about another agent's session.

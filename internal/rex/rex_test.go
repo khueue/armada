@@ -39,7 +39,7 @@ func TestTabs(t *testing.T) {
 	log := fakerex.Install(t)
 	// A tab's panes are those of all its layers.
 	fakerex.SetWindows(t, `{"windows":[`+
-		`{"window_id":"window:a","layers":[{"blocks":[{"block_id":"block:1","label":"one admiral"}]},{"blocks":[{"block_id":"block:2","label":""}]}]},`+
+		`{"window_id":"window:a","layers":[{"blocks":[{"block_id":"block:1","label":"admiral · one"}]},{"blocks":[{"block_id":"block:2","label":""}]}]},`+
 		`{"window_id":"window:b","layers":[]}]}`)
 	check := func(about string) {
 		t.Helper()
@@ -47,7 +47,7 @@ func TestTabs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", about, err)
 		}
-		if len(tabs) != 2 || tabs[0].ID != "window:a" || len(tabs[0].Panes) != 2 || tabs[0].Panes[0] != (rex.Pane{ID: "block:1", Label: "one admiral"}) ||
+		if len(tabs) != 2 || tabs[0].ID != "window:a" || len(tabs[0].Panes) != 2 || tabs[0].Panes[0] != (rex.Pane{ID: "block:1", Label: "admiral · one"}) ||
 			tabs[1].ID != "window:b" || len(tabs[1].Panes) != 0 {
 			t.Fatalf("%s: %+v", about, tabs)
 		}
@@ -85,11 +85,11 @@ func TestTabs(t *testing.T) {
 
 func TestPanes(t *testing.T) {
 	log := fakerex.Install(t)
-	pane, err := rex.Split("block:a", "below", 50, "one reviewer", "/work", "claude", "attach", "abc")
-	if err != nil || pane != "block:one reviewer" {
+	pane, err := rex.Split("block:a", "below", 50, "reviewer · one", "/work", "claude", "attach", "abc")
+	if err != nil || pane != "block:reviewer · one" {
 		t.Fatalf("split: %q, %v", pane, err)
 	}
-	if err := rex.Relabel(pane, "two reviewer"); err != nil {
+	if err := rex.Relabel(pane, "reviewer · two"); err != nil {
 		t.Errorf("relabel: %v", err)
 	}
 	if err := rex.Focus(pane); err != nil {
@@ -102,9 +102,9 @@ func TestPanes(t *testing.T) {
 	if err := rex.Close(); err != nil {
 		t.Errorf("close nothing: %v", err)
 	}
-	want := "split -b block:a --split=below --ratio 50 --label one reviewer --focus=false -c /work --json -- claude attach abc\n" +
-		"block rename block:one reviewer two reviewer\n" +
-		"focus block:one reviewer\n" +
+	want := "split -b block:a --split=below --ratio 50 --label reviewer · one --focus=false -c /work --json -- claude attach abc\n" +
+		"block rename block:reviewer · one reviewer · two\n" +
+		"focus block:reviewer · one\n" +
 		"block close block:x block:y\n"
 	if got := calls(log); got != want {
 		t.Errorf("calls:\n%s\nwant:\n%s", got, want)
