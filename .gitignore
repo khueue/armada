@@ -54,3 +54,5 @@ Thumbs.db
 
 # armada state
 .armada/
+
+.claude/
