@@ -7,6 +7,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/khueue/armada/internal/voyage"
 )
@@ -31,16 +32,17 @@ func sample() []voyage.View {
 
 func TestPlain(t *testing.T) {
 	want := strings.Join([]string{
-		"today",
-		"solo               brief  ●",
-		"    admiral       waiting for you",
-		"group/one  PR #12  review",
-		"    admiral       idle",
-		"    reviewer      working  12m",
+		"TODAY",
+		"solo               brief  !",
+		"└─ admiral       ! waiting for you",
 		"",
-		"older",
+		"group/one  PR #12  review",
+		"├─ admiral       ○ idle",
+		"└─ reviewer      ● working  12m",
+		"",
+		"OLDER",
 		"group/two          implement",
-		"    admiral       stopped",
+		"└─ admiral       ■ stopped",
 		"",
 	}, "\n")
 	if got := ansi.Strip(Plain(sample(), now)); got != want {
@@ -114,7 +116,13 @@ func TestModel(t *testing.T) {
 	if name, role := m.selection(); name != "group/one" || role != "reviewer" {
 		t.Fatalf("after a refresh: %s %s", name, role)
 	}
-	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "reviewer      working") || !strings.Contains(got, "repo") {
+	// The logo's lines go from light to deep blue.
+	if top := strings.SplitN(m.View().Content, "\n", 4); !strings.Contains(top[0], "38;5;81") ||
+		!strings.Contains(top[1], "38;5;75") || !strings.Contains(top[2], "38;5;69") {
+		t.Errorf("the logo's colours: %q", top[:3])
+	}
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "reviewer      ● working") ||
+		!strings.HasPrefix(got, "           ┓\n ┏┓┏┓┏┳┓┏┓┏┫┏┓\n ┗┻┛ ┛┗┗┗┻┗┻┗┻\n repo\n\n") {
 		t.Errorf("view: %s", got)
 	}
 
@@ -136,7 +144,7 @@ func TestModel(t *testing.T) {
 	}
 
 	// A small window scrolls to the selection.
-	m.Update(tea.WindowSizeMsg{Width: 80, Height: 7})
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 10})
 	if got := ansi.Strip(m.View().Content); strings.Contains(got, "solo") || !strings.Contains(got, "two") {
 		t.Errorf("small window: %s", got)
 	}
@@ -312,17 +320,17 @@ func TestNarrowPane(t *testing.T) {
 		t.Errorf("narrow: %q", got)
 	}
 
-	// A narrow screen wraps the keys.
+	// A narrow screen wraps the keys. The margin takes one column of it.
 	m := NewModel("repo", func() ([]voyage.View, error) { return sample(), nil }, Actions{})
 	m.Update(m.refresh())
-	m.Update(tea.WindowSizeMsg{Width: 30, Height: 40})
+	m.Update(tea.WindowSizeMsg{Width: 31, Height: 40})
 	got := ansi.Strip(m.View().Content)
-	if !strings.Contains(got, "    admiral       idle\n") || !strings.Contains(got, "    admiral       waiting for…\n") {
+	if !strings.Contains(got, " ├─ admiral       ○ idle\n") || !strings.Contains(got, "└─ admiral       ! waiting fo…") {
 		t.Errorf("lines that fit stay, longer ones are cut: %s", got)
 	}
-	m.Update(tea.WindowSizeMsg{Width: 20, Height: 40})
+	m.Update(tea.WindowSizeMsg{Width: 21, Height: 40})
 	m.Update(doneMsg{said: "Voyage solo closed, worktree kept"})
-	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "    admiral       w…\n") || !strings.Contains(narrow, "Voyage solo closed, \n") {
+	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       ! …") || !strings.Contains(narrow, " Voyage solo closed, \n") {
 		t.Errorf("a narrow pane cuts lines and wraps the message: %s", narrow)
 	}
 	if !strings.Contains(got, "↑↓ move · enter attach · n new") || !strings.Contains(got, "c close · r resume · d remove") || strings.Contains(got, "n new · c close") {
@@ -334,8 +342,48 @@ func TestClosedVoyage(t *testing.T) {
 	views := []voyage.View{{Name: "old", PR: 5, Stage: voyage.StageDone, Closed: true, Agents: []voyage.AgentView{
 		{Role: "admiral", State: voyage.Stopped, SessionID: "s"},
 	}}}
-	if got := ansi.Strip(Plain(views, now)); got != "older\nold  PR #5  done\n" {
+	if got := ansi.Strip(Plain(views, now)); got != "OLDER\nold  PR #5  done\n" {
 		t.Errorf("got %q", got)
+	}
+	// Closed voyages are a line each, with nothing between them; an empty
+	// line parts an open voyage from them.
+	views = append(views,
+		voyage.View{Name: "older", Stage: voyage.StageDone, Closed: true},
+		voyage.View{Name: "open", Stage: voyage.StageReview, Agents: []voyage.AgentView{
+			{Role: "admiral", State: voyage.Asking, SessionID: "a"},
+			{Role: "reviewer", State: voyage.Reported, SessionID: "b"},
+		}})
+	want := "OLDER\nold    PR #5  done\nolder         done\n\nopen          review\n├─ admiral       ? asking\n└─ reviewer      ✓ reported\n"
+	if got := ansi.Strip(Plain(views, now)); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestSelectionBar(t *testing.T) {
+	m := NewModel("repo", func() ([]voyage.View, error) { return sample(), nil }, Actions{})
+	m.Update(m.refresh())
+	m.Update(tea.WindowSizeMsg{Width: 40, Height: 40})
+	press(m, "j")
+	var bar []string
+	for text := range strings.SplitSeq(m.View().Content, "\n") {
+		// Every line starts one column in from the pane's edge.
+		if plain := ansi.Strip(text); plain != "" && !strings.HasPrefix(plain, " ") {
+			t.Errorf("a line without a margin: %q", plain)
+		}
+		if strings.Contains(text, "48;5;238") {
+			bar = append(bar, text)
+		}
+	}
+	// The selected line is a bar from one edge of the pane to the other,
+	// its background in every piece, with the state's colour kept.
+	if len(bar) != 1 {
+		t.Fatalf("lines with the bar's background: %q", bar)
+	}
+	if plain := ansi.Strip(bar[0]); !strings.HasPrefix(plain, " └─ admiral       ! waiting for you") || lipgloss.Width(bar[0]) != 40 {
+		t.Errorf("the bar: %q, %d wide", plain, lipgloss.Width(bar[0]))
+	}
+	if strings.Count(bar[0], "48;5;238") != strings.Count(bar[0], "\x1b[m") || !strings.Contains(bar[0], "38;5;215") {
+		t.Errorf("the bar's pieces: %q", bar[0])
 	}
 }
 
@@ -348,7 +396,7 @@ func TestSections(t *testing.T) {
 	for range 5 {
 		press(m, "j")
 	}
-	// Past the empty line and the "older" heading.
+	// Past the empty line and the "OLDER" heading.
 	if name, role := m.selection(); name != "group/two" || role != "" {
 		t.Errorf("after five steps: %s %s", name, role)
 	}

@@ -300,11 +300,27 @@ func (m *Model) attach() tea.Cmd {
 	return tea.ExecProcess(claude.Attach(agent.SessionID), func(error) tea.Msg { return doneMsg{} })
 }
 
+// logo is Armada's name over the tree, in the FIGlet font Tmplr, and
+// logoColours the colour of each of its lines: the sea's, lighter at the
+// top.
+var (
+	logo = []string{
+		"          ┓",
+		"┏┓┏┓┏┳┓┏┓┏┫┏┓",
+		"┗┻┛ ┛┗┗┗┻┗┻┗┻",
+	}
+	logoColours = []string{"81", "75", "69"}
+)
+
 func (m *Model) View() tea.View {
 	view := tea.View{AltScreen: true}
 	var b strings.Builder
-	b.WriteString(voyageStyle.Render("Armada"))
-	b.WriteString(dimStyle.Render("  " + m.repo))
+	// The repo's name stands under the logo.
+	for i, text := range logo {
+		b.WriteString(m.cut(voyageStyle.Foreground(lipgloss.Color(logoColours[i])).Render(text)))
+		b.WriteString("\n")
+	}
+	b.WriteString(m.cut(dimStyle.Render(m.repo)))
 	b.WriteString("\n\n")
 	switch {
 	case m.err != nil:
@@ -316,23 +332,55 @@ func (m *Model) View() tea.View {
 		b.WriteString("No voyages.\n")
 	default:
 		for _, i := range m.visible() {
-			// A line that does not fit is cut, not wrapped: the tree keeps
-			// its shape in a narrow pane.
-			text := m.rows[i].Text
-			if m.width > 0 {
-				text = ansi.Truncate(text, m.width, "…")
-			}
 			if i == m.selected {
-				text = selectedStyle.Render(text)
+				b.WriteString(barMark)
+				b.WriteString(m.cut(m.rows[i].Lit))
+			} else {
+				b.WriteString(m.cut(m.rows[i].Text))
 			}
-			b.WriteString(text)
 			b.WriteString("\n")
 		}
 	}
 	b.WriteString("\n")
 	b.WriteString(m.footer())
-	view.Content = b.String()
+	view.Content = m.margin(b.String())
 	return view
+}
+
+// barMark starts the selected line, for margin to make its bar of.
+const barMark = "\x00"
+
+// room is the width left of the pane inside the margin, or 0 when the
+// pane's width is not known.
+func (m *Model) room() int {
+	return max(m.width-1, 0)
+}
+
+// cut shortens a line that does not fit: it is cut, not wrapped, so the
+// tree keeps its shape in a narrow pane.
+func (m *Model) cut(text string) string {
+	if m.width > 0 {
+		return ansi.Truncate(text, m.room(), "…")
+	}
+	return text
+}
+
+// margin sets the screen one column in from the pane's edge. The selected
+// line's bar runs through the margin, from one edge of the pane to the
+// other.
+func (m *Model) margin(content string) string {
+	lines := strings.Split(content, "\n")
+	for i, text := range lines {
+		lit, selected := strings.CutPrefix(text, barMark)
+		switch {
+		case selected:
+			pad := max(m.room()-lipgloss.Width(lit), 0)
+			lines[i] = barLook.plain.Render(" ") + lit + barLook.plain.Render(strings.Repeat(" ", pad))
+		case text != "":
+			lines[i] = " " + text
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 // footer is the line under the tree: a question, what is going on, or how
@@ -342,7 +390,7 @@ func (m *Model) footer() string {
 	case m.mode == modeName:
 		return "New voyage: " + m.input + "█" + dimStyle.Render("  enter start, also without a name · esc cancel")
 	case m.mode == modeConfirm:
-		return lipgloss.NewStyle().Width(m.width).Inherit(needsStyle).Render(m.ask.question) +
+		return lipgloss.NewStyle().Width(m.room()).Inherit(needsStyle).Render(m.ask.question) +
 			"\n" + dimStyle.Render("y yes · any other key no")
 	case m.busy != "":
 		return workingStyle.Render(m.busy)
@@ -351,8 +399,8 @@ func (m *Model) footer() string {
 	if m.act.Open != nil {
 		enter = "open"
 	}
-	keys := dimStyle.Render(wrap([]string{"↑↓ move", "enter " + enter, "n new", "c close", "r resume", "d remove", "q quit"}, m.width))
-	said := lipgloss.NewStyle().Width(m.width) // wraps to the pane
+	keys := dimStyle.Render(wrap([]string{"↑↓ move", "enter " + enter, "n new", "c close", "r resume", "d remove", "q quit"}, m.room()))
+	said := lipgloss.NewStyle().Width(m.room()) // wraps to the pane
 	switch {
 	case m.said == "":
 		return keys
@@ -364,7 +412,7 @@ func (m *Model) footer() string {
 
 // visible returns the rows that fit the window, scrolled to the selection.
 func (m *Model) visible() []int {
-	room := m.height - 5
+	room := m.height - len(logo) - 5 // the logo, the repo, two empty lines and the footer's two
 	if room <= 0 || room >= len(m.rows) {
 		room = len(m.rows)
 	}

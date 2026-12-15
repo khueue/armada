@@ -437,7 +437,7 @@ func TestVoyageLife(t *testing.T) {
 	if !strings.Contains(string(calls), "--bg -n group/one reviewer --model haiku --tools Read,Bash,Grep,Glob -- Your task: "+m.TaskFile("reviewer-1")) {
 		t.Errorf("calls: %s", calls)
 	}
-	if out, _ := armada(t, dir, "status"); !strings.Contains(out, "reviewer      working") || !strings.Contains(out, "review") {
+	if out, _ := armada(t, dir, "status"); !strings.Contains(out, "reviewer      ● working") || !strings.Contains(out, "review") {
 		t.Errorf("status: %s", out)
 	}
 
@@ -510,7 +510,7 @@ func TestVoyageLife(t *testing.T) {
 	if m, _ = voyage.Find(dir, "group/one"); m.Tasks[1].Status != voyage.TaskFailed || m.Tasks[0].Status != voyage.TaskReported {
 		t.Errorf("tasks: %+v", m.Tasks)
 	}
-	if out, _ := armada(t, dir, "status"); !strings.Contains(out, "implementor   stopped") {
+	if out, _ := armada(t, dir, "status"); !strings.Contains(out, "implementor   ■ stopped") {
 		t.Errorf("status: %s", out)
 	}
 	if _, err := armada(t, worktree, "stop", "admiral"); err == nil {
@@ -862,7 +862,7 @@ func TestPRAndClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err := armada(t, dir, "status")
-	if err != nil || out != "today\na  PR #34  done\nb          brief\n    admiral       idle\n" {
+	if err != nil || out != "TODAY\na  PR #34  done\n\nb          brief\n└─ admiral       ○ idle\n" {
 		t.Errorf("status: %q, %v", out, err)
 	}
 }

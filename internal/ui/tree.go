@@ -3,6 +3,7 @@ package ui
 
 import (
 	"fmt"
+	"image/color"
 	"strings"
 	"time"
 
@@ -16,22 +17,82 @@ var (
 	workingStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("117"))
 	reportedStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("156"))
 	needsStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("215")).Bold(true)
-	selectedStyle = lipgloss.NewStyle().Reverse(true)
 )
+
+// look is the styles a line is drawn with.
+type look struct {
+	plain, voyage, dim, working, reported, needs lipgloss.Style
+}
+
+var (
+	// treeLook draws the lines of the tree.
+	treeLook = look{lipgloss.NewStyle(), voyageStyle, dimStyle, workingStyle, reportedStyle, needsStyle}
+	// barLook draws the selected line: every piece of it carries the
+	// bar's background, and the dim ones are lighter, to be read on it.
+	barLook = treeLook.on(lipgloss.Color("238"))
+)
+
+// on returns the look over a background.
+func (l look) on(bg color.Color) look {
+	return look{
+		plain:    l.plain.Foreground(lipgloss.Color("255")).Background(bg),
+		voyage:   l.voyage.Foreground(lipgloss.Color("255")).Background(bg),
+		dim:      l.dim.Foreground(lipgloss.Color("247")).Background(bg),
+		working:  l.working.Background(bg),
+		reported: l.reported.Background(bg),
+		needs:    l.needs.Background(bg),
+	}
+}
+
+// state returns the style of an agent's state.
+func (l look) state(state string) lipgloss.Style {
+	switch state {
+	case voyage.Working:
+		return l.working
+	case voyage.Reported:
+		return l.reported
+	case voyage.Waiting, voyage.Asking:
+		return l.needs
+	case voyage.NotStarted, voyage.Stopped:
+		return l.dim
+	}
+	return l.plain
+}
+
+// mark is the sign before an agent's state, which tells the states apart
+// without their colours.
+func mark(state string) string {
+	switch state {
+	case voyage.Working:
+		return "●"
+	case voyage.Reported:
+		return "✓"
+	case voyage.Waiting:
+		return "!"
+	case voyage.Asking:
+		return "?"
+	case voyage.Stopped:
+		return "■"
+	}
+	return "○"
+}
 
 // Row is one line of the tree.
 type Row struct {
 	Text string
+	// Lit is the line as the selected one, on the selection's bar.
+	Lit string
 	// Voyage and Agent index into the views; Agent is -1 on a voyage's
-	// line, and Voyage is -1 on a section's heading and on the empty line
-	// before it, which cannot be selected.
+	// line, and Voyage is -1 on a section's heading and on an empty line,
+	// which cannot be selected.
 	Voyage int
 	Agent  int
 }
 
 // Rows lays the voyages out as a tree: a line per voyage, with its agents
-// under it. Voyages that changed today come first, under "today", and the
-// rest under "older"; within each they keep their order.
+// under it. Voyages that changed today come first, under "TODAY", and the
+// rest under "OLDER"; within each they keep their order. An empty line
+// parts two voyages, unless both are closed and so one line each.
 func Rows(views []voyage.View, now time.Time) []Row {
 	nameWidth, prWidth := 0, 0
 	for _, v := range views {
@@ -40,23 +101,30 @@ func Rows(views []voyage.View, now time.Time) []Row {
 	}
 
 	var rows []Row
+	empty := Row{Voyage: -1, Agent: -1}
 	for _, section := range []struct {
 		title string
 		today bool
-	}{{"today", true}, {"older", false}} {
-		first := true
+	}{{"TODAY", true}, {"OLDER", false}} {
+		before := -1 // the voyage above in the section
 		for i, v := range views {
 			if sameDay(v.Active, now) != section.today {
 				continue
 			}
-			if first {
-				if len(rows) > 0 {
-					rows = append(rows, Row{Voyage: -1, Agent: -1})
-				}
+			switch {
+			case before < 0 && len(rows) > 0:
+				rows = append(rows, empty, Row{Text: dimStyle.Render(section.title), Voyage: -1, Agent: -1})
+			case before < 0:
 				rows = append(rows, Row{Text: dimStyle.Render(section.title), Voyage: -1, Agent: -1})
-				first = false
+			case !views[before].Closed || !v.Closed:
+				rows = append(rows, empty)
 			}
-			rows = append(rows, voyageRows(i, v, nameWidth, prWidth, now)...)
+			before = i
+			text := voyageLines(v, nameWidth, prWidth, now, treeLook)
+			lit := voyageLines(v, nameWidth, prWidth, now, barLook)
+			for n := range text {
+				rows = append(rows, Row{Text: text[n].text, Lit: lit[n].text, Voyage: i, Agent: text[n].agent})
+			}
 		}
 	}
 	return rows
@@ -69,36 +137,53 @@ func sameDay(a, b time.Time) bool {
 	return ay == by && am == bm && ad == bd
 }
 
-// voyageRows are a voyage's line and its agents' lines.
-func voyageRows(i int, v voyage.View, nameWidth, prWidth int, now time.Time) []Row {
+// line is one line of a voyage: its own, with agent -1, or an agent's.
+type line struct {
+	text  string
+	agent int
+}
+
+// voyageLines are a voyage's line and its agents' lines, which hang off it.
+func voyageLines(v voyage.View, nameWidth, prWidth int, now time.Time, l look) []line {
 	if v.Closed {
 		// A closed voyage is one dim line, without its agents.
-		line := fmt.Sprintf("%-*s", nameWidth, v.Name)
+		text := fmt.Sprintf("%-*s", nameWidth, v.Name)
 		if prWidth > 0 {
-			line += fmt.Sprintf("  %-*s", prWidth, prText(v.PR))
+			text += fmt.Sprintf("  %-*s", prWidth, prText(v.PR))
 		}
-		return []Row{{Text: dimStyle.Render(line + "  " + v.Stage), Voyage: i, Agent: -1}}
+		return []line{{l.dim.Render(text + "  " + v.Stage), -1}}
 	}
-	line := voyageStyle.Render(fmt.Sprintf("%-*s", nameWidth, v.Name))
+	text := l.voyage.Render(fmt.Sprintf("%-*s", nameWidth, v.Name))
 	if prWidth > 0 {
-		line += dimStyle.Render(fmt.Sprintf("  %-*s", prWidth, prText(v.PR)))
+		text += l.dim.Render(fmt.Sprintf("  %-*s", prWidth, prText(v.PR)))
 	}
-	line += "  " + v.Stage
+	text += l.plain.Render("  " + v.Stage)
 	if v.NeedsUser() {
-		line += "  " + needsStyle.Render("●")
+		text += l.plain.Render("  ") + l.needs.Render("!")
 	}
-	rows := []Row{{Text: line, Voyage: i, Agent: -1}}
+	lines := []line{{text, -1}}
+	last := -1
+	for j, a := range v.Agents {
+		if a.State != voyage.NotStarted {
+			last = j
+		}
+	}
 	for j, a := range v.Agents {
 		if a.State == voyage.NotStarted {
 			continue
 		}
-		text := fmt.Sprintf("    %-12s  %s", a.Role, stateStyle(a.State).Render(a.State))
-		if !a.Since.IsZero() {
-			text += dimStyle.Render("  " + age(now.Sub(a.Since)))
+		branch := "├─ "
+		if j == last {
+			branch = "└─ "
 		}
-		rows = append(rows, Row{Text: text, Voyage: i, Agent: j})
+		text := l.dim.Render(branch) + l.plain.Render(fmt.Sprintf("%-12s  ", a.Role)) +
+			l.state(a.State).Render(mark(a.State)+" "+a.State)
+		if !a.Since.IsZero() {
+			text += l.dim.Render("  " + age(now.Sub(a.Since)))
+		}
+		lines = append(lines, line{text, j})
 	}
-	return rows
+	return lines
 }
 
 // Plain renders the tree without a selection, for "armada status".
@@ -119,20 +204,6 @@ func prText(pr int) string {
 		return ""
 	}
 	return fmt.Sprintf("PR #%d", pr)
-}
-
-func stateStyle(state string) lipgloss.Style {
-	switch state {
-	case voyage.Working:
-		return workingStyle
-	case voyage.Reported:
-		return reportedStyle
-	case voyage.Waiting, voyage.Asking:
-		return needsStyle
-	case voyage.NotStarted, voyage.Stopped:
-		return dimStyle
-	}
-	return lipgloss.NewStyle()
 }
 
 func age(d time.Duration) string {

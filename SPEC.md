@@ -156,24 +156,33 @@ a background command, so Claude Code wakes the admiral when it returns.
 
 Every voyage of the repo, in one tree, with its fleet and each agent's
 state. Several voyages are usually under way at once, and
-the tree is how the user gets to the one they want:
+the tree is how the user gets to the one they want. Over the tree stands
+Armada's name in three lines of box-drawing characters, the FIGlet font
+Tmplr, in the sea's blues, lighter at the top, with the repo's name under
+it:
 
 ```text
-today
-docs-install-guide            brief  ●
-    admiral       waiting for you
-api/rate-limit      PR #128  review
-    admiral       idle
-    challenger    reported
-    implementor   reported
-    reviewer      working   12m
+          ┓
+┏┓┏┓┏┳┓┏┓┏┫┏┓
+┗┻┛ ┛┗┗┗┻┗┻┗┻
+infra
 
-older
+TODAY
+docs-install-guide           brief  !
+└─ admiral       ! waiting for you
+
+api/rate-limit      PR #128  review
+├─ admiral       ○ idle
+├─ challenger    ✓ reported
+├─ implementor   ✓ reported
+└─ reviewer      ● working  12m
+
+OLDER
 fix-login-redirect  PR #117  done
 ```
 
-The tree has two sections: **today** for voyages that changed today, and
-**older** for the rest. A voyage changes when it is created, when a task
+The tree has two sections: **TODAY** for voyages that changed today, and
+**OLDER** for the rest. A voyage changes when it is created, when a task
 starts, reports or fails, and when it is closed or resumed. Within a
 section voyages are sorted by name, so the ones that share a prefix before
 a `/` sit together. A voyage's line shows its full name. A closed voyage
@@ -191,8 +200,15 @@ without voyages is not shown, and its heading cannot be selected.
   done when the voyage is closed.
 - The admiral comes first, then the other agents in the order they got their
   first task. A role without a task in the voyage has no line.
-- An agent that waits for the user or asks stands out by colour, and a
-  voyage with an agent waiting for the user has a `●` on its line.
+- Each state has a mark before it, so the states are told apart without
+  their colours: `●` working, `✓` reported, `○` idle, `!` waiting for you,
+  `?` asking, `■` stopped. An agent that waits for the user or asks stands
+  out by colour too, and a voyage with an agent waiting for the user has a
+  `!` on its line.
+- The agents hang off their voyage by dim lines, and an empty line parts
+  two voyages, unless both are closed. The screen keeps one column of
+  margin, and the selected line is a grey bar from one edge of the pane to
+  the other, on which the states keep their colours.
 
 Enter shows the selected voyage beside the tree, in the same tab, and
 focuses the selected agent's pane:
