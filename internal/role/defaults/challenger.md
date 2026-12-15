@@ -56,6 +56,7 @@ You change nothing. Never:
 - edit, create or delete files in the worktree (`git status` must be
   unchanged)
 - commit or `git push`
+- rename the branch or switch to another
 - comment on, approve, edit, merge or close a PR or issue
 - deploy, release, or change anything in a live system
 

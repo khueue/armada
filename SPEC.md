@@ -138,7 +138,7 @@ For the admiral, started inside the voyage's worktree, which names the voyage:
 | --- | --- |
 | `armada guide [role]` | Prints a role's guide from its file. Without a role it prints the admiral's, followed by the other roles and their descriptions. |
 | `armada start <role> --task <file>` | Records the task and copies the file to the voyage's `tasks/`, or moves it when the admiral wrote it there. Starts the role's agent if the voyage has none, with the role's model and tools, else continues the same agent with the new task. The agent is told where its task is, where to write its report, and to run `armada guide <role>`. If it does not start, the task is recorded as failed. Where a tab shows the voyage, the agent's pane opens there; continuing closes the pane an agent had, so Armada opens it again in the same place. Returns at once. |
-| `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. |
+| `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the guides tell every agent to change the name and the branch with this command only, and never to rename or switch the branch with git. |
 | `armada pr [number]` | Records the voyage's pull request, so the tree shows it. Without a number it looks up the branch's PR with `gh`. |
 | `armada stop <role>...` | Stops the named agents in the middle of their work, for when the user calls something off. A stopped agent's task without a report is recorded as failed, and its next task continues the same conversation. |
 | `armada wait <role>...` | Returns when each named agent has reported, printing where the reports are, or when one needs attention. |
@@ -265,9 +265,10 @@ change is.
 
 **Brief.** The admiral follows the guide: gathers facts, asks the user one
 question at a time, writes `brief.md`, starts the challenger on it and stops
-for the user's go. For a voyage without a name it proposes one with the
-brief, and on the user's yes runs `armada rename` before it starts any
-agent.
+for the user's go. It settles the voyage's name with the brief: it
+proposes one for a voyage without a name, and a better one when the name
+the voyage was started with does not say what the brief does. On the
+user's yes it runs `armada rename` before it starts any agent.
 
 **Implement and review.** The admiral writes a task file per agent, calls
 `armada start`, then `armada wait`. It reads the report, triages it, and

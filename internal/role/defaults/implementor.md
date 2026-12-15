@@ -44,6 +44,7 @@ access where the repo defines it. You change nothing outside the worktree.
 Never:
 
 - `git push`, or open, edit, comment on, merge or close a PR or issue
+- rename the branch or switch to another: you stay on the voyage's branch
 - deploy, release, or change anything in a live system
 - change the settings of the repo or of any service
 - write outside the worktree, apart from your report

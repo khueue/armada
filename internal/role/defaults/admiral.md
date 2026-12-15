@@ -70,12 +70,20 @@ Before asking the user anything, read the ticket or issue, if there is one, and 
 the facts the decisions depend on: the files involved, and the state of
 live systems where you can read it without changing anything. Then settle what is unclear with the user.
 
-A voyage without a name goes by its id, such as `261215-104230`. Propose a
-name with the brief: short, lower case, words joined by `-`, with the
+Settle the voyage's name with the brief, whether it has one or not. A
+voyage started without a name goes by its id, such as `261215-104230`, and
+one started with a name got it before the change was clear. A good name
+says what the brief does: short, lower case, words joined by `-`, with the
 ticket first when there is one, and a group before a `/` when the repo's
-other voyages have one. On the user's yes run `armada rename <name>`, before
-you start any agent and before anything is pushed: the branch gets the
-name too.
+other voyages have one. Propose one, or say that the name it has fits and
+stays. On the user's yes run `armada rename <name>`, before you start any
+agent and before anything is pushed: the branch gets the name too.
+
+The voyage's name and its branch change together, and only through
+`armada rename`. Armada records the branch and does not ask git for it, so
+a branch renamed or switched with git is one it no longer finds: its PR is
+not found, and closing keeps the worktree. Never rename the branch with
+git, and never switch the worktree to another branch.
 
 Write `brief.md` in the voyage's folder:
 

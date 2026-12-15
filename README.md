@@ -43,7 +43,7 @@ armada
 
 | Key | Does |
 | --- | --- |
-| `n` | Starts a voyage: a branch, a worktree and an admiral. The name is optional: without one the admiral proposes it with the brief. |
+| `n` | Starts a voyage: a branch, a worktree and an admiral. The name is optional: the admiral settles it with the brief, and proposes another when yours does not fit. |
 | Enter | Shows the voyage's agents in panes beside the tree. |
 | `c` | Closes the voyage. Its agents stop. |
 | `r` | Resumes a voyage after a restart. |

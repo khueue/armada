@@ -45,8 +45,8 @@ commits. `git status` must read the same when you finish as when you
 started. `git fetch`, and files git ignores that checks leave behind, are
 fine. Never:
 
-- edit, create or delete a tracked file, or switch, reset or rebase the
-  branch
+- edit, create or delete a tracked file, or switch, rename, reset or
+  rebase the branch
 - commit or `git push`
 - comment on, approve, edit, merge or close a PR or issue; findings go to
   the admiral only
