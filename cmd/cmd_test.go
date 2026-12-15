@@ -1200,17 +1200,15 @@ func TestScreenActions(t *testing.T) {
 		t.Error("the screen opens panes outside Rex")
 	}
 
-	// n: with a name, and without one the voyage goes by its id.
-	created, said, err := act.New("one")
-	if err != nil || created != "one" || said != "Voyage one started on branch one" {
+	// n: the voyage starts without a name and goes by its id, until its
+	// admiral names it.
+	created, said, err := act.New()
+	if err != nil || created == "" || said != "Voyage "+created+" started on branch armada/"+created {
 		t.Errorf("new: %q, %q, %v", created, said, err)
 	}
-	created, said, err = act.New("")
-	if err != nil || created == "" || said != "Voyage "+created+" started on branch armada/"+created {
-		t.Errorf("new without a name: %q, %q, %v", created, said, err)
-	}
-	if _, _, err := act.New("one"); err == nil || !strings.Contains(err.Error(), "exists already") {
-		t.Errorf("new with a name that is taken: %v", err)
+	// The other keys are tried on a voyage with a name.
+	if _, err := armada(t, dir, "new", "one"); err != nil {
+		t.Fatal(err)
 	}
 
 	// d: an open voyage is refused, by the question and by the removal.
@@ -1279,11 +1277,11 @@ func TestScreenActions(t *testing.T) {
 		t.Errorf("resume in Rex: %s", got)
 	}
 	// So is a new one: its admiral's pane opens and gets the focus.
-	created, said, err = act.New("two")
-	if err != nil || created != "two" || said != "Voyage two started on branch two" {
+	created, said, err = act.New()
+	if err != nil || created == "" || said != "Voyage "+created+" started on branch armada/"+created {
 		t.Errorf("new in Rex: %q, %q, %v", created, said, err)
 	}
-	if got := calls(); !strings.Contains(got, " --label admiral · two ") || !strings.HasSuffix(got, "focus block:admiral · two\n") {
+	if got := calls(); !strings.Contains(got, " --label admiral · "+created+" ") || !strings.HasSuffix(got, "focus block:admiral · "+created+"\n") {
 		t.Errorf("new in Rex: %s", got)
 	}
 	// When it cannot be shown, the line still says what was restarted.

@@ -43,8 +43,8 @@ var rootCmd = &cobra.Command{
 // once; elsewhere the screen attaches the terminal itself.
 func screenActions(root string, inRex bool) ui.Actions {
 	act := ui.Actions{
-		New: func(name string) (string, string, error) {
-			m, err := createVoyage(root, name, "", "", "")
+		New: func() (string, string, error) {
+			m, err := createVoyage(root, "", "", "", "")
 			if err == nil && inRex {
 				err = openVoyage(root, m.Name, "admiral")
 			}

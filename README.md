@@ -45,7 +45,7 @@ armada
 
 | Key | Does |
 | --- | --- |
-| `n` | Starts a voyage: a branch, a worktree and an admiral. The name is optional: without one the admiral names the voyage as soon as it knows the change, and with one it proposes another when yours does not fit. In Rex the new voyage opens at once, on the admiral's pane. |
+| `n` | Starts a voyage at once: a branch, a worktree and an admiral. It asks for no name: the admiral names the voyage as soon as it knows the change. In Rex the new voyage opens at once, on the admiral's pane. |
 | Enter | Shows the voyage's agents in panes beside the tree. |
 | `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number or a stage works too. Enter keeps the filter, Esc clears it. |
 | `c` | Closes the voyage. Its agents stop. |
@@ -62,7 +62,8 @@ itself only when you tell it to. Merging stays with you, and so does
 closing the voyage: the admiral never does.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first message>]`,
-`armada status`, `armada open|close|resume|rm <name>`.
+`armada status`, `armada open|close|resume|rm <name>`. A name you give
+there stays, unless you agree to another the admiral proposes.
 
 ## Roles
 

@@ -276,9 +276,10 @@ voyage's line Enter focuses the admiral.
 Keys: up and down (or `k` and `j`) move, Enter as above, `/` filters, `n`
 starts a voyage, `c` closes the selected one, `r` resumes it, `d` removes
 it, `q` or Esc quits.
-`n` asks for the name on the line under the tree, and starts the voyage
-from the default base on a branch with the voyage's name, with no message for
-the admiral. Enter on an empty line starts it without a name. In Rex a new
+`n` starts a voyage at once, from the default base, without a name and
+with no message for the admiral: it asks for nothing, as the admiral names
+the voyage when the user has said what it is for. A voyage is given a name
+from the start with `armada new <name>`. In Rex a new
 voyage is shown at once, as Enter would show it, with the admiral's pane
 focused; so is a resumed one. `c` asks first, and only `y` closes. `d` asks too, with the
 question `armada rm` puts, and says so when the voyage is not closed. One

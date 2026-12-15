@@ -24,9 +24,9 @@ type Actions struct {
 	// Open shows a voyage's panes and focuses the role's. It is nil
 	// outside Rex, where Enter attaches this terminal instead.
 	Open func(name, role string) error
-	// New starts a voyage, with or without a name, and returns the name
-	// it got.
-	New    func(name string) (created, said string, err error)
+	// New starts a voyage and returns what it goes by: its id, until its
+	// admiral names it.
+	New    func() (created, said string, err error)
 	Close  func(name string) (string, error)
 	Resume func(name string) (string, error)
 	// Ask returns the question to put before Remove, naming what is lost.
@@ -58,7 +58,6 @@ type askMsg struct {
 
 const (
 	modeTree    = iota
-	modeName    // typing a new voyage's name
 	modeConfirm // asked a question about the selected voyage
 	modeFilter  // typing the filter
 )
@@ -79,7 +78,6 @@ type Model struct {
 
 	mode   int
 	ask    askMsg // the question asked
-	input  string // the name being typed
 	filter string // what the shown voyages must hold
 	want   string // the voyage to select after the next load
 	busy   string // the action under way
@@ -138,8 +136,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.mode, m.ask = modeConfirm, msg
 	case tea.KeyPressMsg:
 		switch m.mode {
-		case modeName:
-			return m, m.typeName(msg)
 		case modeFilter:
 			m.typeFilter(msg)
 			return m, nil
@@ -177,7 +173,15 @@ func (m *Model) key(key string) tea.Cmd {
 	case "enter":
 		return m.attach()
 	case "n":
-		m.mode, m.input = modeName, ""
+		// A voyage starts at once, without a name: its admiral names it
+		// when it knows what the voyage is for.
+		if m.busy == "" {
+			m.busy, m.said = "Starting a voyage…", ""
+			return func() tea.Msg {
+				created, said, err := m.act.New()
+				return doneMsg{said: said, err: err, want: created}
+			}
+		}
 	case "c":
 		if name != "" && m.busy == "" {
 			m.mode = modeConfirm
@@ -197,32 +201,6 @@ func (m *Model) key(key string) tea.Cmd {
 		if name != "" {
 			return m.run("Resuming "+name+"…", func() (string, error) { return m.act.Resume(name) })
 		}
-	}
-	return nil
-}
-
-// typeName handles a key while a new voyage's name is typed.
-func (m *Model) typeName(msg tea.KeyPressMsg) tea.Cmd {
-	switch msg.String() {
-	case "esc", "ctrl+c":
-		m.mode = modeTree
-	case "backspace":
-		if r := []rune(m.input); len(r) > 0 {
-			m.input = string(r[:len(r)-1])
-		}
-	case "enter":
-		m.mode = modeTree
-		name := m.input
-		if m.busy != "" {
-			return nil
-		}
-		m.busy, m.said = strings.TrimSpace("Starting "+name)+"…", ""
-		return func() tea.Msg {
-			created, said, err := m.act.New(name)
-			return doneMsg{said: said, err: err, want: created}
-		}
-	default:
-		m.input += msg.Text
 	}
 	return nil
 }
@@ -491,8 +469,6 @@ func (m *Model) margin(content string) string {
 // the last action went above the keys.
 func (m *Model) footer() string {
 	switch {
-	case m.mode == modeName:
-		return "New voyage: " + m.input + "█" + dimStyle.Render("  enter start, also without a name · esc cancel")
 	case m.mode == modeConfirm:
 		return lipgloss.NewStyle().Width(m.room()).Inherit(needsStyle).Render(m.ask.question) +
 			"\n" + dimStyle.Render("y yes · any other key no")

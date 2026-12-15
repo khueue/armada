@@ -215,12 +215,9 @@ func TestModelActions(t *testing.T) {
 	}
 	m := NewModel("repo", func() ([]voyage.View, error) { return views, nil },
 		Actions{
-			New: func(name string) (string, string, error) {
-				said, err := act("new")(name)
-				if name == "" {
-					name = "261215-104230"
-				}
-				return name, said, err
+			New: func() (string, string, error) {
+				said, err := act("new")("")
+				return "261215-104230", said, err
 			},
 			Close: act("close"), Resume: act("resume"), Remove: act("remove"),
 			Ask: func(name string) (string, error) { return "Remove " + name + " for good? Lost: plan.md.", askFail },
@@ -236,51 +233,27 @@ func TestModelActions(t *testing.T) {
 		m.Update(next())
 	}
 
-	// New: type a name, fix a typo, start, and land on the new voyage.
-	press(m, "n")
-	for _, key := range []string{"a", "x"} {
-		press(m, key)
-	}
-	m.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
-	press(m, "b")
-	if got := m.View().Content; !strings.Contains(got, "New voyage: ab") {
-		t.Errorf("typing: %s", got)
-	}
-	views = append([]voyage.View{{Name: "ab", Stage: "plan", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
-	cmd := press(m, "enter")
-	if got := m.View().Content; !strings.Contains(got, "Starting ab…") {
+	// New: n starts a voyage at once, without asking for a name. It goes
+	// by its id, and the selection lands on it.
+	views = append([]voyage.View{{Name: "261215-104230", Stage: "plan", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
+	cmd := press(m, "n")
+	if got := m.View().Content; !strings.Contains(got, "Starting a voyage…") {
 		t.Errorf("busy: %s", got)
 	}
-	if press(m, "r") != nil {
+	if press(m, "r") != nil || press(m, "n") != nil {
 		t.Error("one action at a time")
 	}
 	do(cmd)
-	if name, _ := m.selection(); name != "ab" {
+	if name, _ := m.selection(); name != "261215-104230" {
 		t.Errorf("selected after new: %s", name)
 	}
 	if got := m.View().Content; !strings.Contains(got, "new done") {
 		t.Errorf("after new: %s", got)
 	}
 
-	// Without a name the voyage starts under its id. Esc starts nothing.
-	views = append([]voyage.View{{Name: "261215-104230", Stage: "plan", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
-	press(m, "n")
-	do(press(m, "enter"))
-	if name, _ := m.selection(); name != "261215-104230" {
-		t.Errorf("selected after new without a name: %s", name)
-	}
-	press(m, "j")
-	press(m, "j")
-	press(m, "n")
-	press(m, "z")
-	m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	if got := m.View().Content; strings.Contains(got, "New voyage") {
-		t.Errorf("after esc: %s", got)
-	}
-
 	// Close asks first.
 	press(m, "c")
-	if got := m.View().Content; !strings.Contains(got, "Close ab?") {
+	if got := m.View().Content; !strings.Contains(got, "Close 261215-104230?") {
 		t.Errorf("confirm: %s", got)
 	}
 	if press(m, "n") != nil {
@@ -291,7 +264,7 @@ func TestModelActions(t *testing.T) {
 
 	// Remove asks what the action says, and only y removes.
 	m.Update(press(m, "d")())
-	if got := m.View().Content; !strings.Contains(got, "Remove ab for good? Lost: plan.md.") {
+	if got := m.View().Content; !strings.Contains(got, "Remove 261215-104230 for good? Lost: plan.md.") {
 		t.Errorf("remove question: %s", got)
 	}
 	if press(m, "x") != nil {
@@ -311,7 +284,7 @@ func TestModelActions(t *testing.T) {
 	if got := m.View().Content; !strings.Contains(got, "Error: boom") {
 		t.Errorf("after a failure: %s", got)
 	}
-	if got := strings.Join(calls, ", "); got != "new ab, new , close ab, remove ab, resume ab" {
+	if got := strings.Join(calls, ", "); got != "new , close 261215-104230, remove 261215-104230, resume 261215-104230" {
 		t.Errorf("calls: %s", got)
 	}
 }
@@ -452,8 +425,9 @@ func TestRefreshKeepsGoing(t *testing.T) {
 
 func TestFilter(t *testing.T) {
 	views := sample()
+	next := "" // what the next voyage started goes by
 	m := NewModel("repo", func() ([]voyage.View, error) { return views, nil }, Actions{
-		New:   func(name string) (string, string, error) { return name, "started", nil },
+		New:   func() (string, string, error) { return next, "started", nil },
 		Close: func(name string) (string, error) { return "closed", nil },
 	})
 	m.Update(m.refresh())
@@ -493,9 +467,6 @@ func TestFilter(t *testing.T) {
 	}
 	press(m, "backspace")
 	typeIn("n")
-	if got := shown(); strings.Contains(got, "New voyage") {
-		t.Errorf("n in the filter: %s", got)
-	}
 	press(m, "backspace")
 	press(m, "down")
 	if name, role := m.selection(); name != "group/one" || role != "admiral" {
@@ -589,12 +560,9 @@ func TestFilter(t *testing.T) {
 	// goes. One that passes it leaves the filter alone.
 	start := func(name string) {
 		t.Helper()
-		press(m, "n")
-		for _, r := range name {
-			press(m, string(r))
-		}
+		next = name
 		views = append(views, voyage.View{Name: name, Stage: "plan", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}})
-		_, reload := m.Update(press(m, "enter")())
+		_, reload := m.Update(press(m, "n")())
 		m.Update(reload())
 	}
 	press(m, "/")
