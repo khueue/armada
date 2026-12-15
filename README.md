@@ -83,6 +83,7 @@ the roles with you, or to write a new one.
 ```sh
 make check   # fix, format, vet
 make test
+make cover   # test, and fail under 93% of statements covered
 make demo    # the tree over example voyages, no real sessions
 make upgrade # dependencies and tools
 ```

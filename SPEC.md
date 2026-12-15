@@ -412,8 +412,9 @@ Tests exercise Armada against stand-ins for `claude`, `rex` and `gh` put on
 `PATH`, and against real git in temporary repos. Each stand-in is the test
 binary itself, linked under the tool's name. The Makefile has `check`, `test`, `cover`, `build`, `demo`,
 `install-user` (to `~/.local/bin`) and `upgrade` for the dependencies and
-tools. The Go version is marked `UPGRADE_POINT` in `go.mod`
-and is raised by hand.
+tools. `make cover` runs the tests and fails when they cover less than 93%
+of the module's statements, the stand-ins left out. The Go version is marked
+`UPGRADE_POINT` in `go.mod` and is raised by hand.
 
 ## Status
 
@@ -428,8 +429,7 @@ Built:
 - Voyages by id, started with or without a name.
 - `make demo` shows the screen over `example/`, with a stand-in for `claude`.
 
-Not built: nothing sets a task's blocked-by or the open status, and
-`make cover` has no minimum.
+Not built: nothing sets a task's blocked-by or the open status.
 
 Tried on real voyages: a voyage from `n` through brief, challenger,
 implementor, draft PR and review; a second task continuing an agent's

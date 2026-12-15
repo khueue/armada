@@ -46,8 +46,34 @@ clean:
 test:
 	$(GOTEST) -race ./...
 
+# Runs the tests and fails when they cover less than COVER_MIN percent of
+# the code's statements, counted over the whole module: a package counts as
+# covered by whatever test runs it. The stand-ins are test tools and do not
+# count. The total is taken from the profile itself, as "go tool cover -func"
+# leaves out the commands, which are functions in variables.
+COVER_MIN=93
+COVER_DIR=$(BUILD_DIR)/cover
+COVER_PKGS=$(shell $(GOCMD) list ./... | grep -v /internal/fake | paste -sd, -)
+
 cover:
-	$(GOTEST) -count=1 -cover ./...
+	@ mkdir -p $(COVER_DIR)
+	@ $(GOTEST) -count=1 -coverpkg=$(COVER_PKGS) -coverprofile=$(COVER_DIR)/coverage.out ./... \
+		> $(COVER_DIR)/test.log 2>&1 || { cat $(COVER_DIR)/test.log; exit 1; }
+	@ awk -v min=$(COVER_MIN) -v module="$$($(GOCMD) list -m)/" ' \
+		NR > 1 { stmts[$$1] = $$2; if ($$3 > 0) hit[$$1] = 1 } \
+		END { \
+			for (block in stmts) { \
+				file = block; sub(/:[^:]*$$/, "", file); file = substr(file, length(module) + 1); \
+				all[file] += stmts[block]; total += stmts[block]; \
+				if (!(block in hit)) { missed[file] += stmts[block]; miss += stmts[block] } \
+			} \
+			for (file in missed) printf "%3d of %3d statements not covered  %s\n", missed[file], all[file], file | "sort -k7"; \
+			close("sort -k7"); \
+			covered = total ? 100 * (total - miss) / total : 0; \
+			printf "\nTotal coverage: %.1f%% of %d statements (minimum: %d%%)\n", covered, total, min; \
+			if (covered < min) { print "FAIL: coverage is below the minimum"; exit 1 } \
+		}' $(COVER_DIR)/coverage.out
+	@ echo "Details: go tool cover -html=$(COVER_DIR)/coverage.out"
 
 tidy:
 	$(GOCMD) mod tidy
