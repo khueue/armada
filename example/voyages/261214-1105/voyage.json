@@ -2,7 +2,7 @@
   "name": "api/pagination",
   "branch": "api/pagination",
   "base": "origin/main",
-  "worktree": ".claude/worktrees/armada-261214-1105",
+  "worktree": ".armada/worktrees/261214-1105",
   "agents": {
     "admiral": { "sessionId": "22222222-0000-0000-0000-000000000001" },
     "challenger": { "sessionId": "22222222-0000-0000-0000-000000000002" },

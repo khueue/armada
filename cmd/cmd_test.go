@@ -934,9 +934,9 @@ func TestRemove(t *testing.T) {
 	}
 
 	// status names Armada's worktrees that have no voyage, and only those.
-	gitRun(t, dir, "worktree", "add", "-q", "-b", "x", filepath.Join(dir, ".claude", "worktrees", "armada-lost"))
+	gitRun(t, dir, "worktree", "add", "-q", "-b", "x", filepath.Join(dir, ".armada", "worktrees", "lost"))
 	gitRun(t, dir, "worktree", "add", "-q", "-b", "y", filepath.Join(dir, ".claude", "worktrees", "other"))
-	want = "No voyages.\nWorktree without a voyage: " + filepath.Join(".claude", "worktrees", "armada-lost") + "\n"
+	want = "No voyages.\nWorktree without a voyage: " + filepath.Join(".armada", "worktrees", "lost") + "\n"
 	if out, err := armada(t, dir, "status"); err != nil || out != want {
 		t.Errorf("status with an orphan: %q, %v", out, err)
 	}
@@ -965,7 +965,7 @@ func TestUnnamedAndRename(t *testing.T) {
 		t.Fatalf("voyages: %+v", voyages)
 	}
 	v := voyages[0]
-	if !v.Unnamed() || v.Branch != "armada/"+v.ID || v.Worktree != filepath.Join(".claude", "worktrees", "armada-"+v.ID) ||
+	if !v.Unnamed() || v.Branch != "armada/"+v.ID || v.Worktree != filepath.Join(".armada", "worktrees", v.ID) ||
 		v.Folder != filepath.Join(dir, ".armada", "voyages", v.ID) {
 		t.Errorf("unnamed voyage: %+v", v)
 	}
@@ -1098,7 +1098,7 @@ func TestStatusJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A worktree without a voyage is in the plain tree only.
-	gitRun(t, dir, "worktree", "add", "-q", "-b", "x", filepath.Join(dir, ".claude", "worktrees", "armada-lost"))
+	gitRun(t, dir, "worktree", "add", "-q", "-b", "x", filepath.Join(dir, ".armada", "worktrees", "lost"))
 	if out, _ := armada(t, dir, "status"); !strings.Contains(out, "Worktree without a voyage") {
 		t.Errorf("status: %s", out)
 	}
@@ -1129,7 +1129,7 @@ func TestStatusJSON(t *testing.T) {
 			t.Errorf("status --json has no %q: %s", key, out)
 		}
 	}
-	if strings.Contains(out, "armada-lost") {
+	if strings.Contains(out, filepath.Join("worktrees", "lost")) {
 		t.Errorf("status --json names a worktree without a voyage: %s", out)
 	}
 }

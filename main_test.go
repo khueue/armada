@@ -88,7 +88,7 @@ func TestExitCodes(t *testing.T) {
 	if len(folders) != 1 {
 		t.Fatalf("voyages: %v", folders)
 	}
-	worktree := filepath.Join(dir, ".claude", "worktrees", "armada-"+filepath.Base(folders[0]))
+	worktree := filepath.Join(dir, ".armada", "worktrees", filepath.Base(folders[0]))
 	task := filepath.Join(t.TempDir(), "task.md")
 	if err := os.WriteFile(task, []byte("do it"), 0o644); err != nil {
 		t.Fatal(err)

@@ -27,12 +27,13 @@ func FolderOf(root, id string) string {
 	return filepath.Join(root, Dir, "voyages", id)
 }
 
-// WorktreePrefix starts the name of every worktree Armada makes.
-const WorktreePrefix = "armada-"
+// Worktrees is the folder of Armada's worktrees, relative to the main
+// checkout. Every worktree in it is Armada's.
+var Worktrees = filepath.Join(Dir, "worktrees")
 
 // WorktreeOf returns a voyage's worktree, relative to the main checkout.
 func WorktreeOf(id string) string {
-	return filepath.Join(".claude", "worktrees", WorktreePrefix+id)
+	return filepath.Join(Worktrees, id)
 }
 
 // NewID returns an id for a voyage that starts now: the date and time to

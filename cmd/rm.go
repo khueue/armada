@@ -152,8 +152,7 @@ func orphans(root string) ([]string, error) {
 	var found []string
 	for _, path := range paths {
 		rel, err := filepath.Rel(root, path)
-		if err != nil || filepath.Dir(rel) != filepath.Dir(voyage.WorktreeOf("x")) ||
-			!strings.HasPrefix(filepath.Base(rel), voyage.WorktreePrefix) {
+		if err != nil || filepath.Dir(rel) != voyage.Worktrees {
 			continue
 		}
 		if !slices.ContainsFunc(voyages, func(m voyage.Voyage) bool { return filepath.Clean(m.Worktree) == rel }) {

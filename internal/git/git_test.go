@@ -55,7 +55,7 @@ func TestCheckouts(t *testing.T) {
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	worktree := filepath.Join(dir, ".claude", "worktrees", "w")
+	worktree := filepath.Join(dir, ".armada", "worktrees", "w")
 	if err := AddWorktree(dir, worktree, "work", "main"); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestFetch(t *testing.T) {
 func TestBeforeRemoval(t *testing.T) {
 	dir := repo(t)
 	pushed(t, dir)
-	worktree := filepath.Join(dir, ".claude", "worktrees", "w")
+	worktree := filepath.Join(dir, ".armada", "worktrees", "w")
 	if err := AddWorktree(dir, worktree, "work", "main"); err != nil {
 		t.Fatal(err)
 	}

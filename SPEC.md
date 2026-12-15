@@ -79,6 +79,8 @@ The name is Armada in prose and `armada` as the command.
       tasks/
         <role>-<n>.task.md     # what the admiral asks, put here by "armada start"
         <role>-<n>.report.md   # what the agent answers, written by the agent
+  worktrees/
+    <id>/             # the voyage's git worktree, where its agents work
 ```
 
 Armada belongs to one repo and always behaves as if started in its root,
@@ -95,8 +97,8 @@ role, status (open, working, reported, failed), start time and the tasks it
 is blocked by. These are the fields an issue tracker such as Beads has, so
 one can replace the files later.
 
-The worktree is `.claude/worktrees/armada-<id>`, on the voyage's branch.
-The prefix marks the worktree as Armada's. `voyage.json` records the path.
+The worktree is `.armada/worktrees/<id>`, on the voyage's branch, and
+`voyage.json` records the path. Every worktree in that folder is Armada's.
 Neither the worktree nor the folder carries the name, so a rename moves
 nothing an agent was told about: Claude Code ties a session to the folder
 it runs in, and a moved worktree could not be resumed.
@@ -275,9 +277,9 @@ refused: close it first. Before removing, it names what exists nowhere
 else: changes that are not committed, commits that no remote has, the brief
 and the reports.
 
-Deleting `.armada/` by hand leaves sessions, worktrees and branches behind.
-`armada status` then lists the worktrees, which are Armada's by their
-prefix; the user removes them with git.
+Deleting `.armada/` by hand takes the worktrees with it, and whatever in
+them is not committed. The sessions and the branches stay, and git still
+lists the worktrees until `git worktree prune`.
 
 **Resume.** After a restart of the machine or of Rex, `armada resume` finds
 the fleet's sessions by id and restarts, from their transcripts, the ones
@@ -389,7 +391,12 @@ has made a worktree of its own. Starting it inside the voyage's worktree
 avoids that.
 
 `claude --bg` refuses to start in a folder Claude Code does not trust yet,
-and says to run `claude` there once. Armada passes that message on.
+and says to run `claude` there once. Armada passes that message on. Trust
+follows the repo, not the path. Tried on 2026-12-15: a session started in a
+worktree of a trusted repo under `.armada/worktrees/`, and in one outside
+the repo, without a question, wrote in place, and in the first continued
+after `claude rm` under the same id. A new repo below trusted folders was
+refused, in its `.claude/worktrees/` too.
 
 Armada never starts a Rex server: it calls `rex` with `--autostart=false`.
 `armada start` asks Rex about panes whenever there is a `rex` to ask. The

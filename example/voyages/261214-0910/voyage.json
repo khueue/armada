@@ -2,7 +2,7 @@
   "name": "api/rate-limit",
   "branch": "api/rate-limit",
   "base": "origin/main",
-  "worktree": ".claude/worktrees/armada-261214-0910",
+  "worktree": ".armada/worktrees/261214-0910",
   "pr": 128,
   "agents": {
     "admiral": { "sessionId": "11111111-0000-0000-0000-000000000001" },
