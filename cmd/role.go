@@ -2,8 +2,11 @@ package cmd
 
 import (
 	"fmt"
+	"maps"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/khueue/armada/internal/role"
@@ -49,14 +52,15 @@ var roleLsCmd = &cobra.Command{
 
 var roleEditCmd = &cobra.Command{
 	Use:   "edit",
-	Short: "Work on the roles with Claude: change them, or create new ones",
+	Short: "Work on the roles with Claude: change, create, rename or remove them",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
 		if err != nil {
 			return err
 		}
-		if _, err := voyage.Load(root); err != nil {
+		voyages, err := voyage.Load(root)
+		if err != nil {
 			return err
 		}
 		rel := filepath.Join(voyage.Dir, "roles")
@@ -69,13 +73,26 @@ Armada runs a small fleet of Claude Code agents per change to a repo. An admiral
 - "tools" lists Claude Code's built-in tools the role gets; without it, all of them.
 - A role's name is its file's: lower-case letters, digits and "-".
 
-First read the files in %s, admiral.md included, to learn the format and what every role's guide shares: the task file, the report file written last, the "## Handoff" section, the limits.
+The roles are one procedure, and admiral.md holds it: which role gets a task at which step, what the task says and leaves out, and what the admiral does with the report. Armada adds a list to the end of the admiral's guide, every other role with its description, so the admiral knows of a role that admiral.md does not name. The description is all it knows of such a role.
 
-Then ask me which role to change or create, and what I want from it. For a new role, ask what it is for, what it may and may not change, which tools it needs and which model it runs on.
+First read the files in %s, admiral.md included, to learn the format, the procedure, and what every role's guide shares: the task file, the report file written last, the "## Handoff" section, the limits.
 
-Ask one question at a time, with your recommendation first. For a new role, or one whose purpose changes, say whether the admiral's procedure in admiral.md should mention it, and make that edit if I agree. When you are done, run "armada role ls" to check that every file reads well.
+Then ask me which role to change, create, rename or remove, and what I want from it. For a new role, ask what it is for, what it may and may not change, which tools it needs and which model it runs on. Give every role a description.
+
+Ask one question at a time, with your recommendation first.
+
+Before you finish, read admiral.md and the other guides again, and for every role that is new, renamed, removed or has another purpose, settle with me how the rest follows:
+
+- Where the admiral uses it: at which step of its procedure, and beside or instead of which role. A role the admiral is to pick by its description alone needs no step: say that this is what we chose, and make the description say when to use it.
+- What its task holds, and what the admiral keeps from it: a role that judges a change is not given its author's account of it.
+- What the admiral does with its report: what goes to me, what becomes a task for another role, and what waits for my go.
+- Names: a role that admiral.md or another guide mentions has a file under that name. A role renamed or removed is mentioned nowhere under its old name.
+- Overlap: where two roles would do the same work, the guides and descriptions say which does what.
+
+Show me each change to admiral.md, or to a guide other than the role's own, before you make it. When you are done, run "armada role ls" to check that every file reads well, and "armada guide" to read the admiral's guide as the admiral gets it, with the list of roles.
 
 Write nothing outside %s.`, rel, rel, rel)
+		before := roleFiles(root)
 		claude := exec.Command("claude", prompt)
 		claude.Dir = root
 		claude.Stdin, claude.Stdout, claude.Stderr = cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr()
@@ -87,13 +104,36 @@ Write nothing outside %s.`, rel, rel, rel)
 		if err != nil {
 			return err
 		}
+		out := cmd.OutOrStdout()
 		names := make([]string, len(roles))
 		for i, r := range roles {
 			names[i] = r.Name
 		}
-		fmt.Fprintf(cmd.OutOrStdout(), "Roles: %s\n", strings.Join(names, ", "))
+		fmt.Fprintf(out, "Roles: %s\n", strings.Join(names, ", "))
+		// The description is the role's line in the list the admiral gets.
+		for _, r := range roles {
+			if r.Name != role.Admiral && r.Description == "" {
+				fmt.Fprintf(out, "%s has no description: the admiral has nothing to choose it by.\n", r.Name)
+			}
+		}
+		open := slices.ContainsFunc(voyages, func(v voyage.Voyage) bool { return !v.Closed })
+		if open && !maps.Equal(before, roleFiles(root)) {
+			fmt.Fprintln(out, "Agents in open voyages keep the guide they have read: for the change to count there, tell the admiral to run `armada guide` again.")
+		}
 		return nil
 	},
+}
+
+// roleFiles returns the text of every role file, by its path.
+func roleFiles(root string) map[string]string {
+	texts := map[string]string{}
+	files, _ := filepath.Glob(filepath.Join(role.Dir(root), "*.md"))
+	for _, file := range files {
+		if data, err := os.ReadFile(file); err == nil {
+			texts[file] = string(data)
+		}
+	}
+	return texts
 }
 
 func init() {

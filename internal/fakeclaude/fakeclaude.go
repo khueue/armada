@@ -23,6 +23,10 @@ const LogEnv = "FAKE_CLAUDE_LOG"
 // FailEnv names a subcommand that fails, such as "stop" or "rm".
 const FailEnv = "FAKE_CLAUDE_FAIL"
 
+// EditEnv names a file that every call appends a line to, as a session
+// that edits a role does.
+const EditEnv = "FAKE_CLAUDE_EDIT"
+
 // RunIfInvoked turns the process into the fake claude when it was started
 // under that name. Call it first thing in TestMain.
 func RunIfInvoked() {
@@ -40,6 +44,15 @@ func run(args []string) int {
 			return 99
 		}
 		fmt.Fprintln(f, strings.Join(args, " "))
+		f.Close()
+	}
+	if path := os.Getenv(EditEnv); path != "" {
+		f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o644)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "fake claude:", err)
+			return 99
+		}
+		fmt.Fprintln(f, "One more line.")
 		f.Close()
 	}
 	if len(args) == 0 {

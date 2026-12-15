@@ -122,7 +122,7 @@ For the user:
 | `armada` | Opens the screen. |
 | `armada init` | Creates `.armada/` with the roles Armada comes with, and adds it to `.gitignore` unless git ignores it already. Running it again writes only the role files that are missing, and never changes one that is there. |
 | `armada role ls` | Lists the roles with their model, tools and description. |
-| `armada role edit` | Opens Claude Code in the terminal, in the main checkout, with the job of working on the roles: it reads the role files, asks the user which role to change or create and what they want from it, and edits the files. When the session ends Armada reads every role file and says what is wrong with one, if anything. |
+| `armada role edit` | Opens Claude Code in the terminal, in the main checkout, with the job of working on the roles: it reads the role files, asks the user which role to change, create, rename or remove and what they want from it, and edits the files. Before it finishes it settles with the user how the other files follow: where the admiral's procedure uses the role, what its task holds, what the admiral does with its report, and that no guide names a role that is gone. When the session ends Armada reads every role file and says what is wrong with one, if anything, and names a role without a description. If a file changed while a voyage is open, it says that agents under way keep the guide they have read. |
 | `armada new [name]` | Creates the voyage: worktree, folder, and the admiral. `--base` and `--branch` override the base and the branch name, which defaults to the voyage's name. Without a name the voyage goes by its id, on the branch `armada/<id>`, until `armada rename`. Text after `--` is the admiral's first message. If the admiral does not start, the voyage stays and Armada says so. |
 | `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter does in the screen, and focuses the admiral. |
 | `armada close <name>` | Ends the voyage, see A voyage's life, and says what it did with the worktree. |
@@ -347,7 +347,10 @@ whatever the list says.
 An agent's first message tells it to run `armada guide`, the admiral, or
 `armada guide <role>`, and to follow it. The admiral's guide ends with a list
 Armada adds: every other role with its description, so a new role is known
-to the admiral without an edit to the admiral's file.
+to the admiral without an edit to the admiral's file. The list says that a
+role is there and what it is for. Where in the procedure it is used, what
+its task holds and what happens with its report are for the admiral's file
+to say, and `armada role edit` asks about each.
 
 The admiral's guide, as Armada comes with it, covers: facts first, the brief
 and its gate, the challenger, one question at a time, the draft PR, review

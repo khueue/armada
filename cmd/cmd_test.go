@@ -293,11 +293,21 @@ func TestGuideAndRoles(t *testing.T) {
 		t.Errorf("role edit: %q, %v", out, err)
 	}
 	if calls, _ := os.ReadFile(log); !strings.HasPrefix(string(calls), "Help me work on the Armada roles") ||
-		!strings.Contains(string(calls), "ask me which role to change or create") {
+		!strings.Contains(string(calls), "ask me which role to change, create, rename or remove") ||
+		!strings.Contains(string(calls), "settle with me how the rest follows") {
 		t.Errorf("role edit calls: %s", calls)
 	}
 	if _, err := armada(t, dir, "role", "edit", "reviewer"); err == nil {
 		t.Error("role edit takes no name")
+	}
+	// A role without a description is named: the admiral's list has
+	// nothing to say of it.
+	if err := os.WriteFile(file("planner"), []byte("Just a guide.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := armada(t, dir, "role", "edit"); err != nil ||
+		out != "Roles: admiral, challenger, implementor, planner, reviewer\nplanner has no description: the admiral has nothing to choose it by.\n" {
+		t.Errorf("role edit with a role without a description: %q, %v", out, err)
 	}
 	// A file that came out broken is said at once.
 	if err := os.WriteFile(file("planner"), []byte("---\nmodel\n---\n"), 0o644); err != nil {
@@ -311,6 +321,30 @@ func TestGuideAndRoles(t *testing.T) {
 	os.Remove(file("admiral"))
 	if _, err := armada(t, dir, "new", "x", "--base", "main"); err == nil || !strings.Contains(err.Error(), "no role \"admiral\"") {
 		t.Errorf("new without an admiral: %v", err)
+	}
+}
+
+func TestRoleEditWithAVoyageOpen(t *testing.T) {
+	dir, _ := started(t, "one")
+	const note = "Agents in open voyages keep the guide they have read"
+
+	// A session that changes no role file has nothing to say of the voyage.
+	if out, err := armada(t, dir, "role", "edit"); err != nil || strings.Contains(out, note) {
+		t.Errorf("role edit that changed nothing: %q, %v", out, err)
+	}
+	// One that changes a file says that the agents under way have the old guide.
+	t.Setenv(fakeclaude.EditEnv, filepath.Join(dir, ".armada", "roles", "reviewer.md"))
+	if out, err := armada(t, dir, "role", "edit"); err != nil || !strings.HasPrefix(out, "Roles: ") || !strings.Contains(out, note) {
+		t.Errorf("role edit that changed a role: %q, %v", out, err)
+	}
+	// A closed voyage has no agent to tell.
+	t.Setenv(fakeclaude.EditEnv, "")
+	if _, err := armada(t, dir, "close", "one"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(fakeclaude.EditEnv, filepath.Join(dir, ".armada", "roles", "reviewer.md"))
+	if out, err := armada(t, dir, "role", "edit"); err != nil || strings.Contains(out, note) {
+		t.Errorf("role edit with every voyage closed: %q, %v", out, err)
 	}
 }
 

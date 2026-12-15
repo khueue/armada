@@ -76,7 +76,8 @@ The text below is the role's guide. A change counts from the agent's next
 start.
 
 `armada role ls` lists the roles. `armada role edit` opens Claude to change
-the roles with you, or to write a new one.
+the roles with you, or to write, rename or remove one, and to work the
+change into the admiral's procedure and the other guides.
 
 ## Develop
 
