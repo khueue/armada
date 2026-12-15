@@ -270,7 +270,8 @@ func TestGuideAndRoles(t *testing.T) {
 		t.Errorf("guide: %q, %v", out, err)
 	}
 	out, err = armada(t, dir, "role", "ls")
-	if err != nil || !strings.HasPrefix(out, "admiral\n  model: default\n  tools: all\n") ||
+	if err != nil || !strings.HasPrefix(out, "admiral\n  model: default\n  tools: all\n  stage: plan\n") ||
+		!strings.Contains(out, "implementor\n  model: default\n  tools: Read, Edit, Write, Bash, Grep, Glob\n  stage: implement\n") ||
 		!strings.Contains(out, "planner\n  model: haiku\n  tools: Read, Grep\n  Reads plans.\n") {
 		t.Errorf("role ls: %q, %v", out, err)
 	}
@@ -310,7 +311,8 @@ func TestGuideAndRoles(t *testing.T) {
 	}
 	if calls, _ := os.ReadFile(log); !strings.HasPrefix(string(calls), "Help me work on the Armada roles") ||
 		!strings.Contains(string(calls), "ask me which role to change, create, rename or remove") ||
-		!strings.Contains(string(calls), "settle with me how the rest follows") {
+		!strings.Contains(string(calls), "settle with me how the rest follows") ||
+		!strings.Contains(string(calls), "No course is fixed") || !strings.Contains(string(calls), `"stage" is the word Armada's tree shows`) {
 		t.Errorf("role edit calls: %s", calls)
 	}
 	if _, err := armada(t, dir, "role", "edit", "reviewer"); err == nil {
@@ -768,7 +770,7 @@ func TestCloseAndResume(t *testing.T) {
 	if got := calls(); !strings.Contains(got, "rm bbbbbbbb\n") || !strings.HasSuffix(got, "rm aaaaaaaa\n") {
 		t.Errorf("close calls: %s", got)
 	}
-	if m, _ = voyage.Find(dir, "one"); !m.Closed || m.Stage() != voyage.StageDone {
+	if m, _ = voyage.Find(dir, "one"); !m.Closed || m.Stage(nil) != voyage.StageDone {
 		t.Errorf("voyage: %+v", m)
 	}
 	fakeclaude.Install(t, "[]")
@@ -910,7 +912,7 @@ func TestRemove(t *testing.T) {
 	// The repo has no remote, so the first commit counts as not pushed too.
 	gitRun(t, worktree, "commit", "-q", "--allow-empty", "-m", "work")
 	out, err := armada(t, dir, "rm", "group/one")
-	want := "Remove group/one for good? Lost: changes that are not committed, 2 commits that are not pushed, the plan, 1 report. [y/N] Nothing removed.\n"
+	want := "Remove group/one for good? Lost: changes that are not committed, 2 commits that are not pushed, plan.md, 1 report. [y/N] Nothing removed.\n"
 	if err != nil || out != want {
 		t.Errorf("rm without a yes: %q, %v", out, err)
 	}
@@ -1128,9 +1130,38 @@ func TestStatusJSON(t *testing.T) {
 		t.Fatalf("%v in %s", err, out)
 	}
 	m, _ := voyage.Find(dir, "one")
-	if len(got) != 1 || got[0].ID != m.ID || got[0].Name != "one" || got[0].PR != 12 || got[0].Stage != voyage.StageReview ||
+	if len(got) != 1 || got[0].ID != m.ID || got[0].Name != "one" || got[0].PR != 12 || got[0].Stage != "review" ||
 		got[0].Closed || got[0].Active.IsZero() || len(got[0].Agents) != 2 {
 		t.Fatalf("status --json: %s", out)
+	}
+	// The stage is the role file's word, read each time: a role of the
+	// user's own names its own, and a role that names none leaves the
+	// admiral's.
+	stageNow := func() string {
+		t.Helper()
+		var views []voyage.View
+		out, err := armada(t, dir, "status", "--json")
+		if err != nil || json.Unmarshal([]byte(out), &views) != nil || len(views) != 1 {
+			t.Fatalf("status --json: %s, %v", out, err)
+		}
+		return views[0].Stage
+	}
+	reviewerFile := filepath.Join(dir, ".armada", "roles", "reviewer.md")
+	kept, _ := os.ReadFile(reviewerFile)
+	for text, want := range map[string]string{
+		"---\nstage: inspect\n---\nInspect.\n": "inspect",
+		"Inspect.\n":                           "plan",
+		"---\nstage\n---\n":                    "plan",
+	} {
+		if err := os.WriteFile(reviewerFile, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := stageNow(); got != want {
+			t.Errorf("the reviewer's file %q: stage %q, want %q", text, got, want)
+		}
+	}
+	if err := os.WriteFile(reviewerFile, kept, 0o644); err != nil {
+		t.Fatal(err)
 	}
 	admiral, reviewer := got[0].Agents[0], got[0].Agents[1]
 	if admiral.Role != "admiral" || admiral.State != voyage.Idle || admiral.SessionID != "aaaaaaaa-full" || !admiral.Since.IsZero() {
@@ -1200,12 +1231,14 @@ func TestScreenActions(t *testing.T) {
 		t.Errorf("ask with nothing to lose: %q, %v", question, err)
 	}
 	m, _ := voyage.Find(dir, "one")
-	for _, file := range []string{"plan.md", "tasks/reviewer-1.report.md", "tasks/reviewer-2.report.md"} {
+	// What the admiral wrote in the folder is named file by file, whatever
+	// it is called; a hidden file is not.
+	for _, file := range []string{"plan.md", "notes.md", ".DS_Store", "tasks/reviewer-1.report.md", "tasks/reviewer-2.report.md"} {
 		if err := os.WriteFile(filepath.Join(m.Folder, file), []byte("x"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if question, err := act.Ask("one"); err != nil || question != "Remove one for good? Lost: the plan, 2 reports." {
+	if question, err := act.Ask("one"); err != nil || question != "Remove one for good? Lost: notes.md, plan.md, 2 reports." {
 		t.Errorf("ask: %q, %v", question, err)
 	}
 

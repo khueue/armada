@@ -1,6 +1,7 @@
 ---
-description: Reviews the draft PR against the plan, with CI output and what it can verify itself. Does not edit.
+description: Reviews a change against what was asked for, with CI output and what it can verify itself. Does not edit.
 # model: fable
+stage: review
 tools: Read, Bash, Grep, Glob
 ---
 
@@ -16,8 +17,10 @@ admiral. Read the repo's CLAUDE.md first.
 
 ## For each task
 
-1. Read the task file you are given. It points to the plan and anything
-   else you need.
+1. Read the task file you are given. It says what to do, and points to the
+   plan, when the voyage has one, and to anything else you need. Without a
+   plan the task is what you work from: where this guide says the plan,
+   read the task.
 2. Do the work, within your limits.
 3. Write your report to the report file you are given, and say in one line
    that it is written. The admiral is waiting for that file: write it last,
@@ -28,8 +31,9 @@ without writing the report. The admiral answers with a new task.
 
 ## Review
 
-- Read the diff (`gh pr diff`), the code around it, and the CI results on
-  the PR (`gh pr checks`, `gh pr view --comments`).
+- Read the diff (`gh pr diff`, or the commits your task names when there
+  is no PR), the code around it, and the CI results on the PR
+  (`gh pr checks`, `gh pr view --comments`).
 - Check, in this order: does it do what the plan asks, and only that? Is it
   correct? Does it follow the repo's rules?
 - Verify claims instead of trusting them: run the plan's check commands

@@ -16,15 +16,15 @@ var now = time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 
 func sample() []voyage.View {
 	return []voyage.View{
-		{Name: "solo", Active: now, Stage: voyage.StagePlan, Agents: []voyage.AgentView{
+		{Name: "solo", Active: now, Stage: "plan", Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Waiting, SessionID: "s1"},
 			{Role: "challenger", State: voyage.NotStarted},
 		}},
-		{Name: "group/one", PR: 12, Active: now.Add(-time.Hour), Stage: voyage.StageReview, Agents: []voyage.AgentView{
+		{Name: "group/one", PR: 12, Active: now.Add(-time.Hour), Stage: "review", Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Idle, SessionID: "s2"},
 			{Role: "reviewer", State: voyage.Working, SessionID: "s3", Since: now.Add(-12 * time.Minute)},
 		}},
-		{Name: "group/two", Active: now.Add(-48 * time.Hour), Stage: voyage.StageImplement, Agents: []voyage.AgentView{
+		{Name: "group/two", Active: now.Add(-48 * time.Hour), Stage: "implement", Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Stopped, SessionID: "s4"},
 		}},
 	}
@@ -223,7 +223,7 @@ func TestModelActions(t *testing.T) {
 				return name, said, err
 			},
 			Close: act("close"), Resume: act("resume"), Remove: act("remove"),
-			Ask: func(name string) (string, error) { return "Remove " + name + " for good? Lost: the plan.", askFail },
+			Ask: func(name string) (string, error) { return "Remove " + name + " for good? Lost: plan.md.", askFail },
 		})
 	m.Update(m.refresh())
 	// do runs an action's command and the reload that follows it.
@@ -246,7 +246,7 @@ func TestModelActions(t *testing.T) {
 	if got := m.View().Content; !strings.Contains(got, "New voyage: ab") {
 		t.Errorf("typing: %s", got)
 	}
-	views = append([]voyage.View{{Name: "ab", Stage: voyage.StagePlan, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
+	views = append([]voyage.View{{Name: "ab", Stage: "plan", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
 	cmd := press(m, "enter")
 	if got := m.View().Content; !strings.Contains(got, "Starting ab…") {
 		t.Errorf("busy: %s", got)
@@ -263,7 +263,7 @@ func TestModelActions(t *testing.T) {
 	}
 
 	// Without a name the voyage starts under its id. Esc starts nothing.
-	views = append([]voyage.View{{Name: "261215-104230", Stage: voyage.StagePlan, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
+	views = append([]voyage.View{{Name: "261215-104230", Stage: "plan", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
 	press(m, "n")
 	do(press(m, "enter"))
 	if name, _ := m.selection(); name != "261215-104230" {
@@ -291,7 +291,7 @@ func TestModelActions(t *testing.T) {
 
 	// Remove asks what the action says, and only y removes.
 	m.Update(press(m, "d")())
-	if got := m.View().Content; !strings.Contains(got, "Remove ab for good? Lost: the plan.") {
+	if got := m.View().Content; !strings.Contains(got, "Remove ab for good? Lost: plan.md.") {
 		t.Errorf("remove question: %s", got)
 	}
 	if press(m, "x") != nil {
@@ -343,6 +343,14 @@ func TestNarrowPane(t *testing.T) {
 	}
 }
 
+// A voyage whose roles name no stage has none on its line.
+func TestNoStage(t *testing.T) {
+	views := []voyage.View{{Name: "bare", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Waiting, SessionID: "s"}}}}
+	if got := ansi.Strip(Plain(views, now)); got != "OLDER\nbare  !\n└─ admiral       ! waiting for you\n" {
+		t.Errorf("got %q", got)
+	}
+}
+
 func TestClosedVoyage(t *testing.T) {
 	views := []voyage.View{{Name: "old", PR: 5, Stage: voyage.StageDone, Closed: true, Agents: []voyage.AgentView{
 		{Role: "admiral", State: voyage.Stopped, SessionID: "s"},
@@ -354,7 +362,7 @@ func TestClosedVoyage(t *testing.T) {
 	// line parts an open voyage from them.
 	views = append(views,
 		voyage.View{Name: "older", Stage: voyage.StageDone, Closed: true},
-		voyage.View{Name: "open", Stage: voyage.StageReview, Agents: []voyage.AgentView{
+		voyage.View{Name: "open", Stage: "review", Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Asking, SessionID: "a"},
 			{Role: "reviewer", State: voyage.Reported, SessionID: "b"},
 		}})
@@ -585,7 +593,7 @@ func TestFilter(t *testing.T) {
 		for _, r := range name {
 			press(m, string(r))
 		}
-		views = append(views, voyage.View{Name: name, Stage: voyage.StagePlan, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}})
+		views = append(views, voyage.View{Name: name, Stage: "plan", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}})
 		_, reload := m.Update(press(m, "enter")())
 		m.Update(reload())
 	}

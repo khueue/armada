@@ -9,6 +9,7 @@ import (
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/rex"
+	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
@@ -98,15 +99,15 @@ func views(root string) ([]voyage.View, error) {
 	if err != nil {
 		return nil, err
 	}
-	return viewsOf(voyages, sessions), nil
+	return viewsOf(voyages, sessions, role.Stages(root)), nil
 }
 
 // viewsOf combines voyages, which are sorted by name, with Claude Code's
-// sessions.
-func viewsOf(voyages []voyage.Voyage, sessions map[string]claude.Session) []voyage.View {
+// sessions and the stages the roles' files name.
+func viewsOf(voyages []voyage.Voyage, sessions map[string]claude.Session, stages map[string]string) []voyage.View {
 	views := make([]voyage.View, 0, len(voyages))
 	for _, m := range voyages {
-		views = append(views, m.View(sessions))
+		views = append(views, m.View(sessions, stages))
 	}
 	return views
 }

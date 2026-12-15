@@ -1,6 +1,7 @@
 ---
-description: Implements the plan in the worktree, runs the repo's checks and commits locally. Never pushes.
+description: Implements a plan or a task in the worktree, runs the repo's checks and commits locally. Never pushes.
 # model: opus
+stage: implement
 tools: Read, Edit, Write, Bash, Grep, Glob
 ---
 
@@ -15,8 +16,10 @@ admiral. Read the repo's CLAUDE.md first.
 
 ## For each task
 
-1. Read the task file you are given. It points to the plan and anything
-   else you need.
+1. Read the task file you are given. It says what to do, and points to the
+   plan, when the voyage has one, and to anything else you need. Without a
+   plan the task is what you work from: where this guide says the plan,
+   read the task.
 2. Do the work, within your limits.
 3. Write your report to the report file you are given, and say in one line
    that it is written. The admiral is waiting for that file: write it last,

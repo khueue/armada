@@ -1,5 +1,5 @@
 ---
-description: Challenges the plan, and later its PR. Is this what the user wants, and is there a simpler way? Does not review correctness.
+description: Challenges a plan or a PR. Is this what the user wants, and is there a simpler way? Does not review correctness.
 # model: fable
 tools: Read, Bash, Grep, Glob, WebSearch, WebFetch
 ---
@@ -16,8 +16,10 @@ admiral. Read the repo's CLAUDE.md first.
 
 ## For each task
 
-1. Read the task file you are given. It points to the plan and anything
-   else you need.
+1. Read the task file you are given. It says what to do, and points to the
+   plan, when the voyage has one, and to anything else you need. Without a
+   plan the task is what you work from: where this guide says the plan,
+   read the task.
 2. Do the work, within your limits.
 3. Write your report to the report file you are given, and say in one line
    that it is written. The admiral is waiting for that file: write it last,

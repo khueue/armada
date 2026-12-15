@@ -54,14 +54,9 @@ const (
 	Stopped    = "stopped"
 )
 
-// Voyage stages.
-const (
-	StagePlan      = "plan"
-	StageImplement = "implement"
-	StageReview    = "review"
-	StageComments  = "comments"
-	StageDone      = "done"
-)
+// StageDone is the stage of a closed voyage. The other stages are the
+// roles': each role's file may name one.
+const StageDone = "done"
 
 // Voyage is the content of voyage.json.
 type Voyage struct {
@@ -82,8 +77,6 @@ type Voyage struct {
 	// Active is when the voyage last changed: when voyage.json was last
 	// written, which every task and every close does.
 	Active time.Time `json:"-"`
-	// HasComments says whether the voyage's folder has a comments.md.
-	HasComments bool `json:"-"`
 }
 
 // Agent is one role in one voyage.
@@ -158,41 +151,36 @@ func Load(root string) ([]Voyage, error) {
 		if info, err := os.Stat(file); err == nil {
 			v.Active = info.ModTime()
 		}
-		_, statErr := os.Stat(filepath.Join(v.Folder, "comments.md"))
-		v.HasComments = statErr == nil
 		voyages = append(voyages, v)
 	}
 	slices.SortFunc(voyages, func(a, b Voyage) int { return strings.Compare(a.Name, b.Name) })
 	return voyages, nil
 }
 
-// View combines the voyage with Claude Code's sessions.
-func (m Voyage) View(sessions map[string]claude.Session) View {
-	v := View{ID: m.ID, Name: m.Name, PR: m.PR, Stage: m.Stage(), Closed: m.Closed, Active: m.Active}
+// View combines the voyage with Claude Code's sessions and the stages the
+// roles' files name.
+func (m Voyage) View(sessions map[string]claude.Session, stages map[string]string) View {
+	v := View{ID: m.ID, Name: m.Name, PR: m.PR, Stage: m.Stage(stages), Closed: m.Closed, Active: m.Active}
 	for _, role := range m.Roles() {
 		v.Agents = append(v.Agents, m.agentView(role, sessions))
 	}
 	return v
 }
 
-// Stage is taken from which tasks exist and their status.
-func (m Voyage) Stage() string {
-	has := map[string]bool{}
-	for _, t := range m.Tasks {
-		has[t.Role] = true
-	}
-	switch {
-	case m.Closed:
+// Stage says where the voyage is: the stage of the role that got the newest
+// task, among the roles that name one, and before any such task the
+// admiral's. A voyage none of whose roles names a stage has none, and a
+// closed one is done.
+func (m Voyage) Stage(stages map[string]string) string {
+	if m.Closed {
 		return StageDone
-	case m.HasComments:
-		return StageComments
-	case has["reviewer"]:
-		return StageReview
-	case has["implementor"]:
-		return StageImplement
-	default:
-		return StagePlan
 	}
+	for _, v := range slices.Backward(m.Tasks) {
+		if stage := stages[v.Role]; stage != "" {
+			return stage
+		}
+	}
+	return stages["admiral"]
 }
 
 func (m Voyage) agentView(role string, sessions map[string]claude.Session) AgentView {

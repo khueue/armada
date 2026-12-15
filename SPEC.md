@@ -37,14 +37,20 @@ runs it to start the other agents and wait for them.
    command output, never their private files.
 7. **Small.** Standard library first, and one binary with no daemon. Nothing
    runs when no `armada` command is running, except the agents themselves.
+8. **No course is built in.** Which roles a change gets, and in what order,
+   is the user's to say. Armada's code knows the admiral, `voyage.json` and
+   `tasks/`, and nothing else by name: the other roles, the files an
+   admiral writes, and the stages the tree shows are what the role files
+   say. Armada comes with four roles and a course it suggests, and both are
+   files the user edits.
 
 ## Terms
 
 The name is Armada in prose and `armada` as the command.
 
-- **Voyage:** one change to the repo, of code or anything else in it, from
-  plan to merged PR. It has an id, a name, a worktree, a folder and a
-  fleet.
+- **Voyage:** one change to the repo, of code or anything else in it, taken
+  as far as the user wants: often from an idea to a merged PR. It has an
+  id, a name, a worktree, a folder and a fleet.
 - **Id:** what a voyage is, and never changes: the time it started, such as
   `261215-104230`, with a letter added when two start in the same second. Its
   folder and its worktree are named by it.
@@ -62,6 +68,10 @@ The name is Armada in prose and `armada` as the command.
 - **Task:** one piece of work the admiral hands an agent. A fix round is a new
   task for the same agent, in the same session.
 - **Report:** the agent's answer to a task.
+- **Course:** which roles a voyage's change gets, and in what order. The
+  user sets it, or agrees to the one the admiral proposes.
+- **Stage:** a word for where a voyage is, shown on its line in the tree.
+  A role's file may name one.
 
 ## State
 
@@ -74,9 +84,9 @@ The name is Armada in prose and `armada` as the command.
   voyages/
     <id>/
       voyage.json     # the voyage: name, branch, base, worktree, agents, tasks
-      plan.md         # the admiral's plan
-      notes.md        # decisions, open questions, steps left to the user
-      comments.md     # PR comments: verdict, commit, reply, state
+      plan.md         # these three are the admiral's own, written as its
+      notes.md        # guide says: the plan, what is left to the user,
+      comments.md     # and the PR comments with their verdicts
       tasks/
         <role>-<n>.task.md     # what the admiral asks, put here by "armada start"
         <role>-<n>.report.md   # what the agent answers, written by the agent
@@ -124,8 +134,8 @@ For the user:
 | --- | --- |
 | `armada` | Opens the screen. |
 | `armada init` | Creates `.armada/` with the roles Armada comes with, and adds it to `.gitignore` unless git ignores it already. `--no-ignore` leaves `.gitignore` as it is, for a repo that checks in some of `.armada/`. Running it again writes only the role files that are missing, and never changes one that is there. |
-| `armada role ls` | Lists the roles with their model, tools and description. |
-| `armada role edit` | Opens Claude Code in the terminal, in the main checkout, with the job of working on the roles: it reads the role files, asks the user which role to change, create, rename or remove and what they want from it, and edits the files. Before it finishes it settles with the user how the other files follow: where the admiral's procedure uses the role, what its task holds, what the admiral does with its report, and that no guide names a role that is gone. When the session ends Armada reads every role file and says what is wrong with one, if anything, and names a role without a description. If a file changed while a voyage is open, it says that agents under way keep the guide they have read. |
+| `armada role ls` | Lists the roles with their model, tools, stage and description. |
+| `armada role edit` | Opens Claude Code in the terminal, in the main checkout, with the job of working on the roles: it reads the role files, asks the user which role to change, create, rename or remove and what they want from it, and edits the files. Before it finishes it settles with the user how the other files follow: whether the suggested course gets a step for the role, its stage, what its task holds, what the admiral does with its report, and that no guide names a role that is gone. When the session ends Armada reads every role file and says what is wrong with one, if anything, and names a role without a description. If a file changed while a voyage is open, it says that agents under way keep the guide they have read. |
 | `armada new [name]` | Creates the voyage: worktree, folder, and the admiral. `--base` and `--branch` override the base and the branch name, which defaults to the voyage's name. Without a name the voyage goes by its id, on the branch `armada/<id>`, until `armada rename`. Text after `--` is the admiral's first message. If the admiral does not start, the voyage stays and Armada says so. |
 | `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter does in the screen, and focuses the admiral. |
 | `armada close <name>` | Ends the voyage, see A voyage's life, and says what it did with the worktree. |
@@ -219,9 +229,14 @@ takes the filter away, so it is shown. `armada status` has no filter.
   permission prompt), asking (it ended its turn with a question and no
   report), stopped (the session is gone or was stopped, and can be
   resumed).
-- **Voyage stage:** plan until the implementor has a task, implement until
-  the reviewer has one, then review; comments once `comments.md` exists, and
-  done when the voyage is closed.
+- **Voyage stage:** the stage of the role that got the voyage's newest
+  task, among the roles whose files name one, and before any such task the
+  admiral's. With the roles Armada comes with that is plan, then implement
+  while the implementor has the newest task, a fix round included, and
+  review while the reviewer has it; the challenger names no stage, so its
+  tasks leave the stage as it is. The stages are read from the role files
+  every time the tree is drawn. A voyage none of whose roles names a stage
+  has none, and a closed voyage is done.
 - The admiral comes first, then the other agents in the order they got their
   first task. A role without a task in the voyage has no line.
 - Each state has a mark before it, so the states are told apart without
@@ -289,18 +304,37 @@ the voyage, or says that it has no name yet, names its folder and says to
 run `armada guide` and follow it, then carries the user's text. Without text, the admiral asks the user what the
 change is.
 
-**Plan.** The admiral follows the guide: gathers facts, asks the user one
-question at a time, writes `plan.md`, starts the challenger on it and stops
-for the user's go. It settles the voyage's name with the plan: it
-proposes one for a voyage without a name, and a better one when the name
-the voyage was started with does not say what the plan does. On the
-user's yes it runs `armada rename` before it starts any agent.
+**The course.** The user sets it: "just have this reviewed", "implement
+it, no review". When the user has not said, the admiral proposes a course
+that fits the change, with which roles, in what order, whether it ends in
+a draft PR and what it would leave out, and waits for the user's yes. It
+keeps to the course agreed, and asks before it adds a step. No agent
+changes the repo before the user's go on what it is to do. The admiral
+edits the repo's files only when the user asks it to in so many words,
+such as "just do this yourself": it never proposes that, and for a small
+change it proposes the implementor alone.
 
-**Implement and review.** The admiral writes a task file per agent, calls
-`armada start`, then `armada wait`. It reads the report, triages it, and
-starts fix rounds as new tasks. The admiral pushes, opens the draft PR and
-records it with `armada pr`. At
-most two fix rounds, as the guide says.
+**The name.** The admiral settles the voyage's name early: as soon as the
+user has said what the voyage is for, before anything else. A voyage
+without a name it names at once with `armada rename`, without asking, and
+tells the user the name and that they may have another. A name the user
+gave stays: the admiral says that it fits, or proposes a better one and
+renames on the user's yes. The name is settled before anything is
+committed or pushed.
+
+**Work.** The admiral writes a task file per agent, calls `armada start`,
+then `armada wait`. It reads the report, triages it, and hands out what
+follows as new tasks. A task points to the plan when there is one, and
+otherwise holds what the plan would.
+
+**A whole change.** The course Armada suggests, in the admiral's guide,
+for a change from an idea to a reviewed draft PR. The admiral gathers
+facts, asks the user one question at a time, writes `plan.md`, starts the
+challenger on it and stops for the user's go. The implementor builds it.
+The admiral pushes, opens the draft PR and records it with `armada pr`.
+The reviewer and the challenger look at the PR, and findings that hold
+become fix rounds for the implementor: at most two. The user may leave out
+any step, or take them in another order.
 
 **Comments.** When PR comments arrive, the user tells the admiral, and the admiral
 follows the guide's comment procedure with the same commands.
@@ -320,7 +354,8 @@ the voyage shows as done.
 it still has, its worktree with whatever is in it, its local branch and its
 folder. The remote branch and the PR are left alone. An open voyage is
 refused: close it first. Before removing, it names what exists nowhere
-else: changes that are not committed, commits that no remote has, the plan
+else: changes that are not committed, commits that no remote has, the files
+in the voyage's folder by their names, such as `plan.md` and `notes.md`,
 and the reports.
 
 Deleting `.armada/` by hand takes the worktrees with it, and whatever in
@@ -346,20 +381,24 @@ hand:
 
 ```markdown
 ---
-description: Reviews the draft PR against the plan. Does not edit.
+description: Reviews a change against what was asked for. Does not edit.
 model: opus
 tools: Read, Bash, Grep, Glob
+stage: review
 ---
 
 You review one change against its plan…
 ```
 
-- **`description`:** one line. The admiral reads it to decide when to use the
-  role.
+- **`description`:** one line saying what the role is for. The user and the
+  admiral choose a role by it.
 - **`model`:** a Claude Code model name or alias. Without it the agent runs
   on the user's default.
 - **`tools`:** the built-in Claude Code tools the agent gets. Without it,
   all of them.
+- **`stage`:** the word the tree shows on a voyage whose newest task is the
+  role's. Without it the role's tasks leave the stage as it is. The
+  admiral's is the stage of a voyage that has no such task yet.
 - **The rest** is the role's guide: what `armada guide <role>` prints.
 
 The settings are optional, and a file without the `---` lines is all guide.
@@ -396,13 +435,20 @@ An agent's first message tells it to run `armada guide`, the admiral, or
 `armada guide <role>`, and to follow it. The admiral's guide ends with a list
 Armada adds: every other role with its description, so a new role is known
 to the admiral without an edit to the admiral's file. The list says that a
-role is there and what it is for. Where in the procedure it is used, what
-its task holds and what happens with its report are for the admiral's file
-to say, and `armada role edit` asks about each.
+role is there and what it is for, which is what the user and the admiral
+pick from. Whether the suggested course has a step for it, what its task
+holds and what happens with its report are for the admiral's file to say,
+and `armada role edit` asks about each.
 
-The admiral's guide, as Armada comes with it, covers: facts first, the plan
-and its gate, the challenger, one question at a time, the draft PR, review
-and fix rounds, PR comments, and saving notes. It says when to use
+The admiral's guide, as Armada comes with it, fixes no course. It holds:
+the rules that hold on any course (one question at a time, the user's go
+before an agent changes the repo, what stays with the user, what closing
+and removing keep), how a course is set, how work is handed out and what a
+judging role is not shown, the voyage's name, and what the user is told
+when the course ends, with where the work is when there is no PR. After
+those come the course Armada suggests for a whole change, with the plan
+and its gate, the challenger, the draft PR, review and fix rounds, and
+the procedure for PR comments. It says when to use
 `armada stop`, and that ending the voyage is the user's, from the screen:
 the admiral runs neither `armada close` nor `armada rm` and does not remove
 the worktree, and asked to, says what is left and how the user closes it.
@@ -526,13 +572,3 @@ Covered by tests only:
 - **Two writers of `voyage.json`:** `armada wait` and `armada start` can
   write at the same time. `wait` saves only what it changed, which narrows
   the gap but does not close it.
-- **How much the admiral's guide dictates:** the guide Armada comes with is
-  a fixed procedure that names the challenger, the implementor and the
-  reviewer at each step, and a voyage's stage is taken from the last two
-  names. A role the user adds is a line in the admiral's list until
-  `admiral.md` gives it a step, and with other names for those two the stage
-  stays at plan. Should roles be handled a lot more generally: the guide
-  says what must hold (the plan and its gate, what stays with the user,
-  what a role is not shown) and the admiral picks the roles by their
-  descriptions? The stage would then need another source than the names: a
-  setting in the role file, or what the voyage holds, such as its PR.

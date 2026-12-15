@@ -21,7 +21,7 @@ var roleCmd = &cobra.Command{
 
 var roleLsCmd = &cobra.Command{
 	Use:   "ls",
-	Short: "List the roles with their model, tools and description",
+	Short: "List the roles with their model, tools, stage and description",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
@@ -44,7 +44,11 @@ var roleLsCmd = &cobra.Command{
 			if tools == "" {
 				tools = "all"
 			}
-			fmt.Fprintf(out, "%s\n  model: %s\n  tools: %s\n  %s\n", r.Name, model, tools, r.Description)
+			fmt.Fprintf(out, "%s\n  model: %s\n  tools: %s\n", r.Name, model, tools)
+			if r.Stage != "" {
+				fmt.Fprintf(out, "  stage: %s\n", r.Stage)
+			}
+			fmt.Fprintf(out, "  %s\n", r.Description)
 		}
 		return nil
 	},
@@ -66,16 +70,17 @@ var roleEditCmd = &cobra.Command{
 		rel := filepath.Join(voyage.Dir, "roles")
 		prompt := fmt.Sprintf(`Help me work on the Armada roles of this repo.
 
-Armada runs a small fleet of Claude Code agents per change to a repo. An admiral talks to the user and hands the other roles tasks. A role is one file in %s: optional settings on top between two lines of "---" (description, model, tools), and below them the guide the role's agent reads before its first task.
+Armada runs a small fleet of Claude Code agents per change to a repo. An admiral talks to the user and hands the other roles tasks. A role is one file in %s: optional settings on top between two lines of "---" (description, model, tools, stage), and below them the guide the role's agent reads before its first task.
 
-- "description" is one line the admiral reads to decide when to use the role.
+- "description" is one line saying what the role is for. The admiral and I choose a role by it.
 - "model" is a Claude Code model name or alias; without it the agent runs on my default.
 - "tools" lists Claude Code's built-in tools the role gets; without it, all of them.
+- "stage" is the word Armada's tree shows on a voyage whose newest task is the role's, such as "review"; without it the role's tasks leave the stage as it is. The admiral's is the stage of a voyage with no such task yet.
 - A role's name is its file's: lower-case letters, digits and "-".
 
-The roles are one procedure, and admiral.md holds it: which role gets a task at which step, what the task says and leaves out, and what the admiral does with the report. Armada adds a list to the end of the admiral's guide, every other role with its description, so the admiral knows of a role that admiral.md does not name. The description is all it knows of such a role.
+No course is fixed: for each change I say which roles it gets and in what order, or the admiral proposes that and I agree. admiral.md holds the rules that hold on any course, how work is handed out, and under "A whole change" the course Armada suggests, which names roles step by step. Armada adds a list to the end of the admiral's guide, every other role with its description: that list is what the admiral and I pick from, and the description is all the admiral knows of a role that admiral.md does not name.
 
-First read the files in %s, admiral.md included, to learn the format, the procedure, and what every role's guide shares: the task file, the report file written last, the "## Handoff" section, the limits.
+First read the files in %s, admiral.md included, to learn the format, the rules, the suggested course, and what every role's guide shares: the task file, the report file written last, the "## Handoff" section, the limits.
 
 Then ask me which role to change, create, rename or remove, and what I want from it. For a new role, ask what it is for, what it may and may not change, which tools it needs and which model it runs on. Give every role a description.
 
@@ -83,7 +88,8 @@ Ask one question at a time, with your recommendation first.
 
 Before you finish, read admiral.md and the other guides again, and for every role that is new, renamed, removed or has another purpose, settle with me how the rest follows:
 
-- Where the admiral uses it: at which step of its procedure, and beside or instead of which role. A role the admiral is to pick by its description alone needs no step: say that this is what we chose, and make the description say when to use it.
+- Where it comes in: whether the suggested course in admiral.md gets a step for it, and beside or instead of which role. A role that is picked by its description alone needs no step: say that this is what we chose, and make the description say when to use it.
+- Its stage: whether the tree should say something of its own while the role works, and what.
 - What its task holds, and what the admiral keeps from it: a role that judges a change is not given its author's account of it.
 - What the admiral does with its report: what goes to me, what becomes a task for another role, and what waits for my go.
 - Names: a role that admiral.md or another guide mentions has a file under that name. A role renamed or removed is mentioned nowhere under its old name.

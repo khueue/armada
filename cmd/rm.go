@@ -84,8 +84,14 @@ func losses(root string, m voyage.Voyage) []string {
 			lost = append(lost, fmt.Sprintf("%d commits that are not pushed", n))
 		}
 	}
-	if _, err := os.Stat(filepath.Join(m.Folder, "plan.md")); err == nil {
-		lost = append(lost, "the plan")
+	// What the admiral wrote in the voyage's folder, such as a plan or
+	// notes. voyage.json is Armada's own record of the voyage.
+	if files, err := os.ReadDir(m.Folder); err == nil {
+		for _, f := range files {
+			if !f.IsDir() && f.Name() != "voyage.json" && !strings.HasPrefix(f.Name(), ".") {
+				lost = append(lost, f.Name())
+			}
+		}
 	}
 	switch reports, _ := filepath.Glob(filepath.Join(m.Folder, "tasks", "*.report.md")); len(reports) {
 	case 0:

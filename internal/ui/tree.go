@@ -157,7 +157,9 @@ func voyageLines(v voyage.View, nameWidth, prWidth int, now time.Time, l look) [
 	if prWidth > 0 {
 		text += l.dim.Render(fmt.Sprintf("  %-*s", prWidth, prText(v.PR)))
 	}
-	text += l.plain.Render("  " + v.Stage)
+	if v.Stage != "" {
+		text += l.plain.Render("  " + v.Stage)
+	}
 	if v.NeedsUser() {
 		text += l.plain.Render("  ") + l.needs.Render("!")
 	}

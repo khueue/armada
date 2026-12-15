@@ -45,7 +45,7 @@ armada
 
 | Key | Does |
 | --- | --- |
-| `n` | Starts a voyage: a branch, a worktree and an admiral. The name is optional: the admiral settles it with the plan, and proposes another when yours does not fit. In Rex the new voyage opens at once, on the admiral's pane. |
+| `n` | Starts a voyage: a branch, a worktree and an admiral. The name is optional: without one the admiral names the voyage as soon as it knows the change, and with one it proposes another when yours does not fit. In Rex the new voyage opens at once, on the admiral's pane. |
 | Enter | Shows the voyage's agents in panes beside the tree. |
 | `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number or a stage works too. Enter keeps the filter, Esc clears it. |
 | `c` | Closes the voyage. Its agents stop. |
@@ -53,9 +53,13 @@ armada
 | `d` | Removes a closed voyage: folder, worktree and local branch. Asks first. |
 | `q` | Quits. The agents keep running. |
 
-Open the admiral and tell it the change. It writes a plan, asks for your go,
-and runs the rest. Merging stays with you, and so does closing the voyage:
-the admiral never does.
+Open the admiral and tell it the change, and how you want it done: "just
+have this reviewed", "implement it, no review". No course is fixed. When
+you do not say, the admiral proposes one that fits the change and waits for
+your yes: for a whole change that is a plan, a challenge of it, your go,
+the implementation, a draft PR and a review. The admiral edits the repo
+itself only when you tell it to. Merging stays with you, and so does
+closing the voyage: the admiral never does.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first message>]`,
 `armada status`, `armada open|close|resume|rm <name>`.
@@ -67,16 +71,19 @@ your own, or remove one:
 
 ```markdown
 ---
-description: Reviews the draft PR against the plan. Does not edit.
+description: Reviews a change against what was asked for. Does not edit.
 model: opus
 tools: Read, Bash, Grep, Glob
+stage: review
 ---
 
 You review one change against its plan…
 ```
 
-`description` tells the admiral when to use the role. `model` and `tools` are
-optional: without them the agent gets your default model and every tool.
+`description` says what the role is for: you and the admiral choose a role
+by it. `model` and `tools` are optional: without them the agent gets your
+default model and every tool. `stage` is the word the tree shows on a
+voyage while the role has its newest task.
 The role files start with the `model` line commented out: remove the `#` to
 use it.
 The text below is the role's guide. A change counts from the agent's next
@@ -84,7 +91,7 @@ start.
 
 `armada role ls` lists the roles. `armada role edit` opens Claude to change
 the roles with you, or to write, rename or remove one, and to work the
-change into the admiral's procedure and the other guides.
+change into the admiral's guide and the other guides.
 
 ## Develop
 

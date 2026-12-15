@@ -34,9 +34,15 @@ func TestParse(t *testing.T) {
 		t.Errorf("settings only: %+v, %v", r, err)
 	}
 
+	// A role may name the stage the tree shows while its task is the
+	// voyage's newest.
+	if r, err := Parse("---\nstage: review\n---\n"); err != nil || r.Stage != "review" {
+		t.Errorf("a stage: %+v, %v", r, err)
+	}
+
 	// What is wrong is said with the number of its line.
 	for text, want := range map[string]string{
-		"---\nmodel: x\n\ncolour: red\n---\n": `4: unknown setting "colour"`,
+		"---\nmodel: x\n\ncolour: red\n---\n": `4: unknown setting "colour": the settings are description, model, tools and stage`,
 		"---\n# fine\nmodel\n---\n":           `3: want "name: value", got "model"`,
 		"---\nmodel: x\n":                     `1: the settings start with "---" and have no closing "---"`,
 	} {
@@ -85,6 +91,21 @@ func TestDefaults(t *testing.T) {
 			t.Errorf("%s: its guide does not say what the report holds", r.Name)
 		}
 	}
+	// The roles a whole change goes through name the tree's stages; the
+	// challenger names none, as it works beside them.
+	stages := Stages(root)
+	if len(stages) != 3 || stages[Admiral] != "plan" || stages["implementor"] != "implement" || stages["reviewer"] != "review" {
+		t.Errorf("stages: %v", stages)
+	}
+	// The admiral's guide fixes no course: it holds the rules, how a
+	// course is chosen, and the one Armada suggests.
+	admiral, _ := Find(root, Admiral)
+	for _, heading := range []string{"\n## Rules\n", "\n## The course\n", "\n## Handing out work\n", "\n## A whole change\n", "\n## PR comments\n"} {
+		if !strings.Contains(admiral.Guide, heading) {
+			t.Errorf("the admiral's guide lacks %q", heading)
+		}
+	}
+
 	// The roles that only read have no tool to edit with; the others are
 	// not fenced in a way that stops their work.
 	tools := map[string][]string{}
@@ -151,6 +172,17 @@ func TestLoadAndFind(t *testing.T) {
 	if err != nil || len(roles) != 3 || roles[0].Name != "admiral" || roles[1].Name != "aaa" || roles[2].Name != "zeta" || roles[2].Description != "Last." {
 		t.Errorf("roles: %+v, %v", roles, err)
 	}
+
+	// A file that does not read names no stage, and stops no other's.
+	for name, text := range map[string]string{"zeta.md": "---\nstage: test\n---\nZ.\n", "broken.md": "---\nstage\n---\n"} {
+		if err := os.WriteFile(filepath.Join(Dir(root), name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if stages := Stages(root); len(stages) != 1 || stages["zeta"] != "test" {
+		t.Errorf("stages: %v", stages)
+	}
+	os.Remove(filepath.Join(Dir(root), "broken.md"))
 
 	// A role that is not there is said with its file, from the repo's root.
 	_, err = Find(root, "captain")

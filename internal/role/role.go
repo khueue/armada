@@ -26,6 +26,7 @@ type Role struct {
 	Description string   // what the admiral reads to decide when to use the role
 	Model       string   // empty for Claude Code's default
 	Tools       []string // empty for every tool
+	Stage       string   // what the tree says of a voyage whose newest task is the role's
 	Guide       string
 }
 
@@ -101,6 +102,19 @@ func Load(root string) ([]Role, error) {
 	return roles, nil
 }
 
+// Stages returns the stage each role's file names, by role. A file that
+// does not read names none: the tree is drawn all the same.
+func Stages(root string) map[string]string {
+	stages := map[string]string{}
+	files, _ := filepath.Glob(filepath.Join(Dir(root), "*.md"))
+	for _, file := range files {
+		if r, err := read(file); err == nil && r.Stage != "" {
+			stages[r.Name] = r.Stage
+		}
+	}
+	return stages
+}
+
 // Find reads one role.
 func Find(root, name string) (Role, error) {
 	if err := CheckName(name); err != nil {
@@ -169,8 +183,10 @@ func Parse(text string) (Role, error) {
 					r.Tools = append(r.Tools, tool)
 				}
 			}
+		case "stage":
+			r.Stage = value
 		default:
-			return r, fmt.Errorf("%d: unknown setting %q: the settings are description, model and tools", n, strings.TrimSpace(key))
+			return r, fmt.Errorf("%d: unknown setting %q: the settings are description, model, tools and stage", n, strings.TrimSpace(key))
 		}
 	}
 	return r, fmt.Errorf("1: the settings start with \"---\" and have no closing \"---\"")

@@ -38,7 +38,6 @@ func TestLoad(t *testing.T) {
 	base := filepath.Join(root, Dir, "voyages")
 	write(t, filepath.Join(base, "b", "voyage.json"), `{"name":"b"}`)
 	write(t, filepath.Join(base, "261215-104230", "voyage.json"), `{"name":"group/a"}`)
-	write(t, filepath.Join(base, "261215-104230", "comments.md"), "")
 	write(t, filepath.Join(base, "261215-104301", "voyage.json"), `{}`)
 	voyages, err = Load(root)
 	if err != nil {
@@ -50,10 +49,6 @@ func TestLoad(t *testing.T) {
 		voyages[2].Name != "group/a" || voyages[2].ID != "261215-104230" || voyages[2].Unnamed() {
 		t.Fatalf("got %+v", voyages)
 	}
-	voyages = voyages[1:]
-	if voyages[0].HasComments || !voyages[1].HasComments {
-		t.Fatalf("comments: got %+v", voyages)
-	}
 
 	write(t, filepath.Join(base, "c", "voyage.json"), `{`)
 	if _, err := Load(root); err == nil {
@@ -63,21 +58,35 @@ func TestLoad(t *testing.T) {
 
 func TestStage(t *testing.T) {
 	task := func(role string) Task { return Task{Role: role} }
+	// The stages are the roles': what their files name. The challenger's
+	// names none, and the tester is a role of the user's own.
+	stages := map[string]string{"admiral": "plan", "implementor": "implement", "reviewer": "review", "tester": "test"}
 	cases := []struct {
 		m    Voyage
 		want string
 	}{
-		{Voyage{}, StagePlan},
-		{Voyage{Tasks: []Task{task("challenger")}}, StagePlan},
-		{Voyage{Tasks: []Task{task("implementor")}}, StageImplement},
-		{Voyage{Tasks: []Task{task("implementor"), task("reviewer")}}, StageReview},
-		{Voyage{Tasks: []Task{task("reviewer")}, HasComments: true}, StageComments},
-		{Voyage{HasComments: true, Closed: true}, StageDone},
+		// Before a task whose role names a stage, the admiral's.
+		{Voyage{}, "plan"},
+		{Voyage{Tasks: []Task{task("challenger")}}, "plan"},
+		// Then the stage of the newest task whose role names one: a fix
+		// round is back at implement, and a role without a stage leaves
+		// the stage as it was.
+		{Voyage{Tasks: []Task{task("implementor")}}, "implement"},
+		{Voyage{Tasks: []Task{task("implementor"), task("reviewer")}}, "review"},
+		{Voyage{Tasks: []Task{task("implementor"), task("reviewer"), task("implementor")}}, "implement"},
+		{Voyage{Tasks: []Task{task("reviewer"), task("challenger")}}, "review"},
+		{Voyage{Tasks: []Task{task("reviewer"), task("tester")}}, "test"},
+		// A closed voyage is done, whatever it held.
+		{Voyage{Tasks: []Task{task("reviewer")}, Closed: true}, StageDone},
 	}
 	for _, c := range cases {
-		if got := c.m.Stage(); got != c.want {
+		if got := c.m.Stage(stages); got != c.want {
 			t.Errorf("%+v: got %s, want %s", c.m, got, c.want)
 		}
+	}
+	// Where no role names a stage, a voyage has none.
+	if got := (Voyage{Tasks: []Task{task("reviewer")}}).Stage(nil); got != "" {
+		t.Errorf("without stages: got %q", got)
 	}
 }
 
@@ -97,7 +106,7 @@ func TestView(t *testing.T) {
 		},
 	}
 	state := func(sessions map[string]claude.Session, role string) AgentView {
-		for _, a := range m.View(sessions).Agents {
+		for _, a := range m.View(sessions, nil).Agents {
 			if a.Role == role {
 				return a
 			}
@@ -125,7 +134,7 @@ func TestView(t *testing.T) {
 	if got := state(sessions, "implementor").Since; !got.Equal(started) {
 		t.Errorf("since: got %v", got)
 	}
-	if m.View(sessions).NeedsUser() {
+	if m.View(sessions, nil).NeedsUser() {
 		t.Error("nobody waits for the user")
 	}
 
@@ -140,7 +149,7 @@ func TestView(t *testing.T) {
 			t.Errorf("%s: got %s, want %s", role, got, want)
 		}
 	}
-	if !m.View(sessions).NeedsUser() {
+	if !m.View(sessions, nil).NeedsUser() {
 		t.Error("the admiral waits for the user")
 	}
 
@@ -182,7 +191,7 @@ func TestViewFromFiles(t *testing.T) {
 	}
 	agent := func(role string) AgentView {
 		t.Helper()
-		for _, a := range m.View(sessions).Agents {
+		for _, a := range m.View(sessions, nil).Agents {
 			if a.Role == role {
 				return a
 			}
