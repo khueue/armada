@@ -471,3 +471,13 @@ Covered by tests only:
 - **Two writers of `voyage.json`:** `armada wait` and `armada start` can
   write at the same time. `wait` saves only what it changed, which narrows
   the gap but does not close it.
+- **How much the admiral's guide dictates:** the guide Armada comes with is
+  a fixed procedure that names the challenger, the implementor and the
+  reviewer at each step, and a voyage's stage is taken from the last two
+  names. A role the user adds is a line in the admiral's list until
+  `admiral.md` gives it a step, and with other names for those two the stage
+  stays at brief. Should roles be handled a lot more generally: the guide
+  says what must hold (the brief and its gate, what stays with the user,
+  what a role is not shown) and the admiral picks the roles by their
+  descriptions? The stage would then need another source than the names: a
+  setting in the role file, or what the voyage holds, such as its PR.
