@@ -1,0 +1,7 @@
+#!/bin/sh
+# Stand-in for the claude CLI, for "make demo".
+here=$(cd "$(dirname "$0")" && pwd)
+case "$1" in
+agents) cat "$here/agents.json" ;;
+attach) echo "This is where \"claude attach $2\" would open the session. Press Enter."; read -r _ ;;
+esac

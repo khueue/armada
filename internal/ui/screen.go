@@ -1,0 +1,390 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/voyage"
+)
+
+const refreshEvery = 3 * time.Second
+
+// Loader returns the voyages as the screen shows them.
+type Loader func() ([]voyage.View, error)
+
+// Actions is what the screen can do to voyages. Each of New, Close, Resume
+// and Remove returns a line saying what happened.
+type Actions struct {
+	// Open shows a voyage's panes and focuses the role's. It is nil
+	// outside Rex, where Enter attaches this terminal instead.
+	Open func(name, role string) error
+	// New starts a voyage, with or without a name, and returns the name
+	// it got.
+	New    func(name string) (created, said string, err error)
+	Close  func(name string) (string, error)
+	Resume func(name string) (string, error)
+	// Ask returns the question to put before Remove, naming what is lost.
+	Ask    func(name string) (string, error)
+	Remove func(name string) (string, error)
+}
+
+type loadedMsg struct {
+	views []voyage.View
+	err   error
+	again bool // schedule the next refresh
+}
+
+type tickMsg struct{}
+
+// doneMsg ends an action.
+type doneMsg struct {
+	said string
+	err  error
+	want string // the voyage to select
+}
+
+// askMsg puts a question that only "y" answers with yes.
+type askMsg struct {
+	question string
+	busy     string
+	yes      func() (string, error)
+}
+
+const (
+	modeTree    = iota
+	modeName    // typing a new voyage's name
+	modeConfirm // asked a question about the selected voyage
+)
+
+// Model is the screen.
+type Model struct {
+	load     Loader
+	act      Actions
+	repo     string
+	views    []voyage.View
+	rows     []Row
+	selected int // index into rows
+	err      error
+	loaded   bool
+	height   int
+	width    int
+
+	mode   int
+	ask    askMsg // the question asked
+	input  string // the name being typed
+	want   string // the voyage to select after the next load
+	busy   string // the action under way
+	said   string // how the last action went
+	failed bool
+}
+
+// NewModel returns the screen for the repo with the given name.
+func NewModel(repo string, load Loader, act Actions) *Model {
+	return &Model{load: load, act: act, repo: repo}
+}
+
+// Run shows the screen until the user quits.
+func Run(repo string, load Loader, act Actions) error {
+	_, err := tea.NewProgram(NewModel(repo, load, act)).Run()
+	return err
+}
+
+func (m *Model) Init() tea.Cmd {
+	return m.refresh
+}
+
+// refresh loads the voyages and keeps the refreshes going.
+func (m *Model) refresh() tea.Msg {
+	views, err := m.load()
+	return loadedMsg{views: views, err: err, again: true}
+}
+
+// reload loads the voyages once, between refreshes.
+func (m *Model) reload() tea.Msg {
+	views, err := m.load()
+	return loadedMsg{views: views, err: err}
+}
+
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.height, m.width = msg.Height, msg.Width
+	case loadedMsg:
+		m.setViews(msg.views, msg.err)
+		if msg.again {
+			return m, tea.Tick(refreshEvery, func(time.Time) tea.Msg { return tickMsg{} })
+		}
+	case tickMsg:
+		return m, m.refresh
+	case doneMsg:
+		m.busy, m.said, m.failed = "", msg.said, msg.err != nil
+		if msg.want != "" {
+			m.want = msg.want
+		}
+		if msg.err != nil {
+			m.said = fmt.Sprintf("Error: %v", msg.err)
+		}
+		return m, m.reload
+	case askMsg:
+		m.mode, m.ask = modeConfirm, msg
+	case tea.KeyPressMsg:
+		switch m.mode {
+		case modeName:
+			return m, m.typeName(msg)
+		case modeConfirm:
+			m.mode = modeTree
+			if msg.String() == "y" {
+				return m, m.run(m.ask.busy, m.ask.yes)
+			}
+			return m, nil
+		}
+		return m, m.key(msg.String())
+	}
+	return m, nil
+}
+
+// key handles a key in the tree.
+func (m *Model) key(key string) tea.Cmd {
+	name, _ := m.selection()
+	switch key {
+	case "ctrl+c", "q", "esc":
+		return tea.Quit
+	case "up", "k":
+		m.move(-1)
+	case "down", "j":
+		m.move(1)
+	case "enter":
+		return m.attach()
+	case "n":
+		m.mode, m.input = modeName, ""
+	case "c":
+		if name != "" && m.busy == "" {
+			m.mode = modeConfirm
+			m.ask = askMsg{"Close " + name + "? Its agents stop.", "Closing " + name + "…", func() (string, error) { return m.act.Close(name) }}
+		}
+	case "d":
+		if name != "" && m.busy == "" {
+			return func() tea.Msg {
+				question, err := m.act.Ask(name)
+				if err != nil {
+					return doneMsg{err: err}
+				}
+				return askMsg{question, "Removing " + name + "…", func() (string, error) { return m.act.Remove(name) }}
+			}
+		}
+	case "r":
+		if name != "" {
+			return m.run("Resuming "+name+"…", func() (string, error) { return m.act.Resume(name) })
+		}
+	}
+	return nil
+}
+
+// typeName handles a key while a new voyage's name is typed.
+func (m *Model) typeName(msg tea.KeyPressMsg) tea.Cmd {
+	switch msg.String() {
+	case "esc", "ctrl+c":
+		m.mode = modeTree
+	case "backspace":
+		if r := []rune(m.input); len(r) > 0 {
+			m.input = string(r[:len(r)-1])
+		}
+	case "enter":
+		m.mode = modeTree
+		name := m.input
+		if m.busy != "" {
+			return nil
+		}
+		m.busy, m.said = strings.TrimSpace("Starting "+name)+"…", ""
+		return func() tea.Msg {
+			created, said, err := m.act.New(name)
+			return doneMsg{said: said, err: err, want: created}
+		}
+	default:
+		m.input += msg.Text
+	}
+	return nil
+}
+
+// run starts an action, unless one is under way.
+func (m *Model) run(busy string, action func() (string, error)) tea.Cmd {
+	if m.busy != "" {
+		return nil
+	}
+	m.busy, m.said = busy, ""
+	return func() tea.Msg {
+		said, err := action()
+		return doneMsg{said: said, err: err}
+	}
+}
+
+// setViews takes a fresh load and keeps the selection on the same voyage
+// and agent where they still exist.
+func (m *Model) setViews(views []voyage.View, err error) {
+	m.err = err
+	m.loaded = true
+	if err != nil {
+		return
+	}
+	name, role := m.selection()
+	if m.want != "" {
+		for _, v := range views {
+			if v.Name == m.want {
+				name, role, m.want = m.want, "", ""
+			}
+		}
+	}
+	m.views = views
+	m.rows = Rows(views, time.Now())
+	m.selected = -1
+	for i, r := range m.rows {
+		if r.Voyage < 0 || views[r.Voyage].Name != name {
+			continue
+		}
+		if r.Agent < 0 && (role == "" || m.selected < 0) {
+			m.selected = i
+		}
+		if r.Agent >= 0 && views[r.Voyage].Agents[r.Agent].Role == role {
+			m.selected = i
+		}
+	}
+	if m.selected < 0 {
+		m.move(1)
+	}
+}
+
+// selection names the selected voyage and, on an agent's line, its role.
+func (m *Model) selection() (name, role string) {
+	if m.selected < 0 || m.selected >= len(m.rows) {
+		return "", ""
+	}
+	r := m.rows[m.selected]
+	name = m.views[r.Voyage].Name
+	if r.Agent >= 0 {
+		role = m.views[r.Voyage].Agents[r.Agent].Role
+	}
+	return name, role
+}
+
+// move steps the selection past lines that cannot be selected.
+func (m *Model) move(step int) {
+	for i := m.selected + step; i >= 0 && i < len(m.rows); i += step {
+		if m.rows[i].Voyage >= 0 {
+			m.selected = i
+			return
+		}
+	}
+}
+
+// attach shows the selected agent, or the admiral on a voyage's line: in Rex
+// as a pane beside the tree, elsewhere in this terminal, coming back to the
+// tree when the user leaves the session.
+func (m *Model) attach() tea.Cmd {
+	if m.selected < 0 || m.selected >= len(m.rows) {
+		return nil
+	}
+	r := m.rows[m.selected]
+	agent := m.views[r.Voyage].Agents[max(r.Agent, 0)]
+	if m.act.Open != nil {
+		name := m.views[r.Voyage].Name
+		return func() tea.Msg { return doneMsg{err: m.act.Open(name, agent.Role)} }
+	}
+	if agent.State == voyage.NotStarted || agent.State == voyage.Stopped {
+		return nil
+	}
+	return tea.ExecProcess(claude.Attach(agent.SessionID), func(error) tea.Msg { return doneMsg{} })
+}
+
+func (m *Model) View() tea.View {
+	view := tea.View{AltScreen: true}
+	var b strings.Builder
+	b.WriteString(voyageStyle.Render("Armada") + dimStyle.Render("  "+m.repo) + "\n\n")
+	switch {
+	case m.err != nil:
+		b.WriteString(needsStyle.Render(fmt.Sprintf("Error: %v", m.err)) + "\n")
+	case !m.loaded:
+		b.WriteString("Loading…\n")
+	case len(m.rows) == 0:
+		b.WriteString("No voyages.\n")
+	default:
+		for _, i := range m.visible() {
+			// A line that does not fit is cut, not wrapped: the tree keeps
+			// its shape in a narrow pane.
+			text := m.rows[i].Text
+			if m.width > 0 {
+				text = ansi.Truncate(text, m.width, "…")
+			}
+			if i == m.selected {
+				text = selectedStyle.Render(text)
+			}
+			b.WriteString(text + "\n")
+		}
+	}
+	b.WriteString("\n" + m.footer())
+	view.Content = b.String()
+	return view
+}
+
+// footer is the line under the tree: a question, what is going on, or how
+// the last action went above the keys.
+func (m *Model) footer() string {
+	switch {
+	case m.mode == modeName:
+		return "New voyage: " + m.input + "█" + dimStyle.Render("  enter start, also without a name · esc cancel")
+	case m.mode == modeConfirm:
+		return lipgloss.NewStyle().Width(m.width).Inherit(needsStyle).Render(m.ask.question) +
+			"\n" + dimStyle.Render("y yes · any other key no")
+	case m.busy != "":
+		return workingStyle.Render(m.busy)
+	}
+	enter := "attach"
+	if m.act.Open != nil {
+		enter = "open"
+	}
+	keys := dimStyle.Render(wrap([]string{"↑↓ move", "enter " + enter, "n new", "c close", "r resume", "d remove", "q quit"}, m.width))
+	said := lipgloss.NewStyle().Width(m.width) // wraps to the pane
+	switch {
+	case m.said == "":
+		return keys
+	case m.failed:
+		said = said.Inherit(needsStyle)
+	}
+	return said.Render(m.said) + "\n" + keys
+}
+
+// visible returns the rows that fit the window, scrolled to the selection.
+func (m *Model) visible() []int {
+	room := m.height - 5
+	if room <= 0 || room >= len(m.rows) {
+		room = len(m.rows)
+	}
+	first := min(max(m.selected-room+1, 0), len(m.rows)-room)
+	rows := make([]int, 0, room)
+	for i := first; i < first+room; i++ {
+		rows = append(rows, i)
+	}
+	return rows
+}
+
+// wrap joins the items with dots, on as many lines as the width needs.
+func wrap(items []string, width int) string {
+	var lines []string
+	line := ""
+	for _, item := range items {
+		switch {
+		case line == "":
+			line = item
+		case width > 0 && lipgloss.Width(line+" · "+item) > width:
+			lines = append(lines, line)
+			line = item
+		default:
+			line += " · " + item
+		}
+	}
+	return strings.Join(append(lines, line), "\n")
+}

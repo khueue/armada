@@ -1,0 +1,156 @@
+// Package claude holds the Claude Code commands Armada calls, and their
+// output.
+package claude
+
+import (
+	"encoding/json"
+	"fmt"
+	"os/exec"
+	"regexp"
+	"strings"
+)
+
+// Session is one entry of "claude agents --json".
+type Session struct {
+	ID         string `json:"id"`
+	SessionID  string `json:"sessionId"`
+	Name       string `json:"name"`
+	Cwd        string `json:"cwd"`
+	Kind       string `json:"kind"`
+	Status     string `json:"status"`
+	State      string `json:"state"`
+	WaitingFor string `json:"waitingFor"`
+}
+
+// Sessions lists Claude Code's sessions that run, keyed by session id. One
+// that was stopped is still on Claude Code's list, and is left out here: to
+// Armada it is gone, and comes back as any session that is gone does.
+func Sessions() (map[string]Session, error) {
+	out, err := exec.Command("claude", "agents", "--json", "--all").Output()
+	if err != nil {
+		return nil, fmt.Errorf("claude agents: %w", err)
+	}
+	var list []Session
+	if err := json.Unmarshal(out, &list); err != nil {
+		return nil, fmt.Errorf("claude agents: %w", err)
+	}
+	sessions := make(map[string]Session, len(list))
+	for _, s := range list {
+		if s.State != "stopped" {
+			sessions[s.SessionID] = s
+		}
+	}
+	return sessions, nil
+}
+
+// Attach returns the command that opens a session in the terminal.
+func Attach(sessionID string) *exec.Cmd {
+	return exec.Command("claude", "attach", ShortID(sessionID))
+}
+
+// ShortID is the id Claude Code's commands take: the start of the session
+// id.
+func ShortID(sessionID string) string {
+	return sessionID[:min(len(sessionID), 8)]
+}
+
+var shortID = regexp.MustCompile(`backgrounded · ([0-9a-f]{8})`)
+
+// Options is what a role sets for its sessions.
+type Options struct {
+	Model string   // empty for Claude Code's default
+	Tools []string // the built-in tools the session gets; empty for all
+}
+
+func (o Options) flags() []string {
+	var args []string
+	if o.Model != "" {
+		args = append(args, "--model", o.Model)
+	}
+	if len(o.Tools) > 0 {
+		args = append(args, "--tools", strings.Join(o.Tools, ","))
+	}
+	return args
+}
+
+// Start starts a background session in dir and returns its session id.
+func Start(dir, name string, o Options, prompt string) (string, error) {
+	args := append([]string{"--bg", "-n", name}, o.flags()...)
+	id, err := background(dir, append(args, "--", prompt))
+	if err != nil {
+		return "", err
+	}
+	sessions, err := Sessions()
+	if err != nil {
+		return "", err
+	}
+	for _, s := range sessions {
+		if s.ID == id {
+			return s.SessionID, nil
+		}
+	}
+	return "", fmt.Errorf("claude started session %s but does not list it", id)
+}
+
+// Continue sends a finished session a new prompt, in the same conversation.
+// A session that is still listed has to be removed first, or Claude Code
+// starts a copy.
+func Continue(dir, sessionID string, o Options, prompt string) error {
+	sessions, err := Sessions()
+	if err != nil {
+		return err
+	}
+	if s, listed := sessions[sessionID]; listed {
+		if err := Remove(s.ID); err != nil {
+			return err
+		}
+	}
+	return Resume(dir, sessionID, o, prompt)
+}
+
+// Resume starts a session that does not run again, from its transcript.
+// With a prompt the session takes a turn; without one it comes back idle,
+// with its conversation, and waits. A stopped session is taken off Claude
+// Code's list first, or Claude Code starts a copy. The options are given
+// again: a resumed session keeps its model but not its limit on tools.
+func Resume(dir, sessionID string, o Options, prompt string) error {
+	_ = Remove(ShortID(sessionID)) // fails when it is not listed, which is fine
+	args := append([]string{"--bg", "--resume", sessionID}, o.flags()...)
+	if prompt != "" {
+		args = append(args, "--", prompt)
+	}
+	_, err := background(dir, args)
+	return err
+}
+
+// Stop ends a session's work. Its conversation can be continued later. id
+// is the short id.
+func Stop(id string) error {
+	if out, err := exec.Command("claude", "stop", id).CombinedOutput(); err != nil {
+		return fmt.Errorf("claude stop %s: %s", id, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// Remove stops a session and takes it off Claude Code's list. Its
+// transcript stays. id is the short id.
+func Remove(id string) error {
+	if out, err := exec.Command("claude", "rm", id).CombinedOutput(); err != nil {
+		return fmt.Errorf("claude rm %s: %s", id, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+func background(dir string, args []string) (string, error) {
+	cmd := exec.Command("claude", args...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("claude %s: %s", strings.Join(args[:min(2, len(args))], " "), strings.TrimSpace(string(out)))
+	}
+	match := shortID.FindSubmatch(out)
+	if match == nil {
+		return "", fmt.Errorf("claude --bg: no session id in %q", strings.TrimSpace(string(out)))
+	}
+	return string(match[1]), nil
+}

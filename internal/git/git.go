@@ -1,0 +1,165 @@
+// Package git holds the git commands Armada calls.
+package git
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// MainCheckout returns the root of the repo's main checkout, whatever folder
+// or worktree of the repo dir is in.
+func MainCheckout(dir string) (string, error) {
+	cmd := exec.Command("git", "rev-parse", "--path-format=absolute", "--git-common-dir")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("not in a git repository")
+	}
+	return filepath.Dir(strings.TrimSpace(string(out))), nil
+}
+
+// Toplevel returns the root of the checkout or worktree dir is in.
+func Toplevel(dir string) (string, error) {
+	out, err := run(dir, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return "", fmt.Errorf("not in a git repository")
+	}
+	return out, nil
+}
+
+// Fetch updates base when it names a branch of a remote, such as
+// "origin/main". Any other base is left as it is.
+func Fetch(root, base string) error {
+	remote, branch, ok := strings.Cut(base, "/")
+	if !ok {
+		return nil
+	}
+	remotes, err := run(root, "remote")
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(strings.Fields(remotes), remote) {
+		return nil
+	}
+	_, err = run(root, "fetch", remote, branch)
+	return err
+}
+
+// AddWorktree creates a worktree at path, on a new branch from base.
+func AddWorktree(root, path, branch, base string) error {
+	_, err := run(root, "worktree", "add", "-b", branch, path, base)
+	return err
+}
+
+func run(dir string, args ...string) (string, error) {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	text := strings.TrimSpace(string(out))
+	if err != nil {
+		return "", fmt.Errorf("git %s: %s", strings.Join(args, " "), text)
+	}
+	return text, nil
+}
+
+// Dirty says whether the worktree has changes that are not committed.
+func Dirty(worktree string) (bool, error) {
+	out, err := run(worktree, "status", "--porcelain")
+	return out != "", err
+}
+
+// Unpushed counts the branch's commits that no remote has.
+func Unpushed(root, branch string) (int, error) {
+	out, err := run(root, "rev-list", "--count", branch, "--not", "--remotes")
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(out)
+}
+
+// RemoveWorktree removes a worktree. Git refuses when it has changes.
+func RemoveWorktree(root, path string) error {
+	_, err := run(root, "worktree", "remove", path)
+	return err
+}
+
+// DiscardWorktree removes a worktree with whatever is in it. A worktree
+// that is gone already is no error.
+func DiscardWorktree(root, path string) error {
+	if _, err := run(root, "worktree", "remove", "--force", path); err != nil {
+		if _, gone := os.Stat(path); gone == nil {
+			return err
+		}
+	}
+	_, err := run(root, "worktree", "prune")
+	return err
+}
+
+// HasBranch says whether the repo has a local branch with this name.
+func HasBranch(root, branch string) bool {
+	_, err := run(root, "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
+	return err == nil
+}
+
+// DeleteBranch deletes a local branch, merged or not.
+func DeleteBranch(root, branch string) error {
+	_, err := run(root, "branch", "-D", branch)
+	return err
+}
+
+// Worktrees lists the folders of the repo's worktrees.
+func Worktrees(root string) ([]string, error) {
+	out, err := run(root, "worktree", "list", "--porcelain")
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for line := range strings.SplitSeq(out, "\n") {
+		if path, ok := strings.CutPrefix(line, "worktree "); ok {
+			paths = append(paths, path)
+		}
+	}
+	return paths, nil
+}
+
+// Ignored says whether git ignores the path in the repo.
+func Ignored(root, path string) bool {
+	_, err := run(root, "check-ignore", "-q", path)
+	return err == nil
+}
+
+// RenameBranch renames a local branch.
+func RenameBranch(root, from, to string) error {
+	_, err := run(root, "branch", "-m", from, to)
+	return err
+}
+
+// Pushed says whether a remote has a branch with this name, as far as the
+// repo knows without asking the remote.
+func Pushed(root, branch string) bool {
+	out, err := run(root, "for-each-ref", "--format=%(refname)", "refs/remotes/*/"+branch)
+	return err == nil && out != ""
+}
+
+// DefaultBase says what a new branch starts from when the user names
+// nothing: the default branch of the remote "origin"; without that, the
+// remote's copy of the branch the main checkout is on; without a remote,
+// that branch itself.
+func DefaultBase(root string) string {
+	if head, err := run(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"); err == nil && head != "" {
+		return head
+	}
+	current, err := run(root, "branch", "--show-current")
+	if err != nil || current == "" {
+		return "HEAD"
+	}
+	if _, err := run(root, "show-ref", "--verify", "--quiet", "refs/remotes/origin/"+current); err == nil {
+		return "origin/" + current
+	}
+	return current
+}

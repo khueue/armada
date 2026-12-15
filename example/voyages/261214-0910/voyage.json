@@ -1,0 +1,18 @@
+{
+  "name": "api/rate-limit",
+  "branch": "api/rate-limit",
+  "base": "origin/main",
+  "worktree": ".claude/worktrees/armada-261214-0910",
+  "pr": 128,
+  "agents": {
+    "admiral": { "sessionId": "11111111-0000-0000-0000-000000000001" },
+    "challenger": { "sessionId": "11111111-0000-0000-0000-000000000002" },
+    "implementor": { "sessionId": "11111111-0000-0000-0000-000000000003" },
+    "reviewer": { "sessionId": "11111111-0000-0000-0000-000000000004" }
+  },
+  "tasks": [
+    { "id": "challenger-1", "role": "challenger", "status": "reported", "startedAt": "2026-12-14T09:00:00Z" },
+    { "id": "implementor-1", "role": "implementor", "status": "reported", "startedAt": "2026-12-14T09:20:00Z" },
+    { "id": "reviewer-1", "role": "reviewer", "status": "working", "blockedBy": ["implementor-1"], "startedAt": "2026-12-14T22:00:00Z" }
+  ]
+}
