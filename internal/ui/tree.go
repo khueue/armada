@@ -108,7 +108,8 @@ func Plain(views []voyage.View, now time.Time) string {
 	}
 	var b strings.Builder
 	for _, r := range Rows(views, now) {
-		b.WriteString(r.Text + "\n")
+		b.WriteString(r.Text)
+		b.WriteString("\n")
 	}
 	return b.String()
 }

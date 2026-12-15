@@ -303,10 +303,13 @@ func (m *Model) attach() tea.Cmd {
 func (m *Model) View() tea.View {
 	view := tea.View{AltScreen: true}
 	var b strings.Builder
-	b.WriteString(voyageStyle.Render("Armada") + dimStyle.Render("  "+m.repo) + "\n\n")
+	b.WriteString(voyageStyle.Render("Armada"))
+	b.WriteString(dimStyle.Render("  " + m.repo))
+	b.WriteString("\n\n")
 	switch {
 	case m.err != nil:
-		b.WriteString(needsStyle.Render(fmt.Sprintf("Error: %v", m.err)) + "\n")
+		b.WriteString(needsStyle.Render(fmt.Sprintf("Error: %v", m.err)))
+		b.WriteString("\n")
 	case !m.loaded:
 		b.WriteString("Loading…\n")
 	case len(m.rows) == 0:
@@ -322,10 +325,12 @@ func (m *Model) View() tea.View {
 			if i == m.selected {
 				text = selectedStyle.Render(text)
 			}
-			b.WriteString(text + "\n")
+			b.WriteString(text)
+			b.WriteString("\n")
 		}
 	}
-	b.WriteString("\n" + m.footer())
+	b.WriteString("\n")
+	b.WriteString(m.footer())
 	view.Content = b.String()
 	return view
 }

@@ -26,7 +26,8 @@ var guideCmd = &cobra.Command{
 			return err
 		}
 		var text strings.Builder
-		text.WriteString(strings.TrimRight(r.Guide, "\n") + "\n")
+		text.WriteString(strings.TrimRight(r.Guide, "\n"))
+		text.WriteString("\n")
 		if name == role.Admiral {
 			roles, err := role.Load(root)
 			if err != nil {
@@ -34,7 +35,7 @@ var guideCmd = &cobra.Command{
 			}
 			text.WriteString("\n## Roles\n\nThe roles you can hand tasks to, from `.armada/roles/` in the main checkout:\n\n")
 			for _, r := range roles[1:] {
-				text.WriteString("- `" + r.Name + "`: " + r.Description + "\n")
+				fmt.Fprintf(&text, "- `%s`: %s\n", r.Name, r.Description)
 			}
 		}
 		fmt.Fprint(cmd.OutOrStdout(), text.String())
