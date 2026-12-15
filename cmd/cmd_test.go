@@ -1245,6 +1245,14 @@ func TestScreenActions(t *testing.T) {
 	if got := calls(); !strings.HasSuffix(got, "focus block:one admiral\n") {
 		t.Errorf("resume in Rex: %s", got)
 	}
+	// So is a new one: its admiral's pane opens and gets the focus.
+	created, said, err = act.New("two")
+	if err != nil || created != "two" || said != "Voyage two started on branch two" {
+		t.Errorf("new in Rex: %q, %q, %v", created, said, err)
+	}
+	if got := calls(); !strings.Contains(got, " --label two admiral ") || !strings.HasSuffix(got, "focus block:two admiral\n") {
+		t.Errorf("new in Rex: %s", got)
+	}
 	// When it cannot be shown, the line still says what was restarted.
 	fakerex.SetWindows(t, "")
 	if said, err := act.Resume("one"); err == nil || said != "Voyage one: nothing to restart" {

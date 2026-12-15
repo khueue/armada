@@ -38,12 +38,15 @@ var rootCmd = &cobra.Command{
 }
 
 // screenActions is what the screen's keys do to the repo's voyages. In Rex
-// Enter shows a voyage in panes, and a resumed voyage is shown at once;
-// elsewhere the screen attaches the terminal itself.
+// Enter shows a voyage in panes, and a new or resumed voyage is shown at
+// once; elsewhere the screen attaches the terminal itself.
 func screenActions(root string, inRex bool) ui.Actions {
 	act := ui.Actions{
 		New: func(name string) (string, string, error) {
 			m, err := createVoyage(root, name, "", "", "")
+			if err == nil && inRex {
+				err = openVoyage(root, m.Name, "admiral")
+			}
 			return m.Name, "Voyage " + m.Name + " started on branch " + m.Branch, err
 		},
 		Close: func(name string) (string, error) {
