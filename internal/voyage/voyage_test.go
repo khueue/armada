@@ -148,6 +148,22 @@ func TestView(t *testing.T) {
 	if got := state(sessions, "implementor").State; got != Idle {
 		t.Errorf("implementor: got %s, want %s", got, Idle)
 	}
+
+	// A turn that has ended can leave the state at working. The admiral is
+	// then idle, and an agent with a task still counts as working.
+	sessions = map[string]claude.Session{
+		"admiral":     {Status: "idle", State: "working"},
+		"implementor": {Status: "idle", State: "working"},
+	}
+	for role, want := range map[string]string{"admiral": Idle, "implementor": Working} {
+		if got := state(sessions, role).State; got != want {
+			t.Errorf("%s with a turn that ended: got %s, want %s", role, got, want)
+		}
+	}
+	sessions["admiral"] = claude.Session{Status: "busy", State: "working"}
+	if got := state(sessions, "admiral").State; got != Working {
+		t.Errorf("the admiral in a turn: got %s, want %s", got, Working)
+	}
 }
 
 func TestViewFromFiles(t *testing.T) {

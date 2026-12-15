@@ -208,7 +208,11 @@ func (m Voyage) agentView(role string, sessions map[string]claude.Session) Agent
 		a.State = Stopped
 	case session.Status == "waiting":
 		a.State = Waiting
-	case session.Status == "busy" || session.State == "working":
+	// The state is Claude Code's summary of the last turn, and can say
+	// working after a turn that ended with a question. For an agent with a
+	// task that is the safer way to be wrong. The admiral has none, and is
+	// working only while it takes a turn.
+	case session.Status == "busy" || session.State == "working" && role != "admiral":
 		a.State = Working
 		if hasTask {
 			a.Since = last.StartedAt

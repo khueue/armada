@@ -189,7 +189,8 @@ a `/` sit together. A voyage's line shows its full name. A closed voyage
 is one dim line without its agents; `r` on one resumes it. A section
 without voyages is not shown, and its heading cannot be selected.
 
-- **Agent states:** working, reported (its newest task has a
+- **Agent states:** working (the admiral only while it takes a turn),
+  reported (its newest task has a
   report, shown as soon as the file exists), idle (the admiral between turns,
   or an agent that finished without a report), waiting for you (a
   permission prompt), asking (it ended its turn with a question and no
@@ -389,7 +390,7 @@ Tried with Claude Code 2.1.347 and Rex on 2026-12-14:
 | --- | --- | --- |
 | Start a session | `claude --bg -n <name> --model <model> --tools <a,b> -- <prompt>` | Returns an id at once. Tried on 2026-12-15: the session ran on that model and listed only those tools. |
 | Keep the settings on resume | `claude --bg --resume <session id> --model <model> --tools <a,b>` | Without the flags the resumed session kept its model and had every tool again; with them it had only those tools. |
-| List and state | `claude agents --json --all` | `working`, `done`, `waiting` with `waitingFor` on a permission prompt, and `idle` with state `blocked` after a turn that ended in a question. |
+| List and state | `claude agents --json --all` | `working`, `done`, `waiting` with `waitingFor` on a permission prompt, and `idle` with state `blocked` after a turn that ended in a question. The state is Claude Code's summary of the last turn: on 2026-12-15 an admiral that had ended its turn with a question was listed as `idle` with state `working`, so the admiral's line follows the status alone. |
 | Continue a session | `claude rm <id>`, then `claude --bg --resume <session id> -- <prompt>` | Same id, same conversation. Without `rm` it starts a copy. |
 | A skill as the first message | `claude --bg ... -- '/<skill> <arguments>'` | The session ran the skill with its arguments. |
 | Continue with a pane attached | The same, then `claude attach <id>` in a new pane | `claude rm` closed the pane, and the tab when it was the only pane. The new pane showed the whole conversation. |
