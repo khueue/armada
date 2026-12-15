@@ -196,11 +196,14 @@ func (m Voyage) agentView(role string, sessions map[string]claude.Session) Agent
 		a.State = Stopped
 	case session.Status == "waiting":
 		a.State = Waiting
-	// The state is Claude Code's summary of the last turn, and can say
-	// working after a turn that ended with a question. For an agent with a
-	// task that is the safer way to be wrong. The admiral has none, and is
-	// working only while it takes a turn.
-	case session.Status == "busy" || session.State == "working" && role != "admiral":
+	// An agent with a task works while its session is busy, also when
+	// that is a background command it waits for. The state is Claude
+	// Code's summary of the last turn, and can say working after a turn
+	// that ended with a question: for an agent with a task that is the
+	// safer way to be wrong. The admiral has no task, and is working only
+	// while it takes a turn. Busy between turns, it waits for its agents.
+	case role == "admiral" && session.InTurn(),
+		role != "admiral" && (session.Status == "busy" || session.State == "working"):
 		a.State = Working
 		if hasTask {
 			a.Since = last.StartedAt

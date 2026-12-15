@@ -292,7 +292,10 @@ session. Panes that `armada open` made from a shell stay until the user
 closes them.
 
 The tree refreshes from `claude agents --json` and the voyages' files every
-3 seconds, and keeps the selection on the same agent.
+3 seconds, and keeps the selection on the same agent. For a session that the
+list calls busy it also reads Claude Code's record of the session, which says
+whether the session takes a turn or sits between turns with a background
+command running.
 
 Armada is made for Rex, and Rex is what its users are told to run it in.
 Outside Rex it still starts, as a fallback nobody is promised: there are no
@@ -466,7 +469,8 @@ Tried with Claude Code 2.1.347 and Rex on 2026-12-14:
 | --- | --- | --- |
 | Start a session | `claude --bg -n <name> --model <model> --tools <a,b> -- <prompt>` | Returns an id at once. Tried on 2026-12-15: the session ran on that model and listed only those tools. |
 | Keep the settings on resume | `claude --bg --resume <session id> --model <model> --tools <a,b>` | Without the flags the resumed session kept its model and had every tool again; with them it had only those tools. |
-| List and state | `claude agents --json --all` | `working`, `done`, `waiting` with `waitingFor` on a permission prompt, and `idle` with state `blocked` after a turn that ended in a question. The state is Claude Code's summary of the last turn: on 2026-12-15 an admiral that had ended its turn with a question was listed as `idle` with state `working`, so the admiral is working only by its status. Seen over two voyages the same day: an idle admiral had state `blocked` after each turn that ended with a question for the user, `working` while it waited for its agents, and `done` at the end. An idle admiral that is `blocked` is therefore shown as waiting for the user, and a question that Claude Code sums up as `working` shows as idle. |
+| List and state | `claude agents --json --all` | `working`, `done`, `waiting` with `waitingFor` on a permission prompt, and `idle` with state `blocked` after a turn that ended in a question. The state is Claude Code's summary of the last turn: on 2026-12-15 an admiral that had ended its turn with a question was listed as `idle` with state `working`, so the admiral is working only by its status, and by its tempo in the next row. Seen over two voyages the same day: an idle admiral had state `blocked` after each turn that ended with a question for the user, `working` while it waited for its agents, and `done` at the end. An idle admiral that is `blocked` is therefore shown as waiting for the user, and a question that Claude Code sums up as `working` shows as idle. |
+| A turn, or between turns | `tempo` in `~/.claude/jobs/<id>/state.json`, or in `jobs/` under `CLAUDE_CONFIG_DIR` when that is set | The list calls a session `busy` in a turn, and also between turns while a background command of its runs, as `armada wait` does for the admiral. Tried on 2026-12-15 with a session that ran `sleep 60` in the background and ended its turn: the list said `busy` from start to end, and the record said `active` in each turn and `idle` between them. So a busy admiral whose tempo is `idle` is between turns. The record is Claude Code's own and not made for others to read: when it is missing or says no tempo, a busy admiral is shown as working, as before. |
 | Continue a session | `claude rm <id>`, then `claude --bg --resume <session id> -- <prompt>` | Same id, same conversation. Without `rm` it starts a copy. |
 | A skill as the first message | `claude --bg ... -- '/<skill> <arguments>'` | The session ran the skill with its arguments. |
 | Continue with a pane attached | The same, then `claude attach <id>` in a new pane | `claude rm` closed the pane, and the tab when it was the only pane. The new pane showed the whole conversation. |

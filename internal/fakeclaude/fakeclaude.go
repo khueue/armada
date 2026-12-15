@@ -97,6 +97,9 @@ func Install(t *testing.T, agentsJSON string) {
 	// Under the race detector a Go program sleeps a second before it exits,
 	// and the fake is the test binary: every call would take that second.
 	t.Setenv("GORACE", "atexit_sleep_ms=0")
+	// Claude Code's records of its sessions are looked for here, and not
+	// in the folder of whoever runs the tests.
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 	if agentsJSON == "" {
 		t.Setenv(AgentsEnv, filepath.Join(dir, "missing"))
 		return

@@ -27,6 +27,75 @@ func TestSessions(t *testing.T) {
 	}
 }
 
+// A busy session's tempo comes from Claude Code's own record of it. A
+// record that is missing, or not as expected, leaves the tempo empty, and
+// the session is then in a turn for as long as it is busy.
+func TestTempo(t *testing.T) {
+	fakeclaude.Install(t, `[
+		{"id":"aaaaaaaa","sessionId":"a","status":"busy","state":"working"},
+		{"id":"bbbbbbbb","sessionId":"b","status":"busy","state":"working"},
+		{"id":"cccccccc","sessionId":"c","status":"busy","state":"working"},
+		{"id":"dddddddd","sessionId":"d","status":"busy","state":"working"},
+		{"id":"eeeeeeee","sessionId":"e","status":"idle","state":"done"}
+	]`)
+	dir := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	record := func(id, content string) {
+		t.Helper()
+		job := filepath.Join(dir, "jobs", id)
+		if err := os.MkdirAll(job, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(job, "state.json"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record("aaaaaaaa", `{"state":"working","tempo":"active"}`)
+	record("bbbbbbbb", `{"state":"working","tempo":"idle","inFlight":{"tasks":1}}`)
+	record("cccccccc", `not json`)
+	record("eeeeeeee", `{"tempo":"idle"}`)
+	sessions, err := claude.Sessions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]struct {
+		tempo  string
+		inTurn bool
+	}{
+		"a": {"active", true},
+		"b": {"idle", false}, // between turns, with a background command
+		"c": {"", true},      // a record that is not JSON
+		"d": {"", true},      // no record
+		"e": {"", false},     // not busy: the record is not read
+	} {
+		if s := sessions[id]; s.Tempo != want.tempo || s.InTurn() != want.inTurn {
+			t.Errorf("%s: got tempo %q and in turn %v, want %q and %v", id, s.Tempo, s.InTurn(), want.tempo, want.inTurn)
+		}
+	}
+
+	// Without CLAUDE_CONFIG_DIR the record is under ~/.claude.
+	home := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	t.Setenv("HOME", home)
+	dir = filepath.Join(home, ".claude")
+	record("dddddddd", `{"tempo":"idle"}`)
+	if sessions, err = claude.Sessions(); err != nil {
+		t.Fatal(err)
+	}
+	if s := sessions["d"]; s.Tempo != "idle" || s.InTurn() {
+		t.Errorf("under the home folder: got %+v", s)
+	}
+
+	// Without a home folder there is no record to read.
+	t.Setenv("HOME", "")
+	if sessions, err = claude.Sessions(); err != nil {
+		t.Fatal(err)
+	}
+	if s := sessions["d"]; s.Tempo != "" || !s.InTurn() {
+		t.Errorf("without a home folder: got %+v", s)
+	}
+}
+
 func TestSessionsErrors(t *testing.T) {
 	fakeclaude.Install(t, "")
 	if _, err := claude.Sessions(); err == nil {

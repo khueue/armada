@@ -185,6 +185,26 @@ func TestView(t *testing.T) {
 	if got := state(sessions, "admiral").State; got != Working {
 		t.Errorf("the admiral in a turn: got %s, want %s", got, Working)
 	}
+
+	// A session is busy between turns too, while a background command of
+	// its runs, as the admiral's wait for its agents does. The tempo tells
+	// a turn from the time between turns. An agent with a task works all
+	// the while.
+	for _, c := range []struct {
+		role    string
+		session claude.Session
+		want    string
+	}{
+		{"admiral", claude.Session{Status: "busy", State: "working", Tempo: "active"}, Working},
+		{"admiral", claude.Session{Status: "busy", State: "working", Tempo: "idle"}, Idle},
+		{"admiral", claude.Session{Status: "busy", State: "blocked", Tempo: "idle"}, Waiting},
+		{"implementor", claude.Session{Status: "busy", State: "working", Tempo: "idle"}, Working},
+	} {
+		sessions[c.role] = c.session
+		if got := state(sessions, c.role).State; got != c.want {
+			t.Errorf("%s, busy with tempo %q and state %s: got %s, want %s", c.role, c.session.Tempo, c.session.State, got, c.want)
+		}
+	}
 }
 
 func TestViewFromFiles(t *testing.T) {

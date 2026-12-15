@@ -5,7 +5,9 @@ package claude
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -20,6 +22,20 @@ type Session struct {
 	Status     string `json:"status"`
 	State      string `json:"state"`
 	WaitingFor string `json:"waitingFor"`
+
+	// Tempo is not on the list: it is read from Claude Code's own record
+	// of a busy session, and is "active" in a turn and "idle" between
+	// turns. Empty when the record does not say.
+	Tempo string `json:"-"`
+}
+
+// InTurn says whether the session takes a turn now. Busy alone does not
+// say: the list also calls a session busy between turns, while a
+// background command of its runs. An admiral that waits for its agents
+// with "armada wait" is busy all along. Without a tempo, busy is all
+// there is to go by.
+func (s Session) InTurn() bool {
+	return s.Status == "busy" && s.Tempo != "idle"
 }
 
 // Sessions lists Claude Code's sessions that run, keyed by session id. One
@@ -36,11 +52,41 @@ func Sessions() (map[string]Session, error) {
 	}
 	sessions := make(map[string]Session, len(list))
 	for _, s := range list {
-		if s.State != "stopped" {
-			sessions[s.SessionID] = s
+		if s.State == "stopped" {
+			continue
 		}
+		if s.Status == "busy" {
+			s.Tempo = tempo(s.ID)
+		}
+		sessions[s.SessionID] = s
 	}
 	return sessions, nil
+}
+
+// tempo reads a session's tempo from the record Claude Code keeps of it:
+// jobs/<id>/state.json in Claude Code's folder. The record is not made
+// for others to read, so one that is missing, or not as expected, gives
+// "": the session is then taken at the list's word.
+func tempo(id string) string {
+	dir := os.Getenv("CLAUDE_CONFIG_DIR")
+	if dir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return ""
+		}
+		dir = filepath.Join(home, ".claude")
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "jobs", id, "state.json"))
+	if err != nil {
+		return ""
+	}
+	var record struct {
+		Tempo string `json:"tempo"`
+	}
+	if json.Unmarshal(data, &record) != nil {
+		return ""
+	}
+	return record.Tempo
 }
 
 // Attach returns the command that opens a session in the terminal.
