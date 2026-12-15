@@ -261,9 +261,11 @@ most two fix rounds, as the guide says.
 **Comments.** When PR comments arrive, the user tells the admiral, and the admiral
 follows the guide's comment procedure with the same commands.
 
-**Close.** `armada close` stops and removes the fleet's sessions and closes
+**Close.** The user closes a voyage, with `c` in the screen or with
+`armada close`: the screen starts voyages and ends them. The admiral's
+guide tells it not to. `armada close` stops and removes the fleet's sessions and closes
 the voyage's panes. The admiral's session goes last, after everything else is
-done and recorded, since the admiral may be the one running the command, and
+done and recorded: should the admiral run the command all the same,
 removing its session ends the command too. It removes the worktree only when the branch's PR is
 merged or closed, the worktree is clean and nothing is unpushed; otherwise
 it leaves the worktree and says why. It looks the PR up with `gh`, and when
@@ -357,8 +359,10 @@ to say, and `armada role edit` asks about each.
 The admiral's guide, as Armada comes with it, covers: facts first, the brief
 and its gate, the challenger, one question at a time, the draft PR, review
 and fix rounds, PR comments, and saving notes. It says when to use
-`armada stop`, and that `armada close` ends the admiral too, and is the last
-thing it does, on the user's word. The other guides say what the role
+`armada stop`, and that ending the voyage is the user's, from the screen:
+the admiral runs neither `armada close` nor `armada rm` and does not remove
+the worktree, and asked to, says what is left and how the user closes it.
+The other guides say what the role
 does, its limits, and what its report holds, ending with `## Handoff`.
 
 ## What Armada relies on

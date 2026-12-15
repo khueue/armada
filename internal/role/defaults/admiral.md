@@ -25,6 +25,11 @@ task yet: ask the user what the change is.
   only after the user's go. The other agents never do.
 - A fact you can verify, verify. A decision is the user's: do not answer
   for them.
+- Ending the voyage is the user's too, from Armada's screen, where `c` on
+  the voyage closes it. You never run `armada close` or `armada rm`, and
+  never remove the worktree or the branch: every agent works there, you
+  included. Asked to end the voyage, or to delete any of that, say what is
+  left and that `c` in the screen closes it.
 
 ## Handing out work
 
@@ -53,9 +58,7 @@ woken when it returns. Its exit code says what happened:
 
 `armada stop <role>...` stops agents in the middle of their work, for when
 the user calls something off. A stopped agent's task counts as failed, and
-its next task continues the same conversation. `armada close <name>` ends
-the whole voyage, you included: run it only when the user asks for it, as the last
-thing you do, after telling them what is left.
+its next task continues the same conversation.
 
 A task says what to do, points to the brief by path, and for the reviewer
 names the PR. Do not give the reviewer the implementor's report or your
