@@ -243,30 +243,30 @@ func TestNewID(t *testing.T) {
 		}
 	}
 
-	// The time to the minute; a letter more when a voyage's folder, or a
+	// The time to the second; a letter more when a voyage's folder, or a
 	// worktree a voyage left behind, has it.
-	if got := NewID(root, now); got != "261215-1042" {
-		t.Errorf("a free minute: %s", got)
+	if got := NewID(root, now); got != "261215-104230" {
+		t.Errorf("a free second: %s", got)
 	}
-	taken(FolderOf(root, "261215-1042"))
-	if got := NewID(root, now); got != "261215-1042a" {
-		t.Errorf("with the minute taken: %s", got)
+	taken(FolderOf(root, "261215-104230"))
+	if got := NewID(root, now); got != "261215-104230a" {
+		t.Errorf("with the second taken: %s", got)
 	}
-	taken(filepath.Join(root, WorktreeOf("261215-1042a")))
-	if got := NewID(root, now); got != "261215-1042b" {
+	taken(filepath.Join(root, WorktreeOf("261215-104230a")))
+	if got := NewID(root, now); got != "261215-104230b" {
 		t.Errorf("with a worktree in the way: %s", got)
 	}
 
 	// With every letter taken the id is still one nothing has, and a name
 	// a voyage can go by.
 	for _, letter := range "bcdefghijklmnopqrstuvwxyz" {
-		taken(FolderOf(root, "261215-1042"+string(letter)))
+		taken(FolderOf(root, "261215-104230"+string(letter)))
 	}
 	got := NewID(root, now)
-	if _, err := os.Stat(FolderOf(root, got)); err == nil || !strings.HasPrefix(got, "261215-1042-") || CheckName(got) != nil {
+	if _, err := os.Stat(FolderOf(root, got)); err == nil || !strings.HasPrefix(got, "261215-104230-") || CheckName(got) != nil {
 		t.Errorf("with every letter taken: %s", got)
 	}
-	if got := PlaceholderBranch("261215-1042"); got != "armada/261215-1042" {
+	if got := PlaceholderBranch("261215-104230"); got != "armada/261215-104230" {
 		t.Errorf("placeholder branch: %s", got)
 	}
 }

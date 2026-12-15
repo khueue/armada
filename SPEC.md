@@ -45,7 +45,7 @@ The name is Armada in prose and `armada` as the command.
   brief to merged PR. It has an id, a name, a worktree, a folder and a
   fleet.
 - **Id:** what a voyage is, and never changes: the time it started, such as
-  `261215-1042`, with a letter added when two start in the same minute. Its
+  `261215-104230`, with a letter added when two start in the same second. Its
   folder and its worktree are named by it.
 - **Name:** what a voyage is called, and can change. It is made of letters,
   digits, `.`, `_` and `-`, and may contain `/` to group voyages, e.g.

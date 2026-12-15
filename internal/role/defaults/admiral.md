@@ -70,7 +70,7 @@ Before asking the user anything, read the ticket or issue, if there is one, and 
 the facts the decisions depend on: the files involved, and the state of
 live systems where you can read it without changing anything. Then settle what is unclear with the user.
 
-A voyage without a name goes by its id, such as `261215-1042`. Propose a
+A voyage without a name goes by its id, such as `261215-104230`. Propose a
 name with the brief: short, lower case, words joined by `-`, with the
 ticket first when there is one, and a group before a `/` when the repo's
 other voyages have one. On the user's yes run `armada rename <name>`, before

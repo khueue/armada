@@ -37,9 +37,9 @@ func WorktreeOf(id string) string {
 }
 
 // NewID returns an id for a voyage that starts now: the date and time to
-// the minute, with a letter added when that is taken.
+// the second, with a letter added when that is taken.
 func NewID(root string, now time.Time) string {
-	id := now.Format("060102-1504")
+	id := now.Format("060102-150405")
 	for _, suffix := range " abcdefghijklmnopqrstuvwxyz" {
 		try := strings.TrimSpace(id + string(suffix))
 		_, folder := os.Stat(FolderOf(root, try))
