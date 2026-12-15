@@ -115,8 +115,9 @@ func TestView(t *testing.T) {
 		return AgentView{}
 	}
 
+	// The admiral's turn ended while its agents work: it is idle.
 	sessions := map[string]claude.Session{
-		"admiral":     {Status: "idle", State: "blocked"},
+		"admiral":     {Status: "idle", State: "working"},
 		"challenger":  {Status: "idle", State: "done"},
 		"implementor": {Status: "busy", State: "working"},
 	}
@@ -156,6 +157,17 @@ func TestView(t *testing.T) {
 	sessions["implementor"] = claude.Session{Status: "idle", State: "done"}
 	if got := state(sessions, "implementor").State; got != Idle {
 		t.Errorf("implementor: got %s, want %s", got, Idle)
+	}
+
+	// An admiral whose turn ended with a question waits for the user, as
+	// its questions are the user's to answer. One that is done is idle.
+	sessions["admiral"] = claude.Session{Status: "idle", State: "blocked"}
+	if got := state(sessions, "admiral").State; got != Waiting || !m.View(sessions, nil).NeedsUser() {
+		t.Errorf("the admiral after a question: got %s, want %s", got, Waiting)
+	}
+	sessions["admiral"] = claude.Session{Status: "idle", State: "done"}
+	if got := state(sessions, "admiral").State; got != Idle || m.View(sessions, nil).NeedsUser() {
+		t.Errorf("the admiral when done: got %s, want %s", got, Idle)
 	}
 
 	// A turn that has ended can leave the state at working. The admiral is

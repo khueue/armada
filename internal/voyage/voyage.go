@@ -206,7 +206,14 @@ func (m Voyage) agentView(role string, sessions map[string]claude.Session) Agent
 			a.Since = last.StartedAt
 		}
 	case role == "admiral":
+		// Between turns the admiral waits. Claude Code sums a turn that
+		// ended with a question up as blocked: the admiral's questions are
+		// for the user, so that is the user's turn. Otherwise it waits for
+		// its agents, or for nothing.
 		a.State = Idle
+		if session.State == "blocked" {
+			a.State = Waiting
+		}
 	case hasTask && (last.Status == TaskReported || m.hasReport(last)):
 		a.State = Reported
 	case session.State == "blocked":

@@ -224,11 +224,13 @@ takes the filter away, so it is shown. `armada status` has no filter.
 
 - **Agent states:** working (the admiral only while it takes a turn),
   reported (its newest task has a
-  report, shown as soon as the file exists), idle (the admiral between turns,
-  or an agent that finished without a report), waiting for you (a
-  permission prompt), asking (it ended its turn with a question and no
-  report), stopped (the session is gone or was stopped, and can be
-  resumed).
+  report, shown as soon as the file exists), idle (the admiral between
+  turns, when it waits for its agents or is done, or an agent that
+  finished without a report), waiting for you (a permission prompt, or
+  the admiral ended its turn with a question, which is the user's to
+  answer), asking (another agent ended its turn with a question and no
+  report: that one is the admiral's to answer), stopped (the session is
+  gone or was stopped, and can be resumed).
 - **Voyage stage:** the stage of the role that got the voyage's newest
   task, among the roles whose files name one, and before any such task the
   admiral's. With the roles Armada comes with that is plan, then implement
@@ -464,7 +466,7 @@ Tried with Claude Code 2.1.347 and Rex on 2026-12-14:
 | --- | --- | --- |
 | Start a session | `claude --bg -n <name> --model <model> --tools <a,b> -- <prompt>` | Returns an id at once. Tried on 2026-12-15: the session ran on that model and listed only those tools. |
 | Keep the settings on resume | `claude --bg --resume <session id> --model <model> --tools <a,b>` | Without the flags the resumed session kept its model and had every tool again; with them it had only those tools. |
-| List and state | `claude agents --json --all` | `working`, `done`, `waiting` with `waitingFor` on a permission prompt, and `idle` with state `blocked` after a turn that ended in a question. The state is Claude Code's summary of the last turn: on 2026-12-15 an admiral that had ended its turn with a question was listed as `idle` with state `working`, so the admiral's line follows the status alone. |
+| List and state | `claude agents --json --all` | `working`, `done`, `waiting` with `waitingFor` on a permission prompt, and `idle` with state `blocked` after a turn that ended in a question. The state is Claude Code's summary of the last turn: on 2026-12-15 an admiral that had ended its turn with a question was listed as `idle` with state `working`, so the admiral is working only by its status. Seen over two voyages the same day: an idle admiral had state `blocked` after each turn that ended with a question for the user, `working` while it waited for its agents, and `done` at the end. An idle admiral that is `blocked` is therefore shown as waiting for the user, and a question that Claude Code sums up as `working` shows as idle. |
 | Continue a session | `claude rm <id>`, then `claude --bg --resume <session id> -- <prompt>` | Same id, same conversation. Without `rm` it starts a copy. |
 | A skill as the first message | `claude --bg ... -- '/<skill> <arguments>'` | The session ran the skill with its arguments. |
 | Continue with a pane attached | The same, then `claude attach <id>` in a new pane | `claude rm` closed the pane, and the tab when it was the only pane. The new pane showed the whole conversation. |
