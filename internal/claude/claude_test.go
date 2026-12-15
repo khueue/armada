@@ -2,6 +2,8 @@ package claude_test
 
 import (
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/khueue/armada/internal/claude"
@@ -37,8 +39,157 @@ func TestSessionsErrors(t *testing.T) {
 }
 
 func TestAttach(t *testing.T) {
-	cmd := claude.Attach("abc")
-	if got := cmd.Args; len(got) != 3 || got[1] != "attach" || got[2] != "abc" {
+	// Claude Code's commands take the start of the session id.
+	if got := claude.ShortID("8f8910ae-96d9-4c1e"); got != "8f8910ae" {
+		t.Errorf("short id: %s", got)
+	}
+	cmd := claude.Attach("8f8910ae-96d9-4c1e")
+	if got := cmd.Args; len(got) != 3 || got[1] != "attach" || got[2] != "8f8910ae" {
 		t.Fatalf("got %v", got)
+	}
+	if got := claude.Attach("abc").Args[2]; got != "abc" {
+		t.Errorf("a short session id: %s", got)
+	}
+}
+
+// One session that runs and one that was stopped.
+const listed = `[{"id":"aaaaaaaa","sessionId":"aaaaaaaa-1111","status":"idle","state":"done"},` +
+	`{"id":"bbbbbbbb","sessionId":"bbbbbbbb-2222","status":null,"state":"stopped"}]`
+
+// logged makes the fake record its calls, and returns what gives them back
+// and forgets them.
+func logged(t *testing.T) func() string {
+	t.Helper()
+	log := filepath.Join(t.TempDir(), "log")
+	t.Setenv(fakeclaude.LogEnv, log)
+	return func() string {
+		data, _ := os.ReadFile(log)
+		os.Remove(log)
+		return string(data)
+	}
+}
+
+func TestSessionsLeavesOutTheStopped(t *testing.T) {
+	fakeclaude.Install(t, listed)
+	sessions, err := claude.Sessions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, runs := sessions["aaaaaaaa-1111"]; !runs || len(sessions) != 1 {
+		t.Errorf("got %+v", sessions)
+	}
+}
+
+func TestStart(t *testing.T) {
+	dir := t.TempDir()
+	calls := logged(t)
+	fakeclaude.Install(t, listed)
+	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
+
+	// The session id is that of the session claude answers with, and the
+	// role's settings go along.
+	id, err := claude.Start(dir, "one reviewer", claude.Options{Model: "opus", Tools: []string{"Read", "Grep"}}, "Your task")
+	if err != nil || id != "aaaaaaaa-1111" {
+		t.Fatalf("start: %q, %v", id, err)
+	}
+	if got := calls(); got != "--bg -n one reviewer --model opus --tools Read,Grep -- Your task\nagents --json --all\n" {
+		t.Errorf("calls: %s", got)
+	}
+	// Without settings the session gets claude's own.
+	if _, err := claude.Start(dir, "one", claude.Options{}, "Hello"); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls(); got != "--bg -n one -- Hello\nagents --json --all\n" {
+		t.Errorf("calls without settings: %s", got)
+	}
+
+	// Each way a start goes wrong is an error, in claude's words where it
+	// has some.
+	for id, want := range map[string]string{
+		"cccccccc": "claude started session cccccccc but does not list it",
+		"bbbbbbbb": "claude started session bbbbbbbb but does not list it",
+		"nothex":   "claude --bg: no session id in",
+		"":         "Workspace not trusted.",
+	} {
+		t.Setenv(fakeclaude.IDEnv, id)
+		if got, err := claude.Start(dir, "one", claude.Options{}, "Hello"); err == nil || got != "" || !strings.Contains(err.Error(), want) {
+			t.Errorf("start answered with %q: %q, %v", id, got, err)
+		}
+	}
+	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
+	t.Setenv(fakeclaude.FailEnv, "agents")
+	if _, err := claude.Start(dir, "one", claude.Options{}, "Hello"); err == nil || !strings.Contains(err.Error(), "claude agents") {
+		t.Errorf("start with no list of sessions: %v", err)
+	}
+}
+
+func TestContinueAndResume(t *testing.T) {
+	dir := t.TempDir()
+	calls := logged(t)
+	fakeclaude.Install(t, listed)
+	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
+
+	// A session that is listed is removed before it gets its new prompt,
+	// or claude starts a copy.
+	if err := claude.Continue(dir, "aaaaaaaa-1111", claude.Options{Tools: []string{"Read"}}, "Next task"); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls(); !strings.HasPrefix(got, "agents --json --all\nrm aaaaaaaa\n") ||
+		!strings.HasSuffix(got, "rm aaaaaaaa\n--bg --resume aaaaaaaa-1111 --tools Read -- Next task\n") {
+		t.Errorf("continue: %s", got)
+	}
+
+	// Without a prompt nothing follows the settings: the session comes
+	// back and takes no turn. A stopped one is taken off the list first.
+	if err := claude.Resume(dir, "bbbbbbbb-2222", claude.Options{Model: "haiku"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls(); got != "rm bbbbbbbb\n--bg --resume bbbbbbbb-2222 --model haiku\n" {
+		t.Errorf("resume: %s", got)
+	}
+
+	// A listed session that cannot be removed is not continued. One that
+	// is not listed has nothing to remove, and that is no obstacle.
+	t.Setenv(fakeclaude.FailEnv, "rm")
+	if err := claude.Continue(dir, "aaaaaaaa-1111", claude.Options{}, "Next task"); err == nil || !strings.Contains(err.Error(), "claude rm aaaaaaaa") {
+		t.Errorf("continue a session that cannot be removed: %v", err)
+	}
+	if got := calls(); strings.Contains(got, "--bg") {
+		t.Errorf("continued all the same: %s", got)
+	}
+	if err := claude.Resume(dir, "cccccccc-3333", claude.Options{}, ""); err != nil {
+		t.Errorf("resume a session that is not listed: %v", err)
+	}
+	t.Setenv(fakeclaude.FailEnv, "agents")
+	if err := claude.Continue(dir, "aaaaaaaa-1111", claude.Options{}, "Next task"); err == nil {
+		t.Error("want an error from continue with no list of sessions")
+	}
+	t.Setenv(fakeclaude.FailEnv, "")
+	t.Setenv(fakeclaude.IDEnv, "")
+	if err := claude.Resume(dir, "aaaaaaaa-1111", claude.Options{}, ""); err == nil || !strings.Contains(err.Error(), "Workspace not trusted.") {
+		t.Errorf("a resume that claude refuses: %v", err)
+	}
+}
+
+func TestStopAndRemove(t *testing.T) {
+	calls := logged(t)
+	fakeclaude.Install(t, "[]")
+	if err := claude.Stop("aaaaaaaa"); err != nil {
+		t.Errorf("stop: %v", err)
+	}
+	if err := claude.Remove("aaaaaaaa"); err != nil {
+		t.Errorf("remove: %v", err)
+	}
+	if got := calls(); got != "stop aaaaaaaa\nrm aaaaaaaa\n" {
+		t.Errorf("calls: %s", got)
+	}
+	// What claude says when it fails is in the error.
+	t.Setenv(fakeclaude.FailEnv, "stop")
+	if err := claude.Stop("aaaaaaaa"); err == nil || err.Error() != "claude stop aaaaaaaa: fake claude: stop failed" {
+		t.Errorf("a stop that fails: %v", err)
+	}
+	t.Setenv(fakeclaude.FailEnv, "rm")
+	if err := claude.Remove("aaaaaaaa"); err == nil || err.Error() != "claude rm aaaaaaaa: fake claude: rm failed" {
+		t.Errorf("a remove that fails: %v", err)
 	}
 }

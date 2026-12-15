@@ -1,0 +1,175 @@
+package role
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestParse(t *testing.T) {
+	// Settings on top, between two lines of "---"; the rest is the guide.
+	r, err := Parse("---\ndescription: Reviews the PR. Does not edit.\n\n# model: opus\n model : haiku \ntools: Read,  Bash ,Grep,\n---\n\n\nYou review.\n\n---\nnot settings\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Description != "Reviews the PR. Does not edit." || r.Model != "haiku" || !slices.Equal(r.Tools, []string{"Read", "Bash", "Grep"}) ||
+		r.Guide != "You review.\n\n---\nnot settings\n" {
+		t.Errorf("got %+v", r)
+	}
+
+	// A value may hold a colon, and a file without settings is all guide.
+	if r, err := Parse("---\ndescription: Two things: this and that.\n---\nGuide.\n"); err != nil || r.Description != "Two things: this and that." {
+		t.Errorf("a colon in a value: %+v, %v", r, err)
+	}
+	for _, text := range []string{"Just a guide.\n", "\n\nJust a guide.\n", ""} {
+		r, err := Parse(text)
+		if err != nil || r.Guide != strings.TrimLeft(text, "\n") || r.Description != "" || r.Model != "" || r.Tools != nil {
+			t.Errorf("%q: %+v, %v", text, r, err)
+		}
+	}
+	// Settings with nothing under them leave the guide empty.
+	if r, err := Parse("---\nmodel: opus\n---"); err != nil || r.Model != "opus" || r.Guide != "" {
+		t.Errorf("settings only: %+v, %v", r, err)
+	}
+
+	// What is wrong is said with the number of its line.
+	for text, want := range map[string]string{
+		"---\nmodel: x\n\ncolour: red\n---\n": `4: unknown setting "colour"`,
+		"---\n# fine\nmodel\n---\n":           `3: want "name: value", got "model"`,
+		"---\nmodel: x\n":                     `1: the settings start with "---" and have no closing "---"`,
+	} {
+		if _, err := Parse(text); err == nil || !strings.HasPrefix(err.Error(), want) {
+			t.Errorf("%q: %v, want %s", text, err, want)
+		}
+	}
+}
+
+func TestCheckName(t *testing.T) {
+	for _, name := range []string{"reviewer", "a", "db-migrator", "tester2"} {
+		if err := CheckName(name); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for _, name := range []string{"", "Reviewer", "2fast", "-x", "a_b", "a b", "a/b", "../x", "a.md"} {
+		if err := CheckName(name); err == nil {
+			t.Errorf("want an error for %q", name)
+		}
+	}
+}
+
+func TestDefaults(t *testing.T) {
+	root := t.TempDir()
+	written, err := WriteDefaults(root)
+	if err != nil || !slices.Equal(written, []string{"admiral", "challenger", "implementor", "reviewer"}) {
+		t.Fatalf("written: %v, %v", written, err)
+	}
+	roles, err := Load(root)
+	if err != nil || len(roles) != 4 {
+		t.Fatalf("roles: %+v, %v", roles, err)
+	}
+	for _, r := range roles {
+		// Each says what it is for, and runs on the user's default model
+		// until the user takes the "#" off its model line.
+		data, _ := os.ReadFile(File(root, r.Name))
+		if r.Description == "" || r.Model != "" || !strings.Contains(string(data), "\n# model: ") {
+			t.Errorf("%s: description %q, model %q", r.Name, r.Description, r.Model)
+		}
+		if r.Name == Admiral {
+			continue
+		}
+		// The roles the admiral directs are told what their report holds,
+		// and that it ends with a handoff.
+		if !strings.Contains(r.Guide, "\n## Report\n") || !strings.Contains(r.Guide, "- `## Handoff`, last:") {
+			t.Errorf("%s: its guide does not say what the report holds", r.Name)
+		}
+	}
+	// The roles that only read have no tool to edit with; the others are
+	// not fenced in a way that stops their work.
+	tools := map[string][]string{}
+	for _, r := range roles {
+		tools[r.Name] = r.Tools
+	}
+	for _, name := range []string{"challenger", "reviewer"} {
+		if len(tools[name]) == 0 || slices.Contains(tools[name], "Edit") || slices.Contains(tools[name], "Write") {
+			t.Errorf("%s can edit: %v", name, tools[name])
+		}
+	}
+	if !slices.Contains(tools["implementor"], "Edit") || !slices.Contains(tools["implementor"], "Write") {
+		t.Errorf("the implementor cannot edit: %v", tools["implementor"])
+	}
+	if len(tools[Admiral]) != 0 {
+		t.Errorf("the admiral's tools: %v", tools[Admiral])
+	}
+
+	// Written again, a file that is there stays as it is, and one that is
+	// missing comes back.
+	if err := os.WriteFile(File(root, "reviewer"), []byte("Mine.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(File(root, "challenger")); err != nil {
+		t.Fatal(err)
+	}
+	written, err = WriteDefaults(root)
+	if err != nil || !slices.Equal(written, []string{"challenger"}) {
+		t.Errorf("written again: %v, %v", written, err)
+	}
+	if r, err := Find(root, "reviewer"); err != nil || r.Guide != "Mine.\n" || r.Name != "reviewer" {
+		t.Errorf("the edited role: %+v, %v", r, err)
+	}
+
+	// Where the folder cannot be made, that is the error.
+	if err := os.WriteFile(filepath.Join(root, "file"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := WriteDefaults(filepath.Join(root, "file")); err == nil {
+		t.Error("want an error for a root that is a file")
+	}
+}
+
+func TestLoadAndFind(t *testing.T) {
+	root := t.TempDir()
+	if roles, err := Load(root); err != nil || len(roles) != 0 {
+		t.Errorf("without a roles folder: %+v, %v", roles, err)
+	}
+	if err := os.MkdirAll(Dir(root), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{
+		"zeta.md":    "---\ndescription: Last.\n---\nZ.\n",
+		"admiral.md": "Leads.\n",
+		"aaa.md":     "First by name.\n",
+		"notes.txt":  "not a role",
+	} {
+		if err := os.WriteFile(filepath.Join(Dir(root), name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The admiral first, the others by name; only .md files are roles.
+	roles, err := Load(root)
+	if err != nil || len(roles) != 3 || roles[0].Name != "admiral" || roles[1].Name != "aaa" || roles[2].Name != "zeta" || roles[2].Description != "Last." {
+		t.Errorf("roles: %+v, %v", roles, err)
+	}
+
+	// A role that is not there is said with its file, from the repo's root.
+	_, err = Find(root, "captain")
+	if err == nil || !strings.Contains(err.Error(), `no role "captain": `+filepath.Join(".armada", "roles", "captain.md")+" does not exist") {
+		t.Errorf("a role without a file: %v", err)
+	}
+	if _, err := Find(root, "../admiral"); err == nil || !strings.Contains(err.Error(), "invalid role name") {
+		t.Errorf("a name that is a path: %v", err)
+	}
+
+	// A file that does not read well stops the whole list, and names itself.
+	broken := File(root, "broken")
+	if err := os.WriteFile(broken, []byte("---\nmodel\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(root); err == nil || !strings.HasPrefix(err.Error(), broken+":2: ") {
+		t.Errorf("a broken file in the list: %v", err)
+	}
+	if _, err := Find(root, "broken"); err == nil || !strings.HasPrefix(err.Error(), broken+":2: ") {
+		t.Errorf("a broken file: %v", err)
+	}
+}

@@ -29,9 +29,12 @@ func RunIfInvoked() {
 }
 
 func run(args []string) int {
-	if len(args) > 0 && args[0] == "--autostart=false" {
-		args = args[1:]
+	// Armada never starts a Rex server: every call carries the flag.
+	if len(args) < 2 || args[0] != "--autostart=false" {
+		fmt.Fprintln(os.Stderr, "fake rex: want --autostart=false and a command, got", args)
+		return 98
 	}
+	args = args[1:]
 	line := strings.Join(args, " ")
 	f, err := os.OpenFile(os.Getenv(logEnv), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
@@ -70,6 +73,27 @@ func label(args []string) string {
 	return ""
 }
 
+// Shadow puts the fake first on PATH for the whole test binary, so that a
+// test that installs nothing never reaches a real rex: Armada looks for one
+// on PATH by itself. Until a test calls Install the fake fails every call.
+// Call it in TestMain, and what it returns when the tests are done.
+func Shadow() (remove func()) {
+	dir, err := os.MkdirTemp("", "fakerex")
+	if err == nil {
+		var self string
+		if self, err = os.Executable(); err == nil {
+			err = os.Symlink(self, filepath.Join(dir, "rex"))
+		}
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fake rex:", err)
+		os.Exit(99)
+	}
+	os.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	os.Setenv("GORACE", "atexit_sleep_ms=0") // see Install
+	return func() { os.RemoveAll(dir) }
+}
+
 // Install puts the fake on PATH for the test and makes Armada believe it
 // runs in Rex. It returns the file that calls are logged to.
 func Install(t *testing.T) string {
@@ -83,6 +107,9 @@ func Install(t *testing.T) string {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	// Under the race detector a Go program sleeps a second before it exits,
+	// and the fake is the test binary: every call would take that second.
+	t.Setenv("GORACE", "atexit_sleep_ms=0")
 	t.Setenv("REX_BLOCK", "block:test")
 	log := filepath.Join(dir, "log")
 	t.Setenv(logEnv, log)

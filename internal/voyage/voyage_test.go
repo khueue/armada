@@ -3,6 +3,7 @@ package voyage
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -146,5 +147,249 @@ func TestView(t *testing.T) {
 	sessions["implementor"] = claude.Session{Status: "idle", State: "done"}
 	if got := state(sessions, "implementor").State; got != Idle {
 		t.Errorf("implementor: got %s, want %s", got, Idle)
+	}
+}
+
+func TestViewFromFiles(t *testing.T) {
+	m := Voyage{
+		Name:   "m",
+		Folder: t.TempDir(),
+		Agents: map[string]Agent{"admiral": {SessionID: "a"}, "reviewer": {SessionID: "r"}},
+		Tasks: []Task{
+			{ID: "reviewer-1", Role: "reviewer", Status: TaskWorking},
+			{ID: "challenger-1", Role: "challenger", Status: TaskFailed},
+		},
+	}
+	sessions := map[string]claude.Session{
+		"a": {Status: "idle", State: "done"},
+		"r": {Status: "idle", State: "done"},
+	}
+	agent := func(role string) AgentView {
+		t.Helper()
+		for _, a := range m.View(sessions).Agents {
+			if a.Role == role {
+				return a
+			}
+		}
+		t.Fatalf("no %s", role)
+		return AgentView{}
+	}
+
+	// A report shows as soon as its file is there, before "armada wait"
+	// has recorded it.
+	if got := agent("reviewer").State; got != Idle {
+		t.Errorf("finished without a report: %s", got)
+	}
+	write(t, m.ReportFile("reviewer-1"), "pass")
+	if got := agent("reviewer").State; got != Reported {
+		t.Errorf("with a report written: %s", got)
+	}
+	if m.Tasks[0].Status != TaskWorking {
+		t.Errorf("looking changed the task: %+v", m.Tasks[0])
+	}
+
+	// A role whose agent never started has a task and no session.
+	if got := agent("challenger"); got.State != NotStarted || got.SessionID != "" {
+		t.Errorf("an agent that never started: %+v", got)
+	}
+
+	// After the roles with tasks come the agents without one, by name.
+	m.Agents["zeta"] = Agent{SessionID: "z"}
+	m.Agents["beta"] = Agent{SessionID: "b"}
+	if got := strings.Join(m.Roles(), " "); got != "admiral reviewer challenger beta zeta" {
+		t.Errorf("roles: %s", got)
+	}
+}
+
+func TestCheckName(t *testing.T) {
+	for _, name := range []string{"one", "A", "api/rate-limit", "a/b/c", "v1.2_x-y", "261215-1042"} {
+		if err := CheckName(name); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// A pane is found by a label of name, space and role, and the name is
+	// a branch too: no spaces, and nothing git or a path would read as
+	// something else.
+	for _, name := range []string{"", "bad name", "one\n", "/a", "a/", "a//b", "..", "a/../b", "a..b", "ä", "a:b"} {
+		if err := CheckName(name); err == nil {
+			t.Errorf("want an error for %q", name)
+		}
+	}
+}
+
+func TestNewID(t *testing.T) {
+	root := t.TempDir()
+	now := time.Date(2026, 12, 15, 10, 42, 30, 0, time.Local)
+	taken := func(path string) {
+		t.Helper()
+		if err := os.MkdirAll(path, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// The time to the minute; a letter more when a voyage's folder, or a
+	// worktree a voyage left behind, has it.
+	if got := NewID(root, now); got != "261215-1042" {
+		t.Errorf("a free minute: %s", got)
+	}
+	taken(FolderOf(root, "261215-1042"))
+	if got := NewID(root, now); got != "261215-1042a" {
+		t.Errorf("with the minute taken: %s", got)
+	}
+	taken(filepath.Join(root, WorktreeOf("261215-1042a")))
+	if got := NewID(root, now); got != "261215-1042b" {
+		t.Errorf("with a worktree in the way: %s", got)
+	}
+
+	// With every letter taken the id is still one nothing has, and a name
+	// a voyage can go by.
+	for _, letter := range "bcdefghijklmnopqrstuvwxyz" {
+		taken(FolderOf(root, "261215-1042"+string(letter)))
+	}
+	got := NewID(root, now)
+	if _, err := os.Stat(FolderOf(root, got)); err == nil || !strings.HasPrefix(got, "261215-1042-") || CheckName(got) != nil {
+		t.Errorf("with every letter taken: %s", got)
+	}
+	if got := PlaceholderBranch("261215-1042"); got != "armada/261215-1042" {
+		t.Errorf("placeholder branch: %s", got)
+	}
+}
+
+func TestTasks(t *testing.T) {
+	m := Voyage{Folder: filepath.Join("repo", Dir, "voyages", "261215-1042")}
+	now := time.Date(2026, 12, 15, 10, 42, 30, 500, time.FixedZone("east", 3600))
+
+	// Tasks are numbered per role, and start as working.
+	first := m.AddTask("reviewer", now)
+	other := m.AddTask("implementor", now)
+	second := m.AddTask("reviewer", now.Add(time.Minute))
+	if first.ID != "reviewer-1" || other.ID != "implementor-1" || second.ID != "reviewer-2" || first.Role != "reviewer" || first.Status != TaskWorking {
+		t.Errorf("tasks: %+v", m.Tasks)
+	}
+	// The start is kept in UTC, to the second.
+	if want := time.Date(2026, 12, 15, 9, 42, 30, 0, time.UTC); first.StartedAt != want {
+		t.Errorf("started at %v, want %v", first.StartedAt, want)
+	}
+
+	if last, has := m.LastTask("reviewer"); !has || last.ID != "reviewer-2" {
+		t.Errorf("the reviewer's newest task: %+v, %v", last, has)
+	}
+	if _, has := m.LastTask("challenger"); has {
+		t.Error("a role without a task has a newest one")
+	}
+
+	m.SetStatus("reviewer-1", TaskReported)
+	m.SetStatus("reviewer-9", TaskFailed)
+	statuses := []string{m.Tasks[0].Status, m.Tasks[1].Status, m.Tasks[2].Status}
+	if !slices.Equal(statuses, []string{TaskReported, TaskWorking, TaskWorking}) {
+		t.Errorf("statuses: %v", statuses)
+	}
+
+	tasks := filepath.Join("repo", Dir, "voyages", "261215-1042", "tasks")
+	if got := m.TaskFile("reviewer-2"); got != filepath.Join(tasks, "reviewer-2.task.md") {
+		t.Errorf("task file: %s", got)
+	}
+	if got := m.ReportFile("reviewer-2"); got != filepath.Join(tasks, "reviewer-2.report.md") {
+		t.Errorf("report file: %s", got)
+	}
+}
+
+func TestSaveAndFind(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id = "261215-1042"
+	m := Voyage{
+		ID:       id,
+		Name:     "api/rate-limit",
+		Branch:   "api/rate-limit",
+		Base:     "origin/main",
+		Worktree: WorktreeOf(id),
+		PR:       128,
+		Agents:   map[string]Agent{"admiral": {SessionID: "s1"}},
+		Folder:   FolderOf(root, id),
+	}
+	m.AddTask("reviewer", time.Now())
+	if err := m.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	// The file holds what the voyage is called and has, with its worktree
+	// relative to the main checkout. Where the repo is, it does not say.
+	data, err := os.ReadFile(filepath.Join(m.Folder, "voyage.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"name", "branch", "base", "worktree", "pr", "agents", "sessionId", "tasks", "id", "role", "status", "startedAt"} {
+		if !strings.Contains(string(data), `"`+key+`": `) {
+			t.Errorf("voyage.json has no %q: %s", key, data)
+		}
+	}
+	if strings.Contains(string(data), root) || strings.Contains(string(data), "closed") {
+		t.Errorf("voyage.json holds the repo's folder, or a closed that is not so: %s", data)
+	}
+	if info, err := os.Stat(filepath.Join(m.Folder, "tasks")); err != nil || !info.IsDir() {
+		t.Errorf("the tasks folder: %v", err)
+	}
+
+	// A voyage is found by its name, and comes back as it was saved.
+	got, err := Find(root, "api/rate-limit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ID != id || got.Folder != m.Folder || got.Name != m.Name || got.Branch != m.Branch || got.Base != m.Base || got.Worktree != m.Worktree ||
+		got.PR != 128 || got.Closed || got.Active.IsZero() || got.Agents["admiral"].SessionID != "s1" || !slices.EqualFunc(got.Tasks, m.Tasks, func(a, b Task) bool {
+		return a.ID == b.ID && a.Role == b.Role && a.Status == b.Status && a.StartedAt.Equal(b.StartedAt)
+	}) {
+		t.Errorf("found %+v, saved %+v", got, m)
+	}
+	if _, err := Find(root, id); err == nil || err.Error() != `no voyage "`+id+`"` {
+		t.Errorf("a named voyage found by its id: %v", err)
+	}
+
+	// And by its worktree, through a link to it too.
+	worktree := filepath.Join(root, m.Worktree)
+	if err := os.MkdirAll(worktree, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(worktree, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, folder := range []string{worktree, worktree + string(filepath.Separator), link} {
+		if got, err := ForWorktree(root, folder); err != nil || got.ID != id {
+			t.Errorf("the voyage of %s: %+v, %v", folder, got, err)
+		}
+	}
+	for _, folder := range []string{root, filepath.Join(worktree, "sub"), filepath.Join(root, "missing")} {
+		if _, err := ForWorktree(root, folder); err == nil || !strings.Contains(err.Error(), "is not a voyage's worktree") {
+			t.Errorf("the voyage of %s: %v", folder, err)
+		}
+	}
+
+	// Saving again replaces the file, and leaves nothing beside it.
+	m.Closed = true
+	if err := m.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Find(root, "api/rate-limit"); err != nil || !got.Closed {
+		t.Errorf("saved again: %+v, %v", got, err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(m.Folder, "*.tmp")); len(left) != 0 {
+		t.Errorf("left beside voyage.json: %v", left)
+	}
+
+	// A voyage whose folder cannot be made is not saved.
+	lost := Voyage{Folder: filepath.Join(m.Folder, "voyage.json", "inside")}
+	if err := lost.Save(); err == nil {
+		t.Error("want an error for a folder that cannot be made")
+	}
+	// Without .armada nothing is found.
+	if _, err := Find(t.TempDir(), "api/rate-limit"); err == nil {
+		t.Error("want an error from Find without .armada")
+	}
+	if _, err := ForWorktree(t.TempDir(), worktree); err == nil {
+		t.Error("want an error from ForWorktree without .armada")
 	}
 }

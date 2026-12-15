@@ -28,35 +28,44 @@ var rootCmd = &cobra.Command{
 		}
 		load := func() ([]voyage.View, error) { return views(root) }
 		inRex := rex.Self() != ""
-		act := ui.Actions{
-			New: func(name string) (string, string, error) {
-				m, err := createVoyage(root, name, "", "", "")
-				return m.Name, "Voyage " + m.Name + " started on branch " + m.Branch, err
-			},
-			Close: func(name string) (string, error) {
-				said, err := closeVoyage(root, name)
-				return "Voyage " + name + " closed, " + said, err
-			},
-			Resume: func(name string) (string, error) {
-				restarted, err := resumeVoyage(root, name)
-				if err == nil && inRex {
-					err = openVoyage(root, name, "admiral")
-				}
-				return "Voyage " + name + ": " + resumed(restarted), err
-			},
-			Ask: func(name string) (string, error) { return removeQuestion(root, name) },
-			Remove: func(name string) (string, error) {
-				return "Voyage " + name + " removed", removeVoyage(root, name)
-			},
-		}
+		err = ui.Run(filepath.Base(root), load, screenActions(root, inRex))
 		if !inRex {
-			return ui.Run(filepath.Base(root), load, act)
+			return err
 		}
 		// The panes beside the tree belong to it, and go when it does.
-		act.Open = func(name, role string) error { return openVoyage(root, name, role) }
-		err = ui.Run(filepath.Base(root), load, act)
 		return errors.Join(err, closePanes(root))
 	},
+}
+
+// screenActions is what the screen's keys do to the repo's voyages. In Rex
+// Enter shows a voyage in panes, and a resumed voyage is shown at once;
+// elsewhere the screen attaches the terminal itself.
+func screenActions(root string, inRex bool) ui.Actions {
+	act := ui.Actions{
+		New: func(name string) (string, string, error) {
+			m, err := createVoyage(root, name, "", "", "")
+			return m.Name, "Voyage " + m.Name + " started on branch " + m.Branch, err
+		},
+		Close: func(name string) (string, error) {
+			said, err := closeVoyage(root, name)
+			return "Voyage " + name + " closed, " + said, err
+		},
+		Resume: func(name string) (string, error) {
+			restarted, err := resumeVoyage(root, name)
+			if err == nil && inRex {
+				err = openVoyage(root, name, "admiral")
+			}
+			return "Voyage " + name + ": " + resumed(restarted), err
+		},
+		Ask: func(name string) (string, error) { return removeQuestion(root, name) },
+		Remove: func(name string) (string, error) {
+			return "Voyage " + name + " removed", removeVoyage(root, name)
+		},
+	}
+	if inRex {
+		act.Open = func(name, role string) error { return openVoyage(root, name, role) }
+	}
+	return act
 }
 
 // Execute runs the root command.

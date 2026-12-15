@@ -357,3 +357,34 @@ func TestSections(t *testing.T) {
 		t.Errorf("back up: %s %s", name, role)
 	}
 }
+
+func TestRefreshKeepsGoing(t *testing.T) {
+	loads := 0
+	m := NewModel("repo", func() ([]voyage.View, error) {
+		loads++
+		return sample(), nil
+	}, Actions{})
+
+	// The first load asks for a tick, and the tick loads again, and so on.
+	_, tick := m.Update(m.Init()())
+	if tick == nil {
+		t.Fatal("the first load schedules no refresh")
+	}
+	_, load := m.Update(tickMsg{})
+	if load == nil {
+		t.Fatal("a tick loads nothing")
+	}
+	msg, ok := load().(loadedMsg)
+	if !ok || !msg.again || loads != 2 {
+		t.Fatalf("after a tick: %+v, %d loads", msg, loads)
+	}
+	if _, tick = m.Update(msg); tick == nil {
+		t.Error("the second load schedules no refresh")
+	}
+
+	// A load between refreshes, as after an action, schedules none of its
+	// own, or every action would add a refresh every three seconds.
+	if _, cmd := m.Update(m.reload()); cmd != nil {
+		t.Error("a load between refreshes schedules one of its own")
+	}
+}

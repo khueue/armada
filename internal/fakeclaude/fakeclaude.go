@@ -20,6 +20,9 @@ const IDEnv = "FAKE_CLAUDE_ID"
 // LogEnv names a file that calls are appended to, one per line.
 const LogEnv = "FAKE_CLAUDE_LOG"
 
+// FailEnv names a subcommand that fails, such as "stop" or "rm".
+const FailEnv = "FAKE_CLAUDE_FAIL"
+
 // RunIfInvoked turns the process into the fake claude when it was started
 // under that name. Call it first thing in TestMain.
 func RunIfInvoked() {
@@ -41,6 +44,10 @@ func run(args []string) int {
 	}
 	if len(args) == 0 {
 		return 0
+	}
+	if args[0] == os.Getenv(FailEnv) {
+		fmt.Fprintln(os.Stderr, "fake claude:", args[0], "failed")
+		return 1
 	}
 	switch args[0] {
 	case "agents":
@@ -74,6 +81,9 @@ func Install(t *testing.T, agentsJSON string) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	// Under the race detector a Go program sleeps a second before it exits,
+	// and the fake is the test binary: every call would take that second.
+	t.Setenv("GORACE", "atexit_sleep_ms=0")
 	if agentsJSON == "" {
 		t.Setenv(AgentsEnv, filepath.Join(dir, "missing"))
 		return

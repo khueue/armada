@@ -2,11 +2,13 @@ package cmd
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,8 +23,11 @@ func TestMain(m *testing.M) {
 	fakeclaude.RunIfInvoked()
 	fakerex.RunIfInvoked()
 	fakegh.RunIfInvoked()
-	os.Unsetenv("REX_BLOCK") // tests are outside Rex unless they install the fake
-	os.Exit(m.Run())
+	os.Unsetenv("REX_BLOCK")   // tests are outside Rex unless they install the fake
+	remove := fakerex.Shadow() // and never reach a real rex
+	code := m.Run()
+	remove()
+	os.Exit(code)
 }
 
 // stdin is what the next command reads.
@@ -98,15 +103,91 @@ func exitCode(err error) int {
 	return -1
 }
 
-func TestOutsideARepoAndWithoutInit(t *testing.T) {
-	if _, err := armada(t, t.TempDir(), "status"); err == nil || !strings.Contains(err.Error(), "not in a git repository") {
-		t.Errorf("outside a repo: %v", err)
+// errOutput collects what the test's commands write to standard error.
+func errOutput(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	rootCmd.SetErr(&buf)
+	t.Cleanup(func() { rootCmd.SetErr(nil) })
+	return &buf
+}
+
+// started makes a repo with one voyage, its admiral's session listed, and
+// returns the repo's folder and the voyage's worktree.
+func started(t *testing.T, name string) (dir, worktree string) {
+	t.Helper()
+	dir = repo(t)
+	if _, err := armada(t, dir, "init"); err != nil {
+		t.Fatal(err)
 	}
+	fakeclaude.Install(t, agents("aaaaaaaa "+done))
+	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
+	if _, err := armada(t, dir, "new", name, "--base", "main"); err != nil {
+		t.Fatal(err)
+	}
+	return dir, worktreeOf(t, dir, name)
+}
+
+// taskFile writes a task outside any voyage's folder.
+func taskFile(t *testing.T) string {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "task.md")
+	if err := os.WriteFile(file, []byte("do it"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
+
+// windows is what "rex window ls" prints for one tab that holds the pane
+// Armada runs in and the given panes, each written as id=label.
+func windows(panes ...string) string {
+	blocks := []string{`{"block_id":"block:test","label":"shell"}`}
+	for _, p := range panes {
+		id, label, _ := strings.Cut(p, "=")
+		blocks = append(blocks, `{"block_id":"block:`+id+`","label":"`+label+`"}`)
+	}
+	return `{"windows":[{"window_id":"window:w","layers":[{"blocks":[` + strings.Join(blocks, ",") + `]}]}]}`
+}
+
+func TestOutsideARepoAndWithoutInit(t *testing.T) {
+	commands := [][]string{
+		{},
+		{"status"},
+		{"new", "x"},
+		{"open", "x"},
+		{"close", "x"},
+		{"resume", "x"},
+		{"rm", "x"},
+		{"start", "reviewer", "--task", taskFile(t)},
+		{"stop", "reviewer"},
+		{"wait", "reviewer"},
+		{"rename", "x"},
+		{"pr", "1"},
+		{"role", "edit"},
+	}
+	fakeclaude.Install(t, "[]")
+	fakerex.Install(t) // "open" asks for Rex before anything else
+
+	// Outside a git repository nothing runs, init and guide included.
+	outside := t.TempDir()
+	for _, args := range slices.Concat(commands, [][]string{{"init"}, {"guide"}, {"role", "ls"}}) {
+		if _, err := armada(t, outside, args...); err == nil || !strings.Contains(err.Error(), "not in a git repository") {
+			t.Errorf("%v outside a repo: %v", args, err)
+		}
+	}
+
+	// In a repo without .armada every command says to run init.
 	dir := repo(t)
-	for _, args := range [][]string{{"status"}, {"new", "x"}, {}} {
+	for _, args := range append(commands, []string{"guide"}) {
 		if _, err := armada(t, dir, args...); err == nil || !strings.Contains(err.Error(), "armada init") {
 			t.Errorf("%v without init: %v", args, err)
 		}
+	}
+	if out, err := armada(t, dir, "role", "ls"); err != nil || !strings.HasPrefix(out, "No roles: `armada init`") {
+		t.Errorf("role ls without init: %q, %v", out, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, voyage.Dir)); err == nil {
+		t.Error("a command other than init made .armada")
 	}
 }
 
@@ -665,8 +746,14 @@ func TestCloseAndResume(t *testing.T) {
 		t.Error("the voyage is still closed")
 	}
 
-	// Pushed, clean and merged: the worktree goes, and the folder stays.
+	// Pushed, clean and merged, but git will not let it go: it stays, with
+	// git's reason.
 	gitRun(t, worktree, "push", "-q", "origin", "one")
+	gitRun(t, dir, "worktree", "lock", worktree)
+	closing("worktree kept: git worktree remove")
+	gitRun(t, dir, "worktree", "unlock", worktree)
+
+	// Now the worktree goes, and the folder stays.
 	closing("worktree removed")
 	if _, err := os.Stat(worktree); err == nil {
 		t.Error("the worktree is still there")
@@ -949,5 +1036,446 @@ func TestDefaultBase(t *testing.T) {
 	gitRun(t, dir, "remote", "set-head", "origin", "stable")
 	if got := base("c"); got != "origin/stable" {
 		t.Errorf("with the remote's default branch: %s", got)
+	}
+}
+
+func TestStatusJSON(t *testing.T) {
+	dir := repo(t)
+	if _, err := armada(t, dir, "init"); err != nil {
+		t.Fatal(err)
+	}
+	// No voyages is an empty list, not null.
+	fakeclaude.Install(t, "[]")
+	if out, err := armada(t, dir, "status", "--json"); err != nil || out != "[]\n" {
+		t.Errorf("status --json without voyages: %q, %v", out, err)
+	}
+
+	fakeclaude.Install(t, agents("aaaaaaaa "+done, "bbbbbbbb "+busy))
+	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
+	if _, err := armada(t, dir, "new", "one", "--base", "main"); err != nil {
+		t.Fatal(err)
+	}
+	worktree := worktreeOf(t, dir, "one")
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	if _, err := armada(t, worktree, "start", "reviewer", "--task", taskFile(t)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := armada(t, worktree, "pr", "12"); err != nil {
+		t.Fatal(err)
+	}
+	// A worktree without a voyage is in the plain tree only.
+	gitRun(t, dir, "worktree", "add", "-q", "-b", "x", filepath.Join(dir, ".claude", "worktrees", "armada-lost"))
+	if out, _ := armada(t, dir, "status"); !strings.Contains(out, "Worktree without a voyage") {
+		t.Errorf("status: %s", out)
+	}
+
+	out, err := armada(t, dir, "status", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []voyage.View
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("%v in %s", err, out)
+	}
+	m, _ := voyage.Find(dir, "one")
+	if len(got) != 1 || got[0].ID != m.ID || got[0].Name != "one" || got[0].PR != 12 || got[0].Stage != voyage.StageReview ||
+		got[0].Closed || got[0].Active.IsZero() || len(got[0].Agents) != 2 {
+		t.Fatalf("status --json: %s", out)
+	}
+	admiral, reviewer := got[0].Agents[0], got[0].Agents[1]
+	if admiral.Role != "admiral" || admiral.State != voyage.Idle || admiral.SessionID != "aaaaaaaa-full" || !admiral.Since.IsZero() {
+		t.Errorf("admiral: %+v", admiral)
+	}
+	if reviewer.Role != "reviewer" || reviewer.State != voyage.Working || reviewer.SessionID != "bbbbbbbb-full" || reviewer.Since.IsZero() {
+		t.Errorf("reviewer: %+v", reviewer)
+	}
+	// The names a script reads.
+	for _, key := range []string{"id", "name", "pr", "stage", "active", "agents", "role", "state", "sessionId", "since"} {
+		if !strings.Contains(out, `"`+key+`": `) {
+			t.Errorf("status --json has no %q: %s", key, out)
+		}
+	}
+	if strings.Contains(out, "armada-lost") {
+		t.Errorf("status --json names a worktree without a voyage: %s", out)
+	}
+}
+
+func TestScreenActions(t *testing.T) {
+	dir := repo(t)
+	remote := t.TempDir()
+	gitRun(t, remote, "init", "-q", "--bare")
+	gitRun(t, dir, "remote", "add", "origin", remote)
+	gitRun(t, dir, "push", "-q", "origin", "main")
+	if _, err := armada(t, dir, "init"); err != nil {
+		t.Fatal(err)
+	}
+	fakeclaude.Install(t, agents("aaaaaaaa "+done))
+	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
+	fakegh.Install(t, "[]")
+
+	// Outside Rex the screen has no panes to open: it attaches the terminal.
+	act := screenActions(dir, false)
+	if act.Open != nil {
+		t.Error("the screen opens panes outside Rex")
+	}
+
+	// n: with a name, and without one the voyage goes by its id.
+	created, said, err := act.New("one")
+	if err != nil || created != "one" || said != "Voyage one started on branch one" {
+		t.Errorf("new: %q, %q, %v", created, said, err)
+	}
+	created, said, err = act.New("")
+	if err != nil || created == "" || said != "Voyage "+created+" started on branch armada/"+created {
+		t.Errorf("new without a name: %q, %q, %v", created, said, err)
+	}
+	if _, _, err := act.New("one"); err == nil || !strings.Contains(err.Error(), "exists already") {
+		t.Errorf("new with a name that is taken: %v", err)
+	}
+
+	// d: an open voyage is refused, by the question and by the removal.
+	if _, err := act.Ask("one"); err == nil || !strings.Contains(err.Error(), "close it first") {
+		t.Errorf("ask about an open voyage: %v", err)
+	}
+	if _, err := act.Remove("one"); err == nil || !strings.Contains(err.Error(), "close it first") {
+		t.Errorf("remove an open voyage: %v", err)
+	}
+
+	// c: the line says what became of the worktree.
+	if said, err := act.Close("one"); err != nil || said != "Voyage one closed, worktree kept: the branch has no PR" {
+		t.Errorf("close: %q, %v", said, err)
+	}
+
+	// d: the question names what is lost, and nothing when nothing is.
+	if question, err := act.Ask("one"); err != nil || question != "Remove one for good?" {
+		t.Errorf("ask with nothing to lose: %q, %v", question, err)
+	}
+	m, _ := voyage.Find(dir, "one")
+	for _, file := range []string{"brief.md", "tasks/reviewer-1.report.md", "tasks/reviewer-2.report.md"} {
+		if err := os.WriteFile(filepath.Join(m.Folder, file), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if question, err := act.Ask("one"); err != nil || question != "Remove one for good? Lost: the brief, 2 reports." {
+		t.Errorf("ask: %q, %v", question, err)
+	}
+
+	// r: the voyage opens again, and its admiral restarts.
+	fakeclaude.Install(t, "[]")
+	if said, err := act.Resume("one"); err != nil || said != "Voyage one: restarted admiral" {
+		t.Errorf("resume: %q, %v", said, err)
+	}
+	if m, _ = voyage.Find(dir, "one"); m.Closed {
+		t.Error("the resumed voyage is still closed")
+	}
+
+	// In Rex, Enter shows the voyage in panes and focuses the agent's, or
+	// the admiral's when the agent has none.
+	log := fakerex.Install(t)
+	calls := func() string {
+		data, _ := os.ReadFile(log)
+		os.Remove(log)
+		return string(data)
+	}
+	fakerex.SetWindows(t, windows())
+	fakeclaude.Install(t, agents("aaaaaaaa "+done))
+	act = screenActions(dir, true)
+	if act.Open == nil {
+		t.Fatal("the screen opens no panes in Rex")
+	}
+	if err := act.Open("one", "reviewer"); err != nil {
+		t.Errorf("open: %v", err)
+	}
+	if got := calls(); !strings.Contains(got, " --label one admiral ") || !strings.HasSuffix(got, "focus block:one admiral\n") {
+		t.Errorf("open: %s", got)
+	}
+	// A resumed voyage is shown at once.
+	if said, err := act.Resume("one"); err != nil || said != "Voyage one: nothing to restart" {
+		t.Errorf("resume in Rex: %q, %v", said, err)
+	}
+	if got := calls(); !strings.HasSuffix(got, "focus block:one admiral\n") {
+		t.Errorf("resume in Rex: %s", got)
+	}
+	// When it cannot be shown, the line still says what was restarted.
+	fakerex.SetWindows(t, "")
+	if said, err := act.Resume("one"); err == nil || said != "Voyage one: nothing to restart" {
+		t.Errorf("resume with Rex failing: %q, %v", said, err)
+	}
+
+	// d, after c: the voyage is gone.
+	fakerex.SetWindows(t, windows())
+	if _, err := act.Close("one"); err != nil {
+		t.Fatal(err)
+	}
+	if said, err := act.Remove("one"); err != nil || said != "Voyage one removed" {
+		t.Errorf("remove: %q, %v", said, err)
+	}
+	if _, err := voyage.Find(dir, "one"); err == nil {
+		t.Error("the removed voyage is still there")
+	}
+}
+
+func TestCloseAndRemoveCloseThePanes(t *testing.T) {
+	dir, _ := started(t, "one")
+	fakegh.Install(t, "[]")
+	log := fakerex.Install(t)
+	calls := func() string {
+		data, _ := os.ReadFile(log)
+		os.Remove(log)
+		return string(data)
+	}
+	closed := func() bool {
+		t.Helper()
+		m, err := voyage.Find(dir, "one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.Closed
+	}
+
+	// The voyage's panes close in whatever tab they are, and no others.
+	fakerex.SetWindows(t, `{"windows":[`+
+		`{"window_id":"window:a","layers":[{"blocks":[{"block_id":"block:l","label":"one admiral"},`+
+		`{"block_id":"block:u","label":"one"},{"block_id":"block:n","label":"my notes"}]}]},`+
+		`{"window_id":"window:b","layers":[{"blocks":[{"block_id":"block:r","label":"one reviewer"},`+
+		`{"block_id":"block:o","label":"onefold admiral"}]}]}]}`)
+	if _, err := armada(t, dir, "close", "one"); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls(); got != "window ls --json\nblock close block:l block:r\n" {
+		t.Errorf("close: %s", got)
+	}
+
+	// Resume in Rex shows the voyage, as open does.
+	fakerex.SetWindows(t, windows())
+	if out, err := armada(t, dir, "resume", "one"); err != nil || out != "Voyage one: nothing to restart\n" {
+		t.Errorf("resume: %q, %v", out, err)
+	}
+	if got := calls(); !strings.Contains(got, " --label one admiral ") || !strings.HasSuffix(got, "focus block:one admiral\n") {
+		t.Errorf("resume: %s", got)
+	}
+
+	// Leaving the screen from a pane that is in no tab closes nothing.
+	fakerex.SetWindows(t, `{"windows":[{"window_id":"window:a","layers":[{"blocks":[{"block_id":"block:l","label":"one admiral"}]}]}]}`)
+	if err := closePanes(dir); err != nil {
+		t.Errorf("close panes: %v", err)
+	}
+	if got := calls(); got != "window ls --json\n" {
+		t.Errorf("close panes: %s", got)
+	}
+
+	// In Rex, a Rex that fails stops the close before it is recorded.
+	fakerex.SetWindows(t, "")
+	if _, err := armada(t, dir, "close", "one"); err == nil || closed() {
+		t.Errorf("close in Rex with Rex failing: %v, closed %v", err, closed())
+	}
+	// From a shell outside Rex it is no obstacle.
+	t.Setenv("REX_BLOCK", "")
+	if _, err := armada(t, dir, "close", "one"); err != nil || !closed() {
+		t.Errorf("close outside Rex with Rex failing: %v, closed %v", err, closed())
+	}
+
+	// Remove: the same, and the panes the voyage still has close.
+	t.Setenv("REX_BLOCK", "block:test")
+	if _, err := armada(t, dir, "rm", "one", "--yes"); err == nil {
+		t.Error("want an error from rm in Rex when Rex fails")
+	}
+	if _, err := voyage.Find(dir, "one"); err != nil {
+		t.Fatalf("the voyage went though Rex failed: %v", err)
+	}
+	fakerex.SetWindows(t, windows("l=one admiral", "n=my notes"))
+	calls()
+	if out, err := armada(t, dir, "rm", "one", "--yes"); err != nil || out != "Voyage one removed\n" {
+		t.Errorf("rm: %q, %v", out, err)
+	}
+	if got := calls(); got != "window ls --json\nblock close block:l\n" {
+		t.Errorf("rm: %s", got)
+	}
+}
+
+func TestStartAndRenameWhenRexFails(t *testing.T) {
+	dir, worktree := started(t, "one")
+	task := taskFile(t)
+	fakeclaude.Install(t, agents("aaaaaaaa "+done, "bbbbbbbb "+busy, "cccccccc "+busy))
+	fakerex.Install(t)
+	fakerex.SetWindows(t, "")
+	stderr := errOutput(t)
+
+	// In Rex the agent starts all the same, and Armada says its pane did
+	// not open.
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	if out, err := armada(t, worktree, "start", "reviewer", "--task", task); err != nil || out != "reviewer: task reviewer-1\n" {
+		t.Errorf("start: %q, %v", out, err)
+	}
+	if got := stderr.String(); !strings.HasPrefix(got, "The agent runs, but its pane did not open: ") {
+		t.Errorf("start said: %q", got)
+	}
+	if m, _ := voyage.Find(dir, "one"); len(m.Tasks) != 1 || m.Tasks[0].Status != voyage.TaskWorking || m.Agents["reviewer"].SessionID != "bbbbbbbb-full" {
+		t.Errorf("voyage: %+v", m)
+	}
+	// The same for a rename and the panes' labels.
+	stderr.Reset()
+	if out, err := armada(t, worktree, "rename", "two"); err != nil || out != "Voyage two: branch two\n" {
+		t.Errorf("rename: %q, %v", out, err)
+	}
+	if got := stderr.String(); !strings.HasPrefix(got, "The voyage is renamed, but its panes are not: ") {
+		t.Errorf("rename said: %q", got)
+	}
+
+	// Outside Rex nothing is said.
+	t.Setenv("REX_BLOCK", "")
+	stderr.Reset()
+	t.Setenv(fakeclaude.IDEnv, "cccccccc")
+	if _, err := armada(t, worktree, "start", "challenger", "--task", task); err != nil {
+		t.Errorf("start outside Rex: %v", err)
+	}
+	if _, err := armada(t, worktree, "rename", "three"); err != nil {
+		t.Errorf("rename outside Rex: %v", err)
+	}
+	if got := stderr.String(); got != "" {
+		t.Errorf("said outside Rex: %q", got)
+	}
+}
+
+func TestWhenClaudeFails(t *testing.T) {
+	dir, worktree := started(t, "one")
+	task := taskFile(t)
+	fakegh.Install(t, "[]")
+	fakerex.Install(t)
+	fakeclaude.Install(t, agents("aaaaaaaa "+done, "bbbbbbbb "+busy))
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	if _, err := armada(t, worktree, "start", "reviewer", "--task", task); err != nil {
+		t.Fatal(err)
+	}
+	find := func() voyage.Voyage {
+		t.Helper()
+		m, err := voyage.Find(dir, "one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+
+	// A stop that fails is an error and leaves the task as it was; the
+	// other roles are still seen to.
+	t.Setenv(fakeclaude.FailEnv, "stop")
+	out, err := armada(t, worktree, "stop", "reviewer", "implementor")
+	if err == nil || !strings.Contains(err.Error(), "claude stop bbbbbbbb: fake claude: stop failed") || out != "implementor: not running\n" {
+		t.Errorf("stop: %q, %v", out, err)
+	}
+	if m := find(); m.Tasks[0].Status != voyage.TaskWorking {
+		t.Errorf("task after a stop that failed: %+v", m.Tasks[0])
+	}
+
+	// Sessions that cannot be listed stop every command that needs them,
+	// before it changes anything.
+	t.Setenv(fakeclaude.FailEnv, "agents")
+	for _, c := range []struct {
+		dir  string
+		args []string
+	}{
+		{dir, []string{"status"}},
+		{dir, []string{"open", "one"}},
+		{dir, []string{"close", "one"}},
+		{dir, []string{"resume", "one"}},
+		{worktree, []string{"stop", "reviewer"}},
+		{worktree, []string{"wait", "reviewer"}},
+	} {
+		if _, err := armada(t, c.dir, c.args...); err == nil || !strings.Contains(err.Error(), "claude agents") {
+			t.Errorf("%v with no list of sessions: %v", c.args, err)
+		}
+	}
+	if m := find(); m.Closed || len(m.Tasks) != 1 || m.Tasks[0].Status != voyage.TaskWorking {
+		t.Errorf("voyage: %+v", m)
+	}
+
+	// A session that cannot be removed cannot be continued: the new task
+	// fails.
+	t.Setenv(fakeclaude.FailEnv, "rm")
+	if _, err := armada(t, worktree, "start", "reviewer", "--task", task); err == nil || !strings.Contains(err.Error(), "claude rm bbbbbbbb") {
+		t.Errorf("a second start: %v", err)
+	}
+	if m := find(); len(m.Tasks) != 2 || m.Tasks[1].Status != voyage.TaskFailed {
+		t.Errorf("tasks: %+v", m.Tasks)
+	}
+
+	// Close: an agent's session that cannot be removed stops it, and the
+	// voyage stays open.
+	if _, err := armada(t, dir, "close", "one"); err == nil || find().Closed {
+		t.Errorf("close: %v, closed %v", err, find().Closed)
+	}
+	// The admiral's goes last, after the close is recorded.
+	fakeclaude.Install(t, agents("aaaaaaaa "+done))
+	if _, err := armada(t, dir, "close", "one"); err == nil || !find().Closed {
+		t.Errorf("close with only the admiral left: %v, closed %v", err, find().Closed)
+	}
+
+	// Remove: nothing goes while a session cannot be removed.
+	if _, err := armada(t, dir, "rm", "one", "--yes"); err == nil || !strings.Contains(err.Error(), "claude rm aaaaaaaa") {
+		t.Errorf("rm: %v", err)
+	}
+	if _, err := os.Stat(worktree); err != nil {
+		t.Errorf("the worktree went: %v", err)
+	}
+	t.Setenv(fakeclaude.FailEnv, "")
+	if out, err := armada(t, dir, "rm", "one", "--yes"); err != nil || out != "Voyage one removed\n" {
+		t.Errorf("rm: %q, %v", out, err)
+	}
+}
+
+func TestPlace(t *testing.T) {
+	roles := []string{"admiral", "challenger", "implementor", "reviewer"}
+	for _, c := range []struct {
+		about             string
+		shown             map[string]string
+		role, last        string
+		anchor, direction string
+		ratio             int
+	}{
+		{"the first pane opens beside the tree and takes most of its width", nil, "admiral", "", "tree", "right", treeShare},
+		{"an admiral that went comes back on the left", map[string]string{"implementor": "i", "reviewer": "r"}, "admiral", "r", "i", "left", 50},
+		{"an agent goes below the newest", map[string]string{"admiral": "a", "challenger": "c"}, "implementor", "c", "c", "below", 50},
+		{"a pane that went comes back above the next", map[string]string{"admiral": "a", "reviewer": "r"}, "challenger", "", "r", "above", 50},
+		{"the first agent goes right of the admiral", map[string]string{"admiral": "a"}, "challenger", "", "a", "right", 50},
+		{"beside whatever pane there is, when it is none of the above", map[string]string{"scout": "s"}, "reviewer", "", "s", "right", 50},
+	} {
+		anchor, direction, ratio := place(c.shown, roles, c.role, c.last, "tree")
+		if anchor != c.anchor || direction != c.direction || ratio != c.ratio {
+			t.Errorf("%s: got %s %s %d, want %s %s %d", c.about, anchor, direction, ratio, c.anchor, c.direction, c.ratio)
+		}
+	}
+	if got := anyPane(nil); got != "" {
+		t.Errorf("any pane of none: %q", got)
+	}
+}
+
+func TestIgnore(t *testing.T) {
+	file := filepath.Join(t.TempDir(), ".gitignore")
+	// A missing file is written; one that has the entry, with or without
+	// its slash, is left as it is.
+	if err := ignore(file, ".armada/"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(file); string(got) != ".armada/\n" {
+		t.Errorf("a new file: %q", got)
+	}
+	for before, after := range map[string]string{
+		"bin/":              "bin/\n.armada/\n",
+		"bin/\n":            "bin/\n.armada/\n",
+		"bin/\n.armada/\n":  "bin/\n.armada/\n",
+		".armada\nbin/\n":   ".armada\nbin/\n",
+		"# .armada/\nbin\n": "# .armada/\nbin\n.armada/\n",
+	} {
+		if err := os.WriteFile(file, []byte(before), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := ignore(file, ".armada/"); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := os.ReadFile(file); string(got) != after {
+			t.Errorf("%q: got %q, want %q", before, got, after)
+		}
+	}
+	if err := ignore(t.TempDir(), ".armada/"); err == nil {
+		t.Error("want an error for a file that cannot be read")
 	}
 }

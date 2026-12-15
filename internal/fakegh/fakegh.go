@@ -39,5 +39,8 @@ func Install(t *testing.T, answerJSON string) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	// Under the race detector a Go program sleeps a second before it exits,
+	// and the fake is the test binary: every call would take that second.
+	t.Setenv("GORACE", "atexit_sleep_ms=0")
 	t.Setenv(answerEnv, answerJSON)
 }
