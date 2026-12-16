@@ -104,7 +104,7 @@ var roleEditCmd = &cobra.Command{
 		}
 		open := slices.ContainsFunc(voyages, func(v voyage.Voyage) bool { return !v.Closed })
 		if open && !maps.Equal(before, roleFiles(root)) {
-			fmt.Fprintln(out, "Agents in open voyages keep the guide they have read: for the change to count there, tell the admiral to run `armada guide` again.")
+			fmt.Fprintln(out, "Agents in open voyages keep the guide they have read: the change counts for agents started after it.")
 		}
 		fmt.Fprint(out, oldGuideNote(root))
 		return nil
@@ -126,7 +126,7 @@ Armada runs a small fleet of Claude Code agents per change to a repo. An admiral
 
 No course is fixed: for each change I say which roles it gets and in what order, or the admiral proposes that and I agree. admiral.md holds the rules that hold on any course, how work is handed out, and under "A whole change" the course Armada suggests, which names roles step by step. Armada adds a list to the end of the admiral's guide, every other role with its description: that list is what the admiral and I pick from, and the description is all the admiral knows of a role that admiral.md does not name.
 
-governor.md is a file of another kind: the guide of the governor, the one agent outside the voyages. I talk to it beside the tree, and it starts voyages on my word, each with a name and a first message for its admiral, and closes and resumes voyages when I ask. It is no role of a voyage: it gets no tasks, has no stage and is not on the admiral's list. What it should know of this repo, such as how voyages are named or where the tickets are, goes there.
+governor.md is a file of another kind: the guide of the governor, the one agent outside the voyages. I talk to it beside the tree, and it starts voyages on my word, each with a name and a first message for its admiral, and closes, resumes and forgets voyages when I ask. It is no role of a voyage: it gets no tasks, has no stage and is not on the admiral's list. What it should know of this repo, such as how voyages are named or where the tickets are, goes there.
 
 First read the files in %s, admiral.md included, to learn the format, the rules, the suggested course, and what every role's guide shares: the task file, the report file written last, the "## Handoff" section, the limits.
 

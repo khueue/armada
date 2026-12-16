@@ -19,7 +19,7 @@ var resumeNoOpen bool
 
 var resumeCmd = &cobra.Command{
 	Use:   "resume <name>",
-	Short: "Bring a voyage back after a restart",
+	Short: "Bring a voyage back after a restart, or open a closed one again",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()

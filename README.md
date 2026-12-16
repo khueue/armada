@@ -13,7 +13,7 @@ Required:
 - [Rex](https://www.superlogical.com/rex), the terminal Armada runs in.
 - [Claude Code](https://claude.com/product/claude-code).
 - git.
-- Go, to build.
+- Go 1.27 or newer, to build.
 
 Optional:
 
@@ -25,6 +25,8 @@ Optional:
 ```sh
 make install-user   # to ~/.local/bin
 ```
+
+`~/.local/bin` must be on your `PATH`: the agents run `armada` too.
 
 ## Use
 
@@ -39,6 +41,9 @@ The first time, it says what it will set up and waits for Enter: a folder
 you are in the tree. `armada init` does the same from a shell, and
 `armada init --no-ignore` leaves `.gitignore` to you.
 
+No agent starts in a repo that Claude Code does not trust yet: run `claude`
+there once first, and say yes to its question.
+
 | Key | Does |
 | --- | --- |
 | `n` | Starts a voyage at once: a branch, a worktree and an admiral. It asks for no name: the admiral names the voyage as soon as it knows the change. In Rex the new voyage opens at once, on the admiral's pane. |
@@ -46,12 +51,12 @@ you are in the tree. `armada init` does the same from a shell, and
 | `g` | Opens the governor from anywhere in the tree. |
 | `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number or a stage works too. Enter keeps the filter, Esc clears it. |
 | `c` | Closes the voyage. Its agents stop. On the governor's line it ends the governor's session, so the next one starts anew. |
-| `r` | Resumes a voyage after a restart. |
+| `r` | Resumes a voyage after a restart, or opens a closed one again while its worktree is there. |
 | `f` | Forgets a closed voyage: it leaves the tree, and its folder and branch stay. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. |
 | `d` | Deletes a closed voyage: folder, worktree and local branch. Asks first. |
 | `q` | Quits. The agents keep running. |
 
-Closed voyages sit at the bottom, under CLOSED, the one closed last first.
+Closed voyages sit at the bottom, under CLOSED, the one that changed last first.
 Past nine they fold into one line, and Enter on it shows them. So a
 voyage ends with `c`, and then `f` takes it off the tree, `d` deletes it,
 or it stays.
