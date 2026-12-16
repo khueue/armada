@@ -71,7 +71,7 @@ func TestModel(t *testing.T) {
 		t.Errorf("the logo's colours: %q", top[:3])
 	}
 	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "reviewer      ● working") ||
-		!strings.HasPrefix(got, "           ┓\n ┏┓┏┓┏┳┓┏┓┏┫┏┓\n ┗┻┛ ┛┗┗┗┻┗┻┗┻\n repo\n\n") {
+		!strings.HasPrefix(got, "           ┓\n ┏┓┏┓┏┳┓┏┓┏┫┏┓\n ┗┻┛ ┛┗┗┗┻┗┻┗┻\n repo: repo\n\n") {
 		t.Errorf("view: %s", got)
 	}
 
@@ -482,7 +482,7 @@ func TestWelcome(t *testing.T) {
 	// The build's version stands in the logo's top left, before the stem of
 	// the d, and a repo without a fleet has no filter. What setting up does is a
 	// list, and an item's second line stands under its first word.
-	if got := shown(m); !strings.Contains(got, " f9ef119+  ┓\n ┏┓┏┓┏┳┓┏┓┏┫┏┓\n ┗┻┛ ┛┗┗┗┻┗┻┗┻\n repo\n\n This repo has no fleet yet. Enter sets one up:\n\n"+
+	if got := shown(m); !strings.Contains(got, " f9ef119+  ┓\n ┏┓┏┓┏┳┓┏┓┏┫┏┓\n ┗┻┛ ┛┗┗┗┻┗┻┗┻\n repo: repo\n\n This repo has no fleet yet. Enter sets one up:\n\n"+
 		" - Makes the folder.\n"+
 		" - Writes a file for each role, yours to edit: admiral,\n"+
 		"   challenger and reviewer.\n\n"+

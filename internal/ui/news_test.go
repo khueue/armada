@@ -134,7 +134,7 @@ func TestStaleBuild(t *testing.T) {
 		t.Errorf("a build that is the installed one: %s", got)
 	}
 	// Without a version the logo stands alone.
-	if got := ansi.Strip(m.View().Content); !strings.Contains(got, " ┗┻┛ ┛┗┗┗┻┗┻┗┻\n repo\n\n") {
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, " ┗┻┛ ┛┗┗┗┻┗┻┗┻\n repo: repo\n\n") {
 		t.Errorf("without a version: %s", got)
 	}
 	stale = true
