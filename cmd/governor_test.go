@@ -59,7 +59,7 @@ func TestGovernor(t *testing.T) {
 		t.Errorf("a second governor is started: %s", got)
 	}
 	// The status has its line over the voyages; the JSON is the voyages'.
-	if out, err := armada(t, dir, "status"); err != nil || !strings.HasPrefix(ansi.Strip(out), "Governor         ○ idle\n\nTODAY\none") {
+	if out, err := armada(t, dir, "status"); err != nil || !strings.HasPrefix(ansi.Strip(out), "── Governor      ○ idle\n\nTODAY\none") {
 		t.Errorf("status: %q, %v", out, err)
 	}
 	if out, err := armada(t, dir, "status", "--json"); err != nil || !strings.HasPrefix(out, "[\n") || strings.Contains(out, "governor") {
@@ -69,7 +69,7 @@ func TestGovernor(t *testing.T) {
 	// One that Claude Code no longer lists shows as stopped, and comes back
 	// from its transcript.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
-	if out, err := armada(t, dir, "status"); err != nil || !strings.HasPrefix(ansi.Strip(out), "Governor         ■ stopped\n") {
+	if out, err := armada(t, dir, "status"); err != nil || !strings.HasPrefix(ansi.Strip(out), "── Governor      ■ stopped\n") {
 		t.Errorf("status with the governor gone: %q, %v", out, err)
 	}
 	claudeCalls()
@@ -248,14 +248,14 @@ func TestGovernorGuide(t *testing.T) {
 	if got := noted(); got != first || got == "" {
 		t.Errorf("noted at the start: %q, want %q", got, first)
 	}
-	if got := status(); got != "Governor         ○ idle\n\nNo voyages.\n" {
+	if got := status(); got != "── Governor      ○ idle\n\nNo voyages.\n" {
 		t.Errorf("status: %q", got)
 	}
 
 	// The file changes: the governor follows an old guide, and the status
 	// and the command say so.
 	change("Answer in one line.")
-	if got := status(); got != "Governor         ○ idle  old guide\n\nNo voyages.\n" {
+	if got := status(); got != "── Governor      ○ idle  old guide\n\nNo voyages.\n" {
 		t.Errorf("status with an old guide: %q", got)
 	}
 	const note = "The governor's guide has changed since it read it: tell it to run `armada guide governor` again.\n"
@@ -278,7 +278,7 @@ func TestGovernorGuide(t *testing.T) {
 	if got := noted(); got != second {
 		t.Errorf("noted after reading again: %q, want %q", got, second)
 	}
-	if got := status(); got != "Governor         ○ idle\n\nNo voyages.\n" {
+	if got := status(); got != "── Governor      ○ idle\n\nNo voyages.\n" {
 		t.Errorf("status after reading again: %q", got)
 	}
 	says(t, "The governor runs: claude attach bbbbbbbb\n", dir, "governor")
@@ -296,7 +296,7 @@ func TestGovernorGuide(t *testing.T) {
 	t.Setenv(fakeclaude.EditEnv, "")
 	t.Setenv(claude.SessionEnv, "bbbbbbbb-full")
 	second = mark()
-	if got := status(); got != "Governor         ○ idle\n\nNo voyages.\n" {
+	if got := status(); got != "── Governor      ○ idle\n\nNo voyages.\n" {
 		t.Errorf("status after the edit was read: %q", got)
 	}
 
@@ -309,7 +309,7 @@ func TestGovernorGuide(t *testing.T) {
 	if err := os.Remove(file); err != nil {
 		t.Fatal(err)
 	}
-	if got := status(); got != "Governor         ○ idle\n\nNo voyages.\n" {
+	if got := status(); got != "── Governor      ○ idle\n\nNo voyages.\n" {
 		t.Errorf("status without the role file: %q", got)
 	}
 	testkit.Write(t, file, whole)

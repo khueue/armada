@@ -150,10 +150,15 @@ const governorTitle = "Governor"
 // since its session read it.
 const oldGuide = "old guide"
 
-// governorLine is the governor's line: it stands as a voyage does, and its
-// state lines up with the agents'.
+// governorBranch leads the governor's line. It is as wide as an agent's
+// branch, but hangs off nothing.
+const governorBranch = "── "
+
+// governorLine is the governor's line: it looks as an agent's does, and its
+// name and state line up with theirs.
 func governorLine(g voyage.AgentView, l look) string {
-	text := l.voyage.Render(fmt.Sprintf("%-15s  ", governorTitle)) + l.state(g.State).Render(mark(g.State)+" "+g.State)
+	text := l.dim.Render(governorBranch) + l.plain.Render(fmt.Sprintf("%-12s  ", governorTitle)) +
+		l.state(g.State).Render(mark(g.State)+" "+g.State)
 	if g.OldGuide {
 		text += l.plain.Render("  " + oldGuide)
 	}
