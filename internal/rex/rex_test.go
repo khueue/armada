@@ -19,13 +19,6 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// calls returns what the fake was called with since the last time.
-func calls(log string) string {
-	data, _ := os.ReadFile(log)
-	os.Remove(log)
-	return string(data)
-}
-
 func TestSelf(t *testing.T) {
 	if got := rex.Self(); got != "" {
 		t.Errorf("outside Rex: %q", got)
@@ -37,7 +30,7 @@ func TestSelf(t *testing.T) {
 }
 
 func TestTabs(t *testing.T) {
-	log := fakerex.Install(t)
+	calls := fakerex.Install(t)
 	// A tab's panes are those of all its layers.
 	fakerex.SetWindows(t, `{"windows":[`+
 		`{"window_id":"window:a","layers":[{"blocks":[{"block_id":"block:1","label":"admiral · one"}]},{"blocks":[{"block_id":"block:2","label":""}]}]},`+
@@ -57,7 +50,7 @@ func TestTabs(t *testing.T) {
 		}
 	}
 	check("tabs")
-	if got := calls(log); got != "window ls --json\n" {
+	if got := calls(); got != "window ls --json\n" {
 		t.Errorf("calls: %s", got)
 	}
 
@@ -65,7 +58,7 @@ func TestTabs(t *testing.T) {
 	// those of every session.
 	t.Setenv(fakerex.LostEnv, "1")
 	check("tabs from a session Rex cannot place")
-	if got := calls(log); got != "window ls --json\nls --json\nwindow ls -s session:s1 --json\n" {
+	if got := calls(); got != "window ls --json\nls --json\nwindow ls -s session:s1 --json\n" {
 		t.Errorf("calls from a session Rex cannot place: %s", got)
 	}
 
@@ -85,7 +78,7 @@ func TestTabs(t *testing.T) {
 }
 
 func TestPanes(t *testing.T) {
-	log := fakerex.Install(t)
+	calls := fakerex.Install(t)
 	pane, err := rex.Split("block:a", "below", 50, "reviewer · one", "/work", "claude", "attach", "abc")
 	if err != nil || pane != "block:reviewer · one" {
 		t.Fatalf("split: %q, %v", pane, err)
@@ -107,7 +100,7 @@ func TestPanes(t *testing.T) {
 		"block rename block:reviewer · one reviewer · two\n" +
 		"focus block:reviewer · one\n" +
 		"block close block:x block:y\n"
-	if got := calls(log); got != want {
+	if got := calls(); got != want {
 		t.Errorf("calls:\n%s\nwant:\n%s", got, want)
 	}
 }

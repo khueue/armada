@@ -1,0 +1,207 @@
+package cmd
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/khueue/armada/internal/fakeclaude"
+	"github.com/khueue/armada/internal/fakegh"
+	"github.com/khueue/armada/internal/fakerex"
+	"github.com/khueue/armada/internal/testkit"
+	"github.com/khueue/armada/internal/voyage"
+)
+
+func TestScreenActions(t *testing.T) {
+	dir := testkit.Repo(t)
+	testkit.Remote(t, dir, "main")
+	must(t, dir, "init")
+	fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
+	fakegh.Install(t, "[]")
+
+	// Outside Rex the screen has no panes to open: it attaches the terminal.
+	act := screenActions(dir, false)
+	if act.Open != nil {
+		t.Error("the screen opens panes outside Rex")
+	}
+
+	// n: the voyage starts without a name and goes by its id, until its
+	// admiral names it.
+	created, said, err := act.New()
+	if err != nil || created == "" || said != "Voyage "+created+" started on branch armada/"+created {
+		t.Errorf("new: %q, %q, %v", created, said, err)
+	}
+	// The other keys are tried on a voyage with a name.
+	must(t, dir, "new", "one")
+
+	// d: an open voyage is refused, by the question and by the removal.
+	if _, err := act.Ask("one"); err == nil || !strings.Contains(err.Error(), "close it first") {
+		t.Errorf("ask about an open voyage: %v", err)
+	}
+	if _, err := act.Remove("one"); err == nil || !strings.Contains(err.Error(), "close it first") {
+		t.Errorf("remove an open voyage: %v", err)
+	}
+
+	// c: the line says what became of the worktree.
+	if said, err := act.Close("one"); err != nil || said != "Voyage one closed, worktree kept: the branch has no PR" {
+		t.Errorf("close: %q, %v", said, err)
+	}
+
+	// d: the question names what is lost, and nothing when nothing is.
+	if question, err := act.Ask("one"); err != nil || question != "Delete one for good?" {
+		t.Errorf("ask with nothing to lose: %q, %v", question, err)
+	}
+	m := find(t, dir, "one")
+	// What the admiral wrote in the folder is named file by file, whatever
+	// it is called; a hidden file is not.
+	for _, file := range []string{"plan.md", "notes.md", ".DS_Store", "tasks/reviewer-1.report.md", "tasks/reviewer-2.report.md"} {
+		testkit.Write(t, filepath.Join(m.Folder, file), "x")
+	}
+	if question, err := act.Ask("one"); err != nil || question != "Delete one for good? Lost: notes.md, plan.md, 2 reports." {
+		t.Errorf("ask: %q, %v", question, err)
+	}
+
+	// r: the voyage opens again, and its admiral restarts.
+	fakeclaude.SetSessions(t)
+	if said, err := act.Resume("one"); err != nil || said != "Voyage one: restarted admiral" {
+		t.Errorf("resume: %q, %v", said, err)
+	}
+	if m = find(t, dir, "one"); m.Closed {
+		t.Error("the resumed voyage is still closed")
+	}
+
+	// In Rex, Enter shows the voyage in panes and focuses the agent's, or
+	// the admiral's when the agent has none.
+	calls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside())
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+	act = screenActions(dir, true)
+	if act.Open == nil {
+		t.Fatal("the screen opens no panes in Rex")
+	}
+	if err := act.Open("one", "reviewer"); err != nil {
+		t.Errorf("open: %v", err)
+	}
+	if got := calls(); !strings.Contains(got, " --label admiral · one ") || !strings.HasSuffix(got, "focus block:admiral · one\n") {
+		t.Errorf("open: %s", got)
+	}
+	// A resumed voyage is shown at once.
+	if said, err := act.Resume("one"); err != nil || said != "Voyage one: nothing to restart" {
+		t.Errorf("resume in Rex: %q, %v", said, err)
+	}
+	if got := calls(); !strings.HasSuffix(got, "focus block:admiral · one\n") {
+		t.Errorf("resume in Rex: %s", got)
+	}
+	// So is a new one: its admiral's pane opens and gets the focus.
+	created, said, err = act.New()
+	if err != nil || created == "" || said != "Voyage "+created+" started on branch armada/"+created {
+		t.Errorf("new in Rex: %q, %q, %v", created, said, err)
+	}
+	if got := calls(); !strings.Contains(got, " --label admiral · "+created+" ") || !strings.HasSuffix(got, "focus block:admiral · "+created+"\n") {
+		t.Errorf("new in Rex: %s", got)
+	}
+	// When it cannot be shown, the line still says what was restarted.
+	fakerex.SetWindows(t, "")
+	if said, err := act.Resume("one"); err == nil || said != "Voyage one: nothing to restart" {
+		t.Errorf("resume with Rex failing: %q, %v", said, err)
+	}
+
+	// d, after c: the voyage is gone.
+	fakerex.SetTabs(t, beside())
+	if _, err := act.Close("one"); err != nil {
+		t.Fatal(err)
+	}
+	if said, err := act.Remove("one"); err != nil || said != "Voyage one deleted" {
+		t.Errorf("remove: %q, %v", said, err)
+	}
+	if _, err := voyage.Find(dir, "one"); err == nil {
+		t.Error("the removed voyage is still there")
+	}
+}
+
+func TestFirstRun(t *testing.T) {
+	// The screen in a repo without a fleet shows what setting one up
+	// writes, and loads no fleet.
+	dir := testkit.Repo(t)
+	load := screenLoader(dir, func() bool { return true })
+	fresh, err := load()
+	want := "This repo has no fleet yet. Enter sets one up:\n\n" +
+		"- Makes the folder .armada/ here.\n" +
+		"- Writes a file for each role to .armada/roles/, yours to edit: admiral, challenger, governor, implementor and reviewer.\n" +
+		"- Adds .armada/ to .gitignore.\n\n" +
+		"Nothing else in the repo changes."
+	if err != nil || !fresh.Fresh || fresh.Stale || fresh.Welcome != want || hasFleet(dir) {
+		t.Errorf("a repo without a fleet: %+v, %v", fresh, err)
+	}
+	// A repo that ignores the folder already keeps its .gitignore, and
+	// the welcome says so.
+	other := testkit.Repo(t)
+	testkit.Write(t, filepath.Join(other, ".git", "info", "exclude"), ".armada/\n")
+	if got := welcome(other); !strings.HasSuffix(got, "reviewer.\n- Leaves .gitignore as it is: git ignores the folder already.\n\nNothing else in the repo changes.") {
+		t.Errorf("welcome in a repo that ignores the folder: %q", got)
+	}
+
+	// Enter sets the fleet up as armada init does, and says what to do
+	// next. The screen then shows the fleet, with the governor not started.
+	fakeclaude.Install(t)
+	said, err := screenActions(dir, false).SetUp()
+	if err != nil || said != "The fleet is ready in .armada/. n starts a voyage, and g opens the governor, who starts them on your word." {
+		t.Errorf("set up: %q, %v", said, err)
+	}
+	data := testkit.Read(t, filepath.Join(dir, ".gitignore"))
+	if data != ".armada/\n" || !hasFleet(dir) {
+		t.Errorf(".gitignore after the set-up: %q", data)
+	}
+	if !testkit.Exists(filepath.Join(dir, ".armada", "roles", "governor.md")) {
+		t.Error("the set-up wrote no role files")
+	}
+	fleet, err := load()
+	if err != nil || fleet.Fresh || !fleet.Stale || fleet.Governor == nil || fleet.Governor.State != voyage.NotStarted {
+		t.Errorf("after the set-up: %+v, %v", fleet, err)
+	}
+	// A set-up that cannot write says so.
+	blocked := testkit.Repo(t)
+	testkit.Write(t, filepath.Join(blocked, ".armada"), "")
+	if _, err := screenActions(blocked, false).SetUp(); err == nil {
+		t.Error("a set-up over a file: no error")
+	}
+}
+
+func TestReplacedBuild(t *testing.T) {
+	// The screen notices when the file it runs from changes: a new build
+	// was installed over it.
+	file := filepath.Join(t.TempDir(), "armada")
+	testkit.Write(t, file, "one")
+	stale := changed(file)
+	if stale() {
+		t.Error("a file that has not changed")
+	}
+	// A file that is gone for a moment, as in the middle of an install,
+	// has not changed yet.
+	os.Remove(file)
+	if stale() {
+		t.Error("a file that is gone")
+	}
+	testkit.Write(t, file, "another")
+	if !stale() {
+		t.Error("a file that was replaced")
+	}
+	// The same size at another time is a change too.
+	again := changed(file)
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(file, later, later); err != nil {
+		t.Fatal(err)
+	}
+	if !again() {
+		t.Error("a file written again")
+	}
+	// A file that cannot be read from the start never counts as changed,
+	// and the build that runs this test is the one it was started from.
+	if changed(filepath.Join(t.TempDir(), "missing"))() || replaced()() {
+		t.Error("a missing file, or this build, counts as replaced")
+	}
+}

@@ -812,6 +812,7 @@ few that belong together, and `internal/`:
 - `internal/fakeclaude`, `internal/fakerex`, `internal/fakegh`: stand-ins
   for tests, and `internal/fake`, which keeps every test from the real
   tools.
+- `internal/testkit`: git repos and files for the tests.
 
 Tests exercise Armada against stand-ins for `claude`, `rex` and `gh` put on
 `PATH`, and against real git in temporary repos. Each stand-in is the test

@@ -1,0 +1,565 @@
+package ui
+
+import (
+	"errors"
+	"os/exec"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/khueue/armada/internal/voyage"
+)
+
+// press sends a key: one of the named ones, or a character.
+func press(m *Model, key string) tea.Cmd {
+	msg := tea.KeyPressMsg{Code: rune(key[0]), Text: key}
+	if code, named := map[string]rune{
+		"enter": tea.KeyEnter, "esc": tea.KeyEscape, "backspace": tea.KeyBackspace, "up": tea.KeyUp, "down": tea.KeyDown,
+	}[key]; named {
+		msg = tea.KeyPressMsg{Code: code}
+	}
+	_, cmd := m.Update(msg)
+	return cmd
+}
+
+func TestModel(t *testing.T) {
+	views := sample()
+	// Every load returns fresh views, as the real loader does.
+	m := NewModel("repo", func() (Fleet, error) {
+		fresh := make([]voyage.View, len(views))
+		for i, v := range views {
+			fresh[i] = v
+			fresh[i].Agents = append([]voyage.AgentView(nil), v.Agents...)
+		}
+		return Fleet{Voyages: fresh}, nil
+	}, Actions{})
+	if got := m.View().Content; !strings.Contains(got, "Loading") {
+		t.Errorf("before the first load: %q", got)
+	}
+	m.Update(m.Init()())
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+
+	if name, role := selection(m); name != "solo" || role != "" {
+		t.Fatalf("first selection: %s %s", name, role)
+	}
+	press(m, "k") // already at the top
+	press(m, "j")
+	press(m, "j")
+	if name, role := selection(m); name != "group/one" || role != "" {
+		t.Fatalf("after two steps: %s %s", name, role)
+	}
+	press(m, "j")
+	press(m, "j")
+	if name, role := selection(m); name != "group/one" || role != "reviewer" {
+		t.Fatalf("after four steps: %s %s", name, role)
+	}
+	if press(m, "enter") == nil {
+		t.Error("enter on a working agent attaches")
+	}
+
+	// A refresh keeps the selection, also when lines are added above it.
+	views[0].Agents[1].State = voyage.Idle
+	m.Update(m.refresh())
+	if name, role := selection(m); name != "group/one" || role != "reviewer" {
+		t.Fatalf("after a refresh: %s %s", name, role)
+	}
+	// The logo's lines go from light to deep blue.
+	if top := strings.SplitN(m.View().Content, "\n", 4); !strings.Contains(top[0], "38;5;81") ||
+		!strings.Contains(top[1], "38;5;75") || !strings.Contains(top[2], "38;5;69") {
+		t.Errorf("the logo's colours: %q", top[:3])
+	}
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "reviewer      ● working") ||
+		!strings.HasPrefix(got, "           ┓\n ┏┓┏┓┏┳┓┏┓┏┫┏┓\n ┗┻┛ ┛┗┗┗┻┗┻┗┻\n repo\n\n") {
+		t.Errorf("view: %s", got)
+	}
+
+	// When the agent's line goes, the selection falls back to its voyage.
+	views[1].Agents = views[1].Agents[:1]
+	m.Update(m.refresh())
+	if name, role := selection(m); name != "group/one" || role != "" {
+		t.Fatalf("after the agent went: %s %s", name, role)
+	}
+
+	for range 10 {
+		press(m, "j")
+	}
+	if name, role := selection(m); name != "group/two" || role != "admiral" {
+		t.Fatalf("at the bottom: %s %s", name, role)
+	}
+	if press(m, "enter") != nil {
+		t.Error("enter on a stopped agent does nothing")
+	}
+
+	// A small window scrolls to the selection, and one too small for the
+	// tree still shows the selected line.
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 12})
+	if got := ansi.Strip(m.View().Content); strings.Contains(got, "solo") || !strings.Contains(got, "two") {
+		t.Errorf("small window: %s", got)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 4})
+	if got := ansi.Strip(m.View().Content); strings.Contains(got, "two") || !strings.Contains(got, "└─ admiral       ■ stopped") {
+		t.Errorf("tiny window: %s", got)
+	}
+
+	if press(m, "q") == nil {
+		t.Error("q quits")
+	}
+}
+
+func TestModelErrorAndEmpty(t *testing.T) {
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{}, errors.New("boom") }, Actions{})
+	m.Update(m.refresh())
+	if got := m.View().Content; !strings.Contains(got, "boom") {
+		t.Errorf("error: %q", got)
+	}
+	if press(m, "enter") != nil {
+		t.Error("enter with nothing selected does nothing")
+	}
+
+	m = NewModel("repo", func() (Fleet, error) { return Fleet{}, nil }, Actions{})
+	m.Update(m.refresh())
+	if got := m.View().Content; !strings.Contains(got, "No voyages.") {
+		t.Errorf("empty: %q", got)
+	}
+}
+
+func TestModelInRex(t *testing.T) {
+	var opened []string
+	fail := false
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{Open: func(name, role string) error {
+		opened = append(opened, name+" "+role)
+		if fail {
+			return errors.New("no rex")
+		}
+		return nil
+	}})
+	m.Update(m.refresh())
+	m.Update(press(m, "enter")())
+	press(m, "j")
+	m.Update(press(m, "enter")())
+	if got := strings.Join(opened, ", "); got != "solo admiral, solo admiral" {
+		t.Errorf("opened: %s", got)
+	}
+	if got := m.View().Content; !strings.Contains(got, "enter open") || strings.Contains(got, "Error") {
+		t.Errorf("view: %s", got)
+	}
+	fail = true
+	m.Update(press(m, "enter")())
+	if got := m.View().Content; !strings.Contains(got, "no rex") {
+		t.Errorf("view: %s", got)
+	}
+}
+
+func TestModelActions(t *testing.T) {
+	views := sample()
+	var calls []string
+	var fail, askFail error
+	act := func(what string) func(string) (string, error) {
+		return func(name string) (string, error) {
+			calls = append(calls, what+" "+name)
+			return what + " done", fail
+		}
+	}
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil },
+		Actions{
+			New: func() (string, string, error) {
+				said, err := act("new")("")
+				return "261215-104230", said, err
+			},
+			Close: act("close"), Resume: act("resume"), Remove: act("remove"),
+			Ask: func(name string) (string, error) { return "Delete " + name + " for good? Lost: plan.md.", askFail },
+		})
+	m.Update(m.refresh())
+	// do runs an action's command and the reload that follows it.
+	do := func(cmd tea.Cmd) {
+		t.Helper()
+		if cmd == nil {
+			t.Fatal("no command")
+		}
+		_, next := m.Update(cmd())
+		m.Update(next())
+	}
+
+	// New: n starts a voyage at once, without asking for a name. It goes
+	// by its id, and the selection lands on it.
+	views = append([]voyage.View{{ID: "261215-104230", Name: "261215-104230", Stage: "plan", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
+	cmd := press(m, "n")
+	if got := m.View().Content; !strings.Contains(got, "Starting a voyage…") {
+		t.Errorf("busy: %s", got)
+	}
+	if press(m, "r") != nil || press(m, "n") != nil {
+		t.Error("one action at a time")
+	}
+	do(cmd)
+	if name, _ := selection(m); name != "261215-104230" {
+		t.Errorf("selected after new: %s", name)
+	}
+	if got := m.View().Content; !strings.Contains(got, "new done") {
+		t.Errorf("after new: %s", got)
+	}
+
+	// Close asks first.
+	press(m, "c")
+	if got := m.View().Content; !strings.Contains(got, "Close 261215-104230?") {
+		t.Errorf("confirm: %s", got)
+	}
+	if press(m, "n") != nil {
+		t.Error("any other key is a no")
+	}
+	press(m, "c")
+	do(press(m, "y"))
+
+	// Remove asks what the action says, and only y removes.
+	m.Update(press(m, "d")())
+	if got := m.View().Content; !strings.Contains(got, "Delete 261215-104230 for good? Lost: plan.md.") {
+		t.Errorf("remove question: %s", got)
+	}
+	if press(m, "x") != nil {
+		t.Error("any other key is a no")
+	}
+	m.Update(press(m, "d")())
+	do(press(m, "y"))
+	askFail = errors.New("not closed")
+	do(press(m, "d"))
+	if got := m.View().Content; !strings.Contains(got, "Error: not closed") {
+		t.Errorf("remove that cannot be asked: %s", got)
+	}
+
+	// Resume, and an action that fails.
+	fail = errors.New("boom")
+	do(press(m, "r"))
+	if got := m.View().Content; !strings.Contains(got, "Error: boom") {
+		t.Errorf("after a failure: %s", got)
+	}
+	if got := strings.Join(calls, ", "); got != "new , close 261215-104230, remove 261215-104230, resume 261215-104230" {
+		t.Errorf("calls: %s", got)
+	}
+}
+
+func TestNarrowPane(t *testing.T) {
+	items := []string{"aa", "bb", "cc"}
+	if got := wrap(items, 0); got != "aa · bb · cc" {
+		t.Errorf("no width: %q", got)
+	}
+	if got := wrap(items, 8); got != "aa · bb\ncc" {
+		t.Errorf("narrow: %q", got)
+	}
+
+	// A narrow screen wraps the keys. The margin takes one column of it.
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{})
+	m.Update(m.refresh())
+	m.Update(tea.WindowSizeMsg{Width: 31, Height: 40})
+	got := ansi.Strip(m.View().Content)
+	if !strings.Contains(got, " ├─ admiral       ○ idle\n") || !strings.Contains(got, "└─ admiral       ! waiting fo…") {
+		t.Errorf("lines that fit stay, longer ones are cut: %s", got)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 21, Height: 40})
+	m.Update(doneMsg{said: "Voyage solo closed, worktree kept"})
+	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       ! …") || !strings.Contains(narrow, " Voyage solo closed, \n") {
+		t.Errorf("a narrow pane cuts lines and wraps the message: %s", narrow)
+	}
+	if !strings.Contains(got, "/ filter · n new · c close") || !strings.Contains(got, "r resume · d delete · f forget\n") || strings.Contains(got, "enter attach · / filter") {
+		t.Errorf("narrow screen: %s", got)
+	}
+}
+
+func TestRefreshKeepsGoing(t *testing.T) {
+	loads := 0
+	m := NewModel("repo", func() (Fleet, error) {
+		loads++
+		return Fleet{Voyages: sample()}, nil
+	}, Actions{})
+
+	// The first load asks for a tick, and the tick loads again, and so on.
+	_, tick := m.Update(m.Init()())
+	if tick == nil {
+		t.Fatal("the first load schedules no refresh")
+	}
+	_, load := m.Update(tickMsg{})
+	if load == nil {
+		t.Fatal("a tick loads nothing")
+	}
+	msg, ok := load().(loadedMsg)
+	if !ok || !msg.again || loads != 2 {
+		t.Fatalf("after a tick: %+v, %d loads", msg, loads)
+	}
+	if _, tick = m.Update(msg); tick == nil {
+		t.Error("the second load schedules no refresh")
+	}
+
+	// A load between refreshes, as after an action, schedules none of its
+	// own, or every action would add a refresh every three seconds.
+	if _, cmd := m.Update(m.reload()); cmd != nil {
+		t.Error("a load between refreshes schedules one of its own")
+	}
+}
+
+// The governor has a line of its own over the voyages. It is opened like
+// an agent, from its line or with g from anywhere, and c ends its session.
+func TestGovernor(t *testing.T) {
+	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g-full"}
+	fleet := Fleet{Governor: &governor, Voyages: sample()}
+
+	// Its state stands in the agents' column.
+	if got := ansi.Strip(Plain(fleet, now)); !strings.HasPrefix(got, "Governor         ○ idle\n\nTODAY\nsolo               plan  !\n└─ admiral       ! waiting for you\n") {
+		t.Errorf("plain: %s", got)
+	}
+	if got := ansi.Strip(Plain(Fleet{Governor: &governor}, now)); got != "Governor         ○ idle\n\nNo voyages.\n" {
+		t.Errorf("plain without voyages: %q", got)
+	}
+	// One whose guide has changed since it read it says so on its line.
+	old := governor
+	old.OldGuide = true
+	if got := ansi.Strip(Plain(Fleet{Governor: &old}, now)); got != "Governor         ○ idle  old guide\n\nNo voyages.\n" {
+		t.Errorf("plain with an old guide: %q", got)
+	}
+
+	var calls []string
+	var fail error
+	inRex := Actions{
+		Open: func(name, role string) error { return nil },
+		Governor: func() (string, error) {
+			calls = append(calls, "open")
+			return "g-full", fail
+		},
+		EndGovernor: func() (string, error) {
+			calls = append(calls, "end")
+			return "The governor's session is ended.", nil
+		},
+	}
+	m := NewModel("repo", func() (Fleet, error) { return fleet, nil }, inRex)
+	m.Update(m.refresh())
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	// do runs an action's command and the reload that follows it.
+	do := func(cmd tea.Cmd) {
+		t.Helper()
+		if cmd == nil {
+			t.Fatal("no command")
+		}
+		_, next := m.Update(cmd())
+		m.Update(next())
+	}
+
+	// The tree opens on the first voyage, with the governor one step up.
+	if name, _ := selection(m); name != "solo" || m.on(governorRow) {
+		t.Fatalf("first selection: %q, on the governor: %v", name, m.on(governorRow))
+	}
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, " / filter\n\n Governor         ○ idle\n\n OLDER\n solo") || !strings.Contains(got, "/ filter · g governor · n new") {
+		t.Errorf("view: %s", got)
+	}
+	press(m, "k")
+	press(m, "k") // already at the top
+	if name, role := selection(m); !m.on(governorRow) || name != "" || role != "" {
+		t.Fatalf("after going up: on the governor %v, %q %q", m.on(governorRow), name, role)
+	}
+	// The keys that are a voyage's do nothing there.
+	if press(m, "r") != nil || press(m, "d") != nil {
+		t.Error("r and d act on the governor")
+	}
+
+	// Enter opens it, and a refresh keeps the selection on it.
+	cmd := press(m, "enter")
+	if got := m.View().Content; !strings.Contains(got, "Opening the governor…") {
+		t.Errorf("busy: %s", got)
+	}
+	if press(m, "enter") != nil || press(m, "g") != nil {
+		t.Error("one action at a time")
+	}
+	do(cmd)
+	m.Update(m.refresh())
+	if !m.on(governorRow) || strings.Join(calls, " ") != "open" {
+		t.Errorf("after enter: on the governor %v, calls %v", m.on(governorRow), calls)
+	}
+	// A failure is said.
+	fail = errors.New("no rex")
+	do(press(m, "enter"))
+	if got := m.View().Content; !strings.Contains(got, "Error: no rex") {
+		t.Errorf("after a failure: %s", got)
+	}
+	fail = nil
+
+	// c asks first, and only y ends the session.
+	press(m, "c")
+	if got := m.View().Content; !strings.Contains(got, "End the governor's session? The next one starts anew.") {
+		t.Errorf("confirm: %s", got)
+	}
+	if press(m, "x") != nil {
+		t.Error("any other key is a no")
+	}
+	press(m, "c")
+	do(press(m, "y"))
+	if got := m.View().Content; !strings.Contains(got, "The governor's session is ended.") || strings.Join(calls, " ") != "open open end" {
+		t.Errorf("after c: %v, %s", calls, got)
+	}
+
+	// g opens it from anywhere, and takes the selection there.
+	press(m, "j")
+	press(m, "j")
+	if name, role := selection(m); name != "solo" || role != "admiral" {
+		t.Fatalf("back in the tree: %q %q", name, role)
+	}
+	do(press(m, "g"))
+	if !m.on(governorRow) || strings.Join(calls, " ") != "open open end open" {
+		t.Errorf("after g: on the governor %v, calls %v", m.on(governorRow), calls)
+	}
+
+	// The filter leaves the governor where it is, also when no voyage is
+	// left; a new voyage takes the selection from it.
+	press(m, "/")
+	for _, r := range "zzz" {
+		press(m, string(r))
+	}
+	press(m, "enter")
+	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, "0 of 3\n\n Governor         ○ idle") || !strings.Contains(got, "\n\n No voyages match.\n") {
+		t.Errorf("filtered: on the governor %v, %s", m.on(governorRow), got)
+	}
+	press(m, "esc")
+	m.Update(doneMsg{want: "group/one"})
+	m.Update(m.reload())
+	if name, _ := selection(m); name != "group/one" {
+		t.Errorf("after a new voyage: %q", name)
+	}
+
+	// A governor that never started has nothing to end, and shows that
+	// Enter would start it. Without voyages the selection is its line.
+	governor = voyage.AgentView{Role: "governor", State: voyage.NotStarted}
+	fleet = Fleet{Governor: &governor}
+	m = NewModel("repo", func() (Fleet, error) { return fleet, nil }, inRex)
+	m.Update(m.refresh())
+	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, " / filter\n\n Governor         ○ not started\n\n No voyages.\n") {
+		t.Errorf("not started: on the governor %v, %s", m.on(governorRow), got)
+	}
+	press(m, "c")
+	if m.mode != modeTree {
+		t.Error("c asks about a governor that never started")
+	}
+
+	// Outside Rex the terminal attaches to the governor's session.
+	m = NewModel("repo", func() (Fleet, error) { return fleet, nil }, Actions{Governor: inRex.Governor})
+	m.Update(m.refresh())
+	if _, attach := m.Update(press(m, "enter")()); attach == nil {
+		t.Error("outside Rex, Enter attaches nothing")
+	}
+
+	// Without a governor the tree has no line and no key for one.
+	m = NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{})
+	m.Update(m.refresh())
+	if got := m.View().Content; strings.Contains(got, "governor") || press(m, "g") != nil {
+		t.Errorf("without a governor: %s", got)
+	}
+}
+
+// shown is what the screen shows, without colours and without the spaces
+// that fill a wrapped line out to the pane's width.
+func shown(m *Model) string {
+	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
+	for i, line := range lines {
+		lines[i] = strings.TrimRight(line, " ")
+	}
+	return strings.Join(lines, "\n")
+}
+
+func TestWelcome(t *testing.T) {
+	// A repo without a fleet shows what setting one up writes, and Enter
+	// does it. Nothing is asked beyond that: the tree comes next.
+	set := false
+	var fail error
+	governor := voyage.AgentView{Role: "governor", State: voyage.NotStarted}
+	m := NewModel("repo", func() (Fleet, error) {
+		if !set {
+			return Fleet{Fresh: true, Welcome: "This repo has no fleet yet. Enter sets one up:\n\n- Makes the folder.\n- Writes a file for each role, yours to edit: admiral, challenger and reviewer.\n\nNothing else changes."}, nil
+		}
+		return Fleet{Governor: &governor}, nil
+	}, Actions{SetUp: func() (string, error) {
+		set = fail == nil
+		return "The fleet is ready.", fail
+	}})
+	m.Version = "f9ef119+dirty"
+	m.Update(m.refresh())
+	m.Update(tea.WindowSizeMsg{Width: 60, Height: 30})
+	// The build's version stands beside the logo, over the repo's name,
+	// and a repo without a fleet has no filter. What setting up does is a
+	// list, and an item's second line stands under its first word.
+	if got := shown(m); !strings.Contains(got, " ┗┻┛ ┛┗┗┗┻┗┻┗┻  f9ef119+dirty\n repo\n\n This repo has no fleet yet. Enter sets one up:\n\n"+
+		" - Makes the folder.\n"+
+		" - Writes a file for each role, yours to edit: admiral,\n"+
+		"   challenger and reviewer.\n\n"+
+		" Nothing else changes.\n\n enter set up · q quit") ||
+		strings.Contains(got, "/ filter") {
+		t.Errorf("welcome: %s", got)
+	}
+	// The tree's keys have nothing to act on yet.
+	for _, key := range []string{"n", "g", "/", "c", "d", "r", "j"} {
+		if press(m, key) != nil || m.mode != modeTree {
+			t.Errorf("%s at the welcome did something", key)
+		}
+	}
+	for _, key := range []string{"q", "esc"} {
+		if cmd := press(m, key); cmd == nil {
+			t.Errorf("%s at the welcome does not quit", key)
+		} else if _, quit := cmd().(tea.QuitMsg); !quit {
+			t.Errorf("%s at the welcome does not quit", key)
+		}
+	}
+	// A set-up that fails says so, and the welcome stays.
+	do := func(cmd tea.Cmd) {
+		t.Helper()
+		if cmd == nil {
+			t.Fatal("no command")
+		}
+		_, next := m.Update(cmd())
+		if next != nil {
+			m.Update(next())
+		}
+	}
+	fail = errors.New("no room")
+	cmd := press(m, "enter")
+	if got := m.View().Content; !strings.Contains(got, "Setting up…") {
+		t.Errorf("while setting up: %s", got)
+	}
+	do(cmd)
+	if got := shown(m); !strings.Contains(got, "Error: no room\n enter set up") {
+		t.Errorf("a set-up that failed: %s", got)
+	}
+	// One that works goes straight to the tree, with a line on what to do.
+	fail = nil
+	do(press(m, "enter"))
+	if got := shown(m); m.fresh || !strings.Contains(got, " / filter\n\n Governor         ○ not started\n\n No voyages.\n\n The fleet is ready.\n") ||
+		!strings.Contains(got, "g governor · n new") {
+		t.Errorf("after the set-up: %s", got)
+	}
+}
+
+// Showing a pane while an action runs leaves the action running, so no
+// second one starts.
+func TestPaneDuringAnAction(t *testing.T) {
+	var fail error
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{
+		Open:  func(name, role string) error { return fail },
+		Close: func(name string) (string, error) { return "closed", nil },
+	})
+	m.Update(m.refresh())
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+	press(m, "c")
+	closing := press(m, "y")
+	m.Update(press(m, "enter")())
+	if m.busy == "" || press(m, "n") != nil {
+		t.Errorf("the action is forgotten: %s", shown(m))
+	}
+	m.Update(closing())
+	if m.busy != "" || !strings.Contains(shown(m), "closed") {
+		t.Errorf("after the action: %s", shown(m))
+	}
+	// A pane that does not open is said, until one does.
+	fail = exec.ErrNotFound
+	m.Update(press(m, "enter")())
+	if !strings.Contains(shown(m), "Error: ") {
+		t.Errorf("a pane that fails: %s", shown(m))
+	}
+	fail = nil
+	m.Update(press(m, "enter")())
+	if strings.Contains(shown(m), "Error: ") {
+		t.Errorf("a pane that opens: %s", shown(m))
+	}
+}

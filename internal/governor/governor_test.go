@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/khueue/armada/internal/folder"
-
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/folder"
+	"github.com/khueue/armada/internal/testkit"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -51,9 +51,7 @@ func TestRecord(t *testing.T) {
 	}
 
 	// A record that does not read is said, with its file.
-	if err := os.WriteFile(File(root), []byte("not json"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	testkit.Write(t, File(root), "not json")
 	if _, err := Load(root); err == nil || !strings.Contains(err.Error(), "governor.json") {
 		t.Errorf("a broken record: %v", err)
 	}

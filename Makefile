@@ -53,7 +53,7 @@ test:
 # leaves out the commands, which are functions in variables.
 COVER_MIN=93
 COVER_DIR=$(BUILD_DIR)/cover
-COVER_PKGS=$(shell $(GOCMD) list ./... | grep -v /internal/fake | paste -sd, -)
+COVER_PKGS=$(shell $(GOCMD) list ./... | grep -v -e /internal/fake -e /internal/testkit | paste -sd, -)
 
 cover:
 	@ mkdir -p $(COVER_DIR)

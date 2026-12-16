@@ -9,6 +9,7 @@ require (
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/charmbracelet/x/ansi v0.12.1
 	github.com/spf13/cobra v1.10.2
+	github.com/spf13/pflag v1.1.0
 )
 
 require (
@@ -26,7 +27,6 @@ require (
 	github.com/mattn/go-runewidth v0.0.33 // indirect
 	github.com/muesli/cancelreader v0.2.2 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
-	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/xo/terminfo v1.3.1 // indirect
 	go.uber.org/nilaway v0.0.0-20261213234709-e1d86f105b6d // indirect
 	golang.org/x/exp/typeparams v0.0.0-20261214193729-c46b427933ef // indirect

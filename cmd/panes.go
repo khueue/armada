@@ -9,10 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/khueue/armada/internal/role"
-
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/rex"
+	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
 )
 

@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/khueue/armada/internal/folder"
-
 	"github.com/khueue/armada/internal/role"
+	"github.com/khueue/armada/internal/testkit"
 )
 
 // older returns a default as an earlier build could have had it: the
@@ -24,25 +24,6 @@ func older(t *testing.T, name string) string {
 		t.Fatalf("the default of %s has no description", name)
 	}
 	return before + "description: An earlier wording. " + after
-}
-
-func write(t *testing.T, file, text string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func read(t *testing.T, file string) string {
-	t.Helper()
-	data, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(data)
 }
 
 // actions returns what the report says of each role, as "role action".
@@ -62,8 +43,8 @@ func had(t *testing.T) string {
 	rec := Record{Layout: Layout, Version: "v1", Defaults: map[string][]string{}}
 	for _, name := range role.Defaults() {
 		old := older(t, name)
-		write(t, role.File(root, name), role.Mark(old))
-		write(t, Original(root, role.Hash(old)), old)
+		testkit.Write(t, role.File(root, name), role.Mark(old))
+		testkit.Write(t, Original(root, role.Hash(old)), old)
 		rec.Defaults[name] = []string{role.Hash(old)}
 	}
 	if err := rec.save(root); err != nil {
@@ -84,9 +65,9 @@ func TestSetUp(t *testing.T) {
 	}
 	for _, name := range names {
 		fresh, _ := role.Default(name)
-		text := read(t, role.File(root, name))
+		text := testkit.Read(t, role.File(root, name))
 		rest, mark := role.Unmark(text)
-		if rest != fresh || mark != role.Hash(fresh) || read(t, Original(root, mark)) != fresh {
+		if rest != fresh || mark != role.Hash(fresh) || testkit.Read(t, Original(root, mark)) != fresh {
 			t.Errorf("%s: mark %q", name, mark)
 		}
 		if r, err := role.Parse(text); err != nil || r.Default != mark {
@@ -118,15 +99,15 @@ func TestUpdate(t *testing.T) {
 	// changed. The implementor's has the user's own description, which
 	// the default changed too. The challenger's the user deleted.
 	reviewer := role.Mark(older(t, "reviewer"))
-	write(t, role.File(root, "reviewer"), reviewer+"\nAlso read the changelog.\n")
+	testkit.Write(t, role.File(root, "reviewer"), reviewer+"\nAlso read the changelog.\n")
 	implementor := strings.Replace(role.Mark(older(t, "implementor")), "description: An earlier wording. ", "description: Mine. ", 1)
-	write(t, role.File(root, "implementor"), implementor)
+	testkit.Write(t, role.File(root, "implementor"), implementor)
 	if err := os.Remove(role.File(root, "challenger")); err != nil {
 		t.Fatal(err)
 	}
 	// The governor's came from another repo: it is marked with a default
 	// this repo has no copy of, and has changes.
-	write(t, role.File(root, "governor"), strings.Replace(role.Mark(fresh("governor")+"\nA line.\n"), "\nA line.\n", "\nAnother line.\n", 1))
+	testkit.Write(t, role.File(root, "governor"), strings.Replace(role.Mark(fresh("governor")+"\nA line.\n"), "\nA line.\n", "\nAnother line.\n", 1))
 
 	report, err := Run(root, "v2", false)
 	if err != nil {
@@ -137,19 +118,19 @@ func TestUpdate(t *testing.T) {
 		t.Fatalf("report: %v, id %q", got, report.ID)
 	}
 	// A file nobody changed is the new default, marked as such.
-	if got := read(t, role.File(root, "admiral")); got != role.Mark(fresh("admiral")) {
+	if got := testkit.Read(t, role.File(root, "admiral")); got != role.Mark(fresh("admiral")) {
 		t.Errorf("the replaced file: %s", got[:200])
 	}
 	// A changed file keeps the user's line, has the new default's
 	// description, and follows the new default from now on.
-	merged := read(t, role.File(root, "reviewer"))
+	merged := testkit.Read(t, role.File(root, "reviewer"))
 	rest, mark := role.Unmark(merged)
 	if rest != fresh("reviewer")+"\nAlso read the changelog.\n" || mark != role.Hash(fresh("reviewer")) {
 		t.Errorf("the merged file: mark %q\n%s", mark, merged[:300])
 	}
 	// A file that does not merge, one from elsewhere and one the user
 	// deleted are as they were.
-	if read(t, role.File(root, "implementor")) != implementor {
+	if testkit.Read(t, role.File(root, "implementor")) != implementor {
 		t.Error("the file in conflict changed")
 	}
 	if _, err := os.Stat(role.File(root, "challenger")); err == nil {
@@ -158,14 +139,14 @@ func TestUpdate(t *testing.T) {
 	// The files as they were are kept with the report, and the report
 	// says where everything is.
 	dir := Folder(root, report.ID)
-	if read(t, filepath.Join(dir, "before", "admiral.md")) != role.Mark(older(t, "admiral")) ||
-		read(t, filepath.Join(dir, "before", "reviewer.md")) != reviewer+"\nAlso read the changelog.\n" {
+	if testkit.Read(t, filepath.Join(dir, "before", "admiral.md")) != role.Mark(older(t, "admiral")) ||
+		testkit.Read(t, filepath.Join(dir, "before", "reviewer.md")) != reviewer+"\nAlso read the changelog.\n" {
 		t.Error("the files as they were")
 	}
 	if _, err := os.Stat(filepath.Join(dir, "before", "implementor.md")); err == nil {
 		t.Error("a file that did not change was kept as it was")
 	}
-	text := read(t, filepath.Join(dir, "report.md"))
+	text := testkit.Read(t, filepath.Join(dir, "report.md"))
 	for _, part := range []string{
 		"# Armada update " + report.ID + "\n\nBuild: v2\n\nThis build of Armada replaced admiral.md with its new default and merged a new default into reviewer.md.",
 		"## admiral.md: replaced\n",
@@ -201,26 +182,26 @@ func TestUpdate(t *testing.T) {
 	if rec, _, _ := Load(root); rec.Unread != nil {
 		t.Error("the update is still unread")
 	}
-	if err := Read(root); err != nil || read(t, filepath.Join(dir, "report.md")) != text {
+	if err := Read(root); err != nil || testkit.Read(t, filepath.Join(dir, "report.md")) != text {
 		t.Errorf("read twice: %v", err)
 	}
 
 	// The user asks for the deleted role, with armada init, and gets it.
 	back, err := Run(root, "v2", true)
-	if err != nil || !slices.Contains(actions(back), "challenger written") || read(t, role.File(root, "challenger")) != role.Mark(fresh("challenger")) {
+	if err != nil || !slices.Contains(actions(back), "challenger written") || testkit.Read(t, role.File(root, "challenger")) != role.Mark(fresh("challenger")) {
 		t.Errorf("restore: %v, %v", actions(back), err)
 	}
 	// A file marked with a default from elsewhere that nobody changed is
 	// replaced, as its mark is its own hash.
 	foreign := older(t, "governor") + "\nFrom another repo.\n"
-	write(t, role.File(root, "governor"), role.Mark(foreign))
+	testkit.Write(t, role.File(root, "governor"), role.Mark(foreign))
 	if r, err := Run(root, "v2", false); err != nil || !slices.Contains(actions(r), "governor replaced") {
 		t.Errorf("an unchanged file from elsewhere: %v, %v", actions(r), err)
 	}
 	// A file without a mark is the user's, whatever it holds.
-	write(t, role.File(root, "admiral"), "Mine.\n")
+	testkit.Write(t, role.File(root, "admiral"), "Mine.\n")
 	if r, err := Run(root, "v2", false); err != nil || slices.ContainsFunc(r.Entries, func(e Entry) bool { return e.Role == "admiral" }) ||
-		read(t, role.File(root, "admiral")) != "Mine.\n" {
+		testkit.Read(t, role.File(root, "admiral")) != "Mine.\n" {
 		t.Errorf("a file without a mark: %v, %v", actions(r), err)
 	}
 }
@@ -254,8 +235,8 @@ func TestANewRoleAndAnOlderBuild(t *testing.T) {
 	if err := rec.save(root); err != nil {
 		t.Fatal(err)
 	}
-	write(t, role.File(root, "admiral"), role.Mark(newer))
-	if r, err := Run(root, "v1", false); err != nil || len(r.Entries) != 0 || read(t, role.File(root, "admiral")) != role.Mark(newer) {
+	testkit.Write(t, role.File(root, "admiral"), role.Mark(newer))
+	if r, err := Run(root, "v1", false); err != nil || len(r.Entries) != 0 || testkit.Read(t, role.File(root, "admiral")) != role.Mark(newer) {
 		t.Errorf("an older build: %v, %v", actions(r), err)
 	}
 }
@@ -268,16 +249,16 @@ func TestAdoption(t *testing.T) {
 	root := t.TempDir()
 	for _, name := range []string{"admiral", "challenger", "implementor"} {
 		fresh, _ := role.Default(name)
-		write(t, role.File(root, name), fresh)
+		testkit.Write(t, role.File(root, name), fresh)
 	}
-	write(t, role.File(root, "reviewer"), "---\ndescription: Mine.\n---\n\nReview.\n")
+	testkit.Write(t, role.File(root, "reviewer"), "---\ndescription: Mine.\n---\n\nReview.\n")
 	report, err := Run(root, "v2", false)
 	want := []string{"admiral marked", "challenger marked", "governor written", "implementor marked", "reviewer unmarked"}
 	if err != nil || !slices.Equal(actions(report), want) || report.SetUp {
 		t.Fatalf("adoption: %v, %v", actions(report), err)
 	}
 	fresh, _ := role.Default("admiral")
-	if read(t, role.File(root, "admiral")) != role.Mark(fresh) || read(t, role.File(root, "reviewer")) != "---\ndescription: Mine.\n---\n\nReview.\n" {
+	if testkit.Read(t, role.File(root, "admiral")) != role.Mark(fresh) || testkit.Read(t, role.File(root, "reviewer")) != "---\ndescription: Mine.\n---\n\nReview.\n" {
 		t.Error("the files after adoption")
 	}
 	rec, _, _ := Load(root)
@@ -294,7 +275,7 @@ func TestAdoption(t *testing.T) {
 	plain := t.TempDir()
 	for _, name := range role.Defaults() {
 		fresh, _ := role.Default(name)
-		write(t, role.File(plain, name), fresh)
+		testkit.Write(t, role.File(plain, name), fresh)
 	}
 	report, err = Run(plain, "v2", false)
 	if err != nil || len(report.Entries) != len(role.Defaults()) || report.Talk() || report.ID == "" {
@@ -315,7 +296,7 @@ func TestLayoutAndErrors(t *testing.T) {
 		t.Errorf("a repo without a folder: %v", err)
 	}
 	data, _ := json.Marshal(Record{Layout: Layout + 1, Version: "v9"})
-	write(t, recordFile(root), string(data))
+	testkit.Write(t, recordFile(root), string(data))
 	if err := Check(root); err == nil || !strings.Contains(err.Error(), "newer Armada (v9, layout 2)") {
 		t.Errorf("a newer layout: %v", err)
 	}
@@ -323,7 +304,7 @@ func TestLayoutAndErrors(t *testing.T) {
 		t.Errorf("an update of a newer layout: %v", err)
 	}
 	// A record that does not read is said, by every one of them.
-	write(t, recordFile(root), "{")
+	testkit.Write(t, recordFile(root), "{")
 	if err := Check(root); err == nil || !strings.Contains(err.Error(), "armada.json") {
 		t.Errorf("a broken record: %v", err)
 	}
@@ -334,13 +315,13 @@ func TestLayoutAndErrors(t *testing.T) {
 		t.Error("reading with a broken record: no error")
 	}
 	// A record without the defaults' list reads as one with none.
-	write(t, recordFile(root), `{"layout":1}`)
+	testkit.Write(t, recordFile(root), `{"layout":1}`)
 	if rec, has, err := Load(root); err != nil || !has || rec.Defaults == nil {
 		t.Errorf("a short record: %+v, %v", rec, err)
 	}
 	// Where the folder cannot be made, that is the error.
 	blocked := t.TempDir()
-	write(t, filepath.Join(blocked, ".armada"), "")
+	testkit.Write(t, filepath.Join(blocked, ".armada"), "")
 	if _, err := Run(blocked, "v2", false); err == nil {
 		t.Error("a folder that is a file: no error")
 	}

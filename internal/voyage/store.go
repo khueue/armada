@@ -11,9 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/khueue/armada/internal/folder"
-
 	"github.com/khueue/armada/internal/atomicfile"
+	"github.com/khueue/armada/internal/folder"
 )
 
 var validName = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)

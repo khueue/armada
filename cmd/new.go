@@ -130,14 +130,7 @@ func options(r role.Role) claude.Options {
 }
 
 func init() {
-	newFlags()
-	rootCmd.AddCommand(newCmd)
-}
-
-// newFlags gives the command its flags. Tests call it again for a clean
-// start: cobra remembers where "--" was from one run to the next.
-func newFlags() {
-	newCmd.ResetFlags()
 	newCmd.Flags().StringVar(&newBase, "base", "", "what the voyage's branch starts from (default: the remote's default branch)")
 	newCmd.Flags().StringVar(&newBranch, "branch", "", "the voyage's branch (default: the voyage's name, or armada/<id> without one)")
+	rootCmd.AddCommand(newCmd)
 }

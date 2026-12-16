@@ -3,7 +3,6 @@ package main
 import (
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,6 +11,7 @@ import (
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakegh"
 	"github.com/khueue/armada/internal/fakerex"
+	"github.com/khueue/armada/internal/testkit"
 )
 
 func TestMain(m *testing.M) {
@@ -50,18 +50,7 @@ func armada(t *testing.T, dir string, args ...string) (code int, stdout, stderr 
 }
 
 func TestExitCodes(t *testing.T) {
-	dir, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"commit", "-q", "--allow-empty", "-m", "first"}} {
-		git := exec.Command("git", args...)
-		git.Dir = dir
-		git.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
-		if out, err := git.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %s", args, out)
-		}
-	}
+	dir := testkit.Repo(t)
 
 	// What works exits 0 and writes nothing to standard error.
 	if code, out, said := armada(t, dir, "init"); code != 0 || said != "" || !strings.Contains(out, ".armada is ready") {
@@ -77,12 +66,9 @@ func TestExitCodes(t *testing.T) {
 
 	// "armada wait" tells the admiral what happened by its exit code, with
 	// a line on standard error and no "Error:" before it.
-	agents := func(json string) {
-		t.Helper()
-		fakeclaude.Install(t, json)
-	}
-	const admiral = `{"id":"aaaaaaaa","sessionId":"aaaaaaaa-full","status":"idle","state":"done"}`
-	agents("[" + admiral + "]")
+	const admiral = "aaaaaaaa " + fakeclaude.Done
+	fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, admiral)
 	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
 	if code, _, said := armada(t, dir, "new", "one", "--base", "main"); code != 0 {
 		t.Fatalf("new: %d, %q", code, said)
@@ -93,10 +79,8 @@ func TestExitCodes(t *testing.T) {
 	}
 	worktree := filepath.Join(dir, ".armada", "worktrees", filepath.Base(folders[0]))
 	task := filepath.Join(t.TempDir(), "task.md")
-	if err := os.WriteFile(task, []byte("do it"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	agents("[" + admiral + `,{"id":"bbbbbbbb","sessionId":"bbbbbbbb-full","status":"waiting","waitingFor":"permission prompt","state":"blocked"}]`)
+	testkit.Write(t, task, "do it")
+	fakeclaude.SetSessions(t, admiral, "bbbbbbbb "+fakeclaude.Waiting)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	if code, out, said := armada(t, worktree, "start", "reviewer", "--task", task); code != 0 || out != "reviewer: task reviewer-1\n" {
 		t.Fatalf("start: %d, %q, %q", code, out, said)
@@ -104,14 +88,12 @@ func TestExitCodes(t *testing.T) {
 	if code, out, said := armada(t, worktree, "wait", "reviewer"); code != 3 || said != "reviewer: waits on a permission prompt\n" || out != "" {
 		t.Errorf("wait on a prompt: %d, %q, %q", code, out, said)
 	}
-	agents("[" + admiral + "]")
+	fakeclaude.SetSessions(t, admiral)
 	if code, out, said := armada(t, worktree, "wait", "reviewer"); code != 4 || said != "reviewer: its session is gone, and there is no report\n" || out != "" {
 		t.Errorf("wait with the session gone: %d, %q, %q", code, out, said)
 	}
 	report := filepath.Join(folders[0], "tasks", "reviewer-1.report.md")
-	if err := os.WriteFile(report, []byte("pass"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	testkit.Write(t, report, "pass")
 	if code, out, said := armada(t, worktree, "wait", "reviewer"); code != 0 || out != "reviewer: "+report+"\n" || said != "" {
 		t.Errorf("wait with a report: %d, %q, %q", code, out, said)
 	}

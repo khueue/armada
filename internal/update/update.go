@@ -17,9 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/khueue/armada/internal/folder"
-
 	"github.com/khueue/armada/internal/atomicfile"
+	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/role"
 )

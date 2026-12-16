@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/khueue/armada/internal/folder"
-
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/update"

@@ -4,11 +4,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/khueue/armada/internal/role"
-
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/gh"
 	"github.com/khueue/armada/internal/git"
+	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )

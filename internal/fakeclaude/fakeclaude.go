@@ -9,17 +9,19 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/khueue/armada/internal/fake"
 )
 
-// AgentsEnv names the file printed by "claude agents". Unset, the fake
-// fails every call.
-const AgentsEnv = "FAKE_CLAUDE_AGENTS"
+const (
+	// agentsEnv names the file printed by "claude agents". Unset, the fake
+	// fails every call.
+	agentsEnv = "FAKE_CLAUDE_AGENTS"
+	logEnv    = "FAKE_CLAUDE_LOG" // file that calls are appended to
+)
 
 // IDEnv is the short id "claude --bg" answers with. Unset, "--bg" fails.
 const IDEnv = "FAKE_CLAUDE_ID"
-
-// LogEnv names a file that calls are appended to, one per line.
-const LogEnv = "FAKE_CLAUDE_LOG"
 
 // FailEnv names a subcommand that fails, such as "stop" or "rm".
 const FailEnv = "FAKE_CLAUDE_FAIL"
@@ -38,18 +40,13 @@ func RunIfInvoked() {
 }
 
 func run(args []string) int {
-	if os.Getenv(AgentsEnv) == "" {
+	if os.Getenv(agentsEnv) == "" {
 		fmt.Fprintln(os.Stderr, "fake claude: not installed by the test")
 		return 99
 	}
-	if path := os.Getenv(LogEnv); path != "" {
-		f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "fake claude:", err)
-			return 99
-		}
-		fmt.Fprintln(f, strings.Join(args, " "))
-		f.Close()
+	if err := fake.Log(os.Getenv(logEnv), strings.Join(args, " ")); err != nil {
+		fmt.Fprintln(os.Stderr, "fake claude:", err)
+		return 99
 	}
 	if path := os.Getenv(EditEnv); path != "" {
 		f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o644)
@@ -69,7 +66,7 @@ func run(args []string) int {
 	}
 	switch args[0] {
 	case "agents":
-		data, err := os.ReadFile(os.Getenv(AgentsEnv))
+		data, err := os.ReadFile(os.Getenv(agentsEnv))
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "fake claude:", err)
 			return 3
@@ -86,32 +83,44 @@ func run(args []string) int {
 	return 0
 }
 
-// Install puts the fake on PATH for the test, answering "agents" with the
-// given JSON. An empty answer makes "agents" fail.
-func Install(t *testing.T, agentsJSON string) {
+// Install puts the fake on PATH for the test, with no sessions, and returns
+// what gives back the calls it got since the last time, one per line.
+func Install(t *testing.T) (calls func() string) {
 	t.Helper()
-	dir := t.TempDir()
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(self, filepath.Join(dir, "claude")); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	// Under the race detector a Go program sleeps a second before it exits,
-	// and the fake is the test binary: every call would take that second.
-	t.Setenv("GORACE", "atexit_sleep_ms=0")
+	dir := fake.Put(t, "claude")
 	// Claude Code's records of its sessions are looked for here, and not
 	// in the folder of whoever runs the tests.
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-	if agentsJSON == "" {
-		t.Setenv(AgentsEnv, filepath.Join(dir, "missing"))
-		return
+	log := filepath.Join(dir, "log")
+	t.Setenv(logEnv, log)
+	SetSessions(t)
+	return fake.Calls(t, log)
+}
+
+// What a session can look like, for SetSessions.
+const (
+	Done    = `"status":"idle","state":"done"`
+	Busy    = `"status":"busy","state":"working"`
+	Asking  = `"status":"idle","state":"blocked"`
+	Waiting = `"status":"waiting","waitingFor":"permission prompt","state":"blocked"`
+	Stopped = `"status":null,"state":"stopped"`
+)
+
+// SetSessions sets the sessions "claude agents" lists, each written as its
+// short id, a space and what it looks like. The whole id of a session is
+// the short one with "-full" after it.
+func SetSessions(t *testing.T, sessions ...string) {
+	t.Helper()
+	entries := []string{}
+	for _, s := range sessions {
+		id, rest, _ := strings.Cut(s, " ")
+		entries = append(entries, `{"id":"`+id+`","sessionId":"`+id+`-full",`+rest+`}`)
 	}
-	file := filepath.Join(dir, "agents.json")
-	if err := os.WriteFile(file, []byte(agentsJSON), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv(AgentsEnv, file)
+	SetAgents(t, "["+strings.Join(entries, ",")+"]")
+}
+
+// SetAgents sets what "claude agents" prints. Empty makes it fail.
+func SetAgents(t *testing.T, agentsJSON string) {
+	t.Helper()
+	fake.Answer(t, agentsEnv, agentsJSON)
 }

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/khueue/armada/internal/fake"
 )
 
 // LostEnv, when set, makes the fake not know which session it is in, as in
@@ -36,13 +38,10 @@ func run(args []string) int {
 	}
 	args = args[1:]
 	line := strings.Join(args, " ")
-	f, err := os.OpenFile(os.Getenv(logEnv), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-	if err != nil {
+	if err := fake.Log(os.Getenv(logEnv), line); err != nil {
 		fmt.Fprintln(os.Stderr, "fake rex:", err)
 		return 99
 	}
-	fmt.Fprintln(f, line)
-	f.Close()
 
 	switch {
 	case line == "window ls --json" && os.Getenv(LostEnv) != "":
@@ -73,37 +72,36 @@ func label(args []string) string {
 	return ""
 }
 
-// Install puts the fake on PATH for the test and makes Armada believe it
-// runs in Rex. It returns the file that calls are logged to.
-func Install(t *testing.T) string {
+// Install puts the fake on PATH for the test, with no tabs, and makes Armada
+// believe it runs in Rex, in the pane "block:test". It returns what gives
+// back the calls it got since the last time, one per line.
+func Install(t *testing.T) (calls func() string) {
 	t.Helper()
-	dir := t.TempDir()
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(self, filepath.Join(dir, "rex")); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	// Under the race detector a Go program sleeps a second before it exits,
-	// and the fake is the test binary: every call would take that second.
-	t.Setenv("GORACE", "atexit_sleep_ms=0")
+	log := filepath.Join(fake.Put(t, "rex"), "log")
 	t.Setenv("REX_BLOCK", "block:test")
-	log := filepath.Join(dir, "log")
 	t.Setenv(logEnv, log)
-	SetWindows(t, `{"windows":[]}`)
-	return log
+	SetTabs(t)
+	return fake.Calls(t, log)
+}
+
+// Tab is a tab for SetTabs, with the given panes, each written as id=label.
+func Tab(id string, panes ...string) string {
+	blocks := []string{}
+	for _, p := range panes {
+		id, label, _ := strings.Cut(p, "=")
+		blocks = append(blocks, `{"block_id":"block:`+id+`","label":"`+label+`"}`)
+	}
+	return `{"window_id":"window:` + id + `","layers":[{"blocks":[` + strings.Join(blocks, ",") + `]}]}`
+}
+
+// SetTabs sets the tabs "rex window ls --json" prints.
+func SetTabs(t *testing.T, tabs ...string) {
+	t.Helper()
+	SetWindows(t, `{"windows":[`+strings.Join(tabs, ",")+`]}`)
 }
 
 // SetWindows sets what "rex window ls --json" prints. Empty makes it fail.
 func SetWindows(t *testing.T, windowsJSON string) {
 	t.Helper()
-	file := filepath.Join(t.TempDir(), "windows.json")
-	if windowsJSON != "" {
-		if err := os.WriteFile(file, []byte(windowsJSON), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Setenv(windowsEnv, file)
+	fake.Answer(t, windowsEnv, windowsJSON)
 }

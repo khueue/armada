@@ -16,7 +16,8 @@ func TestMain(m *testing.M) {
 }
 
 func TestSessions(t *testing.T) {
-	fakeclaude.Install(t, `[{"id":"8f8910ae","sessionId":"8f8910ae-96d9","status":"waiting","waitingFor":"permission prompt","state":"blocked"}]`)
+	fakeclaude.Install(t)
+	fakeclaude.SetAgents(t, `[{"id":"8f8910ae","sessionId":"8f8910ae-96d9","status":"waiting","waitingFor":"permission prompt","state":"blocked"}]`)
 	sessions, err := claude.Sessions()
 	if err != nil {
 		t.Fatal(err)
@@ -31,7 +32,8 @@ func TestSessions(t *testing.T) {
 // record that is missing, or not as expected, leaves the tempo empty, and
 // the session is then in a turn for as long as it is busy.
 func TestTempo(t *testing.T) {
-	fakeclaude.Install(t, `[
+	fakeclaude.Install(t)
+	fakeclaude.SetAgents(t, `[
 		{"id":"aaaaaaaa","sessionId":"a","status":"busy","state":"working"},
 		{"id":"bbbbbbbb","sessionId":"b","status":"busy","state":"working"},
 		{"id":"cccccccc","sessionId":"c","status":"busy","state":"working"},
@@ -97,11 +99,12 @@ func TestTempo(t *testing.T) {
 }
 
 func TestSessionsErrors(t *testing.T) {
-	fakeclaude.Install(t, "")
+	fakeclaude.Install(t)
+	fakeclaude.SetAgents(t, "")
 	if _, err := claude.Sessions(); err == nil {
 		t.Fatal("want an error when claude fails")
 	}
-	fakeclaude.Install(t, "not json")
+	fakeclaude.SetAgents(t, "not json")
 	if _, err := claude.Sessions(); err == nil {
 		t.Fatal("want an error for output that is not JSON")
 	}
@@ -125,21 +128,9 @@ func TestAttach(t *testing.T) {
 const listed = `[{"id":"aaaaaaaa","sessionId":"aaaaaaaa-1111","status":"idle","state":"done"},` +
 	`{"id":"bbbbbbbb","sessionId":"bbbbbbbb-2222","status":null,"state":"stopped"}]`
 
-// logged makes the fake record its calls, and returns what gives them back
-// and forgets them.
-func logged(t *testing.T) func() string {
-	t.Helper()
-	log := filepath.Join(t.TempDir(), "log")
-	t.Setenv(fakeclaude.LogEnv, log)
-	return func() string {
-		data, _ := os.ReadFile(log)
-		os.Remove(log)
-		return string(data)
-	}
-}
-
 func TestSessionsLeavesOutTheStopped(t *testing.T) {
-	fakeclaude.Install(t, listed)
+	fakeclaude.Install(t)
+	fakeclaude.SetAgents(t, listed)
 	sessions, err := claude.Sessions()
 	if err != nil {
 		t.Fatal(err)
@@ -151,8 +142,8 @@ func TestSessionsLeavesOutTheStopped(t *testing.T) {
 
 func TestStart(t *testing.T) {
 	dir := t.TempDir()
-	calls := logged(t)
-	fakeclaude.Install(t, listed)
+	calls := fakeclaude.Install(t)
+	fakeclaude.SetAgents(t, listed)
 	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
 
 	// The session id is that of the session claude answers with, and the
@@ -194,8 +185,8 @@ func TestStart(t *testing.T) {
 
 func TestContinueAndResume(t *testing.T) {
 	dir := t.TempDir()
-	calls := logged(t)
-	fakeclaude.Install(t, listed)
+	calls := fakeclaude.Install(t)
+	fakeclaude.SetAgents(t, listed)
 	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
 
 	// A session that is listed is removed before it gets its new prompt,
@@ -241,8 +232,7 @@ func TestContinueAndResume(t *testing.T) {
 }
 
 func TestStopAndRemove(t *testing.T) {
-	calls := logged(t)
-	fakeclaude.Install(t, "[]")
+	calls := fakeclaude.Install(t)
 	if err := claude.Stop("aaaaaaaa"); err != nil {
 		t.Errorf("stop: %v", err)
 	}

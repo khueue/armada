@@ -2,55 +2,15 @@ package git
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
+
+	"github.com/khueue/armada/internal/testkit"
 )
 
-func gitRun(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %s", args, out)
-	}
-	return strings.TrimSpace(string(out))
-}
-
-// repo makes a git repo with one commit on main and returns its folder.
-func repo(t *testing.T) string {
-	t.Helper()
-	dir, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	gitRun(t, dir, "init", "-q", "-b", "main")
-	gitRun(t, dir, "commit", "-q", "--allow-empty", "-m", "first")
-	return dir
-}
-
-// pushed gives the repo a remote, origin, that has its main.
-func pushed(t *testing.T, dir string) {
-	t.Helper()
-	remote := t.TempDir()
-	gitRun(t, remote, "init", "-q", "--bare")
-	gitRun(t, dir, "remote", "add", "origin", remote)
-	gitRun(t, dir, "push", "-q", "origin", "main")
-}
-
-func write(t *testing.T, file string) {
-	t.Helper()
-	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestCheckouts(t *testing.T) {
-	dir := repo(t)
+	dir := testkit.Repo(t)
 	sub := filepath.Join(dir, "a", "b")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)
@@ -59,7 +19,7 @@ func TestCheckouts(t *testing.T) {
 	if err := AddWorktree(dir, worktree, "work", "main"); err != nil {
 		t.Fatal(err)
 	}
-	if got := gitRun(t, worktree, "branch", "--show-current"); got != "work" {
+	if got := testkit.Git(t, worktree, "branch", "--show-current"); got != "work" {
 		t.Errorf("the worktree's branch: %s", got)
 	}
 	if err := AddWorktree(dir, filepath.Join(dir, "other"), "work", "main"); err == nil {
@@ -95,20 +55,20 @@ func TestCheckouts(t *testing.T) {
 }
 
 func TestFetch(t *testing.T) {
-	dir := repo(t)
-	pushed(t, dir)
-	head := func(ref string) string { return gitRun(t, dir, "rev-parse", ref) }
+	dir := testkit.Repo(t)
+	testkit.Remote(t, dir, "main")
+	head := func(ref string) string { return testkit.Git(t, dir, "rev-parse", ref) }
 
 	// The remote gets a commit this repo no longer knows it has.
 	first := head("main")
-	gitRun(t, dir, "commit", "-q", "--allow-empty", "-m", "second")
-	gitRun(t, dir, "push", "-q", "origin", "main")
+	testkit.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "second")
+	testkit.Git(t, dir, "push", "-q", "origin", "main")
 	second := head("main")
-	gitRun(t, dir, "update-ref", "refs/remotes/origin/main", first)
+	testkit.Git(t, dir, "update-ref", "refs/remotes/origin/main", first)
 
 	// A base that is no remote's branch is left as it is, a local branch
 	// with a "/" in its name too.
-	gitRun(t, dir, "branch", "group/local")
+	testkit.Git(t, dir, "branch", "group/local")
 	for _, base := range []string{"main", "HEAD", "group/local"} {
 		if err := Fetch(dir, base); err != nil {
 			t.Errorf("fetch %s: %v", base, err)
@@ -134,8 +94,8 @@ func TestFetch(t *testing.T) {
 }
 
 func TestBeforeRemoval(t *testing.T) {
-	dir := repo(t)
-	pushed(t, dir)
+	dir := testkit.Repo(t)
+	testkit.Remote(t, dir, "main")
 	worktree := filepath.Join(dir, ".armada", "worktrees", "w")
 	if err := AddWorktree(dir, worktree, "work", "main"); err != nil {
 		t.Fatal(err)
@@ -164,7 +124,7 @@ func TestBeforeRemoval(t *testing.T) {
 	}
 
 	// A file git does not know makes it dirty, and git keeps the worktree.
-	write(t, filepath.Join(worktree, "new.txt"))
+	testkit.Write(t, filepath.Join(worktree, "new.txt"), "x")
 	if !dirty() {
 		t.Error("a new file does not make the worktree dirty")
 	}
@@ -173,13 +133,13 @@ func TestBeforeRemoval(t *testing.T) {
 	}
 
 	// Committed: clean, with commits no remote has. Pushed: none.
-	gitRun(t, worktree, "add", ".")
-	gitRun(t, worktree, "commit", "-q", "-m", "work")
-	gitRun(t, worktree, "commit", "-q", "--allow-empty", "-m", "more")
+	testkit.Git(t, worktree, "add", ".")
+	testkit.Git(t, worktree, "commit", "-q", "-m", "work")
+	testkit.Git(t, worktree, "commit", "-q", "--allow-empty", "-m", "more")
 	if dirty() || unpushed() != 2 {
 		t.Errorf("committed: dirty %v, unpushed %d", dirty(), unpushed())
 	}
-	gitRun(t, worktree, "push", "-q", "origin", "work")
+	testkit.Git(t, worktree, "push", "-q", "origin", "work")
 	if unpushed() != 0 || !Pushed(dir, "work") {
 		t.Errorf("pushed: unpushed %d, pushed %v", unpushed(), Pushed(dir, "work"))
 	}
@@ -202,13 +162,13 @@ func TestBeforeRemoval(t *testing.T) {
 }
 
 func TestDiscardWorktree(t *testing.T) {
-	dir := repo(t)
+	dir := testkit.Repo(t)
 	// With whatever is in it.
 	full := filepath.Join(dir, "full")
 	if err := AddWorktree(dir, full, "full", "main"); err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(full, "new.txt"))
+	testkit.Write(t, filepath.Join(full, "new.txt"), "x")
 	if err := DiscardWorktree(dir, full); err != nil {
 		t.Fatal(err)
 	}
@@ -245,8 +205,8 @@ func TestDiscardWorktree(t *testing.T) {
 }
 
 func TestBranches(t *testing.T) {
-	dir := repo(t)
-	gitRun(t, dir, "branch", "old")
+	dir := testkit.Repo(t)
+	testkit.Git(t, dir, "branch", "old")
 	if !HasBranch(dir, "old") || HasBranch(dir, "new") {
 		t.Fatal("has branch")
 	}
@@ -261,9 +221,9 @@ func TestBranches(t *testing.T) {
 	}
 
 	// A branch goes whether it is merged or not.
-	gitRun(t, dir, "checkout", "-q", "group/new")
-	gitRun(t, dir, "commit", "-q", "--allow-empty", "-m", "not merged")
-	gitRun(t, dir, "checkout", "-q", "main")
+	testkit.Git(t, dir, "checkout", "-q", "group/new")
+	testkit.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "not merged")
+	testkit.Git(t, dir, "checkout", "-q", "main")
 	if err := DeleteBranch(dir, "group/new"); err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +236,7 @@ func TestBranches(t *testing.T) {
 }
 
 func TestIgnored(t *testing.T) {
-	dir := repo(t)
+	dir := testkit.Repo(t)
 	if err := os.Mkdir(filepath.Join(dir, ".armada"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -293,8 +253,8 @@ func TestIgnored(t *testing.T) {
 
 func TestDefaultBaseWithoutABranch(t *testing.T) {
 	// A main checkout that is on no branch starts voyages where it is.
-	dir := repo(t)
-	gitRun(t, dir, "checkout", "-q", "--detach")
+	dir := testkit.Repo(t)
+	testkit.Git(t, dir, "checkout", "-q", "--detach")
 	if got := DefaultBase(dir); got != "HEAD" {
 		t.Errorf("on no branch: %s", got)
 	}
@@ -326,14 +286,14 @@ func TestMergeFile(t *testing.T) {
 // A tag with the branch's name makes git warn and take the bare name for
 // the tag. The count is the branch's all the same.
 func TestUnpushedWithATagOfTheSameName(t *testing.T) {
-	dir := repo(t)
-	pushed(t, dir)
-	gitRun(t, dir, "checkout", "-q", "-b", "one")
-	gitRun(t, dir, "tag", "one")
+	dir := testkit.Repo(t)
+	testkit.Remote(t, dir, "main")
+	testkit.Git(t, dir, "checkout", "-q", "-b", "one")
+	testkit.Git(t, dir, "tag", "one")
 	if n, err := Unpushed(dir, "one"); err != nil || n != 0 {
 		t.Errorf("nothing unpushed: %d, %v", n, err)
 	}
-	gitRun(t, dir, "commit", "-q", "--allow-empty", "-m", "more")
+	testkit.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "more")
 	if n, err := Unpushed(dir, "one"); err != nil || n != 1 {
 		t.Errorf("one unpushed: %d, %v", n, err)
 	}

@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/khueue/armada/internal/testkit"
 )
 
 func TestParse(t *testing.T) {
@@ -163,9 +165,7 @@ func TestDefaults(t *testing.T) {
 	}
 
 	// A file of the user's own reads as before.
-	if err := os.WriteFile(File(root, "reviewer"), []byte("Mine.\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	testkit.Write(t, File(root, "reviewer"), "Mine.\n")
 	if r, err := Find(root, "reviewer"); err != nil || r.Guide != "Mine.\n" || r.Name != "reviewer" || r.Default != "" {
 		t.Errorf("the edited role: %+v, %v", r, err)
 	}
@@ -226,9 +226,7 @@ func TestLoadAndFind(t *testing.T) {
 		"aaa.md":     "First by name.\n",
 		"notes.txt":  "not a role",
 	} {
-		if err := os.WriteFile(filepath.Join(Dir(root), name), []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		testkit.Write(t, filepath.Join(Dir(root), name), text)
 	}
 	// The admiral first, the others by name; only .md files are roles.
 	roles, err := Load(root)
@@ -238,9 +236,7 @@ func TestLoadAndFind(t *testing.T) {
 
 	// A file that does not read names no stage, and stops no other's.
 	for name, text := range map[string]string{"zeta.md": "---\nstage: test\n---\nZ.\n", "broken.md": "---\nstage\n---\n"} {
-		if err := os.WriteFile(filepath.Join(Dir(root), name), []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		testkit.Write(t, filepath.Join(Dir(root), name), text)
 	}
 	if stages := Stages(root); len(stages) != 1 || stages["zeta"] != "test" {
 		t.Errorf("stages: %v", stages)
@@ -258,9 +254,7 @@ func TestLoadAndFind(t *testing.T) {
 
 	// A file that does not read well stops the whole list, and names itself.
 	broken := File(root, "broken")
-	if err := os.WriteFile(broken, []byte("---\nmodel\n---\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	testkit.Write(t, broken, "---\nmodel\n---\n")
 	if _, err := Load(root); err == nil || !strings.HasPrefix(err.Error(), broken+":2: ") {
 		t.Errorf("a broken file in the list: %v", err)
 	}

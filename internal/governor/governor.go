@@ -10,10 +10,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/khueue/armada/internal/folder"
-
 	"github.com/khueue/armada/internal/atomicfile"
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
 )

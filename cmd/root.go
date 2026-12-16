@@ -7,9 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/khueue/armada/internal/folder"
-
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/governor"
 	"github.com/khueue/armada/internal/rex"

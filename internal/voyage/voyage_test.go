@@ -8,20 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/khueue/armada/internal/folder"
-
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/folder"
+	"github.com/khueue/armada/internal/testkit"
 )
-
-func write(t *testing.T, path, content string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func TestLoad(t *testing.T) {
 	root := t.TempDir()
@@ -38,9 +28,9 @@ func TestLoad(t *testing.T) {
 	}
 
 	base := filepath.Join(root, folder.Name, "voyages")
-	write(t, filepath.Join(base, "b", "voyage.json"), `{"name":"b"}`)
-	write(t, filepath.Join(base, "261215-104230", "voyage.json"), `{"name":"group/a"}`)
-	write(t, filepath.Join(base, "261215-104301", "voyage.json"), `{}`)
+	testkit.Write(t, filepath.Join(base, "b", "voyage.json"), `{"name":"b"}`)
+	testkit.Write(t, filepath.Join(base, "261215-104230", "voyage.json"), `{"name":"group/a"}`)
+	testkit.Write(t, filepath.Join(base, "261215-104301", "voyage.json"), `{}`)
 	voyages, err = Load(root)
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +42,7 @@ func TestLoad(t *testing.T) {
 		t.Fatalf("got %+v", voyages)
 	}
 
-	write(t, filepath.Join(base, "c", "voyage.json"), `{`)
+	testkit.Write(t, filepath.Join(base, "c", "voyage.json"), `{`)
 	if _, err := Load(root); err == nil {
 		t.Fatal("want an error for broken JSON")
 	}
@@ -254,7 +244,7 @@ func TestViewFromFiles(t *testing.T) {
 	if got := agent("reviewer").State; got != Idle {
 		t.Errorf("finished without a report: %s", got)
 	}
-	write(t, m.ReportFile("reviewer-1"), "pass")
+	testkit.Write(t, m.ReportFile("reviewer-1"), "pass")
 	if got := agent("reviewer").State; got != Reported {
 		t.Errorf("with a report written: %s", got)
 	}

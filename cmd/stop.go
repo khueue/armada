@@ -6,9 +6,8 @@ import (
 	"os"
 	"slices"
 
-	"github.com/khueue/armada/internal/role"
-
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )

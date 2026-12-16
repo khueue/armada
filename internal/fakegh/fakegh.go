@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/khueue/armada/internal/fake"
 )
 
 const answerEnv = "FAKE_GH_ANSWER"
@@ -30,17 +32,6 @@ func RunIfInvoked() {
 // given JSON. An empty answer makes it fail.
 func Install(t *testing.T, answerJSON string) {
 	t.Helper()
-	dir := t.TempDir()
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(self, filepath.Join(dir, "gh")); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	// Under the race detector a Go program sleeps a second before it exits,
-	// and the fake is the test binary: every call would take that second.
-	t.Setenv("GORACE", "atexit_sleep_ms=0")
+	fake.Put(t, "gh")
 	t.Setenv(answerEnv, answerJSON)
 }
