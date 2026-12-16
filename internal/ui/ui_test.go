@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"fmt"
 	"os/exec"
 	"slices"
 	"strings"
@@ -313,7 +314,7 @@ func TestNarrowPane(t *testing.T) {
 	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       ! …") || !strings.Contains(narrow, " Voyage solo closed, \n") {
 		t.Errorf("a narrow pane cuts lines and wraps the message: %s", narrow)
 	}
-	if !strings.Contains(got, "/ filter · n new · c close") || !strings.Contains(got, "r resume · d delete · q quit") || strings.Contains(got, "enter attach · / filter") {
+	if !strings.Contains(got, "/ filter · n new · c close") || !strings.Contains(got, "r resume · d delete · f forget\n") || strings.Contains(got, "enter attach · / filter") {
 		t.Errorf("narrow screen: %s", got)
 	}
 }
@@ -330,20 +331,178 @@ func TestClosedVoyage(t *testing.T) {
 	views := []voyage.View{{Name: "old", PR: 5, Stage: voyage.StageDone, Closed: true, Agents: []voyage.AgentView{
 		{Role: "admiral", State: voyage.Stopped, SessionID: "s"},
 	}}}
-	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != "OLDER\nold  PR #5  done\n" {
+	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != "CLOSED\nold  PR #5  done\n" {
 		t.Errorf("got %q", got)
 	}
-	// Closed voyages are a line each, with nothing between them; an empty
-	// line parts an open voyage from them.
+	// Closed voyages come last, under their own heading, a line each with
+	// nothing between them, the one closed last first. Whether they
+	// changed today does not matter there.
+	views[0].Active = now.Add(-72 * time.Hour)
 	views = append(views,
-		voyage.View{Name: "older", Stage: voyage.StageDone, Closed: true},
+		voyage.View{Name: "older", Stage: voyage.StageDone, Closed: true, Active: now},
 		voyage.View{Name: "open", Stage: "review", Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Asking, SessionID: "a"},
 			{Role: "reviewer", State: voyage.Reported, SessionID: "b"},
 		}})
-	want := "OLDER\nold    PR #5  done\nolder         done\n\nopen          review\n├─ admiral       ? asking\n└─ reviewer      ✓ reported\n"
+	want := "OLDER\nopen          review\n├─ admiral       ? asking\n└─ reviewer      ✓ reported\n\nCLOSED\nolder         done\nold    PR #5  done\n"
 	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// closedViews returns n closed voyages, the first closed last, and an open
+// one.
+func closedViews(n int) []voyage.View {
+	views := []voyage.View{{Name: "open", Active: now, Stage: "plan", Agents: []voyage.AgentView{
+		{Role: "admiral", State: voyage.Idle, SessionID: "s"},
+	}}}
+	for i := range n {
+		views = append(views, voyage.View{Name: fmt.Sprintf("c%02d", i), Stage: voyage.StageDone, Closed: true, Active: now.Add(-time.Duration(i) * time.Hour)})
+	}
+	return views
+}
+
+// More than nine closed voyages fold into their heading in the screen,
+// and Enter on it shows them. The printed tree shows them all.
+func TestFold(t *testing.T) {
+	// Nine do not fold.
+	if got := ansi.Strip(Plain(Fleet{Voyages: closedViews(9), Foldable: true}, now)); !strings.Contains(got, "\nCLOSED\nc00   done\n") || !strings.HasSuffix(got, "c08   done\n") {
+		t.Errorf("nine closed: %s", got)
+	}
+	// Ten do, where they may, and say how many they are.
+	if got := ansi.Strip(Plain(Fleet{Voyages: closedViews(10), Foldable: true}, now)); !strings.HasSuffix(got, "\n\nCLOSED (10)\n") || strings.Contains(got, "c00") {
+		t.Errorf("ten folded: %s", got)
+	}
+	if got := ansi.Strip(Plain(Fleet{Voyages: closedViews(10), Foldable: true, Unfolded: true}, now)); !strings.Contains(got, "\nCLOSED (10)\nc00   done\n") {
+		t.Errorf("ten unfolded: %s", got)
+	}
+	if got := ansi.Strip(Plain(Fleet{Voyages: closedViews(10)}, now)); !strings.Contains(got, "\nCLOSED\nc00   done\n") || !strings.HasSuffix(got, "c09   done\n") {
+		t.Errorf("ten printed: %s", got)
+	}
+
+	views := closedViews(12)
+	var closed []string
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{
+		Open:  func(name, role string) error { return nil },
+		Close: func(name string) (string, error) { closed = append(closed, name); return "closed", nil },
+	})
+	m.Update(m.refresh())
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+
+	// The tree opens on the open voyage, with the closed ones folded. The
+	// heading can be selected, and Enter shows them.
+	if got := shown(m); !strings.HasSuffix(strings.Split(got, "\n\n ↑↓")[0], "\n\n CLOSED (12)") || strings.Contains(got, "c00") {
+		t.Errorf("folded: %s", got)
+	}
+	if name, _ := m.selection(); name != "open" {
+		t.Errorf("selected %q", name)
+	}
+	press(m, "j")
+	press(m, "j")
+	if !m.onFold() || !strings.Contains(shown(m), "enter show ·") {
+		t.Errorf("on the heading: %s", shown(m))
+	}
+	if press(m, "c") != nil || press(m, "r") != nil || press(m, "d") != nil || press(m, "f") != nil || m.mode != modeTree {
+		t.Error("a voyage's key does something on the heading")
+	}
+	if press(m, "enter") != nil {
+		t.Error("Enter on the heading does more than show")
+	}
+	if got := shown(m); !strings.Contains(got, "CLOSED (12)\n c00   done\n c01   done\n") || !strings.Contains(got, "c11   done") || !m.onFold() || !strings.Contains(got, "enter fold ·") {
+		t.Errorf("unfolded: %s", got)
+	}
+	// They stay shown through a refresh, and Enter folds them again.
+	m.Update(m.reload())
+	if !m.onFold() || !strings.Contains(shown(m), "c00   done") {
+		t.Errorf("after a refresh: %s", shown(m))
+	}
+	press(m, "j")
+	if name, _ := m.selection(); name != "c00" {
+		t.Errorf("under the heading: %q", name)
+	}
+	press(m, "k")
+	press(m, "enter")
+	if got := shown(m); strings.Contains(got, "c00") || !m.onFold() {
+		t.Errorf("folded again: %s", got)
+	}
+
+	// A filter shows the closed voyages it lets through.
+	press(m, "/")
+	for _, r := range "c0" {
+		press(m, string(r))
+	}
+	if got := shown(m); !strings.Contains(got, "\n CLOSED\n c00  done\n") || strings.Contains(got, "CLOSED (") {
+		t.Errorf("filtered: %s", got)
+	}
+	press(m, "esc")
+
+	// A voyage closed while they are folded leaves the selection on their
+	// heading.
+	for range 3 {
+		press(m, "k")
+	}
+	if name, _ := m.selection(); name != "open" {
+		t.Fatalf("selected %q", name)
+	}
+	press(m, "c")
+	cmd := press(m, "y")
+	m.Update(cmd())
+	views[0].Closed, views[0].Active = true, now.Add(time.Hour)
+	m.Update(m.reload())
+	if len(closed) != 1 || !m.onFold() || !strings.Contains(shown(m), "CLOSED (13)") {
+		t.Errorf("after closing: %v, %s", closed, shown(m))
+	}
+}
+
+// f forgets a voyage, without a question: nothing of it is lost.
+func TestForget(t *testing.T) {
+	var forgot []string
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: closedViews(2)}, nil }, Actions{
+		Forget: func(name string) (string, error) {
+			forgot = append(forgot, name)
+			return "Voyage " + name + " forgotten", nil
+		},
+	})
+	m.Update(m.refresh())
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+	press(m, "j")
+	press(m, "j")
+	cmd := press(m, "f")
+	if cmd == nil || m.mode != modeTree || !strings.Contains(shown(m), "Forgetting c00…") {
+		t.Fatalf("f: %s", shown(m))
+	}
+	m.Update(cmd())
+	if len(forgot) != 1 || forgot[0] != "c00" || !strings.Contains(shown(m), "Voyage c00 forgotten") {
+		t.Errorf("forgot %v: %s", forgot, shown(m))
+	}
+
+	// A voyage that is gone leaves the selection on the line that takes
+	// its place, so that the next can be forgotten too; the last leaves it
+	// on the one above.
+	views := closedViews(3)
+	m = NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{})
+	m.Update(m.refresh())
+	for range 3 {
+		press(m, "j")
+	}
+	if name, _ := m.selection(); name != "c01" {
+		t.Fatalf("selected %q", name)
+	}
+	views = slices.Delete(views, 2, 3)
+	m.Update(m.reload())
+	if name, _ := m.selection(); name != "c02" {
+		t.Errorf("after c01 went: %q", name)
+	}
+	views = views[:2]
+	m.Update(m.reload())
+	if name, _ := m.selection(); name != "c00" {
+		t.Errorf("after the last went: %q", name)
+	}
+	// The last closed voyage gone, it goes to the open one's last line.
+	views = views[:1]
+	m.Update(m.reload())
+	if name, role := m.selection(); name != "open" || role != "admiral" {
+		t.Errorf("after every closed one went: %q %q", name, role)
 	}
 }
 

@@ -129,12 +129,12 @@ func TestDefaults(t *testing.T) {
 	// every tool, the user's connectors among them: a ticket is read with
 	// whatever reads it.
 	governor, _ := Find(root, Governor)
-	for _, heading := range []string{"\n## Rules\n", "\n## Starting a voyage\n", "\n## Closing and resuming voyages\n", "\n## Questions about the fleet\n"} {
+	for _, heading := range []string{"\n## Rules\n", "\n## Starting a voyage\n", "\n## Closing, resuming and forgetting voyages\n", "\n## Questions about the fleet\n"} {
 		if !strings.Contains(governor.Guide, heading) {
 			t.Errorf("the governor's guide lacks %q", heading)
 		}
 	}
-	if governor.Stage != "" || len(governor.Tools) != 0 || !strings.Contains(governor.Guide, "armada new <name> -- ") {
+	if governor.Stage != "" || len(governor.Tools) != 0 || !strings.Contains(governor.Guide, "armada new <name> -- ") || !strings.Contains(governor.Guide, "armada forget <name>\n") {
 		t.Errorf("the governor: stage %q, tools %v", governor.Stage, governor.Tools)
 	}
 	// It resumes without showing the voyage, which would take its place

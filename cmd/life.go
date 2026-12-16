@@ -27,10 +27,14 @@ func nameFree(root, name string) error {
 	if err := voyage.CheckName(name); err != nil {
 		return err
 	}
-	if slices.ContainsFunc(voyages, func(v voyage.Voyage) bool { return v.Name == name || v.ID == name }) {
-		return fmt.Errorf("voyage %q exists already", name)
+	i := slices.IndexFunc(voyages, func(v voyage.Voyage) bool { return v.Name == name || v.ID == name })
+	switch {
+	case i < 0:
+		return nil
+	case voyages[i].Forgotten:
+		return fmt.Errorf("voyage %q exists already, forgotten: `armada forget --undo %s` brings it back, and `armada rm %s` deletes it", name, voyages[i].Name, voyages[i].Name)
 	}
-	return nil
+	return fmt.Errorf("voyage %q exists already", name)
 }
 
 // createVoyage makes a voyage: its worktree, its folder and its admiral.
@@ -207,8 +211,9 @@ func resumeVoyage(root, name string) ([]string, error) {
 		}
 		restarted = append(restarted, name)
 	}
-	if m.Closed {
-		m.Closed = false
+	// An open voyage is in the tree, whether it was forgotten or not.
+	if m.Closed || m.Forgotten {
+		m.Closed, m.Forgotten = false, false
 		errs = append(errs, m.Save())
 	}
 	return restarted, errors.Join(errs...)

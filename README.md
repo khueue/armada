@@ -47,8 +47,14 @@ you are in the tree. `armada init` does the same from a shell, and
 | `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number or a stage works too. Enter keeps the filter, Esc clears it. |
 | `c` | Closes the voyage. Its agents stop. On the governor's line it ends the governor's session, so the next one starts anew. |
 | `r` | Resumes a voyage after a restart. |
+| `f` | Forgets a closed voyage: it leaves the tree, and its folder and branch stay. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. |
 | `d` | Deletes a closed voyage: folder, worktree and local branch. Asks first. |
 | `q` | Quits. The agents keep running. |
+
+Closed voyages sit at the bottom, under CLOSED, the one closed last first.
+Past nine they fold into one line, and Enter on it shows them. So a
+voyage ends with `c`, and then `f` takes it off the tree, `d` deletes it,
+or it stays.
 
 Open the admiral and tell it the change, and how you want it done: "just
 have this reviewed", "implement it, no review". No course is fixed. When
@@ -59,7 +65,7 @@ itself only when you tell it to. Merging stays with you, and so does
 closing the voyage: the admiral never does.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first message>]`,
-`armada status`, `armada open|close|resume|rm <name>`. A name you give
+`armada status`, `armada open|close|resume|forget|rm <name>`. A name you give
 there stays, unless you agree to another the admiral proposes.
 
 ## The governor
@@ -71,8 +77,9 @@ names the voyage and starts it, with your words as the admiral's first
 message. You stay with the governor. The voyage shows in the tree, and gets
 a `!` when its admiral wants you.
 
-It also closes and resumes voyages when you ask: "close every voyage that
-is finished and pushed", or "bring them all back" after a restart. It
+It also closes, resumes and forgets voyages when you ask: "close every
+voyage that is finished and pushed", "forget the closed ones whose PR is
+merged", or "bring them all back" after a restart. It
 checks each voyage first, and says which it closed and which it left, and
 why. Deleting a voyage stays yours, with `d`.
 

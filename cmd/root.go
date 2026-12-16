@@ -112,6 +112,7 @@ func screenActions(root string, inRex bool) ui.Actions {
 			}
 			return sessionID, err
 		},
+		Forget:      func(name string) (string, error) { return forgetVoyage(root, name) },
 		EndGovernor: func() (string, error) { return endGovernor(root) },
 		SetUp: func() (string, error) {
 			_, err := setUp(root, true)
@@ -168,10 +169,14 @@ func fleet(root string) (ui.Fleet, error) {
 }
 
 // viewsOf combines voyages, which are sorted by name, with Claude Code's
-// sessions and the stages the roles' files name.
+// sessions and the stages the roles' files name. A forgotten voyage is not
+// shown.
 func viewsOf(voyages []voyage.Voyage, sessions map[string]claude.Session, stages map[string]string) []voyage.View {
 	views := make([]voyage.View, 0, len(voyages))
 	for _, m := range voyages {
+		if m.Forgotten {
+			continue
+		}
 		views = append(views, m.View(sessions, stages))
 	}
 	return views

@@ -43,7 +43,7 @@ var stdin string
 func armada(t *testing.T, dir string, args ...string) (string, error) {
 	t.Helper()
 	t.Chdir(dir)
-	newBase, newBranch, startTask, statusJSON, rmYes, initNoIgnore, governorEnd, resumeNoOpen = "", "", "", false, false, false, false, false
+	newBase, newBranch, startTask, statusJSON, rmYes, initNoIgnore, governorEnd, resumeNoOpen, forgetUndo = "", "", "", false, false, false, false, false, false
 	newFlags()
 	rootCmd.SetIn(strings.NewReader(stdin))
 	stdin = ""
@@ -873,13 +873,153 @@ func TestPRAndClosed(t *testing.T) {
 		t.Error("want an error outside a voyage's worktree")
 	}
 
-	// A closed voyage is one line. Both changed today.
+	// A closed voyage is one line, under the open ones.
 	if _, err := armada(t, dir, "close", "a"); err != nil {
 		t.Fatal(err)
 	}
 	out, err := armada(t, dir, "status")
-	if err != nil || out != "TODAY\na  PR #34  done\n\nb          plan\n└─ admiral       ○ idle\n" {
+	if err != nil || out != "TODAY\nb          plan\n└─ admiral       ○ idle\n\nCLOSED\na  PR #34  done\n" {
 		t.Errorf("status: %q, %v", out, err)
+	}
+}
+
+// A closed voyage can be taken off the tree with nothing of it lost, and
+// brought back.
+func TestForget(t *testing.T) {
+	dir, _ := started(t, "one")
+	if _, err := armada(t, dir, "new", "two", "--base", "main"); err != nil {
+		t.Fatal(err)
+	}
+	folder := func() string {
+		t.Helper()
+		m, err := voyage.Find(dir, "one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.Folder
+	}()
+
+	// Only a closed voyage, and there is none to bring back yet.
+	if _, err := armada(t, dir, "forget", "one"); err == nil || !strings.Contains(err.Error(), "voyage one is open: close it first") {
+		t.Errorf("forget an open voyage: %v", err)
+	}
+	if _, err := armada(t, dir, "forget", "nine"); err == nil || !strings.Contains(err.Error(), `no voyage "nine"`) {
+		t.Errorf("forget no voyage: %v", err)
+	}
+	if out, err := armada(t, dir, "forget"); err != nil || out != "No voyage is forgotten.\n" {
+		t.Errorf("the list without any: %q, %v", out, err)
+	}
+	if _, err := armada(t, dir, "forget", "--undo"); err == nil || !strings.Contains(err.Error(), "--undo takes the name") {
+		t.Errorf("undo without a name: %v", err)
+	}
+	if _, err := armada(t, dir, "forget", "--undo", "two"); err == nil || !strings.Contains(err.Error(), "voyage two is not forgotten") {
+		t.Errorf("undo on a voyage that is not forgotten: %v", err)
+	}
+
+	// Forgotten, it is in neither the tree nor its JSON, and everything
+	// of it stays.
+	if _, err := armada(t, dir, "close", "one"); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := armada(t, dir, "forget", "one"); err != nil || out != "Voyage one forgotten: `armada forget --undo one` brings it back\n" {
+		t.Errorf("forget: %q, %v", out, err)
+	}
+	if out, err := armada(t, dir, "status"); err != nil || strings.Contains(out, "one") || strings.Contains(out, "CLOSED") {
+		t.Errorf("status after forgetting: %q, %v", out, err)
+	}
+	if out, err := armada(t, dir, "status", "--json"); err != nil || strings.Contains(out, `"one"`) || !strings.Contains(out, `"two"`) {
+		t.Errorf("status --json after forgetting: %q, %v", out, err)
+	}
+	if _, err := os.Stat(filepath.Join(folder, "voyage.json")); err != nil {
+		t.Errorf("the folder is gone: %v", err)
+	}
+	if out, err := exec.Command("git", "-C", dir, "branch", "--list", "one").Output(); err != nil || !strings.Contains(string(out), "one") {
+		t.Errorf("the branch is gone: %q, %v", out, err)
+	}
+	if _, err := armada(t, dir, "forget", "one"); err == nil || !strings.Contains(err.Error(), "voyage one is forgotten already") {
+		t.Errorf("forget twice: %v", err)
+	}
+
+	// The list names it, and its name stays taken.
+	if out, err := armada(t, dir, "forget"); err != nil || out != "one\n`armada forget --undo <name>` brings one back to the tree.\n" {
+		t.Errorf("the list: %q, %v", out, err)
+	}
+	if _, err := armada(t, dir, "new", "one", "--base", "main"); err == nil ||
+		!strings.Contains(err.Error(), `voyage "one" exists already, forgotten: `+"`armada forget --undo one` brings it back, and `armada rm one` deletes it") {
+		t.Errorf("a new voyage by a forgotten one's name: %v", err)
+	}
+
+	// Brought back, it is among the closed voyages again.
+	if out, err := armada(t, dir, "forget", "--undo", "one"); err != nil || out != "Voyage one is back among the closed voyages\n" {
+		t.Errorf("undo: %q, %v", out, err)
+	}
+	if out, err := armada(t, dir, "status"); err != nil || !strings.HasSuffix(out, "\nCLOSED\none  done\n") {
+		t.Errorf("status after undo: %q, %v", out, err)
+	}
+
+	// Resuming a forgotten voyage brings it back open.
+	if _, err := armada(t, dir, "forget", "one"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := armada(t, dir, "resume", "one", "--no-open"); err != nil {
+		t.Errorf("resume a forgotten voyage: %v", err)
+	}
+	if m, err := voyage.Find(dir, "one"); err != nil || m.Closed || m.Forgotten {
+		t.Errorf("resumed: %+v, %v", m, err)
+	}
+
+	// A forgotten voyage can be deleted by its name.
+	if _, err := armada(t, dir, "close", "one"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := armada(t, dir, "forget", "one"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := armada(t, dir, "rm", "one", "--yes"); err != nil {
+		t.Errorf("rm a forgotten voyage: %v", err)
+	}
+	if _, err := os.Stat(folder); !os.IsNotExist(err) {
+		t.Errorf("the folder after rm: %v", err)
+	}
+
+	// A record that cannot be written is said.
+	if _, err := armada(t, dir, "close", "two"); err != nil {
+		t.Fatal(err)
+	}
+	two, err := voyage.Find(dir, "two")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(two.Folder, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(two.Folder, 0o755) })
+	if _, err := armada(t, dir, "forget", "two"); err == nil {
+		t.Error("forgot in a folder that cannot be written")
+	}
+	if err := os.Chmod(two.Folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := armada(t, dir, "forget", "two"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(two.Folder, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := armada(t, dir, "forget", "--undo", "two"); err == nil {
+		t.Error("brought back in a folder that cannot be written")
+	}
+	if _, err := armada(t, dir, "forget", "--undo", "nine"); err == nil {
+		t.Error("brought back a voyage that is not there")
+	}
+	os.Chmod(two.Folder, 0o755)
+
+	// Outside a fleet there is nothing to forget or list.
+	other := repo(t)
+	for _, args := range [][]string{{"forget"}, {"forget", "one"}} {
+		if _, err := armada(t, other, args...); err == nil {
+			t.Errorf("%v without a fleet", args)
+		}
 	}
 }
 

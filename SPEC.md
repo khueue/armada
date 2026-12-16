@@ -53,8 +53,8 @@ to start, close and resume voyages.
    hand tasks to, the governor and a course it suggests, and all of them
    are files the user edits.
 9. **The governor acts on voyages as wholes, and commands none.** On the
-   user's word it starts a voyage, closes one and brings one back, and it
-   answers questions about them. It hands out no task, answers no admiral
+   user's word it starts a voyage, closes one, brings one back and forgets
+   one, and it answers questions about them. It hands out no task, answers no admiral
    and gives no go: the user's go on a plan goes to the admiral, in the
    admiral's pane. It deletes no voyage: that is the user's, with `d`. Its
    guide says so, and nothing enforces it.
@@ -137,7 +137,7 @@ checkout through git (`git rev-parse --git-common-dir`) and uses the
 When `voyage.json` was last written is when the voyage last changed.
 
 `voyage.json` holds the voyage's name, branch, base, worktree, PR number
-and whether it is closed; per agent the session id; and per task its id,
+and whether it is closed and forgotten; per agent the session id; and per task its id,
 role, status (open, working, reported, failed), start time and the tasks it
 is blocked by. These are the fields an issue tracker such as Beads has, so
 one can replace the files later.
@@ -178,7 +178,8 @@ For the user:
 | `armada close <name>` | Ends the voyage, see A voyage's life, and says what it did with the worktree. |
 | `armada resume <name>` | Brings a voyage back after a restart, see A voyage's life, and says which agents it restarted. In Rex it then shows the voyage, as `armada open` does; `--no-open` leaves the panes as they are. |
 | `armada rm <name>` | Deletes a closed voyage for good, see A voyage's life. It says what would be lost and asks; `--yes` skips the question. |
-| `armada status` | Prints the tree, with the governor's line first once the governor has a session, then each worktree of Armada's that no voyage has. `--json` for scripts: the voyages, without the governor and those worktrees. |
+| `armada forget [name]` | Takes a closed voyage off the tree and `armada status`, and keeps everything of it, see A voyage's life. Without a name it lists the forgotten voyages. `--undo <name>` brings one back, among the closed. |
+| `armada status` | Prints the tree, with the governor's line first once the governor has a session, then each worktree of Armada's that no voyage has. `--json` for scripts: the voyages but the forgotten ones, without the governor and those worktrees. |
 
 For the admiral, started inside the voyage's worktree, which names the voyage:
 
@@ -239,20 +240,30 @@ api/rate-limit      PR #128  review
 docs-install-guide           plan  !
 └─ admiral       ! waiting for you
 
-OLDER
+CLOSED
 fix-login-redirect  PR #117  done
 ```
 
 `make demo` shows this tree, over the voyages in `example/`.
 
-The tree has two sections: **TODAY** for voyages that changed today, and
-**OLDER** for the rest. A voyage changes when it is created or renamed,
-when a task starts, reports or fails, when `armada stop` or `armada pr`
-is run on it, and when it is closed or resumed. Within a section voyages
-are sorted by name, so the ones that share a prefix before a `/` sit
-together. A voyage's line shows its full name. A closed voyage is one dim
-line without its agents; `r` on one resumes it. A section without voyages
-is not shown, and its heading cannot be selected.
+The tree has three sections. **TODAY** holds the open voyages that
+changed today, and **OLDER** the other open ones. A voyage changes when it
+is created or renamed, when a task starts, reports or fails, when
+`armada stop` or `armada pr` is run on it, and when it is closed or
+resumed. In these two, voyages are sorted by name, so the ones that share
+a prefix before a `/` sit together, and an empty line parts them. A
+voyage's line shows its full name.
+
+**CLOSED** comes last, with the closed voyages, the one closed last first.
+A closed voyage is one dim line without its agents; `r` on one resumes it.
+More than nine of them fold into their heading, which says how many they
+are, such as `CLOSED (14)`. Enter on it shows them, and Enter again folds
+them. The screen starts with them folded, a filter shows those it lets
+through, and `armada status` shows them all. A forgotten voyage is in no
+section, see A voyage's life.
+
+A section without voyages is not shown. A heading cannot be selected, but
+for the one of closed voyages that fold.
 
 Over the sections stands the governor's line, with its state in the
 agents' column: not started before its first session, and then working,
@@ -339,7 +350,8 @@ voyage's line Enter focuses the admiral.
 
 Keys: up and down (or `k` and `j`) move, Enter as above, `/` filters, `g`
 opens the governor, `n` starts a voyage, `c` closes the selected one, `r`
-resumes it, `d` deletes it, `q` or Esc quits. While the screen has news of
+resumes it, `d` deletes it, `f` forgets it, `q` or Esc quits. While the
+screen has news of
 an update, `u` goes through it with Claude and Esc puts it away, see
 Updates.
 `n` starts a voyage at once, from the default base, without a name and
@@ -348,8 +360,8 @@ the voyage when the user has said what it is for. A voyage is given a name
 from the start with `armada new <name>`. In Rex a new
 voyage is shown at once, as Enter would show it, with the admiral's pane
 focused; so is a resumed one. `c` asks first, and only `y` closes. `d` asks too, with the
-question `armada rm` puts, and says so when the voyage is not closed. One
-action runs at a time;
+question `armada rm` puts, and says so when the voyage is not closed. `f`
+asks nothing, as forgetting loses nothing. One action runs at a time;
 the line under the tree says what is under way, and then how it went. Quitting closes
 the agents' panes beside the tree, the governor's too, as they belong to
 it, and stops no session. Panes that `armada open` made from a shell stay until the user
@@ -453,6 +465,17 @@ names what exists nowhere else: changes that are not committed, commits
 that no remote has, the files in the voyage's folder by their names, such
 as `plan.md` and `notes.md`, and the reports.
 
+**Forget.** `armada forget`, and `f` in the tree, take a closed voyage off
+the tree and out of `armada status`, and lose nothing: its folder, its
+branch, its worktree if that stayed, and its PR are as they were, and
+`voyage.json` notes that it is forgotten. So a closed voyage stays under
+CLOSED until the user forgets it or deletes it, or for good. An open
+voyage is refused: close it first. `armada forget` without a name lists
+the forgotten voyages, and `armada forget --undo <name>` brings one back
+among the closed. A forgotten voyage keeps its name, which a new voyage
+cannot take, and `armada rm` deletes it by that name. Resuming one opens
+it again, as long as its worktree is there.
+
 Deleting `.armada/` by hand takes the worktrees with it, and whatever in
 them is not committed. The sessions and the branches stay, and git still
 lists the worktrees until `git worktree prune`.
@@ -480,8 +503,8 @@ It reads what the user points at, names the voyage, and starts it with
 user's words from its first turn. It answers questions about the fleet
 from `armada status`, the voyages' folders and their branches.
 
-It also closes and resumes voyages, and only on the user's word: the
-ones they name, or the ones that fit a rule they give. "Close every voyage
+It also closes, resumes and forgets voyages, and only on the user's word:
+the ones they name, or the ones that fit a rule they give. "Close every voyage
 that is finished and pushed" is checked voyage by voyage, against the
 tree, git and the PR, before any is closed, and the governor then says
 which it closed and which it left, and why. It does not ask what a word
@@ -801,8 +824,11 @@ Built:
 - The screen and `armada status`. Enter shows the voyage beside the tree;
   outside Rex it attaches the terminal instead.
 - `armada init`, `new`, `rename`, `start`, `stop`, `wait`, `pr`, `guide`,
-  `open`, `close`, `resume`, `rm`, `governor`, `version`, `role ls` and
-  `role edit`, and the screen's `/`, `g`, `n`, `c`, `r` and `d` keys.
+  `open`, `close`, `resume`, `rm`, `forget`, `governor`, `version`,
+  `role ls` and `role edit`, and the screen's `/`, `g`, `n`, `c`, `r`, `d`
+  and `f` keys.
+- The tree's sections: today's and older open voyages, and the closed ones
+  last, folded past nine.
 - A first run from the screen, and the screen's word on a new build.
 - Updates: the marks, the kept defaults, replacing and merging, the report,
   and the screen's news with its session.
@@ -846,8 +872,11 @@ to run `armada guide governor` again, it did and said what was new in it,
 the record had the new mark, and the status said nothing more.
 
 Tried on a real screen: a first run in a new repo, from the welcome to
-the tree with one key; and a build written over the one a screen ran from,
-which the screen said on its next refresh.
+the tree with one key; a build written over the one a screen ran from,
+which the screen said on its next refresh; and twelve closed voyages,
+folded into `CLOSED (12)` until Enter showed them, two of them forgotten
+with `f` one after the other, and one brought back from a shell with
+`armada forget --undo`, which the screen showed on its next refresh.
 
 Tried on a real update: a build with newer defaults for three roles,
 started in a repo that an earlier build had set up, where one of the three
@@ -870,8 +899,8 @@ Covered by tests only:
 - The governor reading a ticket through a connector: a background session
   lists the connectors' tools, and none has called one.
 - `armada governor` from a shell, outside Rex.
-- The governor closing a voyage that fits the user's rule, and resuming
-  one: its guide says how, and no governor has done either.
+- The governor closing a voyage that fits the user's rule, resuming one
+  and forgetting one: its guide says how, and no governor has done any.
 - A session on an update that leaves a file waiting, and one in a repo
   with running agents.
 - A repo from before the marks, and a role file from another repo.

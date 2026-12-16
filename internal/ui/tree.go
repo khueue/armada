@@ -4,6 +4,7 @@ package ui
 import (
 	"fmt"
 	"image/color"
+	"slices"
 	"strings"
 	"time"
 
@@ -84,12 +85,26 @@ type Row struct {
 	Lit string
 	// Voyage and Agent index into the views; Agent is -1 on a voyage's
 	// line, and Voyage is -1 on the governor's line, on a section's heading
-	// and on an empty line. The last two cannot be selected.
+	// and on an empty line. The last two cannot be selected, but for the
+	// heading of closed voyages that fold.
 	Voyage int
 	Agent  int
 	// Governor marks the governor's line.
 	Governor bool
+	// Fold marks the heading of the closed voyages, where they fold: Enter
+	// on it folds them into it, or shows them again.
+	Fold bool
 }
+
+// selectable says whether the line can be selected: a voyage's or an
+// agent's, the governor's, or the heading of closed voyages that fold.
+func (r Row) selectable() bool {
+	return r.Voyage >= 0 || r.Governor || r.Fold
+}
+
+// FoldOver is how many closed voyages the screen shows before it folds
+// them into their heading.
+const FoldOver = 9
 
 // Fleet is what the tree shows: the repo's governor, when there is one to
 // show, over the voyages.
@@ -105,12 +120,17 @@ type Fleet struct {
 
 	Governor *voyage.AgentView
 	Voyages  []voyage.View
+
+	// Foldable lets the closed voyages fold into their heading when there
+	// are more than FoldOver of them, as the screen does without a filter.
+	// Unfolded shows them all the same.
+	Foldable, Unfolded bool
 }
 
 // FleetRows lays the fleet out: the governor's line, then the voyages as
 // Rows gives them.
 func FleetRows(f Fleet, now time.Time) []Row {
-	rows := Rows(f.Voyages, now)
+	rows := Rows(f.Voyages, now, f.Foldable, f.Unfolded)
 	if f.Governor == nil {
 		return rows
 	}
@@ -146,41 +166,74 @@ func governorLine(g voyage.AgentView, l look) string {
 }
 
 // Rows lays the voyages out as a tree: a line per voyage, with its agents
-// under it. Voyages that changed today come first, under "TODAY", and the
-// rest under "OLDER"; within each they keep their order. An empty line
-// parts two voyages, unless both are closed and so one line each.
-func Rows(views []voyage.View, now time.Time) []Row {
+// under it. The open voyages that changed today come first, under "TODAY",
+// and the other open ones under "OLDER", in the order they are given,
+// parted by empty lines. The closed voyages come last, under "CLOSED", a
+// line each, the one closed last first. With foldable set, more than
+// FoldOver of them fold into their heading unless unfolded is set.
+func Rows(views []voyage.View, now time.Time, foldable, unfolded bool) []Row {
 	nameWidth, prWidth := 0, 0
-	for _, v := range views {
+	var closed []int
+	for i, v := range views {
 		nameWidth = max(nameWidth, len(v.Name))
 		prWidth = max(prWidth, len(prText(v.PR)))
+		if v.Closed {
+			closed = append(closed, i)
+		}
 	}
+	slices.SortStableFunc(closed, func(a, b int) int { return views[b].Active.Compare(views[a].Active) })
 
 	var rows []Row
 	empty := Row{Voyage: -1, Agent: -1}
+	heading := func(title string) {
+		if len(rows) > 0 {
+			rows = append(rows, empty)
+		}
+		rows = append(rows, Row{Text: dimStyle.Render(title), Voyage: -1, Agent: -1})
+	}
+	add := func(i int) {
+		text := voyageLines(views[i], nameWidth, prWidth, now, treeLook)
+		lit := voyageLines(views[i], nameWidth, prWidth, now, barLook)
+		for n := range text {
+			rows = append(rows, Row{Text: text[n].text, Lit: lit[n].text, Voyage: i, Agent: text[n].agent})
+		}
+	}
 	for _, section := range []struct {
 		title string
 		today bool
 	}{{"TODAY", true}, {"OLDER", false}} {
-		before := -1 // the voyage above in the section
+		first := true
 		for i, v := range views {
-			if sameDay(v.Active, now) != section.today {
+			if v.Closed || sameDay(v.Active, now) != section.today {
 				continue
 			}
-			switch {
-			case before < 0 && len(rows) > 0:
-				rows = append(rows, empty, Row{Text: dimStyle.Render(section.title), Voyage: -1, Agent: -1})
-			case before < 0:
-				rows = append(rows, Row{Text: dimStyle.Render(section.title), Voyage: -1, Agent: -1})
-			case !views[before].Closed || !v.Closed:
+			if first {
+				heading(section.title)
+				first = false
+			} else {
 				rows = append(rows, empty)
 			}
-			before = i
-			text := voyageLines(v, nameWidth, prWidth, now, treeLook)
-			lit := voyageLines(v, nameWidth, prWidth, now, barLook)
-			for n := range text {
-				rows = append(rows, Row{Text: text[n].text, Lit: lit[n].text, Voyage: i, Agent: text[n].agent})
-			}
+			add(i)
+		}
+	}
+	if len(closed) == 0 {
+		return rows
+	}
+	if !foldable || len(closed) <= FoldOver {
+		heading("CLOSED")
+		for _, i := range closed {
+			add(i)
+		}
+		return rows
+	}
+	// The heading of voyages that fold says how many they are, and can be
+	// selected, to fold them or show them.
+	heading("")
+	title := fmt.Sprintf("CLOSED (%d)", len(closed))
+	rows[len(rows)-1] = Row{Text: treeLook.dim.Render(title), Lit: barLook.dim.Render(title), Voyage: -1, Agent: -1, Fold: true}
+	if unfolded {
+		for _, i := range closed {
+			add(i)
 		}
 	}
 	return rows

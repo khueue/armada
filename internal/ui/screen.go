@@ -20,8 +20,8 @@ const refreshEvery = 3 * time.Second
 type Loader func() (Fleet, error)
 
 // Actions is what the screen can do to voyages and to the governor. Each of
-// New, Close, Resume, Remove and EndGovernor returns a line saying what
-// happened.
+// New, Close, Resume, Remove, Forget and EndGovernor returns a line saying
+// what happened.
 type Actions struct {
 	// Open shows a voyage's panes and focuses the role's. It is nil
 	// outside Rex, where Enter attaches this terminal instead.
@@ -35,6 +35,9 @@ type Actions struct {
 	// voyage, naming what is lost.
 	Ask    func(name string) (string, error)
 	Remove func(name string) (string, error)
+	// Forget takes a closed voyage off the tree, and keeps everything of
+	// it.
+	Forget func(name string) (string, error)
 	// Governor makes sure the governor's session runs and returns its id.
 	// In Rex it shows the governor's pane too; elsewhere the screen
 	// attaches this terminal to the session.
@@ -123,7 +126,8 @@ type Model struct {
 	all      []voyage.View     // every voyage
 	views    []voyage.View     // the voyages the filter lets through
 	rows     []Row
-	selected int // index into rows
+	selected int  // index into rows
+	unfolded bool // the closed voyages are shown, also when they fold
 	err      error
 	loaded   bool
 	height   int
@@ -344,6 +348,11 @@ func (m *Model) key(key string) tea.Cmd {
 			m.mode = modeConfirm
 			m.ask = askMsg{"Close " + name + "? Its agents stop.", "Closing " + name + "…", func() (string, error) { return m.act.Close(name) }}
 		}
+	case "f":
+		// Forgetting loses nothing, so it asks nothing.
+		if name != "" {
+			return m.run("Forgetting "+name+"…", func() (string, error) { return m.act.Forget(name) })
+		}
 	case "d":
 		if name != "" && m.busy == "" {
 			return func() tea.Msg {
@@ -439,11 +448,14 @@ func (m *Model) setFleet(fleet Fleet, err error) {
 
 // show lays out the governor and the voyages that pass the filter, and
 // keeps the selection where it was: on the governor, or on the same voyage
-// and agent where they are still shown. With nothing to keep it goes to
-// the first voyage, and to the governor when there is none.
+// and agent where they are still shown. A voyage that is gone, as one just
+// forgotten or deleted, leaves it on the line that takes its place. With
+// nothing to keep it goes to the first voyage, and to the governor when
+// there is none.
 func (m *Model) show() {
 	name, role := m.selection()
-	onGovernor := m.onGovernor()
+	onGovernor, onFold, was := m.onGovernor(), m.onFold(), m.selected
+	gone := name != "" && !slices.ContainsFunc(m.all, func(v voyage.View) bool { return v.Name == name })
 	if m.want != "" {
 		for _, v := range m.all {
 			if v.Name != m.want {
@@ -463,17 +475,20 @@ func (m *Model) show() {
 		}
 	}
 	m.views = views
-	m.rows = FleetRows(Fleet{Governor: m.governor, Voyages: views}, time.Now())
+	m.rows = FleetRows(Fleet{Governor: m.governor, Voyages: views, Foldable: m.filter == "", Unfolded: m.unfolded}, time.Now())
 	m.selected = -1
-	first := -1 // the first voyage's line
+	first, fold := -1, -1 // the first voyage's line, and the closed voyages' heading
 	for i, r := range m.rows {
-		if r.Governor && onGovernor {
+		if r.Governor && onGovernor || r.Fold && onFold {
 			m.selected = i
 		}
 		if r.Voyage >= 0 && first < 0 {
 			first = i
 		}
-		if r.Voyage < 0 || onGovernor || views[r.Voyage].Name != name {
+		if r.Fold {
+			fold = i
+		}
+		if r.Voyage < 0 || onGovernor || onFold || views[r.Voyage].Name != name {
 			continue
 		}
 		if r.Agent < 0 && (role == "" || m.selected < 0) {
@@ -483,12 +498,32 @@ func (m *Model) show() {
 			m.selected = i
 		}
 	}
+	// A voyage folded away, as one just closed, leaves the selection on
+	// the heading it is folded into.
+	if m.selected < 0 && name != "" && fold >= 0 && slices.ContainsFunc(views, func(v voyage.View) bool { return v.Name == name && v.Closed }) {
+		m.selected = fold
+	}
+	if m.selected < 0 && gone && len(m.rows) > 0 {
+		m.selected = min(was, len(m.rows)-1)
+		if !m.rows[m.selected].selectable() {
+			m.move(-1)
+		}
+		if !m.rows[m.selected].selectable() {
+			m.selected = -1
+		}
+	}
 	if m.selected < 0 {
 		m.selected = first
 	}
 	if m.selected < 0 {
 		m.move(1)
 	}
+}
+
+// onFold says whether the heading of the closed voyages is the selected
+// line.
+func (m *Model) onFold() bool {
+	return m.selected >= 0 && m.selected < len(m.rows) && m.rows[m.selected].Fold
 }
 
 // onGovernor says whether the governor's line is the selected one.
@@ -513,7 +548,7 @@ func (m *Model) selection() (name, role string) {
 // move steps the selection past lines that cannot be selected.
 func (m *Model) move(step int) {
 	for i := m.selected + step; i >= 0 && i < len(m.rows); i += step {
-		if m.rows[i].Voyage >= 0 || m.rows[i].Governor {
+		if m.rows[i].selectable() {
 			m.selected = i
 			return
 		}
@@ -540,14 +575,20 @@ func (m *Model) openGovernor() tea.Cmd {
 // attach shows the selected agent, or the admiral on a voyage's line: in Rex
 // as a pane beside the tree, elsewhere in this terminal, coming back to the
 // tree when the user leaves the session. On the governor's line it shows
-// the governor.
+// the governor, and on the heading of the closed voyages it folds them or
+// shows them.
 func (m *Model) attach() tea.Cmd {
 	if m.selected < 0 || m.selected >= len(m.rows) {
 		return nil
 	}
 	r := m.rows[m.selected]
-	if r.Governor {
+	switch {
+	case r.Governor:
 		return m.openGovernor()
+	case r.Fold:
+		m.unfolded = !m.unfolded
+		m.show()
+		return nil
 	}
 	agent := m.views[r.Voyage].Agents[max(r.Agent, 0)]
 	if m.act.Open != nil {
@@ -695,10 +736,15 @@ func (m *Model) footer() string {
 		return workingStyle.Render(m.busy)
 	}
 	enter := "attach"
-	if m.act.Open != nil {
+	switch {
+	case m.onFold() && m.unfolded:
+		enter = "fold"
+	case m.onFold():
+		enter = "show"
+	case m.act.Open != nil:
 		enter = "open"
 	}
-	items := []string{"↑↓ move", "enter " + enter, "/ filter", "n new", "c close", "r resume", "d delete", "q quit"}
+	items := []string{"↑↓ move", "enter " + enter, "/ filter", "n new", "c close", "r resume", "d delete", "f forget", "q quit"}
 	if m.governor != nil {
 		items = slices.Insert(items, 3, "g governor")
 	}

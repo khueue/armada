@@ -60,14 +60,17 @@ const StageDone = "done"
 
 // Voyage is the content of voyage.json.
 type Voyage struct {
-	Name     string           `json:"name"`
-	Branch   string           `json:"branch"`
-	Base     string           `json:"base"`
-	Worktree string           `json:"worktree"`
-	PR       int              `json:"pr,omitempty"`
-	Closed   bool             `json:"closed,omitempty"`
-	Agents   map[string]Agent `json:"agents"`
-	Tasks    []Task           `json:"tasks"`
+	Name     string `json:"name"`
+	Branch   string `json:"branch"`
+	Base     string `json:"base"`
+	Worktree string `json:"worktree"`
+	PR       int    `json:"pr,omitempty"`
+	Closed   bool   `json:"closed,omitempty"`
+	// Forgotten is set on a closed voyage that the user has taken off the
+	// tree. Nothing of it is gone.
+	Forgotten bool             `json:"forgotten,omitempty"`
+	Agents    map[string]Agent `json:"agents"`
+	Tasks     []Task           `json:"tasks"`
 
 	// ID is the voyage's identity: the name of its folder under .armada,
 	// and part of its worktree's. It never changes; the name can.
