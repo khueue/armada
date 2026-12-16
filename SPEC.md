@@ -291,7 +291,7 @@ Governor         ○ idle
 TODAY
 api/pagination               implement
 ├─ admiral       ○ idle
-├─ challenger    ■ stopped
+├─ challenger    ✓ reported
 └─ implementor   ? asking
 
 api/rate-limit      PR #128  review
@@ -356,15 +356,14 @@ takes the filter away, so it is shown. The governor's line stays whatever
 the filter says. `armada status` has no filter.
 
 - **Agent states:** working (the admiral and the governor only while they
-  take a turn),
-  reported (its newest task has a
-  report, shown as soon as the file exists), idle (the admiral between
-  turns, when it waits for its agents or is done, or an agent that
-  finished without a report), waiting for you (a permission prompt, or
-  the admiral ended its turn with a question, which is the user's to
-  answer), asking (another agent ended its turn with a question and no
+  take a turn), reported (its newest task has a report, shown as soon as the
+  file exists, and also when its session is gone, as its next task brings it
+  back), idle (the admiral between turns, when it waits for its agents or is
+  done, or an agent that finished without a report), waiting for you (a
+  permission prompt, or the admiral ended its turn with a question, which is
+  the user's to answer), asking (another agent ended its turn with a question and no
   report: that one is the admiral's to answer), stopped (the session is
-  gone or was stopped, and can be resumed).
+  gone or was stopped without a report, and can be resumed).
 - **Voyage stage:** the stage of the role that got the voyage's newest
   task, among the roles whose files name one, and before any such task the
   admiral's. With the roles Armada comes with that is plan, then implement
@@ -751,6 +750,7 @@ Tried with Claude Code 2.1.347 and Rex on 2026-12-14:
 | Stop a session | `claude stop <id>` | Listed only with `--all`, with state `stopped`. A new prompt after `claude rm` continued the conversation. |
 | Restart a session | `claude rm <id>`, then `claude --bg --resume <session id>`, with no prompt | Listed again as idle, with its conversation and no new turn. |
 | A branch's PR | `gh pr list --head <branch> --state all --json number,state` | An empty list for a branch without one. |
+| After a reboot | `claude agents --json --all`, `claude attach <id>` | Tried on 2026-12-16: sessions that had ended their turn were still listed as `done`, with no status and no process, and attaching showed the whole conversation. One that had been removed came back from its transcript with the restart above. |
 | Shared worktree | Sessions started inside one worktree | Both wrote there; `claude rm` left the worktree. |
 | Panes | `rex split -b <block> --split=right --ratio <n> --label <label> ... -- claude attach <id>` | Claude Code's own interface in each pane. |
 | Find panes | `rex window ls --json`, with `-s <session>` for each session of `rex ls --json` | Tabs and panes with their labels. |
@@ -841,7 +841,7 @@ What this spec describes is built, but for a task's open status and
 blocked-by, which nothing sets. Not yet tried for real, and covered by tests
 only:
 
-- Resume on a voyage after a reboot.
+- An agent that was in the middle of a turn when the machine went down.
 - `armada role edit` with a real Claude Code session.
 - `armada governor` from a shell, outside Rex.
 - A session on an update that leaves a file waiting, and one in a repo
@@ -850,8 +850,8 @@ only:
 
 Undecided:
 
-- **After a reboot:** are background sessions still listed, stopped or gone?
-  Resume has to handle each.
+- **A reboot in the middle of a turn:** is the session listed afterwards,
+  and as what? Resume restarts only what is not listed.
 - **Polling:** `armada wait` looks every 3 s, and three looks cost 0.25 s of
   CPU. Is that still fine over an hour, with the screen open as well?
 - **Talk between agents:** every exchange today is a task file one way and

@@ -137,11 +137,19 @@ func TestView(t *testing.T) {
 		"implementor": {Status: "idle", State: "blocked"},
 	}
 	for role, want := range map[string]string{
-		"admiral": Waiting, "challenger": Stopped, "implementor": Asking,
+		"admiral": Waiting, "challenger": Reported, "implementor": Asking,
 	} {
 		if got := state(sessions, role).State; got != want {
 			t.Errorf("%s: got %s, want %s", role, got, want)
 		}
+	}
+	// The challenger has reported, so that its session is gone is nothing
+	// to see to. An agent without a report has stopped.
+	if !state(sessions, "challenger").Gone || state(sessions, "implementor").Gone {
+		t.Error("only the challenger's session is gone")
+	}
+	if got := state(nil, "implementor"); got.State != Stopped || got.Gone {
+		t.Errorf("an unfinished agent whose session is gone: %+v", got)
 	}
 	if !m.View(sessions, nil).NeedsUser() {
 		t.Error("the admiral waits for the user")

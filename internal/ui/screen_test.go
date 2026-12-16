@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -638,5 +639,31 @@ func TestExplainedKeys(t *testing.T) {
 	press(m, "up")
 	if got := shown(m); !strings.Contains(got, "enter  attach this terminal to the governor") {
 		t.Errorf("the governor outside Rex: %s", got)
+	}
+}
+
+// Outside Rex there is nothing to attach to for an agent that has reported
+// and whose session is gone.
+func TestAttachToAGoneSession(t *testing.T) {
+	agent := voyage.AgentView{Role: "reviewer", State: voyage.Reported, SessionID: "r", Gone: true}
+	load := func() (Fleet, error) {
+		return Fleet{Voyages: []voyage.View{{ID: "one", Name: "one", Active: time.Now(), Agents: []voyage.AgentView{
+			{Role: "admiral", State: voyage.Idle, SessionID: "a"}, agent,
+		}}}}, nil
+	}
+	m := NewModel("infra", load, Actions{})
+	m.Update(m.refresh())
+	press(m, "down")
+	press(m, "down")
+	if m.current().role != "reviewer" {
+		t.Fatalf("selected: %+v", m.current().spot)
+	}
+	if cmd := press(m, "enter"); cmd != nil {
+		t.Error("attached to a session that is gone")
+	}
+	agent.Gone = false
+	m.Update(m.refresh())
+	if cmd := press(m, "enter"); cmd == nil {
+		t.Error("did not attach to a session that runs")
 	}
 }

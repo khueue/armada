@@ -16,6 +16,9 @@ type AgentView struct {
 	SessionID string `json:"sessionId,omitempty"`
 	// Since is when the agent's current task started, set while it works.
 	Since time.Time `json:"since,omitzero"`
+	// Gone is set for an agent that has reported and whose session no
+	// longer runs: there is nothing to attach to.
+	Gone bool `json:"gone,omitzero"`
 	// OldGuide is set for a governor whose guide has changed since its
 	// session read it. A voyage's agents keep the guides they started
 	// with, and nothing is said of them.
@@ -104,7 +107,12 @@ func (m Voyage) agentView(name string, sessions map[string]claude.Session) Agent
 	}
 	session, listed := sessions[a.SessionID]
 	last, hasTask := m.LastTask(name)
+	reported := hasTask && (last.Status == TaskReported || m.hasReport(last))
 	switch {
+	// What it was asked is done, and its next task brings it back: a
+	// session that is gone is nothing to see to.
+	case !listed && reported:
+		a.State, a.Gone = Reported, true
 	case !listed:
 		a.State = Stopped
 	case session.Status == "waiting":
@@ -119,7 +127,7 @@ func (m Voyage) agentView(name string, sessions map[string]claude.Session) Agent
 		if hasTask {
 			a.Since = last.StartedAt
 		}
-	case hasTask && (last.Status == TaskReported || m.hasReport(last)):
+	case reported:
 		a.State = Reported
 	case session.State == "blocked":
 		a.State = Asking
