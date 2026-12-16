@@ -8,7 +8,7 @@
 package update
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -20,6 +20,7 @@ import (
 	"github.com/khueue/armada/internal/atomicfile"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/git"
+	"github.com/khueue/armada/internal/jsonfmt"
 	"github.com/khueue/armada/internal/role"
 )
 
@@ -68,7 +69,7 @@ type Record struct {
 	Defaults map[string][]string `json:"defaults,omitempty"`
 	// Unread is the last update that changed role files, until the user
 	// has gone through it or put it away.
-	Unread *Report `json:"unread,omitempty"`
+	Unread *Report `json:"unread,omitzero"`
 }
 
 // DefaultsDir returns where the folder keeps the defaults it has been
@@ -125,11 +126,11 @@ func Load(root string) (Record, bool, error) {
 }
 
 func (rec Record) save(root string) error {
-	data, err := json.MarshalIndent(rec, "", "  ")
+	data, err := jsonfmt.Marshal(rec)
 	if err != nil {
 		return err
 	}
-	return atomicfile.Write(recordFile(root), append(data, '\n'))
+	return atomicfile.Write(recordFile(root), data)
 }
 
 // Check says what keeps this build from using the repo's folder: a newer

@@ -38,11 +38,11 @@ type Voyage struct {
 	Branch   string `json:"branch"`
 	Base     string `json:"base"`
 	Worktree string `json:"worktree"`
-	PR       int    `json:"pr,omitempty"`
-	Closed   bool   `json:"closed,omitempty"`
+	PR       int    `json:"pr,omitzero"`
+	Closed   bool   `json:"closed,omitzero"`
 	// Forgotten is set on a closed voyage that the user has taken off the
 	// tree. Nothing of it is gone.
-	Forgotten bool             `json:"forgotten,omitempty"`
+	Forgotten bool             `json:"forgotten,omitzero"`
 	Agents    map[string]Agent `json:"agents"`
 	Tasks     []Task           `json:"tasks"`
 

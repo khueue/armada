@@ -19,16 +19,16 @@ type AgentView struct {
 	// OldGuide is set for a governor whose guide has changed since its
 	// session read it. A voyage's agents keep the guides they started
 	// with, and nothing is said of them.
-	OldGuide bool `json:"oldGuide,omitempty"`
+	OldGuide bool `json:"oldGuide,omitzero"`
 }
 
 // View is a voyage as the screen shows it.
 type View struct {
 	ID     string      `json:"id"`
 	Name   string      `json:"name"`
-	PR     int         `json:"pr,omitempty"`
+	PR     int         `json:"pr,omitzero"`
 	Stage  string      `json:"stage"`
-	Closed bool        `json:"closed,omitempty"`
+	Closed bool        `json:"closed,omitzero"`
 	Active time.Time   `json:"active,omitzero"`
 	Agents []AgentView `json:"agents"`
 }

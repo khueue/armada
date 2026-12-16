@@ -1,7 +1,7 @@
 package voyage
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,6 +13,7 @@ import (
 
 	"github.com/khueue/armada/internal/atomicfile"
 	"github.com/khueue/armada/internal/folder"
+	"github.com/khueue/armada/internal/jsonfmt"
 )
 
 var validName = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
@@ -153,11 +154,11 @@ func (m Voyage) Save() error {
 	if err := os.MkdirAll(filepath.Join(m.Folder, "tasks"), 0o755); err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(m, "", "  ")
+	data, err := jsonfmt.Marshal(m)
 	if err != nil {
 		return err
 	}
-	return atomicfile.Write(filepath.Join(m.Folder, "voyage.json"), append(data, '\n'))
+	return atomicfile.Write(filepath.Join(m.Folder, "voyage.json"), data)
 }
 
 // AddTask records a new task for the role and returns it.

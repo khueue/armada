@@ -5,7 +5,7 @@
 package governor
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,6 +13,7 @@ import (
 	"github.com/khueue/armada/internal/atomicfile"
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/folder"
+	"github.com/khueue/armada/internal/jsonfmt"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
 )
@@ -50,11 +51,11 @@ func Load(root string) (Governor, error) {
 // Save writes the record, replacing it in one step: the screen may be
 // reading it.
 func (g Governor) Save(root string) error {
-	data, err := json.MarshalIndent(g, "", "  ")
+	data, err := jsonfmt.Marshal(g)
 	if err != nil {
 		return err
 	}
-	return atomicfile.Write(File(root), append(data, '\n'))
+	return atomicfile.Write(File(root), data)
 }
 
 // Forget removes the record, so that the next governor starts a session of

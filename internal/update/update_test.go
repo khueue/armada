@@ -1,7 +1,7 @@
 package update
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"slices"
@@ -362,5 +362,67 @@ func TestNewID(t *testing.T) {
 	}
 	if second := newID(root, now); second != first+"a" {
 		t.Errorf("got %q after %q", second, first)
+	}
+}
+
+func TestRecordFormat(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, folder.Name), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		rec  Record
+		want string
+	}{
+		{Record{}, "{\n  \"layout\": 0\n}\n"},
+		{Record{Defaults: map[string][]string{}, Unread: &Report{}}, "{\n  \"layout\": 0,\n  \"unread\": {}\n}\n"},
+		{
+			Record{
+				Layout: 1, Version: "v<2>", Defaults: map[string][]string{"c": nil, "b": {"2", "3"}, "a": {"1"}},
+				Unread: &Report{ID: "x", Entries: []Entry{{Role: "a", Action: Written}}, SetUp: true},
+			},
+			`{
+  "layout": 1,
+  "version": "v<2>",
+  "defaults": {
+    "a": [
+      "1"
+    ],
+    "b": [
+      "2",
+      "3"
+    ],
+    "c": []
+  },
+  "unread": {
+    "id": "x",
+    "entries": [
+      {
+        "role": "a",
+        "action": "written"
+      }
+    ]
+  }
+}
+`,
+		},
+	} {
+		if err := c.rec.save(root); err != nil {
+			t.Fatal(err)
+		}
+		if got := testkit.Read(t, recordFile(root)); got != c.want {
+			t.Errorf("armada.json: %s, want %s", got, c.want)
+		}
+	}
+
+	// A record from a build before encoding/json/v2, with its nulls.
+	testkit.Write(t, recordFile(root), `{"layout": 1, "version": "v<1", "defaults": {"a": null}, "unread": {"id": "x", "entries": null}}`)
+	rec, has, err := Load(root)
+	if err != nil || !has || rec.Version != "v<1" || len(rec.Defaults["a"]) != 0 || rec.Unread == nil || rec.Unread.ID != "x" {
+		t.Errorf("an older record: %+v, %v, %v", rec, has, err)
+	}
+	testkit.Write(t, recordFile(root), `{"layout": 1, "defaults": null, "unread": null}`)
+	if rec, _, err := Load(root); err != nil || rec.Defaults == nil || rec.Unread != nil {
+		t.Errorf("a record of nulls: %+v, %v", rec, err)
 	}
 }
