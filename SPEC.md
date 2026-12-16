@@ -289,8 +289,9 @@ Armada's name in three lines of box-drawing characters, the FIGlet font
 Tmplr, in the sea's blues, lighter at the top. In its top left, before the
 stem of the d, is the build's version: a tag, or a commit's short hash, with
 a `+` when the checkout had changes that were not committed. One too long for
-the room there is cut. Under the logo stands the repo's name, after
-`repo: `, and then the filter's line over the tree:
+the room there is cut. Under the logo stands the repo's name, in
+the text's own colour after a dim `repo: `, and then the filter's line over
+the tree:
 
 ```text
 d4213a5   ┓
