@@ -528,8 +528,8 @@ func TestLoadOlderFile(t *testing.T) {
 	root := t.TempDir()
 	testkit.Write(t, filepath.Join(FolderOf(root, "x"), "voyage.json"), `{
   "name": "x",
-  "branch": "a<b>&c",
-  "base": "a<b",
+  "branch": "a\u003cb\u003e\u0026c",
+  "base": "a\u003cb",
   "worktree": "w",
   "agents": null,
   "tasks": null

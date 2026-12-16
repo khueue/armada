@@ -1,5 +1,5 @@
 // Package jsonfmt is the one format of the JSON Armada writes, in its files
-// and for scripts.
+// and for scripts, and the one way it reads the JSON of other tools.
 package jsonfmt
 
 import (
@@ -15,4 +15,13 @@ func Marshal(v any) ([]byte, error) {
 		return nil, err
 	}
 	return append(data, '\n'), nil
+}
+
+// UnmarshalLenient reads JSON that another tool wrote. Armada cannot mend
+// that, so text that is not valid Unicode and a name given twice are let
+// through: half an emoji in one session's name must not hide every session.
+// What is not valid Unicode becomes U+FFFD, and of two values the last
+// counts. Armada's own files are read with json.Unmarshal, which is strict.
+func UnmarshalLenient(data []byte, v any) error {
+	return json.Unmarshal(data, v, jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true))
 }

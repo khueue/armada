@@ -415,10 +415,11 @@ func TestRecordFormat(t *testing.T) {
 		}
 	}
 
-	// A record from a build before encoding/json/v2, with its nulls.
-	testkit.Write(t, recordFile(root), `{"layout": 1, "version": "v<1", "defaults": {"a": null}, "unread": {"id": "x", "entries": null}}`)
+	// A record from a build before encoding/json/v2, with its nulls
+	// and escapes.
+	testkit.Write(t, recordFile(root), `{"layout": 1, "version": "v\u003c1\u003e\u0026", "defaults": {"a": null}, "unread": {"id": "x", "entries": null}}`)
 	rec, has, err := Load(root)
-	if err != nil || !has || rec.Version != "v<1" || len(rec.Defaults["a"]) != 0 || rec.Unread == nil || rec.Unread.ID != "x" {
+	if err != nil || !has || rec.Version != "v<1>&" || len(rec.Defaults["a"]) != 0 || rec.Unread == nil || rec.Unread.ID != "x" {
 		t.Errorf("an older record: %+v, %v, %v", rec, has, err)
 	}
 	testkit.Write(t, recordFile(root), `{"layout": 1, "defaults": null, "unread": null}`)
