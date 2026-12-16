@@ -83,10 +83,49 @@ type Row struct {
 	// Lit is the line as the selected one, on the selection's bar.
 	Lit string
 	// Voyage and Agent index into the views; Agent is -1 on a voyage's
-	// line, and Voyage is -1 on a section's heading and on an empty line,
-	// which cannot be selected.
+	// line, and Voyage is -1 on the governor's line, on a section's heading
+	// and on an empty line. The last two cannot be selected.
 	Voyage int
 	Agent  int
+	// Governor marks the governor's line.
+	Governor bool
+}
+
+// Fleet is what the tree shows: the repo's governor, when there is one to
+// show, over the voyages.
+type Fleet struct {
+	Governor *voyage.AgentView
+	Voyages  []voyage.View
+}
+
+// FleetRows lays the fleet out: the governor's line, then the voyages as
+// Rows gives them.
+func FleetRows(f Fleet, now time.Time) []Row {
+	rows := Rows(f.Voyages, now)
+	if f.Governor == nil {
+		return rows
+	}
+	governor := Row{
+		Text:     governorLine(*f.Governor, treeLook),
+		Lit:      governorLine(*f.Governor, barLook),
+		Voyage:   -1,
+		Agent:    -1,
+		Governor: true,
+	}
+	if len(rows) == 0 {
+		return []Row{governor}
+	}
+	return append([]Row{governor, {Voyage: -1, Agent: -1}}, rows...)
+}
+
+// governorTitle is what the governor's line reads. The capital tells it
+// from a voyage, whose name is lower case, and from an agent's role.
+const governorTitle = "Governor"
+
+// governorLine is the governor's line: it stands as a voyage does, and its
+// state lines up with the agents'.
+func governorLine(g voyage.AgentView, l look) string {
+	return l.voyage.Render(fmt.Sprintf("%-15s  ", governorTitle)) + l.state(g.State).Render(mark(g.State)+" "+g.State)
 }
 
 // Rows lays the voyages out as a tree: a line per voyage, with its agents
@@ -189,14 +228,17 @@ func voyageLines(v voyage.View, nameWidth, prWidth int, now time.Time, l look) [
 }
 
 // Plain renders the tree without a selection, for "armada status".
-func Plain(views []voyage.View, now time.Time) string {
-	if len(views) == 0 {
-		return "No voyages.\n"
-	}
+func Plain(f Fleet, now time.Time) string {
 	var b strings.Builder
-	for _, r := range Rows(views, now) {
+	for _, r := range FleetRows(f, now) {
 		b.WriteString(r.Text)
 		b.WriteString("\n")
+	}
+	if len(f.Voyages) == 0 {
+		if f.Governor != nil {
+			b.WriteString("\n")
+		}
+		b.WriteString("No voyages.\n")
 	}
 	return b.String()
 }

@@ -68,11 +68,11 @@ func TestCheckName(t *testing.T) {
 func TestDefaults(t *testing.T) {
 	root := t.TempDir()
 	written, err := WriteDefaults(root)
-	if err != nil || !slices.Equal(written, []string{"admiral", "challenger", "implementor", "reviewer"}) {
+	if err != nil || !slices.Equal(written, []string{"admiral", "challenger", "governor", "implementor", "reviewer"}) {
 		t.Fatalf("written: %v, %v", written, err)
 	}
 	roles, err := Load(root)
-	if err != nil || len(roles) != 4 {
+	if err != nil || len(roles) != 5 {
 		t.Fatalf("roles: %+v, %v", roles, err)
 	}
 	for _, r := range roles {
@@ -82,7 +82,7 @@ func TestDefaults(t *testing.T) {
 		if r.Description == "" || r.Model != "" || !strings.Contains(string(data), "\n# model: ") {
 			t.Errorf("%s: description %q, model %q", r.Name, r.Description, r.Model)
 		}
-		if r.Name == Admiral {
+		if r.Name == Admiral || r.Name == Governor {
 			continue
 		}
 		// The roles the admiral directs are told what their report holds,
@@ -104,6 +104,31 @@ func TestDefaults(t *testing.T) {
 		if !strings.Contains(admiral.Guide, heading) {
 			t.Errorf("the admiral's guide lacks %q", heading)
 		}
+	}
+
+	// A voyage the governor started has a first message the admiral knows
+	// how to read.
+	if !strings.Contains(admiral.Guide, "\n## A voyage the governor started\n") {
+		t.Error("the admiral's guide says nothing of the governor")
+	}
+	// The governor starts, closes and resumes voyages and answers
+	// questions. It names no stage, as it is no part of a voyage, and has
+	// every tool, the user's connectors among them: a ticket is read with
+	// whatever reads it.
+	governor, _ := Find(root, Governor)
+	for _, heading := range []string{"\n## Rules\n", "\n## Starting a voyage\n", "\n## Closing and resuming voyages\n", "\n## Questions about the fleet\n"} {
+		if !strings.Contains(governor.Guide, heading) {
+			t.Errorf("the governor's guide lacks %q", heading)
+		}
+	}
+	if governor.Stage != "" || len(governor.Tools) != 0 || !strings.Contains(governor.Guide, "armada new <name> -- ") {
+		t.Errorf("the governor: stage %q, tools %v", governor.Stage, governor.Tools)
+	}
+	// It resumes without showing the voyage, which would take its place
+	// beside the tree, and removal stays the user's.
+	if !strings.Contains(governor.Guide, "\narmada close <name>\narmada resume <name> --no-open\n") ||
+		!strings.Contains(governor.Guide, "Never\n  run `armada rm`") {
+		t.Error("the governor's guide: closing, resuming and removing")
 	}
 
 	// The roles that only read have no tool to edit with; the others are

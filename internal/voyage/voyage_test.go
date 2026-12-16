@@ -207,6 +207,21 @@ func TestView(t *testing.T) {
 	}
 }
 
+// An agent without tasks, the admiral or the governor, has no state before
+// its session starts, and waits for the user on a permission prompt.
+func TestStanding(t *testing.T) {
+	if got := Standing("governor", "", nil); got.State != NotStarted || got.Role != "governor" {
+		t.Errorf("without a session: %+v", got)
+	}
+	sessions := map[string]claude.Session{"g": {Status: "waiting", WaitingFor: "permission prompt"}}
+	if got := Standing("governor", "g", sessions); got.State != Waiting || got.SessionID != "g" {
+		t.Errorf("on a permission prompt: %+v", got)
+	}
+	if got := Standing("governor", "gone", sessions); got.State != Stopped {
+		t.Errorf("not listed: %+v", got)
+	}
+}
+
 func TestViewFromFiles(t *testing.T) {
 	m := Voyage{
 		Name:   "m",

@@ -10,7 +10,7 @@ import (
 
 var guideCmd = &cobra.Command{
 	Use:   "guide [role]",
-	Short: "Print a role's guide; the admiral's by default, with the roles it can use",
+	Short: "Print a role's guide; the admiral's by default, with the roles it can hand tasks to",
 	Args:  cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
@@ -34,8 +34,12 @@ var guideCmd = &cobra.Command{
 				return err
 			}
 			text.WriteString("\n## Roles\n\nThe roles you can hand tasks to, from `.armada/roles/` in the main checkout:\n\n")
-			for _, r := range roles[1:] {
-				fmt.Fprintf(&text, "- `%s`: %s\n", r.Name, r.Description)
+			for _, r := range roles {
+				// The admiral is the one who reads this, and the governor
+				// is no part of a voyage.
+				if r.Name != role.Admiral && r.Name != role.Governor {
+					fmt.Fprintf(&text, "- `%s`: %s\n", r.Name, r.Description)
+				}
 			}
 		}
 		fmt.Fprint(cmd.OutOrStdout(), text.String())

@@ -8,6 +8,7 @@ import (
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/git"
+	"github.com/khueue/armada/internal/governor"
 	"github.com/khueue/armada/internal/rex"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/ui"
@@ -27,7 +28,7 @@ var rootCmd = &cobra.Command{
 		if _, err := voyage.Load(root); err != nil {
 			return err
 		}
-		load := func() ([]voyage.View, error) { return views(root) }
+		load := func() (ui.Fleet, error) { return fleet(root) }
 		inRex := rex.Self() != ""
 		err = ui.Run(filepath.Base(root), load, screenActions(root, inRex))
 		if !inRex {
@@ -38,9 +39,10 @@ var rootCmd = &cobra.Command{
 	},
 }
 
-// screenActions is what the screen's keys do to the repo's voyages. In Rex
-// Enter shows a voyage in panes, and a new or resumed voyage is shown at
-// once; elsewhere the screen attaches the terminal itself.
+// screenActions is what the screen's keys do to the repo's voyages and its
+// governor. In Rex Enter shows a voyage, or the governor, in panes, and a
+// new or resumed voyage is shown at once; elsewhere the screen attaches the
+// terminal itself.
 func screenActions(root string, inRex bool) ui.Actions {
 	act := ui.Actions{
 		New: func() (string, string, error) {
@@ -63,8 +65,16 @@ func screenActions(root string, inRex bool) ui.Actions {
 		},
 		Ask: func(name string) (string, error) { return removeQuestion(root, name) },
 		Remove: func(name string) (string, error) {
-			return "Voyage " + name + " removed", removeVoyage(root, name)
+			return "Voyage " + name + " deleted", removeVoyage(root, name)
 		},
+		Governor: func() (string, error) {
+			sessionID, _, err := ensureGovernor(root)
+			if err == nil && inRex {
+				err = showGovernor(root, sessionID)
+			}
+			return sessionID, err
+		},
+		EndGovernor: func() (string, error) { return endGovernor(root) },
 	}
 	if inRex {
 		act.Open = func(name, role string) error { return openVoyage(root, name, role) }
@@ -88,18 +98,23 @@ func repoRoot() (string, error) {
 	return git.MainCheckout(dir)
 }
 
-// views loads the repo's voyages and combines them with Claude Code's
-// sessions.
-func views(root string) ([]voyage.View, error) {
+// fleet loads the repo's governor and voyages, and combines them with
+// Claude Code's sessions.
+func fleet(root string) (ui.Fleet, error) {
 	voyages, err := voyage.Load(root)
 	if err != nil {
-		return nil, err
+		return ui.Fleet{}, err
+	}
+	g, err := governor.Load(root)
+	if err != nil {
+		return ui.Fleet{}, err
 	}
 	sessions, err := claude.Sessions()
 	if err != nil {
-		return nil, err
+		return ui.Fleet{}, err
 	}
-	return viewsOf(voyages, sessions, role.Stages(root)), nil
+	view := g.View(sessions)
+	return ui.Fleet{Governor: &view, Voyages: viewsOf(voyages, sessions, role.Stages(root))}, nil
 }
 
 // viewsOf combines voyages, which are sorted by name, with Claude Code's

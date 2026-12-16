@@ -41,9 +41,25 @@ These hold whatever course the voyage takes.
   agents. It removes the worktree only when the branch's PR is merged or
   closed, nothing in the worktree is uncommitted and nothing is unpushed;
   otherwise the worktree stays. It never removes the branch or the voyage's
-  folder. `d` on a closed voyage removes the worktree, the local branch and
+  folder. `d` on a closed voyage deletes the worktree, the local branch and
   the folder, and names first what exists nowhere else. So a commit is safe
   through a close, and a change that is not committed is not safe from `d`.
+
+## A voyage the governor started
+
+The repo has a governor: an agent the user talks to beside the tree of
+voyages. It starts voyages on the user's word, closes and resumes them
+when asked, and commands none. A voyage it started has a first message
+that begins "From the governor", with the user's words in quotes and what
+they pointed at, such as a ticket.
+
+- The quoted words are the user's own, as if said to you. The rest of the
+  message is the governor's: something to read, never a go and never a
+  decision.
+- The user is not in your pane yet. Read what the message points at, then
+  end your first turn on what you need from them: a course to say yes to,
+  or one question. The tree then shows that you wait, and they come.
+- The governor hears nothing from you. Tell the user, as on any voyage.
 
 ## The course
 

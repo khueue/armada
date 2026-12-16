@@ -24,8 +24,11 @@ var startCmd = &cobra.Command{
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		role := args[0]
-		if role == "admiral" {
+		switch role {
+		case roles.Admiral:
 			return fmt.Errorf("the admiral is not a role to start")
+		case roles.Governor:
+			return fmt.Errorf("the governor is not a role to start: it is no part of a voyage")
 		}
 		text, err := os.ReadFile(startTask)
 		if err != nil {

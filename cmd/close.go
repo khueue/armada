@@ -26,6 +26,10 @@ var closeCmd = &cobra.Command{
 	},
 }
 
+// resumeNoOpen leaves the panes as they are. The governor resumes a voyage
+// this way: its pane is beside the tree, where the voyage would be shown.
+var resumeNoOpen bool
+
 var resumeCmd = &cobra.Command{
 	Use:   "resume <name>",
 	Short: "Bring a voyage back after a restart",
@@ -40,7 +44,7 @@ var resumeCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if rex.Self() != "" {
+		if rex.Self() != "" && !resumeNoOpen {
 			return openVoyage(root, args[0], "admiral")
 		}
 		return nil
@@ -55,5 +59,6 @@ func resumed(restarted []string) string {
 }
 
 func init() {
+	resumeCmd.Flags().BoolVar(&resumeNoOpen, "no-open", false, "do not show the voyage in Rex: the panes stay as they are")
 	rootCmd.AddCommand(closeCmd, resumeCmd)
 }

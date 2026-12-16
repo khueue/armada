@@ -20,7 +20,7 @@ var rmYes bool
 
 var rmCmd = &cobra.Command{
 	Use:   "rm <name>",
-	Short: "Remove a closed voyage for good: its folder, worktree and local branch",
+	Short: "Delete a closed voyage for good: its folder, worktree and local branch",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
@@ -36,20 +36,20 @@ var rmCmd = &cobra.Command{
 			fmt.Fprint(out, question+" [y/N] ")
 			answer, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
 			if strings.TrimSpace(answer) != "y" {
-				fmt.Fprintln(out, "Nothing removed.")
+				fmt.Fprintln(out, "Nothing deleted.")
 				return nil
 			}
 		}
 		if err := removeVoyage(root, args[0]); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "Voyage %s removed\n", args[0])
+		fmt.Fprintf(out, "Voyage %s deleted\n", args[0])
 		return nil
 	},
 }
 
-// removeQuestion asks whether to remove the voyage, naming what would be
-// lost. Only a closed voyage can be removed.
+// removeQuestion asks whether to delete the voyage, naming what would be
+// lost. Only a closed voyage can be deleted.
 func removeQuestion(root, name string) (string, error) {
 	m, err := voyage.Find(root, name)
 	if err != nil {
@@ -58,14 +58,14 @@ func removeQuestion(root, name string) (string, error) {
 	if !m.Closed {
 		return "", fmt.Errorf("voyage %s is not closed: close it first", name)
 	}
-	question := "Remove " + name + " for good?"
+	question := "Delete " + name + " for good?"
 	if lost := losses(root, m); len(lost) > 0 {
 		question += " Lost: " + strings.Join(lost, ", ") + "."
 	}
 	return question, nil
 }
 
-// losses lists what removing the voyage destroys that exists nowhere else.
+// losses lists what deleting the voyage destroys that exists nowhere else.
 func losses(root string, m voyage.Voyage) []string {
 	var lost []string
 	worktree := filepath.Join(root, m.Worktree)
@@ -103,7 +103,7 @@ func losses(root string, m voyage.Voyage) []string {
 	return lost
 }
 
-// removeVoyage removes a closed voyage: any sessions and panes it still
+// removeVoyage deletes a closed voyage: any sessions and panes it still
 // has, its worktree with whatever is in it, its local branch and its folder.
 // The remote branch and the PR are left alone.
 func removeVoyage(root, name string) error {

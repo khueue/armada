@@ -5,5 +5,6 @@
   { "id": "11111114", "sessionId": "11111111-0000-0000-0000-000000000004", "kind": "background", "status": "busy", "state": "working" },
   { "id": "22222221", "sessionId": "22222222-0000-0000-0000-000000000001", "kind": "background", "status": "idle", "state": "done" },
   { "id": "22222223", "sessionId": "22222222-0000-0000-0000-000000000003", "kind": "background", "status": "idle", "state": "blocked" },
-  { "id": "33333331", "sessionId": "33333333-0000-0000-0000-000000000001", "kind": "background", "status": "waiting", "waitingFor": "permission prompt", "state": "blocked" }
+  { "id": "33333331", "sessionId": "33333333-0000-0000-0000-000000000001", "kind": "background", "status": "waiting", "waitingFor": "permission prompt", "state": "blocked" },
+  { "id": "44444441", "sessionId": "44444444-0000-0000-0000-000000000001", "kind": "background", "status": "idle", "state": "done" }
 ]

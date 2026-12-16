@@ -15,11 +15,12 @@ import (
 
 const refreshEvery = 3 * time.Second
 
-// Loader returns the voyages as the screen shows them.
-type Loader func() ([]voyage.View, error)
+// Loader returns the fleet as the screen shows it.
+type Loader func() (Fleet, error)
 
-// Actions is what the screen can do to voyages. Each of New, Close, Resume
-// and Remove returns a line saying what happened.
+// Actions is what the screen can do to voyages and to the governor. Each of
+// New, Close, Resume, Remove and EndGovernor returns a line saying what
+// happened.
 type Actions struct {
 	// Open shows a voyage's panes and focuses the role's. It is nil
 	// outside Rex, where Enter attaches this terminal instead.
@@ -29,13 +30,21 @@ type Actions struct {
 	New    func() (created, said string, err error)
 	Close  func(name string) (string, error)
 	Resume func(name string) (string, error)
-	// Ask returns the question to put before Remove, naming what is lost.
+	// Ask returns the question to put before Remove, which deletes a
+	// voyage, naming what is lost.
 	Ask    func(name string) (string, error)
 	Remove func(name string) (string, error)
+	// Governor makes sure the governor's session runs and returns its id.
+	// In Rex it shows the governor's pane too; elsewhere the screen
+	// attaches this terminal to the session.
+	Governor func() (sessionID string, err error)
+	// EndGovernor ends the governor's session, so that the next one starts
+	// anew.
+	EndGovernor func() (string, error)
 }
 
 type loadedMsg struct {
-	views []voyage.View
+	fleet Fleet
 	err   error
 	again bool // schedule the next refresh
 }
@@ -44,9 +53,10 @@ type tickMsg struct{}
 
 // doneMsg ends an action.
 type doneMsg struct {
-	said string
-	err  error
-	want string // the voyage to select
+	said   string
+	err    error
+	want   string // the voyage to select
+	attach string // the session to attach this terminal to, outside Rex
 }
 
 // askMsg puts a question that only "y" answers with yes.
@@ -67,8 +77,9 @@ type Model struct {
 	load     Loader
 	act      Actions
 	repo     string
-	all      []voyage.View // every voyage
-	views    []voyage.View // the voyages the filter lets through
+	governor *voyage.AgentView // the governor, when the loader has one
+	all      []voyage.View     // every voyage
+	views    []voyage.View     // the voyages the filter lets through
 	rows     []Row
 	selected int // index into rows
 	err      error
@@ -100,16 +111,16 @@ func (m *Model) Init() tea.Cmd {
 	return m.refresh
 }
 
-// refresh loads the voyages and keeps the refreshes going.
+// refresh loads the fleet and keeps the refreshes going.
 func (m *Model) refresh() tea.Msg {
-	views, err := m.load()
-	return loadedMsg{views: views, err: err, again: true}
+	fleet, err := m.load()
+	return loadedMsg{fleet: fleet, err: err, again: true}
 }
 
-// reload loads the voyages once, between refreshes.
+// reload loads the fleet once, between refreshes.
 func (m *Model) reload() tea.Msg {
-	views, err := m.load()
-	return loadedMsg{views: views, err: err}
+	fleet, err := m.load()
+	return loadedMsg{fleet: fleet, err: err}
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -117,7 +128,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.height, m.width = msg.Height, msg.Width
 	case loadedMsg:
-		m.setViews(msg.views, msg.err)
+		m.setFleet(msg.fleet, msg.err)
 		if msg.again {
 			return m, tea.Tick(refreshEvery, func(time.Time) tea.Msg { return tickMsg{} })
 		}
@@ -130,6 +141,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if msg.err != nil {
 			m.said = fmt.Sprintf("Error: %v", msg.err)
+		} else if msg.attach != "" {
+			return m, tea.ExecProcess(claude.Attach(msg.attach), func(error) tea.Msg { return doneMsg{} })
 		}
 		return m, m.reload
 	case askMsg:
@@ -172,6 +185,14 @@ func (m *Model) key(key string) tea.Cmd {
 		m.move(1)
 	case "enter":
 		return m.attach()
+	case "g":
+		// The governor from anywhere in the tree.
+		for i, r := range m.rows {
+			if r.Governor {
+				m.selected = i
+				return m.openGovernor()
+			}
+		}
 	case "n":
 		// A voyage starts at once, without a name: its admiral names it
 		// when it knows what the voyage is for.
@@ -183,6 +204,10 @@ func (m *Model) key(key string) tea.Cmd {
 			}
 		}
 	case "c":
+		if m.onGovernor() && m.governor.State != voyage.NotStarted && m.busy == "" {
+			m.mode = modeConfirm
+			m.ask = askMsg{"End the governor's session? The next one starts anew.", "Ending the governor's session…", m.act.EndGovernor}
+		}
 		if name != "" && m.busy == "" {
 			m.mode = modeConfirm
 			m.ask = askMsg{"Close " + name + "? Its agents stop.", "Closing " + name + "…", func() (string, error) { return m.act.Close(name) }}
@@ -194,7 +219,7 @@ func (m *Model) key(key string) tea.Cmd {
 				if err != nil {
 					return doneMsg{err: err}
 				}
-				return askMsg{question, "Removing " + name + "…", func() (string, error) { return m.act.Remove(name) }}
+				return askMsg{question, "Deleting " + name + "…", func() (string, error) { return m.act.Remove(name) }}
 			}
 		}
 	case "r":
@@ -268,27 +293,30 @@ func (m *Model) run(busy string, action func() (string, error)) tea.Cmd {
 	}
 }
 
-// setViews takes a fresh load.
-func (m *Model) setViews(views []voyage.View, err error) {
+// setFleet takes a fresh load.
+func (m *Model) setFleet(fleet Fleet, err error) {
 	m.err = err
 	m.loaded = true
 	if err != nil {
 		return
 	}
-	m.all = views
+	m.governor, m.all = fleet.Governor, fleet.Voyages
 	m.show()
 }
 
-// show lays out the voyages that pass the filter, and keeps the selection
-// on the same voyage and agent where they are still shown.
+// show lays out the governor and the voyages that pass the filter, and
+// keeps the selection where it was: on the governor, or on the same voyage
+// and agent where they are still shown. With nothing to keep it goes to
+// the first voyage, and to the governor when there is none.
 func (m *Model) show() {
 	name, role := m.selection()
+	onGovernor := m.onGovernor()
 	if m.want != "" {
 		for _, v := range m.all {
 			if v.Name != m.want {
 				continue
 			}
-			name, role, m.want = v.Name, "", ""
+			name, role, m.want, onGovernor = v.Name, "", "", false
 			if !matches(v, m.filter) {
 				m.filter = "" // a voyage just started is not hidden
 			}
@@ -302,10 +330,17 @@ func (m *Model) show() {
 		}
 	}
 	m.views = views
-	m.rows = Rows(views, time.Now())
+	m.rows = FleetRows(Fleet{Governor: m.governor, Voyages: views}, time.Now())
 	m.selected = -1
+	first := -1 // the first voyage's line
 	for i, r := range m.rows {
-		if r.Voyage < 0 || views[r.Voyage].Name != name {
+		if r.Governor && onGovernor {
+			m.selected = i
+		}
+		if r.Voyage >= 0 && first < 0 {
+			first = i
+		}
+		if r.Voyage < 0 || onGovernor || views[r.Voyage].Name != name {
 			continue
 		}
 		if r.Agent < 0 && (role == "" || m.selected < 0) {
@@ -316,13 +351,22 @@ func (m *Model) show() {
 		}
 	}
 	if m.selected < 0 {
+		m.selected = first
+	}
+	if m.selected < 0 {
 		m.move(1)
 	}
 }
 
+// onGovernor says whether the governor's line is the selected one.
+func (m *Model) onGovernor() bool {
+	return m.selected >= 0 && m.selected < len(m.rows) && m.rows[m.selected].Governor
+}
+
 // selection names the selected voyage and, on an agent's line, its role.
+// On the governor's line it names none.
 func (m *Model) selection() (name, role string) {
-	if m.selected < 0 || m.selected >= len(m.rows) {
+	if m.selected < 0 || m.selected >= len(m.rows) || m.rows[m.selected].Voyage < 0 {
 		return "", ""
 	}
 	r := m.rows[m.selected]
@@ -336,21 +380,42 @@ func (m *Model) selection() (name, role string) {
 // move steps the selection past lines that cannot be selected.
 func (m *Model) move(step int) {
 	for i := m.selected + step; i >= 0 && i < len(m.rows); i += step {
-		if m.rows[i].Voyage >= 0 {
+		if m.rows[i].Voyage >= 0 || m.rows[i].Governor {
 			m.selected = i
 			return
 		}
 	}
 }
 
+// openGovernor shows the governor, starting its session or bringing it
+// back when it does not run: in Rex as a pane beside the tree, elsewhere in
+// this terminal.
+func (m *Model) openGovernor() tea.Cmd {
+	if m.busy != "" {
+		return nil
+	}
+	m.busy, m.said = "Opening the governor…", ""
+	return func() tea.Msg {
+		sessionID, err := m.act.Governor()
+		if m.act.Open != nil {
+			sessionID = "" // Rex shows it in a pane
+		}
+		return doneMsg{err: err, attach: sessionID}
+	}
+}
+
 // attach shows the selected agent, or the admiral on a voyage's line: in Rex
 // as a pane beside the tree, elsewhere in this terminal, coming back to the
-// tree when the user leaves the session.
+// tree when the user leaves the session. On the governor's line it shows
+// the governor.
 func (m *Model) attach() tea.Cmd {
 	if m.selected < 0 || m.selected >= len(m.rows) {
 		return nil
 	}
 	r := m.rows[m.selected]
+	if r.Governor {
+		return m.openGovernor()
+	}
 	agent := m.views[r.Voyage].Agents[max(r.Agent, 0)]
 	if m.act.Open != nil {
 		name := m.views[r.Voyage].Name
@@ -392,10 +457,6 @@ func (m *Model) View() tea.View {
 		b.WriteString("\n")
 	case !m.loaded:
 		b.WriteString("Loading…\n")
-	case len(m.all) == 0:
-		b.WriteString("No voyages.\n")
-	case len(m.rows) == 0:
-		b.WriteString("No voyages match.\n")
 	default:
 		for _, i := range m.visible() {
 			if i == m.selected {
@@ -405,6 +466,20 @@ func (m *Model) View() tea.View {
 				b.WriteString(m.cut(m.rows[i].Text))
 			}
 			b.WriteString("\n")
+		}
+		// Without a voyage to show, the tree says why, under the governor.
+		none := ""
+		switch {
+		case len(m.all) == 0:
+			none = "No voyages."
+		case len(m.views) == 0:
+			none = "No voyages match."
+		}
+		if none != "" {
+			if len(m.rows) > 0 {
+				b.WriteString("\n")
+			}
+			b.WriteString(none + "\n")
 		}
 	}
 	b.WriteString("\n")
@@ -479,7 +554,10 @@ func (m *Model) footer() string {
 	if m.act.Open != nil {
 		enter = "open"
 	}
-	items := []string{"↑↓ move", "enter " + enter, "/ filter", "n new", "c close", "r resume", "d remove", "q quit"}
+	items := []string{"↑↓ move", "enter " + enter, "/ filter", "n new", "c close", "r resume", "d delete", "q quit"}
+	if m.governor != nil {
+		items = slices.Insert(items, 3, "g governor")
+	}
 	switch {
 	case m.mode == modeFilter:
 		items = []string{"↑↓ move", "enter keep", "esc clear"}

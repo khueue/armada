@@ -80,6 +80,8 @@ Armada runs a small fleet of Claude Code agents per change to a repo. An admiral
 
 No course is fixed: for each change I say which roles it gets and in what order, or the admiral proposes that and I agree. admiral.md holds the rules that hold on any course, how work is handed out, and under "A whole change" the course Armada suggests, which names roles step by step. Armada adds a list to the end of the admiral's guide, every other role with its description: that list is what the admiral and I pick from, and the description is all the admiral knows of a role that admiral.md does not name.
 
+governor.md is a file of another kind: the guide of the governor, the one agent outside the voyages. I talk to it beside the tree, and it starts voyages on my word, each with a name and a first message for its admiral, and closes and resumes voyages when I ask. It is no role of a voyage: it gets no tasks, has no stage and is not on the admiral's list. What it should know of this repo, such as how voyages are named or where the tickets are, goes there.
+
 First read the files in %s, admiral.md included, to learn the format, the rules, the suggested course, and what every role's guide shares: the task file, the report file written last, the "## Handoff" section, the limits.
 
 Then ask me which role to change, create, rename or remove, and what I want from it. For a new role, ask what it is for, what it may and may not change, which tools it needs and which model it runs on. Give every role a description.
@@ -118,7 +120,7 @@ Write nothing outside %s.`, rel, rel, rel)
 		fmt.Fprintf(out, "Roles: %s\n", strings.Join(names, ", "))
 		// The description is the role's line in the list the admiral gets.
 		for _, r := range roles {
-			if r.Name != role.Admiral && r.Description == "" {
+			if r.Name != role.Admiral && r.Name != role.Governor && r.Description == "" {
 				fmt.Fprintf(out, "%s has no description: the admiral has nothing to choose it by.\n", r.Name)
 			}
 		}

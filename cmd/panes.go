@@ -28,10 +28,12 @@ func paneLabel(name, role string) string {
 	return role + paneSep + name
 }
 
-// paneParts splits a label as paneLabel makes it into voyage and role.
+// paneParts splits a label as paneLabel makes it into voyage and role. The
+// governor's pane is no voyage's: its label names the repo, and is not
+// taken apart here.
 func paneParts(label string) (name, role string, ok bool) {
 	role, name, ok = strings.Cut(label, paneSep)
-	return name, role, ok && role != "" && name != ""
+	return name, role, ok && role != "" && name != "" && role != governorRole
 }
 
 // paneOf splits a pane's label into voyage and role, if Armada made it:
@@ -47,9 +49,9 @@ func paneOf(label string, voyages []voyage.Voyage) (name, role string, ok bool) 
 // role.
 //
 // With beside set, the tab is the one holding that pane: the voyage's panes
-// open to its right, and the panes of any other voyage there close. Without
-// it, the tab is the one that shows the voyage already, and when none does
-// nothing happens.
+// open to its right, and the panes of any other voyage there close, and the
+// governor's. Without it, the tab is the one that shows the voyage already,
+// and when none does nothing happens.
 func panes(root string, m voyage.Voyage, sessions map[string]claude.Session, beside string) (map[string]string, error) {
 	voyages, err := voyage.Load(root)
 	if err != nil {
@@ -71,7 +73,7 @@ func panes(root string, m voyage.Voyage, sessions map[string]claude.Session, bes
 			switch {
 			case ok && name == m.Name:
 				shown[role] = p.ID
-			case ok:
+			case ok, p.Label == governorPane(root):
 				others = append(others, p.ID)
 			}
 		}
@@ -186,8 +188,8 @@ func openVoyage(root, name, role string) error {
 	return rex.Focus(pane)
 }
 
-// closePanes closes the agents' panes in the tab Armada runs in. The
-// sessions keep running.
+// closePanes closes the agents' panes in the tab Armada runs in, the
+// governor's among them. The sessions keep running.
 func closePanes(root string) error {
 	voyages, err := voyage.Load(root)
 	if err != nil {
@@ -203,7 +205,7 @@ func closePanes(root string) error {
 		}
 		var mine []string
 		for _, p := range tab.Panes {
-			if _, _, ok := paneOf(p.Label, voyages); ok {
+			if _, _, ok := paneOf(p.Label, voyages); ok || p.Label == governorPane(root) {
 				mine = append(mine, p.ID)
 			}
 		}

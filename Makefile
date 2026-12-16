@@ -84,8 +84,8 @@ upgrade:
 	$(GOCMD) get -u ./... tool
 	$(GOCMD) mod tidy
 
-# The screen over the example voyages, with a stand-in for claude: the tree
-# of the spec's example. The copy is made anew each time. In it the
+# The screen over the example voyages and an example governor, with a
+# stand-in for claude: the tree of the spec's example. The copy is made anew each time. In it the
 # reviewer's task started twelve minutes ago, and the closed voyage last
 # changed on an earlier day.
 # "make demo args=status" prints the tree instead.
@@ -98,6 +98,7 @@ demo: build
 	@ mkdir -p $(DEMO_DIR)/.armada
 	@ git init -q $(DEMO_DIR)
 	@ cp -R example/voyages $(DEMO_DIR)/.armada/
+	@ cp example/governor.json $(DEMO_DIR)/.armada/
 	@ mkdir -p $(DEMO_DIR)/.armada/roles && cp internal/role/defaults/*.md $(DEMO_DIR)/.armada/roles/
 	@ t=$$(( $$(date +%s) - 720 )); \
 		started=$$(date -u -r $$t +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d @$$t +%Y-%m-%dT%H:%M:%SZ); \

@@ -4,7 +4,7 @@
 
 <p align="center">Tiny Rex-native TUI for Claude orchestration.</p>
 
-Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the fleet aligned.
+Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the fleet aligned. Beside the voyages sits a governor, who starts voyages on your word.
 
 ## Needs
 
@@ -46,11 +46,12 @@ armada
 | Key | Does |
 | --- | --- |
 | `n` | Starts a voyage at once: a branch, a worktree and an admiral. It asks for no name: the admiral names the voyage as soon as it knows the change. In Rex the new voyage opens at once, on the admiral's pane. |
-| Enter | Shows the voyage's agents in panes beside the tree. |
+| Enter | Shows the voyage's agents in panes beside the tree. On the governor's line, shows the governor. |
+| `g` | Opens the governor from anywhere in the tree. |
 | `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number or a stage works too. Enter keeps the filter, Esc clears it. |
-| `c` | Closes the voyage. Its agents stop. |
+| `c` | Closes the voyage. Its agents stop. On the governor's line it ends the governor's session, so the next one starts anew. |
 | `r` | Resumes a voyage after a restart. |
-| `d` | Removes a closed voyage: folder, worktree and local branch. Asks first. |
+| `d` | Deletes a closed voyage: folder, worktree and local branch. Asks first. |
 | `q` | Quits. The agents keep running. |
 
 Open the admiral and tell it the change, and how you want it done: "just
@@ -65,10 +66,35 @@ From a shell: `armada new [name] [--branch <branch>] [-- <first message>]`,
 `armada status`, `armada open|close|resume|rm <name>`. A name you give
 there stays, unless you agree to another the admiral proposes.
 
+## The governor
+
+The governor has the line over the voyages. Open it and say what you want
+started: "start a voyage on ticket 1234", or three tickets at once. It
+reads what you point at, with whatever your Claude Code can read it with,
+names the voyage and starts it, with your words as the admiral's first
+message. You stay with the governor. The voyage shows in the tree, and gets
+a `!` when its admiral wants you.
+
+It also closes and resumes voyages when you ask: "close every voyage that
+is finished and pushed", or "bring them all back" after a restart. It
+checks each voyage first, and says which it closed and which it left, and
+why. Deleting a voyage stays yours, with `d`.
+
+And it answers questions about the fleet: which voyages wait for you, what
+a reviewer said.
+
+It commands no voyage. Your go on a plan still goes to the admiral, in the
+admiral's pane. Armada knows no ticket system: what the
+governor should know of your repo, such as how you name voyages, goes in
+`.armada/roles/governor.md`.
+
+From a shell: `armada governor`, and `armada governor --end` to end its
+session.
+
 ## Roles
 
-`armada init` writes one file per role to `.armada/roles/`. Edit them, add
-your own, or remove one:
+`armada init` writes one file per role to `.armada/roles/`, and one for
+the governor. Edit them, add your own, or remove one:
 
 ```markdown
 ---

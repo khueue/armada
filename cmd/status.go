@@ -7,6 +7,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/khueue/armada/internal/ui"
+	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )
 
@@ -21,7 +22,7 @@ var statusCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		views, err := views(root)
+		fleet, err := fleet(root)
 		if err != nil {
 			return err
 		}
@@ -29,9 +30,14 @@ var statusCmd = &cobra.Command{
 		if statusJSON {
 			enc := json.NewEncoder(out)
 			enc.SetIndent("", "  ")
-			return enc.Encode(views)
+			return enc.Encode(fleet.Voyages)
 		}
-		if _, err = lipgloss.Fprint(out, ui.Plain(views, time.Now())); err != nil {
+		// A governor that never started is the screen's to offer, not
+		// something to report.
+		if fleet.Governor.State == voyage.NotStarted {
+			fleet.Governor = nil
+		}
+		if _, err = lipgloss.Fprint(out, ui.Plain(fleet, time.Now())); err != nil {
 			return err
 		}
 		left, err := orphans(root)

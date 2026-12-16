@@ -1,0 +1,97 @@
+package governor
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/voyage"
+)
+
+func TestRecord(t *testing.T) {
+	root := t.TempDir()
+	// Without Armada's folder there is nowhere to record a governor.
+	if err := (Governor{SessionID: "g-full"}).Save(root); err == nil {
+		t.Error("saved without the .armada folder")
+	}
+	if err := os.MkdirAll(filepath.Join(root, voyage.Dir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// A repo whose governor never started has no record, and that reads
+	// as a governor without a session.
+	g, err := Load(root)
+	if err != nil || g.SessionID != "" {
+		t.Fatalf("no record: %+v, %v", g, err)
+	}
+	if err := Forget(root); err != nil {
+		t.Errorf("forgetting what is not there: %v", err)
+	}
+
+	if err := (Governor{SessionID: "g-full"}).Save(root); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(File(root)); string(data) != "{\n  \"sessionId\": \"g-full\"\n}\n" {
+		t.Errorf("governor.json: %q", data)
+	}
+	if g, err = Load(root); err != nil || g.SessionID != "g-full" {
+		t.Fatalf("loaded: %+v, %v", g, err)
+	}
+
+	// Forgotten, the next governor is a new one.
+	if err := Forget(root); err != nil {
+		t.Fatal(err)
+	}
+	if g, err = Load(root); err != nil || g.SessionID != "" {
+		t.Errorf("after forgetting: %+v, %v", g, err)
+	}
+
+	// A record that does not read is said, with its file.
+	if err := os.WriteFile(File(root), []byte("not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(root); err == nil || !strings.Contains(err.Error(), "governor.json") {
+		t.Errorf("a broken record: %v", err)
+	}
+	// So is one that is no file, and it is not removed as one.
+	os.Remove(File(root))
+	if err := os.MkdirAll(filepath.Join(File(root), "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(root); err == nil {
+		t.Error("loaded a folder")
+	}
+	if err := Forget(root); err == nil {
+		t.Error("forgot a folder with something in it")
+	}
+}
+
+// The governor has no tasks, like an admiral: it works only while it takes
+// a turn, and waits for the user after a question.
+func TestView(t *testing.T) {
+	g := Governor{SessionID: "g-full"}
+	for want, sessions := range map[string]map[string]claude.Session{
+		voyage.Stopped: {},
+		voyage.Idle:    {"g-full": {Status: "idle", State: "done"}},
+		voyage.Working: {"g-full": {Status: "busy", State: "working"}},
+		voyage.Waiting: {"g-full": {Status: "idle", State: "blocked"}},
+	} {
+		if got := g.View(sessions); got.State != want || got.Role != "governor" || got.SessionID != "g-full" {
+			t.Errorf("got %+v, want %s", got, want)
+		}
+	}
+	// Busy between turns, with a background command running, it is idle.
+	between := map[string]claude.Session{"g-full": {Status: "busy", State: "working", Tempo: "idle"}}
+	if got := g.View(between).State; got != voyage.Idle {
+		t.Errorf("between turns: %s", got)
+	}
+	prompt := map[string]claude.Session{"g-full": {Status: "waiting", WaitingFor: "permission prompt"}}
+	if got := g.View(prompt).State; got != voyage.Waiting {
+		t.Errorf("on a permission prompt: %s", got)
+	}
+	if got := (Governor{}).View(between).State; got != voyage.NotStarted {
+		t.Errorf("never started: %s", got)
+	}
+}

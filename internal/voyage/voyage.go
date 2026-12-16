@@ -183,7 +183,34 @@ func (m Voyage) Stage(stages map[string]string) string {
 	return stages["admiral"]
 }
 
+// Standing is the view of an agent that has no tasks and talks to the user:
+// a voyage's admiral, or the repo's governor. It works only while it takes
+// a turn. Between turns it waits: for the user when its turn ended with a
+// question, which Claude Code sums up as blocked, and otherwise for its
+// agents, or for nothing. A session busy between turns has a background
+// command running, as the admiral's wait for its agents is.
+func Standing(role, sessionID string, sessions map[string]claude.Session) AgentView {
+	a := AgentView{Role: role, SessionID: sessionID, State: Idle}
+	session, listed := sessions[sessionID]
+	switch {
+	case sessionID == "":
+		a.State = NotStarted
+	case !listed:
+		a.State = Stopped
+	case session.Status == "waiting":
+		a.State = Waiting
+	case session.InTurn():
+		a.State = Working
+	case session.State == "blocked":
+		a.State = Waiting
+	}
+	return a
+}
+
 func (m Voyage) agentView(role string, sessions map[string]claude.Session) AgentView {
+	if role == "admiral" {
+		return Standing(role, m.Agents[role].SessionID, sessions)
+	}
 	a := AgentView{Role: role, SessionID: m.Agents[role].SessionID}
 	if a.SessionID == "" {
 		a.State = NotStarted
@@ -200,22 +227,11 @@ func (m Voyage) agentView(role string, sessions map[string]claude.Session) Agent
 	// that is a background command it waits for. The state is Claude
 	// Code's summary of the last turn, and can say working after a turn
 	// that ended with a question: for an agent with a task that is the
-	// safer way to be wrong. The admiral has no task, and is working only
-	// while it takes a turn. Busy between turns, it waits for its agents.
-	case role == "admiral" && session.InTurn(),
-		role != "admiral" && (session.Status == "busy" || session.State == "working"):
+	// safer way to be wrong.
+	case session.Status == "busy" || session.State == "working":
 		a.State = Working
 		if hasTask {
 			a.Since = last.StartedAt
-		}
-	case role == "admiral":
-		// Between turns the admiral waits. Claude Code sums a turn that
-		// ended with a question up as blocked: the admiral's questions are
-		// for the user, so that is the user's turn. Otherwise it waits for
-		// its agents, or for nothing.
-		a.State = Idle
-		if session.State == "blocked" {
-			a.State = Waiting
 		}
 	case hasTask && (last.Status == TaskReported || m.hasReport(last)):
 		a.State = Reported

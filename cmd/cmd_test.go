@@ -13,9 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakegh"
 	"github.com/khueue/armada/internal/fakerex"
+	"github.com/khueue/armada/internal/governor"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -37,7 +39,7 @@ var stdin string
 func armada(t *testing.T, dir string, args ...string) (string, error) {
 	t.Helper()
 	t.Chdir(dir)
-	newBase, newBranch, startTask, statusJSON, rmYes, initNoIgnore = "", "", "", false, false, false
+	newBase, newBranch, startTask, statusJSON, rmYes, initNoIgnore, governorEnd, resumeNoOpen = "", "", "", false, false, false, false, false
 	newFlags()
 	rootCmd.SetIn(strings.NewReader(stdin))
 	stdin = ""
@@ -244,7 +246,7 @@ func TestGuideAndRoles(t *testing.T) {
 	if _, err := armada(t, dir, "guide"); err == nil || !strings.Contains(err.Error(), "armada init") {
 		t.Errorf("guide without roles: %v", err)
 	}
-	if out, err := armada(t, dir, "init"); err != nil || !strings.Contains(out, "Roles written to .armada/roles: admiral, challenger, implementor, reviewer\n") {
+	if out, err := armada(t, dir, "init"); err != nil || !strings.Contains(out, "Roles written to .armada/roles: admiral, challenger, governor, implementor, reviewer\n") {
 		t.Errorf("init: %q, %v", out, err)
 	}
 	file := func(role string) string { return filepath.Join(dir, ".armada", "roles", role+".md") }
@@ -263,11 +265,17 @@ func TestGuideAndRoles(t *testing.T) {
 	if out, err := armada(t, dir, "guide", "reviewer"); err != nil || out != "You read plans.\n" {
 		t.Errorf("guide reviewer: %q, %v", out, err)
 	}
-	// The admiral's guide ends with the roles it can use.
+	// The admiral's guide ends with the roles it can hand tasks to. The
+	// governor is not one: it is no part of a voyage.
 	out, err := armada(t, dir, "guide")
 	if err != nil || !strings.Contains(out, "# Armada: the admiral") || strings.Contains(out, "description:") ||
-		!strings.HasSuffix(out, "- `planner`: Reads plans.\n- `reviewer`: Reads plans.\n") || strings.Contains(out, "- `admiral`") {
+		!strings.HasSuffix(out, "- `planner`: Reads plans.\n- `reviewer`: Reads plans.\n") ||
+		strings.Contains(out, "- `admiral`") || strings.Contains(out, "- `governor`") {
 		t.Errorf("guide: %q, %v", out, err)
+	}
+	// The governor's guide is its own, with no list of roles.
+	if out, err := armada(t, dir, "guide", "governor"); err != nil || !strings.HasPrefix(out, "# Armada: the governor\n") || strings.Contains(out, "## Roles") {
+		t.Errorf("guide governor: %q, %v", out, err)
 	}
 	out, err = armada(t, dir, "role", "ls")
 	if err != nil || !strings.HasPrefix(out, "admiral\n  model: default\n  tools: all\n  stage: plan\n") ||
@@ -306,13 +314,14 @@ func TestGuideAndRoles(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "log")
 	t.Setenv(fakeclaude.LogEnv, log)
 	fakeclaude.Install(t, "[]")
-	if out, err := armada(t, dir, "role", "edit"); err != nil || out != "Roles: admiral, challenger, implementor, reviewer\n" {
+	if out, err := armada(t, dir, "role", "edit"); err != nil || out != "Roles: admiral, challenger, governor, implementor, reviewer\n" {
 		t.Errorf("role edit: %q, %v", out, err)
 	}
 	if calls, _ := os.ReadFile(log); !strings.HasPrefix(string(calls), "Help me work on the Armada roles") ||
 		!strings.Contains(string(calls), "ask me which role to change, create, rename or remove") ||
 		!strings.Contains(string(calls), "settle with me how the rest follows") ||
-		!strings.Contains(string(calls), "No course is fixed") || !strings.Contains(string(calls), `"stage" is the word Armada's tree shows`) {
+		!strings.Contains(string(calls), "No course is fixed") || !strings.Contains(string(calls), `"stage" is the word Armada's tree shows`) ||
+		!strings.Contains(string(calls), "governor.md is a file of another kind") {
 		t.Errorf("role edit calls: %s", calls)
 	}
 	if _, err := armada(t, dir, "role", "edit", "reviewer"); err == nil {
@@ -324,7 +333,7 @@ func TestGuideAndRoles(t *testing.T) {
 		t.Fatal(err)
 	}
 	if out, err := armada(t, dir, "role", "edit"); err != nil ||
-		out != "Roles: admiral, challenger, implementor, planner, reviewer\nplanner has no description: the admiral has nothing to choose it by.\n" {
+		out != "Roles: admiral, challenger, governor, implementor, planner, reviewer\nplanner has no description: the admiral has nothing to choose it by.\n" {
 		t.Errorf("role edit with a role without a description: %q, %v", out, err)
 	}
 	// A file that came out broken is said at once.
@@ -912,7 +921,7 @@ func TestRemove(t *testing.T) {
 	// The repo has no remote, so the first commit counts as not pushed too.
 	gitRun(t, worktree, "commit", "-q", "--allow-empty", "-m", "work")
 	out, err := armada(t, dir, "rm", "group/one")
-	want := "Remove group/one for good? Lost: changes that are not committed, 2 commits that are not pushed, plan.md, 1 report. [y/N] Nothing removed.\n"
+	want := "Delete group/one for good? Lost: changes that are not committed, 2 commits that are not pushed, plan.md, 1 report. [y/N] Nothing deleted.\n"
 	if err != nil || out != want {
 		t.Errorf("rm without a yes: %q, %v", out, err)
 	}
@@ -923,7 +932,7 @@ func TestRemove(t *testing.T) {
 	// With a yes: the session, worktree, branch, folder and its group go.
 	os.Remove(log)
 	stdin = "y\n"
-	if out, err := armada(t, dir, "rm", "group/one"); err != nil || !strings.HasSuffix(out, "Voyage group/one removed\n") {
+	if out, err := armada(t, dir, "rm", "group/one"); err != nil || !strings.HasSuffix(out, "Voyage group/one deleted\n") {
 		t.Errorf("rm: %q, %v", out, err)
 	}
 	if data, _ := os.ReadFile(log); !strings.Contains(string(data), "rm aaaaaaaa\n") {
@@ -947,7 +956,7 @@ func TestRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	gitRun(t, dir, "worktree", "remove", worktreeOf(t, dir, "two"))
-	if out, err := armada(t, dir, "rm", "two", "-y"); err != nil || out != "Voyage two removed\n" {
+	if out, err := armada(t, dir, "rm", "two", "-y"); err != nil || out != "Voyage two deleted\n" {
 		t.Errorf("rm --yes: %q, %v", out, err)
 	}
 
@@ -1225,7 +1234,7 @@ func TestScreenActions(t *testing.T) {
 	}
 
 	// d: the question names what is lost, and nothing when nothing is.
-	if question, err := act.Ask("one"); err != nil || question != "Remove one for good?" {
+	if question, err := act.Ask("one"); err != nil || question != "Delete one for good?" {
 		t.Errorf("ask with nothing to lose: %q, %v", question, err)
 	}
 	m, _ := voyage.Find(dir, "one")
@@ -1236,7 +1245,7 @@ func TestScreenActions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if question, err := act.Ask("one"); err != nil || question != "Remove one for good? Lost: notes.md, plan.md, 2 reports." {
+	if question, err := act.Ask("one"); err != nil || question != "Delete one for good? Lost: notes.md, plan.md, 2 reports." {
 		t.Errorf("ask: %q, %v", question, err)
 	}
 
@@ -1295,7 +1304,7 @@ func TestScreenActions(t *testing.T) {
 	if _, err := act.Close("one"); err != nil {
 		t.Fatal(err)
 	}
-	if said, err := act.Remove("one"); err != nil || said != "Voyage one removed" {
+	if said, err := act.Remove("one"); err != nil || said != "Voyage one deleted" {
 		t.Errorf("remove: %q, %v", said, err)
 	}
 	if _, err := voyage.Find(dir, "one"); err == nil {
@@ -1343,6 +1352,16 @@ func TestCloseAndRemoveCloseThePanes(t *testing.T) {
 		t.Errorf("resume: %s", got)
 	}
 
+	// With --no-open it shows nothing: the governor resumes a voyage that
+	// way, as the voyage would take the governor's place beside the tree.
+	fakerex.SetWindows(t, windows())
+	if out, err := armada(t, dir, "resume", "one", "--no-open"); err != nil || out != "Voyage one: nothing to restart\n" {
+		t.Errorf("resume --no-open: %q, %v", out, err)
+	}
+	if got := calls(); got != "" {
+		t.Errorf("resume --no-open: %s", got)
+	}
+
 	// Leaving the screen from a pane that is in no tab closes nothing.
 	fakerex.SetWindows(t, `{"windows":[{"window_id":"window:a","layers":[{"blocks":[{"block_id":"block:l","label":"admiral · one"}]}]}]}`)
 	if err := closePanes(dir); err != nil {
@@ -1373,7 +1392,7 @@ func TestCloseAndRemoveCloseThePanes(t *testing.T) {
 	}
 	fakerex.SetWindows(t, windows("l=admiral · one", "n=my notes"))
 	calls()
-	if out, err := armada(t, dir, "rm", "one", "--yes"); err != nil || out != "Voyage one removed\n" {
+	if out, err := armada(t, dir, "rm", "one", "--yes"); err != nil || out != "Voyage one deleted\n" {
 		t.Errorf("rm: %q, %v", out, err)
 	}
 	if got := calls(); got != "window ls --json\nblock close block:l\n" {
@@ -1506,7 +1525,7 @@ func TestWhenClaudeFails(t *testing.T) {
 		t.Errorf("the worktree went: %v", err)
 	}
 	t.Setenv(fakeclaude.FailEnv, "")
-	if out, err := armada(t, dir, "rm", "one", "--yes"); err != nil || out != "Voyage one removed\n" {
+	if out, err := armada(t, dir, "rm", "one", "--yes"); err != nil || out != "Voyage one deleted\n" {
 		t.Errorf("rm: %q, %v", out, err)
 	}
 }
@@ -1566,5 +1585,246 @@ func TestIgnore(t *testing.T) {
 	}
 	if err := ignore(t.TempDir(), ".armada/"); err == nil {
 		t.Error("want an error for a file that cannot be read")
+	}
+}
+
+// The governor is one session per repo, in the main checkout: started the
+// first time it is opened, brought back when Claude Code no longer lists
+// it, shown beside the tree in place of a voyage, and ended on the user's
+// word.
+func TestGovernor(t *testing.T) {
+	dir, worktree := started(t, "one")
+	pane := "governor · " + filepath.Base(dir)
+	log := filepath.Join(t.TempDir(), "log")
+	t.Setenv(fakeclaude.LogEnv, log)
+	claudeCalls := func() string {
+		data, _ := os.ReadFile(log)
+		os.Remove(log)
+		return string(data)
+	}
+	record := func() string {
+		t.Helper()
+		g, err := governor.Load(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g.SessionID
+	}
+
+	// A governor that never started is not in the status, and the governor
+	// is no role of a voyage.
+	if out, err := armada(t, dir, "status"); err != nil || strings.Contains(out, "governor") {
+		t.Errorf("status before the governor: %q, %v", out, err)
+	}
+	if _, err := armada(t, worktree, "start", "governor", "--task", taskFile(t)); err == nil || !strings.Contains(err.Error(), "the governor is not a role to start") {
+		t.Errorf("start governor: %v", err)
+	}
+	if _, _, ok := paneParts(pane); ok {
+		t.Error("the governor's pane is taken for a voyage's")
+	}
+
+	// The first time it is started, in the main checkout, and told to read
+	// its guide.
+	fakeclaude.Install(t, agents("aaaaaaaa "+done, "bbbbbbbb "+done))
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	if out, err := armada(t, dir, "governor"); err != nil || out != "The governor is started: claude attach bbbbbbbb\n" {
+		t.Errorf("governor: %q, %v", out, err)
+	}
+	if got := claudeCalls(); !strings.Contains(got, "--bg -n "+filepath.Base(dir)+" governor -- You are the governor of the Armada fleet of the repo in "+dir+". Run `armada guide governor` and follow it.\n") {
+		t.Errorf("starting the governor: %s", got)
+	}
+	if got := record(); got != "bbbbbbbb-full" {
+		t.Errorf("recorded: %q", got)
+	}
+	// After that it runs, and nothing is started.
+	if out, err := armada(t, dir, "governor"); err != nil || out != "The governor runs: claude attach bbbbbbbb\n" {
+		t.Errorf("governor again: %q, %v", out, err)
+	}
+	if got := claudeCalls(); strings.Contains(got, "--bg") {
+		t.Errorf("a second governor is started: %s", got)
+	}
+	// The status has its line over the voyages; the JSON is the voyages'.
+	if out, err := armada(t, dir, "status"); err != nil || !strings.HasPrefix(ansi.Strip(out), "Governor         ○ idle\n\nTODAY\none") {
+		t.Errorf("status: %q, %v", out, err)
+	}
+	if out, err := armada(t, dir, "status", "--json"); err != nil || !strings.HasPrefix(out, "[\n") || strings.Contains(out, "governor") {
+		t.Errorf("status --json: %q, %v", out, err)
+	}
+
+	// One that Claude Code no longer lists shows as stopped, and comes back
+	// from its transcript.
+	fakeclaude.Install(t, agents("aaaaaaaa "+done))
+	if out, err := armada(t, dir, "status"); err != nil || !strings.HasPrefix(ansi.Strip(out), "Governor         ■ stopped\n") {
+		t.Errorf("status with the governor gone: %q, %v", out, err)
+	}
+	claudeCalls()
+	if out, err := armada(t, dir, "governor"); err != nil || out != "The governor is back: claude attach bbbbbbbb\n" {
+		t.Errorf("governor after a restart: %q, %v", out, err)
+	}
+	if got := claudeCalls(); !strings.Contains(got, "rm bbbbbbbb\n--bg --resume bbbbbbbb-full\n") {
+		t.Errorf("bringing the governor back: %s", got)
+	}
+	t.Setenv(fakeclaude.FailEnv, "--bg")
+	if _, err := armada(t, dir, "governor"); err == nil || !strings.Contains(err.Error(), "the governor did not come back") {
+		t.Errorf("a governor that does not come back: %v", err)
+	}
+	t.Setenv(fakeclaude.FailEnv, "")
+
+	// In Rex it is shown to the right of the tree, in place of the voyage
+	// there, and the user's own panes are left alone.
+	rexLog := fakerex.Install(t)
+	rexCalls := func() string {
+		data, _ := os.ReadFile(rexLog)
+		os.Remove(rexLog)
+		return string(data)
+	}
+	fakeclaude.Install(t, agents("aaaaaaaa "+done, "bbbbbbbb "+done))
+	fakerex.SetWindows(t, windows("a=admiral · one", "u=notes"))
+	if _, err := armada(t, dir, "governor"); err != nil {
+		t.Errorf("governor in Rex: %v", err)
+	}
+	if got := rexCalls(); !strings.Contains(got, "block close block:a\n") || strings.Contains(got, "block:u") ||
+		!strings.Contains(got, "split -b block:test --split=right --ratio 80 --label "+pane+" --focus=false -c "+dir+" --json -- claude attach bbbbbbbb\n") ||
+		!strings.HasSuffix(got, "focus block:"+pane+"\n") {
+		t.Errorf("governor in Rex: %s", got)
+	}
+	// One that is shown already is focused, not opened twice. The screen's
+	// Enter does the same.
+	fakerex.SetWindows(t, windows("g="+pane))
+	if _, err := armada(t, dir, "governor"); err != nil {
+		t.Errorf("governor shown already: %v", err)
+	}
+	if got := rexCalls(); strings.Contains(got, "split") || !strings.HasSuffix(got, "focus block:g\n") {
+		t.Errorf("governor shown already: %s", got)
+	}
+	act := screenActions(dir, true)
+	if id, err := act.Governor(); err != nil || id != "bbbbbbbb-full" {
+		t.Errorf("the screen's governor: %q, %v", id, err)
+	}
+	if got := rexCalls(); !strings.HasSuffix(got, "focus block:g\n") {
+		t.Errorf("the screen's governor: %s", got)
+	}
+	// A voyage opened there takes its place, and quitting the tree closes
+	// its pane with the others.
+	if _, err := armada(t, dir, "open", "one"); err != nil {
+		t.Errorf("open: %v", err)
+	}
+	if got := rexCalls(); !strings.Contains(got, "block close block:g\n") {
+		t.Errorf("a voyage opened beside the governor: %s", got)
+	}
+	if err := closePanes(dir); err != nil {
+		t.Errorf("closing the panes: %v", err)
+	}
+	if got := rexCalls(); !strings.Contains(got, "block close block:g\n") {
+		t.Errorf("quitting the tree: %s", got)
+	}
+	// Where Rex has no tab with Armada's pane, or does not answer, that is
+	// said.
+	fakerex.SetWindows(t, `{"windows":[]}`)
+	if _, err := armada(t, dir, "governor"); err == nil || !strings.Contains(err.Error(), "no tab holds the pane") {
+		t.Errorf("governor without a tab: %v", err)
+	}
+	fakerex.SetWindows(t, "")
+	if _, err := armada(t, dir, "governor"); err == nil {
+		t.Error("governor with Rex failing: no error")
+	}
+	if _, err := armada(t, dir, "governor", "--end"); err == nil || record() == "" {
+		t.Errorf("ending with Rex failing: %v, record %q", err, record())
+	}
+
+	// Ending it removes the session and closes its pane, and the record
+	// goes: the next governor is a new one.
+	fakerex.SetWindows(t, windows("g="+pane, "a=admiral · one"))
+	rexCalls()
+	claudeCalls()
+	t.Setenv(fakeclaude.FailEnv, "rm")
+	if _, err := armada(t, dir, "governor", "--end"); err == nil || record() == "" {
+		t.Errorf("ending when the session cannot be removed: %v, record %q", err, record())
+	}
+	t.Setenv(fakeclaude.FailEnv, "")
+	claudeCalls()
+	rexCalls()
+	if out, err := armada(t, dir, "governor", "--end"); err != nil || out != "The governor's session is ended: the next one starts anew.\n" {
+		t.Errorf("governor --end: %q, %v", out, err)
+	}
+	if got := claudeCalls(); !strings.Contains(got, "rm bbbbbbbb\n") {
+		t.Errorf("ending the governor: %s", got)
+	}
+	if got := rexCalls(); !strings.Contains(got, "block close block:g\n") || strings.Contains(got, "block:a") {
+		t.Errorf("ending the governor: %s", got)
+	}
+	if got := record(); got != "" {
+		t.Errorf("the record after the end: %q", got)
+	}
+	if out, err := armada(t, dir, "governor", "--end"); err != nil || out != "The governor has no session to end.\n" {
+		t.Errorf("governor --end with none: %q, %v", out, err)
+	}
+
+	// The screen's c ends one too, also one that no longer runs.
+	fakerex.SetWindows(t, windows())
+	fakeclaude.Install(t, agents("aaaaaaaa "+done, "cccccccc "+done))
+	t.Setenv(fakeclaude.IDEnv, "cccccccc")
+	if id, err := act.Governor(); err != nil || id != "cccccccc-full" {
+		t.Errorf("a new governor: %q, %v", id, err)
+	}
+	fakeclaude.Install(t, agents("aaaaaaaa "+done))
+	claudeCalls()
+	if said, err := act.EndGovernor(); err != nil || said != "The governor's session is ended: the next one starts anew." || record() != "" {
+		t.Errorf("the screen ending the governor: %q, %v", said, err)
+	}
+	if got := claudeCalls(); !strings.Contains(got, "rm cccccccc\n") {
+		t.Errorf("ending a governor that does not run: %s", got)
+	}
+}
+
+// What can go wrong around the governor is said, and nothing half-done is
+// recorded.
+func TestGovernorErrors(t *testing.T) {
+	dir := repo(t)
+	// Without Armada's folder there is no governor.
+	if _, err := armada(t, dir, "governor"); err == nil || !strings.Contains(err.Error(), "armada init") {
+		t.Errorf("governor without init: %v", err)
+	}
+	if _, err := armada(t, dir, "init"); err != nil {
+		t.Fatal(err)
+	}
+	fakeclaude.Install(t, "[]")
+
+	// A session that does not start leaves no record.
+	if _, err := armada(t, dir, "governor"); err == nil || !strings.Contains(err.Error(), "the governor did not start") {
+		t.Errorf("a governor that does not start: %v", err)
+	}
+	if g, err := governor.Load(dir); err != nil || g.SessionID != "" {
+		t.Errorf("recorded all the same: %+v, %v", g, err)
+	}
+
+	// Claude Code not answering stops the governor, its end and the tree.
+	if err := (governor.Governor{SessionID: "bbbbbbbb-full"}).Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(fakeclaude.FailEnv, "agents")
+	for _, args := range [][]string{{"governor"}, {"governor", "--end"}, {"status"}} {
+		if _, err := armada(t, dir, args...); err == nil || !strings.Contains(err.Error(), "claude agents") {
+			t.Errorf("%v with Claude Code failing: %v", args, err)
+		}
+	}
+	t.Setenv(fakeclaude.FailEnv, "")
+
+	// A record that does not read is said by each of them.
+	if err := os.WriteFile(governor.File(dir), []byte("not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"governor"}, {"governor", "--end"}, {"status"}} {
+		if _, err := armada(t, dir, args...); err == nil || !strings.Contains(err.Error(), "governor.json") {
+			t.Errorf("%v with a broken record: %v", args, err)
+		}
+	}
+	os.Remove(governor.File(dir))
+
+	// The governor's guide is a role file: without it, Armada says how to
+	// get it back.
+	os.Remove(filepath.Join(dir, ".armada", "roles", "governor.md"))
+	if _, err := armada(t, dir, "governor"); err == nil || !strings.Contains(err.Error(), "`armada init` writes the roles") {
+		t.Errorf("governor without its role file: %v", err)
 	}
 }
