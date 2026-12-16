@@ -838,7 +838,6 @@ blocked-by, which nothing sets. Not yet tried for real, and covered by tests
 only:
 
 - An admiral closing its own voyage.
-- `armada close` removing a worktree.
 - Resume on a voyage after a reboot.
 - `armada role edit` with a real Claude Code session.
 - The governor reading a ticket through a connector.
