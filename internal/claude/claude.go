@@ -116,11 +116,19 @@ func ShortID(sessionID string) string {
 
 var shortID = regexp.MustCompile(`backgrounded · ([0-9a-f]{8})`)
 
-// Options is what a role sets for its sessions.
+// Options is what a session is started and resumed with.
 type Options struct {
 	Model string   // empty for Claude Code's default
 	Tools []string // the built-in tools the session gets; empty for all
+
+	// InPlace lets the session edit files in the folder it starts in.
+	// Without it Claude Code refuses a background session's edits outside
+	// a worktree.
+	InPlace bool
 }
+
+// inPlace is the setting behind Options.InPlace.
+const inPlace = `{"worktree":{"bgIsolation":"none"}}`
 
 func (o Options) flags() []string {
 	var args []string
@@ -129,6 +137,9 @@ func (o Options) flags() []string {
 	}
 	if len(o.Tools) > 0 {
 		args = append(args, "--tools", strings.Join(o.Tools, ","))
+	}
+	if o.InPlace {
+		args = append(args, "--settings", inPlace)
 	}
 	return args
 }
@@ -173,7 +184,8 @@ func Continue(dir, sessionID string, o Options, prompt string) error {
 // With a prompt the session takes a turn; without one it comes back idle,
 // with its conversation, and waits. A stopped session is taken off Claude
 // Code's list first, or Claude Code starts a copy. The options are given
-// again: a resumed session keeps its model but not its limit on tools.
+// again: a resumed session keeps its model, but not its limit on tools and
+// not its leave to edit in place.
 func Resume(dir, sessionID string, o Options, prompt string) error {
 	_ = Remove(ShortID(sessionID)) // fails when it is not listed, which is fine
 	return resume(dir, sessionID, o, prompt)

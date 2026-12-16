@@ -126,12 +126,12 @@ func TestDefaults(t *testing.T) {
 	if !strings.Contains(admiral.Guide, "\n## A voyage the governor started\n") {
 		t.Error("the admiral's guide says nothing of the governor")
 	}
-	// The governor starts, closes and resumes voyages and answers
-	// questions. It names no stage, as it is no part of a voyage, and has
+	// The governor starts, closes and resumes voyages, runs errands and
+	// answers questions. It names no stage, as it is no part of a voyage, and has
 	// every tool, the user's connectors among them: a ticket is read with
 	// whatever reads it.
 	governor, _ := Find(root, Governor)
-	for _, heading := range []string{"\n## Rules\n", "\n## Starting a voyage\n", "\n## Closing, resuming and forgetting voyages\n", "\n## Questions about the fleet\n"} {
+	for _, heading := range []string{"\n## Rules\n", "\n## Starting a voyage\n", "\n## Closing, resuming and forgetting voyages\n", "\n## Errands\n", "\n## Questions about the fleet\n"} {
 		if !strings.Contains(governor.Guide, heading) {
 			t.Errorf("the governor's guide lacks %q", heading)
 		}
