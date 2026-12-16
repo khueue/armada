@@ -3,7 +3,9 @@
 package role
 
 import (
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -32,6 +34,7 @@ type Role struct {
 	Model       string   // empty for Claude Code's default
 	Tools       []string // empty for every tool
 	Stage       string   // what the tree says of a voyage whose newest task is the role's
+	Default     string   // the mark of the default the file started from, if it has one
 	Guide       string
 }
 
@@ -53,32 +56,71 @@ func File(root, name string) string {
 	return filepath.Join(Dir(root), name+".md")
 }
 
-// WriteDefaults writes the role files Armada comes with, leaving the ones
-// that exist alone, and returns the names it wrote.
-func WriteDefaults(root string) ([]string, error) {
-	if err := os.MkdirAll(Dir(root), 0o755); err != nil {
-		return nil, err
-	}
-	entries, err := defaults.ReadDir("defaults")
-	if err != nil {
-		return nil, err
-	}
-	var written []string
+// Defaults returns the names of the roles Armada comes with a file for.
+func Defaults() []string {
+	entries, _ := defaults.ReadDir("defaults")
+	names := make([]string, 0, len(entries))
 	for _, e := range entries {
-		file := filepath.Join(Dir(root), e.Name())
-		if _, err := os.Stat(file); err == nil {
-			continue
-		}
-		data, err := defaults.ReadFile("defaults/" + e.Name())
-		if err != nil {
-			return written, err
-		}
-		if err := os.WriteFile(file, data, 0o644); err != nil {
-			return written, err
-		}
-		written = append(written, strings.TrimSuffix(e.Name(), ".md"))
+		names = append(names, strings.TrimSuffix(e.Name(), ".md"))
 	}
-	return written, nil
+	return names
+}
+
+// Default returns the file Armada comes with for the role, as it is
+// before it is marked.
+func Default(name string) (string, bool) {
+	data, err := defaults.ReadFile("defaults/" + name + ".md")
+	return string(data), err == nil
+}
+
+// markKey is the setting that holds a file's mark.
+const markKey = "default"
+
+// Hash returns the mark of a default: the start of its SHA-256, which is
+// enough to tell the defaults of one role apart.
+func Hash(text string) string {
+	sum := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(sum[:])[:12]
+}
+
+// Mark returns the default's text with its mark as the last of its
+// settings: a line "default: <hash>". The mark says which default a file
+// started from, wherever the file goes, and Unmark gives the text back as
+// it was. A text without settings is returned as it is.
+func Mark(text string) string {
+	lines := strings.SplitAfter(text, "\n")
+	if end := settingsEnd(lines); end > 0 {
+		lines = slices.Insert(lines, end, markKey+": "+Hash(text)+"\n")
+	}
+	return strings.Join(lines, "")
+}
+
+// Unmark splits a role file into its text without the mark, and the mark.
+// A file without one, which is the user's own from the start or by their
+// choice, comes back whole with "".
+func Unmark(text string) (rest, mark string) {
+	lines := strings.SplitAfter(text, "\n")
+	for i := 1; i < settingsEnd(lines); i++ {
+		key, value, ok := strings.Cut(strings.TrimSpace(lines[i]), ":")
+		if ok && strings.TrimSpace(key) == markKey {
+			return strings.Join(slices.Delete(lines, i, i+1), ""), strings.TrimSpace(value)
+		}
+	}
+	return text, ""
+}
+
+// settingsEnd returns the index of the line that closes the settings, or 0
+// for a text without settings.
+func settingsEnd(lines []string) int {
+	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
+		return 0
+	}
+	for i := 1; i < len(lines); i++ {
+		if strings.TrimSpace(lines[i]) == "---" {
+			return i
+		}
+	}
+	return 0
 }
 
 // Load reads the repo's roles: the admiral first, the others by name.
@@ -190,6 +232,9 @@ func Parse(text string) (Role, error) {
 			}
 		case "stage":
 			r.Stage = value
+		case markKey:
+			// Armada's own line: see Mark.
+			r.Default = value
 		default:
 			return r, fmt.Errorf("%d: unknown setting %q: the settings are description, model, tools and stage", n, strings.TrimSpace(key))
 		}

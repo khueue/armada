@@ -14,10 +14,14 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakegh"
 	"github.com/khueue/armada/internal/fakerex"
 	"github.com/khueue/armada/internal/governor"
+	"github.com/khueue/armada/internal/role"
+	"github.com/khueue/armada/internal/update"
+	"github.com/khueue/armada/internal/version"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -178,9 +182,10 @@ func TestOutsideARepoAndWithoutInit(t *testing.T) {
 		}
 	}
 
-	// In a repo without .armada every command says to run init.
+	// In a repo without .armada every command says to run init, but for
+	// the screen, which offers to set one up: see TestFirstRun.
 	dir := repo(t)
-	for _, args := range append(commands, []string{"guide"}) {
+	for _, args := range append(commands[1:], []string{"guide"}) {
 		if _, err := armada(t, dir, args...); err == nil || !strings.Contains(err.Error(), "armada init") {
 			t.Errorf("%v without init: %v", args, err)
 		}
@@ -1779,6 +1784,156 @@ func TestGovernor(t *testing.T) {
 
 // What can go wrong around the governor is said, and nothing half-done is
 // recorded.
+// Armada notes which guide the governor's session has read, and says when
+// the role's file has another one since.
+func TestGovernorGuide(t *testing.T) {
+	dir := repo(t)
+	if _, err := armada(t, dir, "init"); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, ".armada", "roles", "governor.md")
+	noted := func() string {
+		t.Helper()
+		g, err := governor.Load(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g.Guide
+	}
+	change := func(line string) {
+		t.Helper()
+		text, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, append(text, []byte(line+"\n")...), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mark := func() string {
+		t.Helper()
+		out, err := armada(t, dir, "guide", "governor")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return role.Hash(out)
+	}
+	status := func() string {
+		t.Helper()
+		out, err := armada(t, dir, "status")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ansi.Strip(out)
+	}
+
+	// Nobody has read a guide before the governor starts.
+	t.Setenv(claude.SessionEnv, "")
+	first := mark()
+	if got := noted(); got != "" {
+		t.Errorf("noted without a governor: %q", got)
+	}
+
+	// The governor reads its guide as it starts: that one is noted.
+	fakeclaude.Install(t, agents("bbbbbbbb "+done))
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	if out, err := armada(t, dir, "governor"); err != nil || out != "The governor is started: claude attach bbbbbbbb\n" {
+		t.Errorf("governor: %q, %v", out, err)
+	}
+	if got := noted(); got != first || got == "" {
+		t.Errorf("noted at the start: %q, want %q", got, first)
+	}
+	if got := status(); got != "Governor         ○ idle\n\nNo voyages.\n" {
+		t.Errorf("status: %q", got)
+	}
+
+	// The file changes: the governor follows an old guide, and the status
+	// and the command say so.
+	change("Answer in one line.")
+	if got := status(); got != "Governor         ○ idle  old guide\n\nNo voyages.\n" {
+		t.Errorf("status with an old guide: %q", got)
+	}
+	const note = "The governor's guide has changed since it read it: tell it to run `armada guide governor` again.\n"
+	if out, err := armada(t, dir, "governor"); err != nil || out != "The governor runs: claude attach bbbbbbbb\n"+note {
+		t.Errorf("governor with an old guide: %q, %v", out, err)
+	}
+
+	// Somebody else reading the guide changes nothing: the user in a
+	// shell, or another session.
+	second := mark()
+	t.Setenv(claude.SessionEnv, "aaaaaaaa-full")
+	mark()
+	if got := noted(); got != first || second == first {
+		t.Errorf("noted for a reader who is not the governor: %q, with %q and then %q", got, first, second)
+	}
+
+	// The governor reading it again is noted, and nothing is old.
+	t.Setenv(claude.SessionEnv, "bbbbbbbb-full")
+	if out, err := armada(t, dir, "guide", "governor"); err != nil || !strings.HasSuffix(out, "Answer in one line.\n") {
+		t.Errorf("the guide: %q, %v", out, err)
+	}
+	if got := noted(); got != second {
+		t.Errorf("noted after reading again: %q, want %q", got, second)
+	}
+	if got := status(); got != "Governor         ○ idle\n\nNo voyages.\n" {
+		t.Errorf("status after reading again: %q", got)
+	}
+	if out, err := armada(t, dir, "governor"); err != nil || out != "The governor runs: claude attach bbbbbbbb\n" {
+		t.Errorf("governor after reading again: %q, %v", out, err)
+	}
+
+	// A session on the roles says it when it is the governor's file that
+	// it changed, and not when it is another's.
+	t.Setenv(fakeclaude.EditEnv, filepath.Join(dir, ".armada", "roles", "reviewer.md"))
+	if out, err := armada(t, dir, "role", "edit"); err != nil || strings.Contains(out, note) {
+		t.Errorf("role edit of another role: %q, %v", out, err)
+	}
+	t.Setenv(fakeclaude.EditEnv, file)
+	if out, err := armada(t, dir, "role", "edit"); err != nil || !strings.HasSuffix(out, note) {
+		t.Errorf("role edit of the governor's role: %q, %v", out, err)
+	}
+	t.Setenv(fakeclaude.EditEnv, "")
+	t.Setenv(claude.SessionEnv, "bbbbbbbb-full")
+	second = mark()
+	if got := status(); got != "Governor         ○ idle\n\nNo voyages.\n" {
+		t.Errorf("status after the edit was read: %q", got)
+	}
+
+	// A guide of another role is nobody's to note, and without the role's
+	// file nothing is said of the governor.
+	if _, err := armada(t, dir, "guide", "reviewer"); err != nil || noted() != second {
+		t.Errorf("after the reviewer's guide: %q, %v", noted(), err)
+	}
+	whole, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if got := status(); got != "Governor         ○ idle\n\nNo voyages.\n" {
+		t.Errorf("status without the role file: %q", got)
+	}
+	if err := os.WriteFile(file, whole, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// A record that cannot be written is said, and the guide is printed
+	// all the same.
+	change("Answer in two lines.")
+	if err := os.Chmod(governor.File(dir), 0o444); err != nil {
+		t.Fatal(err)
+	}
+	said := errOutput(t)
+	out, err := armada(t, dir, "guide", "governor")
+	if err != nil || !strings.HasSuffix(out, "Answer in two lines.\n") || !strings.Contains(said.String(), "could not note that the governor read it") {
+		t.Errorf("a record that cannot be written: %q, %q, %v", out, said.String(), err)
+	}
+	if got := noted(); got != second {
+		t.Errorf("noted in a record that cannot be written: %q", got)
+	}
+}
+
 func TestGovernorErrors(t *testing.T) {
 	dir := repo(t)
 	// Without Armada's folder there is no governor.
@@ -1827,4 +1982,297 @@ func TestGovernorErrors(t *testing.T) {
 	if _, err := armada(t, dir, "governor"); err == nil || !strings.Contains(err.Error(), "`armada init` writes the roles") {
 		t.Errorf("governor without its role file: %v", err)
 	}
+}
+
+func TestVersion(t *testing.T) {
+	// The command and the flag say the same: the build's version, which a
+	// test's build does not carry.
+	for _, args := range [][]string{{"version"}, {"--version"}} {
+		if out, err := armada(t, t.TempDir(), args...); err != nil || out != version.String()+"\n" || out == "\n" {
+			t.Errorf("%v: %q, %v", args, out, err)
+		}
+	}
+}
+
+func TestFirstRun(t *testing.T) {
+	// The screen in a repo without a fleet shows what setting one up
+	// writes, and loads no fleet.
+	dir := repo(t)
+	load := screenLoader(dir, func() bool { return true })
+	fresh, err := load()
+	want := "This repo has no fleet yet. Enter sets one up:\n\n" +
+		"- Makes the folder .armada/ here.\n" +
+		"- Writes a file for each role to .armada/roles/, yours to edit: admiral, challenger, governor, implementor and reviewer.\n" +
+		"- Adds .armada/ to .gitignore.\n\n" +
+		"Nothing else in the repo changes."
+	if err != nil || !fresh.Fresh || fresh.Stale || fresh.Welcome != want || hasFleet(dir) {
+		t.Errorf("a repo without a fleet: %+v, %v", fresh, err)
+	}
+	// A repo that ignores the folder already keeps its .gitignore, and
+	// the welcome says so.
+	other := repo(t)
+	if err := os.WriteFile(filepath.Join(other, ".git", "info", "exclude"), []byte(".armada/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := welcome(other); !strings.HasSuffix(got, "reviewer.\n- Leaves .gitignore as it is: git ignores the folder already.\n\nNothing else in the repo changes.") {
+		t.Errorf("welcome in a repo that ignores the folder: %q", got)
+	}
+
+	// Enter sets the fleet up as armada init does, and says what to do
+	// next. The screen then shows the fleet, with the governor not started.
+	fakeclaude.Install(t, "[]")
+	said, err := screenActions(dir, false).SetUp()
+	if err != nil || said != "The fleet is ready in .armada/. n starts a voyage, and g opens the governor, who starts them on your word." {
+		t.Errorf("set up: %q, %v", said, err)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, ".gitignore"))
+	if string(data) != ".armada/\n" || !hasFleet(dir) {
+		t.Errorf(".gitignore after the set-up: %q", data)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".armada", "roles", "governor.md")); err != nil {
+		t.Errorf("the set-up wrote no role files: %v", err)
+	}
+	fleet, err := load()
+	if err != nil || fleet.Fresh || !fleet.Stale || fleet.Governor == nil || fleet.Governor.State != voyage.NotStarted {
+		t.Errorf("after the set-up: %+v, %v", fleet, err)
+	}
+	// A set-up that cannot write says so.
+	blocked := repo(t)
+	if err := os.WriteFile(filepath.Join(blocked, ".armada"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := screenActions(blocked, false).SetUp(); err == nil {
+		t.Error("a set-up over a file: no error")
+	}
+}
+
+func TestReplacedBuild(t *testing.T) {
+	// The screen notices when the file it runs from changes: a new build
+	// was installed over it.
+	file := filepath.Join(t.TempDir(), "armada")
+	if err := os.WriteFile(file, []byte("one"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stale := changed(file)
+	if stale() {
+		t.Error("a file that has not changed")
+	}
+	// A file that is gone for a moment, as in the middle of an install,
+	// has not changed yet.
+	os.Remove(file)
+	if stale() {
+		t.Error("a file that is gone")
+	}
+	if err := os.WriteFile(file, []byte("another"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !stale() {
+		t.Error("a file that was replaced")
+	}
+	// The same size at another time is a change too.
+	again := changed(file)
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(file, later, later); err != nil {
+		t.Fatal(err)
+	}
+	if !again() {
+		t.Error("a file written again")
+	}
+	// A file that cannot be read from the start never counts as changed,
+	// and the build that runs this test is the one it was started from.
+	if changed(filepath.Join(t.TempDir(), "missing"))() || replaced()() {
+		t.Error("a missing file, or this build, counts as replaced")
+	}
+}
+
+// earlier makes a role's file and the repo's record as an earlier build
+// left them: the file is that build's default, marked, with the user's
+// change applied if any, and the default is kept and on record.
+func earlier(t *testing.T, dir, name string, change func(string) string) {
+	t.Helper()
+	fresh, _ := role.Default(name)
+	old := strings.Replace(fresh, "description: ", "description: An earlier wording. ", 1)
+	text := role.Mark(old)
+	if change != nil {
+		text = change(text)
+	}
+	for file, content := range map[string]string{role.File(dir, name): text, update.Original(dir, role.Hash(old)): old} {
+		if err := os.WriteFile(file, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec, _, err := update.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec.Defaults[name] = []string{role.Hash(old)}
+	data, _ := json.Marshal(rec)
+	if err := os.WriteFile(filepath.Join(dir, ".armada", "armada.json"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUpdate(t *testing.T) {
+	// A repo without a fleet has no news, and a fresh set-up is none.
+	dir := repo(t)
+	act := screenActions(dir, false)
+	if line, talk, err := act.News(); err != nil || line != "" || talk || hasFleet(dir) {
+		t.Errorf("news without a fleet: %q, %v, %v", line, talk, err)
+	}
+	if out, err := armada(t, dir, "init"); err != nil || !strings.HasSuffix(out, "Roles written to .armada/roles: admiral, challenger, governor, implementor, reviewer\n") {
+		t.Fatalf("init: %q, %v", out, err)
+	}
+	if line, talk, err := act.News(); err != nil || line != "" || talk {
+		t.Errorf("news after a set-up: %q, %v, %v", line, talk, err)
+	}
+	if _, err := act.Discuss(); err == nil || !strings.Contains(err.Error(), "nothing to go through") {
+		t.Errorf("a session with nothing to go through: %v", err)
+	}
+	// The roles say that they follow their defaults, unchanged.
+	if out, err := armada(t, dir, "role", "ls"); err != nil || strings.Count(out, "\n  default: unchanged\n") != 5 {
+		t.Errorf("role ls: %q, %v", out, err)
+	}
+
+	// The build's defaults are newer than the admiral's and the
+	// reviewer's files. Nobody changed the admiral's, and the user gave
+	// the reviewer's a description of their own, where the default
+	// changed too.
+	earlier(t, dir, "admiral", nil)
+	earlier(t, dir, "reviewer", func(text string) string {
+		return strings.Replace(text, "description: An earlier wording. ", "description: Mine. ", 1)
+	})
+	if out, err := armada(t, dir, "role", "ls"); err != nil || !strings.Contains(out, "reviewer\n  model: default\n  tools: Read, Bash, Grep, Glob\n  stage: review\n  default: changed\n") {
+		t.Errorf("role ls with a changed file: %q, %v", out, err)
+	}
+	// The screen updates the files when it starts, and says what it did
+	// and what waits, with a session on offer.
+	line, talk, err := act.News()
+	want := "This build of Armada replaced admiral.md with its new default. reviewer.md has a new default that does not merge with your changes."
+	if err != nil || line != want || !talk {
+		t.Fatalf("news: %q, %v, %v", line, talk, err)
+	}
+	fresh, _ := role.Default("admiral")
+	if data, _ := os.ReadFile(role.File(dir, "admiral")); string(data) != role.Mark(fresh) {
+		t.Error("the admiral's file is not the new default")
+	}
+	rec, _, _ := update.Load(dir)
+	if rec.Unread == nil {
+		t.Fatal("nothing waits to be read")
+	}
+	// The session is Claude Code in the main checkout, told what was done
+	// and where it is kept, and which file waits with what.
+	session, err := act.Discuss()
+	if err != nil || session.Dir != dir || len(session.Args) != 2 || session.Args[0] != "claude" {
+		t.Fatalf("the session: %+v, %v", session, err)
+	}
+	old := role.Hash(strings.Replace(mustDefault(t, "reviewer"), "description: ", "description: An earlier wording. ", 1))
+	for _, part := range []string{
+		"What the build did: This build of Armada replaced admiral.md with its new default. The report is .armada/updates/" + rec.Unread.ID + "/report.md: read it first.",
+		"the files as they were are in .armada/updates/" + rec.Unread.ID + "/before.",
+		"- .armada/roles/reviewer.md has changes of mine where its default changed too. The default it started from is .armada/defaults/" + old + ".md, and the new default is .armada/defaults/" + role.Hash(mustDefault(t, "reviewer")) + ".md, with the mark " + role.Hash(mustDefault(t, "reviewer")) + ".",
+		"Change a role file only with my yes. Write nothing outside .armada/roles,",
+	} {
+		if !strings.Contains(session.Args[1], part) {
+			t.Errorf("the session's brief lacks %q:\n%s", part, session.Args[1])
+		}
+	}
+	// Read, the update is no news any more. The file that waits still is.
+	if err := act.Read(); err != nil {
+		t.Fatal(err)
+	}
+	line, talk, err = act.News()
+	if err != nil || line != "reviewer.md has a new default that does not merge with your changes." || !talk {
+		t.Errorf("news after reading: %q, %v, %v", line, talk, err)
+	}
+	if session, err := act.Discuss(); err != nil || strings.Contains(session.Args[1], "What the build did") || !strings.Contains(session.Args[1], "These files wait for us") {
+		t.Errorf("a session on what waits: %v", err)
+	}
+	// A file from another repo, marked with a default this one has no
+	// copy of, waits too.
+	if err := os.WriteFile(role.File(dir, "governor"), []byte("---\ndescription: Theirs.\ndefault: 0123456789ab\n---\n\nGovern.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if session, err := act.Discuss(); err != nil || !strings.Contains(session.Args[1], "- .armada/roles/governor.md is marked with a default this repo has no copy of, as a file from another repo is.") {
+		t.Errorf("a session on a file from elsewhere: %v", err)
+	}
+
+	// armada init updates too, and says what it did and where that is.
+	earlier(t, dir, "implementor", nil)
+	out, err := armada(t, dir, "init")
+	rec, _, _ = update.Load(dir)
+	if err != nil || rec.Unread == nil || !strings.HasSuffix(out, "This build of Armada replaced implementor.md with its new default. reviewer.md has a new default that does not merge with your changes. governor.md is marked with a default this repo has no copy of.\n"+
+		"The report and the files as they were are in .armada/updates/"+rec.Unread.ID+". In the screen, u goes through it with Claude.\n") {
+		t.Errorf("init as an update: %q, %v", out, err)
+	}
+	// It writes again a default the user deleted, which the screen's own
+	// update leaves deleted.
+	os.Remove(role.File(dir, "challenger"))
+	if _, _, err := act.News(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(role.File(dir, "challenger")); err == nil {
+		t.Error("the screen brought a deleted role back")
+	}
+	if _, err := armada(t, dir, "init"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(role.File(dir, "challenger")); err != nil {
+		t.Error("init did not bring the deleted role back")
+	}
+
+	// A repo from before the marks, with every file a default, has them
+	// marked. That is said once, with nothing to go through.
+	plain := repo(t)
+	if err := os.MkdirAll(role.Dir(plain), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range role.Defaults() {
+		if err := os.WriteFile(role.File(plain, name), []byte(mustDefault(t, name)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	act = screenActions(plain, false)
+	line, talk, err = act.News()
+	if err != nil || talk || line != "This build of Armada marked admiral.md, challenger.md, governor.md, implementor.md and reviewer.md as defaults." {
+		t.Errorf("news of marks: %q, %v, %v", line, talk, err)
+	}
+	if line, _, err := act.News(); err != nil || line != "" {
+		t.Errorf("news of marks, again: %q, %v", line, err)
+	}
+
+	// A folder that a newer build has changed is not for this one: every
+	// command says so, and the screen has no news of it but the error.
+	rec, _, _ = update.Load(plain)
+	rec.Layout, rec.Version = update.Layout+1, "v9"
+	data, _ := json.Marshal(rec)
+	if err := os.WriteFile(filepath.Join(plain, ".armada", "armada.json"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"status"}, {"init"}, {"new", "x"}, {"role", "ls"}} {
+		if _, err := armada(t, plain, args...); err == nil || !strings.Contains(err.Error(), "written by a newer Armada (v9, layout 2)") {
+			t.Errorf("%v in a newer folder: %v", args, err)
+		}
+	}
+	if _, _, err := act.News(); err == nil {
+		t.Error("news of a newer folder: no error")
+	}
+	if _, err := act.Discuss(); err == nil {
+		t.Error("a session in a newer folder: no error")
+	}
+	// A record that does not read is an error to the news, too.
+	if err := os.WriteFile(filepath.Join(dir, ".armada", "armada.json"), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := act.News(); err == nil {
+		t.Error("news with a broken record: no error")
+	}
+}
+
+func mustDefault(t *testing.T, name string) string {
+	t.Helper()
+	text, ok := role.Default(name)
+	if !ok {
+		t.Fatalf("no default for %s", name)
+	}
+	return text
 }

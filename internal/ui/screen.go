@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -41,6 +42,18 @@ type Actions struct {
 	// EndGovernor ends the governor's session, so that the next one starts
 	// anew.
 	EndGovernor func() (string, error)
+	// SetUp gives a repo without a fleet its fleet, and returns a line
+	// saying what to do next.
+	SetUp func() (string, error)
+	// News brings the repo's role files up to this build's and returns a
+	// line on what the user has not gone through yet, "" for nothing, and
+	// whether there is something in it to go through with Claude.
+	News func() (line string, talk bool, err error)
+	// Discuss returns the Claude Code session that goes through the news
+	// with the user, to run in this terminal.
+	Discuss func() (*exec.Cmd, error)
+	// Read notes that the user has gone through the news, or put it away.
+	Read func() error
 }
 
 type loadedMsg struct {
@@ -50,6 +63,26 @@ type loadedMsg struct {
 }
 
 type tickMsg struct{}
+
+// newsMsg is what a new build did to the repo's role files.
+type newsMsg struct {
+	line string
+	talk bool
+	err  error
+}
+
+// firstMsg is the screen's start: the news, and then the first load, which
+// reads the role files the news may have changed.
+type firstMsg struct {
+	news   newsMsg
+	loaded loadedMsg
+}
+
+// sessionMsg is the session on the news, ready to take the terminal.
+type sessionMsg struct{ session *exec.Cmd }
+
+// talkedMsg says that the session on the news has ended.
+type talkedMsg struct{ err error }
 
 // doneMsg ends an action.
 type doneMsg struct {
@@ -74,9 +107,18 @@ const (
 
 // Model is the screen.
 type Model struct {
+	// Version is the build's version, shown beside the logo. Empty shows
+	// none.
+	Version string
+
 	load     Loader
 	act      Actions
 	repo     string
+	fresh    bool              // the repo has no fleet yet
+	welcome  string            // what setting one up writes
+	stale    bool              // a new build is installed over the one running
+	news     string            // what a new build did to the role files, until read
+	talk     bool              // the news is worth a session with Claude
 	governor *voyage.AgentView // the governor, when the loader has one
 	all      []voyage.View     // every voyage
 	views    []voyage.View     // the voyages the filter lets through
@@ -101,14 +143,50 @@ func NewModel(repo string, load Loader, act Actions) *Model {
 	return &Model{load: load, act: act, repo: repo}
 }
 
-// Run shows the screen until the user quits.
-func Run(repo string, load Loader, act Actions) error {
-	_, err := tea.NewProgram(NewModel(repo, load, act)).Run()
+// Run shows the screen until the user quits. version is the build's, and
+// stands beside the logo.
+func Run(repo, version string, load Loader, act Actions) error {
+	m := NewModel(repo, load, act)
+	m.Version = version
+	_, err := tea.NewProgram(m).Run()
 	return err
 }
 
 func (m *Model) Init() tea.Cmd {
-	return m.refresh
+	return m.first
+}
+
+// first brings the role files up to this build's, and then loads the fleet
+// and starts the refreshes.
+func (m *Model) first() tea.Msg {
+	return firstMsg{news: m.readNews(), loaded: m.refresh().(loadedMsg)}
+}
+
+// readNews asks what a new build did to the role files.
+func (m *Model) readNews() newsMsg {
+	if m.act.News == nil {
+		return newsMsg{}
+	}
+	line, talk, err := m.act.News()
+	return newsMsg{line: line, talk: talk, err: err}
+}
+
+// setNews takes the news in. News that cannot be had is an error like any
+// other, and the tree goes on without.
+func (m *Model) setNews(msg newsMsg) {
+	m.news, m.talk = msg.line, msg.talk
+	if msg.err != nil {
+		m.news, m.said, m.failed = "", fmt.Sprintf("Error: %v", msg.err), true
+	}
+}
+
+// take takes a load in, and schedules the next one when it was a refresh.
+func (m *Model) take(msg loadedMsg) tea.Cmd {
+	m.setFleet(msg.fleet, msg.err)
+	if msg.again {
+		return tea.Tick(refreshEvery, func(time.Time) tea.Msg { return tickMsg{} })
+	}
+	return nil
 }
 
 // refresh loads the fleet and keeps the refreshes going.
@@ -127,11 +205,26 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.height, m.width = msg.Height, msg.Width
+	case firstMsg:
+		m.setNews(msg.news)
+		return m, m.take(msg.loaded)
 	case loadedMsg:
-		m.setFleet(msg.fleet, msg.err)
-		if msg.again {
-			return m, tea.Tick(refreshEvery, func(time.Time) tea.Msg { return tickMsg{} })
+		return m, m.take(msg)
+	case talkedMsg:
+		// The session is over: the news is read, and what still waits for
+		// the user is found again.
+		if msg.err != nil {
+			m.said, m.failed = fmt.Sprintf("Error: %v", msg.err), true
 		}
+		return m, func() tea.Msg {
+			if err := m.act.Read(); err != nil {
+				return newsMsg{err: err}
+			}
+			return m.readNews()
+		}
+	case newsMsg:
+		m.setNews(msg)
+		return m, m.reload
 	case tickMsg:
 		return m, m.refresh
 	case doneMsg:
@@ -145,9 +238,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.ExecProcess(claude.Attach(msg.attach), func(error) tea.Msg { return doneMsg{} })
 		}
 		return m, m.reload
+	case sessionMsg:
+		return m, tea.ExecProcess(msg.session, func(err error) tea.Msg { return talkedMsg{err} })
 	case askMsg:
 		m.mode, m.ask = modeConfirm, msg
 	case tea.KeyPressMsg:
+		if m.fresh {
+			return m, m.welcomeKey(msg.String())
+		}
 		switch m.mode {
 		case modeFilter:
 			m.typeFilter(msg)
@@ -164,6 +262,18 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// welcomeKey handles a key in a repo without a fleet: Enter sets one up,
+// and the tree's other keys have nothing to act on yet.
+func (m *Model) welcomeKey(key string) tea.Cmd {
+	switch key {
+	case "ctrl+c", "q", "esc":
+		return tea.Quit
+	case "enter":
+		return m.run("Setting up…", m.act.SetUp)
+	}
+	return nil
+}
+
 // key handles a key in the tree.
 func (m *Model) key(key string) tea.Cmd {
 	name, _ := m.selection()
@@ -171,12 +281,34 @@ func (m *Model) key(key string) tea.Cmd {
 	case "ctrl+c", "q":
 		return tea.Quit
 	case "esc":
-		// Esc takes a filter away before it quits.
-		if m.filter == "" {
+		// Esc takes a filter away, and then the news, before it quits.
+		switch {
+		case m.filter != "":
+			m.filter = ""
+			m.show()
+		case m.news != "":
+			m.news = ""
+			return func() tea.Msg {
+				if err := m.act.Read(); err != nil {
+					return doneMsg{err: err}
+				}
+				return nil
+			}
+		default:
 			return tea.Quit
 		}
-		m.filter = ""
-		m.show()
+	case "u":
+		// The news of a new build, gone through with Claude in this
+		// terminal.
+		if m.news != "" && m.talk && m.busy == "" {
+			return func() tea.Msg {
+				session, err := m.act.Discuss()
+				if err != nil {
+					return doneMsg{err: err}
+				}
+				return sessionMsg{session}
+			}
+		}
 	case "/":
 		m.mode = modeFilter
 	case "up", "k":
@@ -301,6 +433,7 @@ func (m *Model) setFleet(fleet Fleet, err error) {
 		return
 	}
 	m.governor, m.all = fleet.Governor, fleet.Voyages
+	m.fresh, m.welcome, m.stale = fleet.Fresh, fleet.Welcome, fleet.Stale
 	m.show()
 }
 
@@ -442,21 +575,32 @@ var (
 func (m *Model) View() tea.View {
 	view := tea.View{AltScreen: true}
 	var b strings.Builder
-	// The repo's name stands under the logo.
+	// The build's version stands beside the logo, on the line its letters
+	// stand on, and the repo's name under it.
 	for i, text := range logo {
-		b.WriteString(m.cut(voyageStyle.Foreground(lipgloss.Color(logoColours[i])).Render(text)))
+		line := voyageStyle.Foreground(lipgloss.Color(logoColours[i])).Render(text)
+		if i == len(logo)-1 && m.Version != "" {
+			line += "  " + dimStyle.Render(m.Version)
+		}
+		b.WriteString(m.cut(line))
 		b.WriteString("\n")
 	}
 	b.WriteString(m.cut(dimStyle.Render(m.repo)))
 	b.WriteString("\n\n")
-	b.WriteString(m.cut(m.bar()))
-	b.WriteString("\n\n")
+	// A repo without a fleet has nothing to filter.
+	if !m.fresh {
+		b.WriteString(m.cut(m.bar()))
+		b.WriteString("\n\n")
+	}
 	switch {
 	case m.err != nil:
 		b.WriteString(needsStyle.Render(fmt.Sprintf("Error: %v", m.err)))
 		b.WriteString("\n")
 	case !m.loaded:
 		b.WriteString("Loading…\n")
+	case m.fresh:
+		b.WriteString(prose(m.welcome, m.room()))
+		b.WriteString("\n")
 	default:
 		for _, i := range m.visible() {
 			if i == m.selected {
@@ -559,21 +703,41 @@ func (m *Model) footer() string {
 		items = slices.Insert(items, 3, "g governor")
 	}
 	switch {
+	case m.fresh:
+		items = []string{"enter set up", "q quit"}
 	case m.mode == modeFilter:
 		items = []string{"↑↓ move", "enter keep", "esc clear"}
 	case m.filter != "":
 		items = slices.Insert(items, 3, "esc clear")
 	}
-	keys := dimStyle.Render(wrap(items, m.room()))
-	said := lipgloss.NewStyle().Width(m.room()) // wraps to the pane
-	switch {
-	case m.said == "":
-		return keys
-	case m.failed:
-		said = said.Inherit(needsStyle)
+	lines := []string{dimStyle.Render(wrap(items, m.room()))}
+	wide := lipgloss.NewStyle().Width(m.room()) // wraps to the pane
+	if m.said != "" {
+		said := wide
+		if m.failed {
+			said = said.Inherit(needsStyle)
+		}
+		lines = slices.Insert(lines, 0, said.Render(m.said))
 	}
-	return said.Render(m.said) + "\n" + keys
+	// What a new build did to the role files stands over that, until the
+	// user has gone through it or put it away.
+	if m.news != "" && !m.fresh {
+		keys := "esc hides this"
+		if m.talk {
+			keys = "u goes through it with Claude · " + keys
+		}
+		lines = slices.Insert(lines, 0, wide.Render(m.news), dimStyle.Render(keys), "")
+	}
+	// The screen keeps running the build it was started from.
+	if m.stale {
+		lines = slices.Insert(lines, 0, wide.Inherit(needsStyle).Render(staleNote))
+	}
+	return strings.Join(lines, "\n")
 }
+
+// staleNote tells the user that the screen runs a build that has been
+// replaced: what it starts, and what its agents run, is the new one.
+const staleNote = "A new build of Armada is installed. Quit with q and start it again."
 
 // visible returns the rows that fit the window, scrolled to the selection.
 func (m *Model) visible() []int {
@@ -592,6 +756,26 @@ func (m *Model) visible() []int {
 		rows = append(rows, i)
 	}
 	return rows
+}
+
+// prose wraps a text to the width. A line that starts with "- " is an item
+// of a list: its further lines stand under its first word.
+func prose(text string, width int) string {
+	const dash = "- "
+	var lines []string
+	for line := range strings.SplitSeq(text, "\n") {
+		item, listed := strings.CutPrefix(line, dash)
+		if !listed || width <= len(dash) {
+			lines = append(lines, lipgloss.NewStyle().Width(max(width, 0)).Render(line))
+			continue
+		}
+		lead := dash
+		for part := range strings.SplitSeq(lipgloss.NewStyle().Width(width-len(dash)).Render(item), "\n") {
+			lines = append(lines, lead+part)
+			lead = strings.Repeat(" ", len(dash))
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 // wrap joins the items with dots, on as many lines as the width needs.

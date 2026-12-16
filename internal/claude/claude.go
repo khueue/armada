@@ -89,6 +89,10 @@ func tempo(id string) string {
 	return record.Tempo
 }
 
+// SessionEnv is the variable in which Claude Code names a session to the
+// commands that session runs: it holds the session's id.
+const SessionEnv = "CLAUDE_CODE_SESSION_ID"
+
 // Attach returns the command that opens a session in the terminal.
 func Attach(sessionID string) *exec.Cmd {
 	return exec.Command("claude", "attach", ShortID(sessionID))

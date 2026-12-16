@@ -2,6 +2,8 @@ package ui
 
 import (
 	"errors"
+	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -594,6 +596,12 @@ func TestGovernor(t *testing.T) {
 	if got := ansi.Strip(Plain(Fleet{Governor: &governor}, now)); got != "Governor         ○ idle\n\nNo voyages.\n" {
 		t.Errorf("plain without voyages: %q", got)
 	}
+	// One whose guide has changed since it read it says so on its line.
+	old := governor
+	old.OldGuide = true
+	if got := ansi.Strip(Plain(Fleet{Governor: &old}, now)); got != "Governor         ○ idle  old guide\n\nNo voyages.\n" {
+		t.Errorf("plain with an old guide: %q", got)
+	}
 
 	var calls []string
 	var fail error
@@ -727,5 +735,220 @@ func TestGovernor(t *testing.T) {
 	m.Update(m.refresh())
 	if got := m.View().Content; strings.Contains(got, "governor") || press(m, "g") != nil {
 		t.Errorf("without a governor: %s", got)
+	}
+}
+
+// shown is what the screen shows, without colours and without the spaces
+// that fill a wrapped line out to the pane's width.
+func shown(m *Model) string {
+	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
+	for i, line := range lines {
+		lines[i] = strings.TrimRight(line, " ")
+	}
+	return strings.Join(lines, "\n")
+}
+
+func TestWelcome(t *testing.T) {
+	// A repo without a fleet shows what setting one up writes, and Enter
+	// does it. Nothing is asked beyond that: the tree comes next.
+	set := false
+	var fail error
+	governor := voyage.AgentView{Role: "governor", State: voyage.NotStarted}
+	m := NewModel("repo", func() (Fleet, error) {
+		if !set {
+			return Fleet{Fresh: true, Welcome: "This repo has no fleet yet. Enter sets one up:\n\n- Makes the folder.\n- Writes a file for each role, yours to edit: admiral, challenger and reviewer.\n\nNothing else changes."}, nil
+		}
+		return Fleet{Governor: &governor}, nil
+	}, Actions{SetUp: func() (string, error) {
+		set = fail == nil
+		return "The fleet is ready.", fail
+	}})
+	m.Version = "f9ef119+dirty"
+	m.Update(m.refresh())
+	m.Update(tea.WindowSizeMsg{Width: 60, Height: 30})
+	// The build's version stands beside the logo, over the repo's name,
+	// and a repo without a fleet has no filter. What setting up does is a
+	// list, and an item's second line stands under its first word.
+	if got := shown(m); !strings.Contains(got, " ┗┻┛ ┛┗┗┗┻┗┻┗┻  f9ef119+dirty\n repo\n\n This repo has no fleet yet. Enter sets one up:\n\n"+
+		" - Makes the folder.\n"+
+		" - Writes a file for each role, yours to edit: admiral,\n"+
+		"   challenger and reviewer.\n\n"+
+		" Nothing else changes.\n\n enter set up · q quit") ||
+		strings.Contains(got, "/ filter") {
+		t.Errorf("welcome: %s", got)
+	}
+	// The tree's keys have nothing to act on yet.
+	for _, key := range []string{"n", "g", "/", "c", "d", "r", "j"} {
+		if press(m, key) != nil || m.mode != modeTree {
+			t.Errorf("%s at the welcome did something", key)
+		}
+	}
+	for _, key := range []string{"q", "esc"} {
+		if cmd := press(m, key); cmd == nil {
+			t.Errorf("%s at the welcome does not quit", key)
+		} else if _, quit := cmd().(tea.QuitMsg); !quit {
+			t.Errorf("%s at the welcome does not quit", key)
+		}
+	}
+	// A set-up that fails says so, and the welcome stays.
+	do := func(cmd tea.Cmd) {
+		t.Helper()
+		if cmd == nil {
+			t.Fatal("no command")
+		}
+		_, next := m.Update(cmd())
+		if next != nil {
+			m.Update(next())
+		}
+	}
+	fail = errors.New("no room")
+	cmd := press(m, "enter")
+	if got := m.View().Content; !strings.Contains(got, "Setting up…") {
+		t.Errorf("while setting up: %s", got)
+	}
+	do(cmd)
+	if got := shown(m); !strings.Contains(got, "Error: no room\n enter set up") {
+		t.Errorf("a set-up that failed: %s", got)
+	}
+	// One that works goes straight to the tree, with a line on what to do.
+	fail = nil
+	do(press(m, "enter"))
+	if got := shown(m); m.fresh || !strings.Contains(got, " / filter\n\n Governor         ○ not started\n\n No voyages.\n\n The fleet is ready.\n") ||
+		!strings.Contains(got, "g governor · n new") {
+		t.Errorf("after the set-up: %s", got)
+	}
+}
+
+func TestStaleBuild(t *testing.T) {
+	// When a new build is installed over the one that draws the screen,
+	// the screen says so, over whatever else it has to say.
+	stale := false
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample(), Stale: stale}, nil }, Actions{})
+	m.Update(m.refresh())
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	if got := m.View().Content; strings.Contains(got, "A new build") {
+		t.Errorf("a build that is the installed one: %s", got)
+	}
+	// Without a version the logo stands alone.
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, " ┗┻┛ ┛┗┗┗┻┗┻┗┻\n repo\n\n") {
+		t.Errorf("without a version: %s", got)
+	}
+	stale = true
+	m.said = "Voyage one closed, worktree kept"
+	m.Update(m.refresh())
+	if got := shown(m); !strings.Contains(got, "\n A new build of Armada is installed. Quit with q and start it again.\n Voyage one closed, worktree kept\n ↑↓ move") {
+		t.Errorf("a build that was replaced: %s", got)
+	}
+}
+
+func TestNews(t *testing.T) {
+	// What a new build did to the role files stands over the keys, with a
+	// session on offer, until the user has gone through it or put it away.
+	line, talk := "This build of Armada replaced admiral.md with its new default.", true
+	var newsErr, discussErr, readErr error
+	var calls []string
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{
+		News: func() (string, bool, error) {
+			calls = append(calls, "news")
+			return line, talk, newsErr
+		},
+		Discuss: func() (*exec.Cmd, error) {
+			calls = append(calls, "discuss")
+			return exec.Command("true"), discussErr
+		},
+		Read: func() error {
+			calls = append(calls, "read")
+			return readErr
+		},
+	})
+	// The news is had before the first load, which reads the files it may
+	// have changed, and the refreshes start as before.
+	_, tick := m.Update(m.Init()())
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	if tick == nil || !m.loaded || !slices.Equal(calls, []string{"news"}) {
+		t.Fatalf("the start: loaded %v, calls %v", m.loaded, calls)
+	}
+	want := "\n This build of Armada replaced admiral.md with its new default.\n u goes through it with Claude · esc hides this\n\n ↑↓ move"
+	if got := shown(m); !strings.Contains(got, want) {
+		t.Errorf("the news: %s", got)
+	}
+
+	// u opens the session in this terminal. When it ends the news is
+	// read, and asked for again: what still waits for the user stays.
+	msg := press(m, "u")()
+	session, ok := msg.(sessionMsg)
+	if !ok || session.session.Path == "" {
+		t.Fatalf("u: %T", msg)
+	}
+	if _, run := m.Update(msg); run == nil {
+		t.Error("the session does not take the terminal")
+	}
+	line = "admiral.md has a new default that does not merge with your changes."
+	_, after := m.Update(talkedMsg{})
+	_, reload := m.Update(after())
+	if reload == nil || !slices.Equal(calls, []string{"news", "discuss", "read", "news"}) || !strings.Contains(shown(m), "\n admiral.md has a new default that does not merge with your changes.\n u goes") {
+		t.Errorf("after the session: calls %v\n%s", calls, shown(m))
+	}
+	// A session that ended badly is said, and so is a read that failed.
+	readErr = errors.New("disk full")
+	_, after = m.Update(talkedMsg{err: errors.New("exit status 1")})
+	if !strings.Contains(shown(m), "Error: exit status 1") {
+		t.Errorf("a session that failed: %s", shown(m))
+	}
+	m.Update(after())
+	if got := shown(m); !strings.Contains(got, "Error: disk full") || strings.Contains(got, "u goes through") {
+		t.Errorf("a read that failed: %s", got)
+	}
+	readErr = nil
+
+	// A session that cannot start is said too.
+	m.setNews(newsMsg{line: line, talk: true})
+	discussErr = errors.New("nothing to go through")
+	m.Update(press(m, "u")())
+	if !strings.Contains(shown(m), "Error: nothing to go through") {
+		t.Errorf("a session that cannot start: %s", shown(m))
+	}
+
+	// Esc takes a filter away first, then the news, and then quits.
+	m.filter = "solo"
+	press(m, "esc")
+	if m.filter != "" || m.news == "" {
+		t.Errorf("esc with a filter: filter %q, news %q", m.filter, m.news)
+	}
+	calls = nil
+	hide := press(m, "esc")
+	if m.news != "" || hide == nil || hide() != nil || !slices.Equal(calls, []string{"read"}) || strings.Contains(shown(m), "esc hides this") {
+		t.Errorf("esc with news: %q, calls %v", m.news, calls)
+	}
+	if quit := press(m, "esc"); quit == nil {
+		t.Error("esc with nothing to take away does not quit")
+	} else if _, ok := quit().(tea.QuitMsg); !ok {
+		t.Error("esc with nothing to take away does not quit")
+	}
+	// A read that fails when the news is put away is said.
+	m.setNews(newsMsg{line: line, talk: true})
+	readErr = errors.New("disk full")
+	m.Update(press(m, "esc")())
+	if !strings.Contains(shown(m), "Error: disk full") {
+		t.Errorf("hiding with a read that failed: %s", shown(m))
+	}
+
+	// News with nothing to go through offers no session, and u does
+	// nothing. News that cannot be had is an error, and the tree goes on.
+	m.said = ""
+	m.setNews(newsMsg{line: "This build of Armada marked admiral.md as a default.", talk: false})
+	if got := shown(m); !strings.Contains(got, "as a default.\n esc hides this\n\n ↑↓ move") || press(m, "u") != nil {
+		t.Errorf("news without a session: %s", got)
+	}
+	newsErr = errors.New("no record")
+	m.Update(m.first())
+	if got := shown(m); !strings.Contains(got, "Error: no record") || strings.Contains(got, "esc hides this") || !strings.Contains(got, "solo") {
+		t.Errorf("news that cannot be had: %s", got)
+	}
+	// Without news nothing is shown, and u does nothing.
+	quiet := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{})
+	quiet.Update(quiet.Init()())
+	if strings.Contains(shown(quiet), "esc hides") || press(quiet, "u") != nil {
+		t.Error("a screen without news shows some")
 	}
 }

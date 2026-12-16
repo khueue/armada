@@ -58,6 +58,12 @@ to start, close and resume voyages.
    and gives no go: the user's go on a plan goes to the admiral, in the
    admiral's pane. It deletes no voyage: that is the user's, with `d`. Its
    guide says so, and nothing enforces it.
+10. **A new build changes only what Armada wrote.** A role file is the
+    user's to change in any way. A new build replaces one that nobody
+    changed, merges its new default into one that was changed, and leaves
+    alone one that does not carry Armada's mark. It keeps the files as they
+    were, says what it did, and offers to go through it. Only the screen
+    and `armada init` update a repo, and never an agent's command.
 
 ## Terms
 
@@ -99,9 +105,16 @@ The name is Armada in prose and `armada` as the command.
 
 ```text
 .armada/
-  governor.json       # the governor's session id, once it has started
+  armada.json         # the folder's layout, and the defaults it has been offered
+  governor.json       # the governor's session id and the guide it has read
+  defaults/
+    <mark>.md         # every default the repo has been offered, as Armada had it
   roles/
     <role>.md         # a role: settings on top, its guide below
+  updates/
+    <id>/
+      report.md       # what an update did to each role file
+      before/         # the role files it changed, as they were
   voyages/
     <id>/
       voyage.json     # the voyage: name, branch, base, worktree, agents, tasks
@@ -154,12 +167,13 @@ For the user:
 
 | Command | Does |
 | --- | --- |
-| `armada` | Opens the screen. |
-| `armada init` | Creates `.armada/` with the roles Armada comes with, and adds it to `.gitignore` unless git ignores it already. `--no-ignore` leaves `.gitignore` as it is, for a repo that checks in some of `.armada/`. Running it again writes only the role files that are missing, and never changes one that is there. |
-| `armada role ls` | Lists the roles with their model, tools, stage and description. |
-| `armada role edit` | Opens Claude Code in the terminal, in the main checkout, with the job of working on the roles: it reads the role files, asks the user which role to change, create, rename or remove and what they want from it, and edits the files. Before it finishes it settles with the user how the other files follow: whether the suggested course gets a step for the role, its stage, what its task holds, what the admiral does with its report, and that no guide names a role that is gone. When the session ends Armada reads every role file and says what is wrong with one, if anything, and names a role without a description. If a file changed while a voyage is open, it says that agents under way keep the guide they have read. |
+| `armada` | Opens the screen. In a repo without `.armada/` the screen first offers to set it up, see The screen. |
+| `armada version` | Prints which build this is, as Go stamped it: the tag, for a build from a tagged commit, and otherwise the commit's time and hash, with `+dirty` when the checkout had changes that were not committed. `armada --version` says the same. |
+| `armada init` | Creates `.armada/` with the roles Armada comes with, and adds it to `.gitignore` unless git ignores it already. `--no-ignore` leaves `.gitignore` as it is, for a repo that checks in some of `.armada/`. Running it again brings the role files up to the build's, as the screen does when it starts, see Updates, and also writes again a default that was deleted. It says what it did. |
+| `armada role ls` | Lists the roles with their model, tools, stage and description, and for a file that follows a default whether it is unchanged or changed. |
+| `armada role edit` | Opens Claude Code in the terminal, in the main checkout, with the job of working on the roles: it reads the role files, asks the user which role to change, create, rename or remove and what they want from it, and edits the files. Before it finishes it settles with the user how the other files follow: whether the suggested course gets a step for the role, its stage, what its task holds, what the admiral does with its report, and that no guide names a role that is gone. When the session ends Armada reads every role file and says what is wrong with one, if anything, and names a role without a description. If a file changed while a voyage is open, it says that agents under way keep the guide they have read. If the governor's guide is no longer the one its session read, it says so, and how the governor gets the new one. |
 | `armada new [name]` | Creates the voyage: worktree, folder, and the admiral. `--base` and `--branch` override the base and the branch name, which defaults to the voyage's name. Without a name the voyage goes by its id, on the branch `armada/<id>`, until `armada rename`. Text after `--` is the admiral's first message. If the admiral does not start, the voyage stays and Armada says so. |
-| `armada governor` | Makes sure the governor's session runs: it starts it the first time, in the main checkout, and brings it back from its transcript when Claude Code no longer lists it. In Rex it then shows the governor to the right of the pane it is run in, in place of a voyage shown there, and focuses it; elsewhere it says how to attach. `--end` ends the session, closes its pane and forgets it, so that the next governor starts anew. |
+| `armada governor` | Makes sure the governor's session runs: it starts it the first time, in the main checkout, and brings it back from its transcript when Claude Code no longer lists it. In Rex it then shows the governor to the right of the pane it is run in, in place of a voyage shown there, and focuses it; elsewhere it says how to attach. It says when the governor follows an old guide. `--end` ends the session, closes its pane and forgets it, so that the next governor starts anew. |
 | `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter does in the screen, and focuses the admiral. |
 | `armada close <name>` | Ends the voyage, see A voyage's life, and says what it did with the worktree. |
 | `armada resume <name>` | Brings a voyage back after a restart, see A voyage's life, and says which agents it restarted. In Rex it then shows the voyage, as `armada open` does; `--no-open` leaves the panes as they are. |
@@ -170,7 +184,7 @@ For the admiral, started inside the voyage's worktree, which names the voyage:
 
 | Command | Does |
 | --- | --- |
-| `armada guide [role]` | Prints a role's guide from its file. Without a role it prints the admiral's, followed by the roles it can hand tasks to and their descriptions: every role but itself and the governor. |
+| `armada guide [role]` | Prints a role's guide from its file. Without a role it prints the admiral's, followed by the roles it can hand tasks to and their descriptions: every role but itself and the governor. When the governor's own session asks for the governor's guide, Armada notes which guide it read, see The governor. |
 | `armada start <role> --task <file>` | Records the task and copies the file to the voyage's `tasks/`, or moves it when the admiral wrote it there. Starts the role's agent if the voyage has none, with the role's model and tools, else continues the same agent with the new task. The agent is told where its task is, where to write its report, and to run `armada guide <role>`. If it does not start, the task is recorded as failed. The admiral and the governor are not roles to start. Where a tab shows the voyage, the agent's pane opens there; continuing closes the pane an agent had, so Armada opens it again in the same place. Returns at once. |
 | `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the guides tell every agent to change the name and the branch with this command only, and never to rename or switch the branch with git. |
 | `armada pr [number]` | Records the voyage's pull request, so the tree shows it. Without a number it looks up the branch's PR with `gh`. |
@@ -196,13 +210,14 @@ Every voyage of the repo, in one tree, with its fleet and each agent's
 state. Several voyages are usually under way at once, and
 the tree is how the user gets to the one they want. Over the tree stands
 Armada's name in three lines of box-drawing characters, the FIGlet font
-Tmplr, in the sea's blues, lighter at the top, with the repo's name under
-it, and the filter's line over the tree:
+Tmplr, in the sea's blues, lighter at the top. Beside it, on the line its
+letters stand on, is the build's version: a tag, or a commit's short hash.
+Under it stands the repo's name, and then the filter's line over the tree:
 
 ```text
           ┓
 ┏┓┏┓┏┳┓┏┓┏┫┏┓
-┗┻┛ ┛┗┗┗┻┗┻┗┻
+┗┻┛ ┛┗┗┗┻┗┻┗┻  d4213a5
 infra
 
 / filter
@@ -231,17 +246,20 @@ fix-login-redirect  PR #117  done
 `make demo` shows this tree, over the voyages in `example/`.
 
 The tree has two sections: **TODAY** for voyages that changed today, and
-**OLDER** for the rest. A voyage changes when it is created, when a task
-starts, reports or fails, and when it is closed or resumed. Within a
-section voyages are sorted by name, so the ones that share a prefix before
-a `/` sit together. A voyage's line shows its full name. A closed voyage
-is one dim line without its agents; `r` on one resumes it. A section
-without voyages is not shown, and its heading cannot be selected.
+**OLDER** for the rest. A voyage changes when it is created or renamed,
+when a task starts, reports or fails, when `armada stop` or `armada pr`
+is run on it, and when it is closed or resumed. Within a section voyages
+are sorted by name, so the ones that share a prefix before a `/` sit
+together. A voyage's line shows its full name. A closed voyage is one dim
+line without its agents; `r` on one resumes it. A section without voyages
+is not shown, and its heading cannot be selected.
 
 Over the sections stands the governor's line, with its state in the
 agents' column: not started before its first session, and then working,
 idle, waiting for you or stopped, as an admiral's. It reads `Governor`,
-with a capital: it is no voyage and no role of one. Enter on it shows the
+with a capital: it is no voyage and no role of one. After its state it
+says `old guide` when its guide has changed since its session read it,
+see The governor. Enter on it shows the
 governor beside the tree, where a voyage would be shown: it starts the
 governor's session the first time, and brings a stopped one back. `g` does
 the same from anywhere in the tree. `c` on it ends its session, after a
@@ -321,7 +339,9 @@ voyage's line Enter focuses the admiral.
 
 Keys: up and down (or `k` and `j`) move, Enter as above, `/` filters, `g`
 opens the governor, `n` starts a voyage, `c` closes the selected one, `r`
-resumes it, `d` deletes it, `q` or Esc quits.
+resumes it, `d` deletes it, `q` or Esc quits. While the screen has news of
+an update, `u` goes through it with Claude and Esc puts it away, see
+Updates.
 `n` starts a voyage at once, from the default base, without a name and
 with no message for the admiral: it asks for nothing, as the admiral names
 the voyage when the user has said what it is for. A voyage is given a name
@@ -340,6 +360,21 @@ The tree refreshes from `claude agents --json` and the voyages' files every
 list calls busy it also reads Claude Code's record of the session, which says
 whether the session takes a turn or sits between turns with a background
 command running.
+
+**A first run.** In a repo without `.armada/` the screen shows no tree. It
+lists what setting up does: it makes the folder, writes a file for each
+role that Armada comes with, by name, and adds the line to `.gitignore`,
+or leaves that file as it is when git ignores the folder already. Enter
+sets it up as `armada init` does, and
+the tree follows at once, with a line on what to do next: `n` starts a
+voyage and `g` opens the governor. Nothing more is asked and no session is
+started, so a new user is in the tree after one key. `q` quits with
+nothing written.
+
+**A new build.** The screen keeps running the build it was started from,
+while the agents it starts run whatever `armada` is on their `PATH`. When
+the file it runs from changes, as after an install, the screen says so in
+a line over the keys, until it is quit and started again.
 
 Armada is made for Rex, and Rex is what its users are told to run it in.
 Outside Rex it still starts, as a fallback nobody is promised: there are no
@@ -483,6 +518,24 @@ line or `armada governor --end`, removes the session, closes its pane and
 removes the record: the next governor is a new session that knows only its
 guide. That is how a conversation grown long is left behind.
 
+**An old guide.** The governor outlives new builds and edits of its role
+file, and follows the guide it has read. `governor.json` holds the mark of
+that guide: the start of the SHA-256 of what `armada guide governor`
+printed, twelve characters. It is noted when the session starts, and again
+each time the session itself runs the command. Armada knows who asks
+because Claude Code names a session to the commands it runs, in
+`CLAUDE_CODE_SESSION_ID`: anyone else who reads the guide, the user in a
+shell among them, changes nothing. When the file gives another guide than
+the one noted, the governor's line says `old guide`, in the tree and in
+`armada status`, and `armada governor` says what to do. Told to run
+`armada guide governor` again, the governor follows the new guide and
+keeps its conversation. Ending its session gives a new governor on the
+new guide. A governor from before the note has none, and nothing is said
+of it.
+
+A voyage's agents are not followed this way. They finish the voyage on
+the guides they started with.
+
 ## Roles
 
 A role is a file, `.armada/roles/<role>.md`, made to be read and edited by
@@ -508,6 +561,9 @@ You review one change against its plan…
 - **`stage`:** the word the tree shows on a voyage whose newest task is the
   role's. Without it the role's tasks leave the stage as it is. The
   admiral's is the stage of a voyage that has no such task yet.
+- **`default`:** Armada's own line, in a file that started as one of its
+  defaults: the mark of that default, by which a new build updates the
+  file, see Updates. A file without it is the user's alone.
 - **The rest** is the role's guide: what `armada guide <role>` prints.
 
 The settings are optional, and a file without the `---` lines is all guide.
@@ -516,11 +572,12 @@ A line that is not `name: value`, or a setting Armada does not know, is an
 error that names the file and the line. A role's name is its file's: lower
 case letters, digits and `-`.
 
-The files are the roles: Armada has no others. `armada init` writes five,
+The files are the roles: Armada has no others. A set-up writes five,
 each with its `model` line commented out with a `#`, so they run on the
 user's default until the user removes the `#`,
 and from then on they are the user's. A file that is removed is a role that
-is gone, and without `admiral.md` no voyage starts.
+is gone, and without `admiral.md` no voyage starts. No update brings a
+deleted file back: `armada init` does, as that is asking for it.
 
 One of the five is `governor.md`, the governor's guide. It is a role file
 in its form, with a description, a model and tools, and no role of a
@@ -533,6 +590,89 @@ A change to a role's file counts from the next time Armada starts or
 continues the role's agent: its model and tools are given on every start
 and every resume, and a new guide is read by an agent that starts. An agent
 that has read its guide keeps it.
+
+## Updates
+
+The defaults that Armada comes with change from build to build, and a
+repo's role files are the user's to change. An update brings the first to
+the second without losing anything of the user's.
+
+**The mark.** A role file that Armada writes carries the line
+`default: <mark>` as the last of its settings. The mark is the start of the
+SHA-256 of the default the file started from, twelve characters. It stays
+with the file wherever the file goes, so a file copied to another repo
+still says which default it follows. A file whose text without that line
+has the mark as its hash is one nobody changed. A file without the line is
+the user's alone, by writing it themselves or by taking the line out, and
+no update touches it.
+
+**The kept defaults.** Every default a repo has been offered is kept in
+`.armada/defaults/<mark>.md`, as Armada had it. That is what a changed file
+is compared with. `armada.json` lists, per role Armada comes with, the
+marks of the defaults the repo has been offered, oldest first.
+
+**What an update does**, to the file of each role the build comes with:
+
+| The file | Its default in this build | The update |
+| --- | --- | --- |
+| Not changed since Armada wrote it | Another | Replaces it with the new default |
+| Changed by the user | Another | Merges the new default's changes into it, as `git merge-file` does with the kept default as the base, and gives it the new mark. On a conflict it leaves the file as it is |
+| Either | The same | Nothing |
+| Deleted by the user | Any | Nothing. `armada init` writes it again |
+| Never there, and never offered | New with this build | Writes it |
+| Marked with a default the repo has no copy of | Another | Replaces it when nobody changed it. Otherwise leaves it as it is: it has nothing to compare with |
+| Without a mark | Any | Nothing |
+
+A file in conflict, and a changed file from elsewhere, wait for the user:
+every update finds them again and says so. A file with conflict markers
+is never written, as an agent would read it as its guide.
+
+A build whose default a repo has had and left behind is an older build
+than one that has been there. It leaves that role's file alone, so going
+back to an older build undoes nothing. The price is that a default changed
+back to an earlier wording does not reach a repo that has had both.
+
+**When.** The screen updates when it starts, before its first load, and
+`armada init` updates when it is run. No other command does, so no agent
+changes a role file by calling Armada. An agent reads its guide when it
+starts, so an update counts for the agents started after it. The voyages
+under way finish on the guides they have. The governor stays, and its line
+says when it follows an old guide, see The governor.
+
+**What is kept.** An update that changes a file writes
+`.armada/updates/<id>/report.md`, which names every file with what was
+done to it and where its texts are, and under `before/` the files it
+changed, as they were. `<id>` is the time, as a voyage's.
+
+**The news.** `armada.json` holds the last update that changed files until
+the user has read it. While it does, and while a file waits, the screen
+says in a line over its keys what the build did, such as "This build of
+Armada replaced admiral.md with its new default and merged a new default
+into reviewer.md." `u` opens Claude Code in the screen's terminal, in the
+main checkout, to go through it: what is new in each default, whether a
+merged file still reads well, the files that wait, which it merges with
+the user, and whether the governor follows an old guide. It changes a role
+file only with the user's yes. When it ends the news is read, and the
+screen says only what still waits. Esc puts the news away without the
+session, and reads it too. The session is on offer after every update that
+changed a guide, also one that went without a hitch: it is how the user
+learns what changed. From a shell, `armada init` says the same line and
+where the report is.
+
+**A first set-up is no update.** A repo that gets its role files for the
+first time has no news and no report, and the screen offers no session:
+the user is in the tree after one key.
+
+**A repo from before the marks** has no `armada.json`. Its first update
+marks every file that is the build's default, writes the ones that are
+missing, and leaves alone a file that differs: nobody can tell an older
+default from the user's changes. It says so once, and the session can
+compare such a file with the build's default and give it a mark.
+
+**The layout.** `armada.json` also holds the layout of `.armada/`, a
+number that goes up when a build must change what is there. Every command
+checks it, and stops in a folder with a higher number than it knows,
+naming the build that wrote it. The first layout is 1.
 
 ## Permissions
 
@@ -595,6 +735,7 @@ Tried with Claude Code 2.1.347 and Rex on 2026-12-14:
 | Continue a session | `claude rm <id>`, then `claude --bg --resume <session id> -- <prompt>` | Same id, same conversation. Without `rm` it starts a copy. |
 | A skill as the first message | `claude --bg ... -- '/<skill> <arguments>'` | The session ran the skill with its arguments. |
 | Continue with a pane attached | The same, then `claude attach <id>` in a new pane | `claude rm` closed the pane, and the tab when it was the only pane. The new pane showed the whole conversation. |
+| Merge a new default into a changed role file | `git merge-file -p <ours> <original> <theirs>` | Exits with the number of conflicts, and prints the merged text. Changes on lines next to each other count as a conflict. |
 | Stop a session | `claude stop <id>` | Listed only with `--all`, with state `stopped`. A new prompt after `claude rm` continued the conversation. |
 | Restart a session | `claude rm <id>`, then `claude --bg --resume <session id>`, with no prompt | Listed again as idle, with its conversation and no new turn. |
 | A branch's PR | `gh pr list --head <branch> --state all --json number,state` | An empty list for a branch without one. |
@@ -639,6 +780,9 @@ Go: `main.go`, `cmd/` with one file per command (cobra), and `internal/`:
 - `internal/gh`: the GitHub CLI command Armada calls.
 - `internal/ui`: the screen (Bubble Tea, Lip Gloss).
 - `internal/role`: role files, and the ones Armada comes with, embedded.
+- `internal/version`: the build's version, from Go's build info.
+- `internal/update`: bringing a repo's role files up to a build's defaults,
+  and the folder's record, `armada.json`.
 - `internal/fakeclaude`, `internal/fakerex`, `internal/fakegh`: stand-ins
   for tests.
 
@@ -657,9 +801,13 @@ Built:
 - The screen and `armada status`. Enter shows the voyage beside the tree;
   outside Rex it attaches the terminal instead.
 - `armada init`, `new`, `rename`, `start`, `stop`, `wait`, `pr`, `guide`,
-  `open`, `close`, `resume`, `rm`, `governor`, `role ls` and `role edit`,
-  and the screen's `/`, `g`, `n`, `c`, `r` and `d` keys.
-- The governor: its line in the tree, its session and its guide.
+  `open`, `close`, `resume`, `rm`, `governor`, `version`, `role ls` and
+  `role edit`, and the screen's `/`, `g`, `n`, `c`, `r` and `d` keys.
+- A first run from the screen, and the screen's word on a new build.
+- Updates: the marks, the kept defaults, replacing and merging, the report,
+  and the screen's news with its session.
+- The governor: its line in the tree, its session and its guide, and the
+  note of which guide its session has read.
 - Roles as files in `.armada/roles/`.
 - Voyages by id, started with or without a name.
 - `make demo` shows the screen over `example/`, with a stand-in for `claude`.
@@ -691,6 +839,28 @@ finished and pushed, with one voyage in the fleet whose admiral waited
 for the user: it checked the tree, the worktree and the branch, closed
 nothing and said why.
 
+Tried on the governor's guide: a governor was started, and the mark of
+its guide was in its record. A line was added to `governor.md`, and
+`armada status` and `armada governor` said that its guide was old. Told
+to run `armada guide governor` again, it did and said what was new in it,
+the record had the new mark, and the status said nothing more.
+
+Tried on a real screen: a first run in a new repo, from the welcome to
+the tree with one key; and a build written over the one a screen ran from,
+which the screen said on its next refresh.
+
+Tried on a real update: a build with newer defaults for three roles,
+started in a repo that an earlier build had set up, where one of the three
+files was untouched, one had a line of the user's and one had the user's
+own description, and a fourth role's file was deleted. The screen replaced
+the first, merged the second, left the third and the deleted one alone,
+and said so. `u` opened Claude Code in the screen's terminal, which asked
+first whether it trusts the folder, as it does in one it has not been in.
+The session read the report, said what was new in each role, found the
+merged file sound and proposed how to settle the third. On a yes it kept
+the user's description, added the new default's line and set the file's
+mark to the new default's. When it ended the screen had no news left.
+
 Covered by tests only:
 
 - An admiral closing its own voyage.
@@ -702,6 +872,9 @@ Covered by tests only:
 - `armada governor` from a shell, outside Rex.
 - The governor closing a voyage that fits the user's rule, and resuming
   one: its guide says how, and no governor has done either.
+- A session on an update that leaves a file waiting, and one in a repo
+  with running agents.
+- A repo from before the marks, and a role file from another repo.
 
 ## Not in version one
 
@@ -710,6 +883,10 @@ Covered by tests only:
 - A governor that steers a voyage under way, or relays between the user and
   an admiral.
 - A governor that deletes voyages: `d` is the user's.
+- Clearing out old updates and defaults: `.armada/updates/` and
+  `.armada/defaults/` only grow, by a few small files per build.
+- Changes to the layout of `.armada/`: the layout has a number and every
+  command checks it, but no build has had to change the layout yet.
 - Beads, or any tracker, in place of the task files.
 - Roles shared between repos, or checked in: `.armada/` is ignored by git.
 - A role's effort level, MCP tools or permission mode as settings.

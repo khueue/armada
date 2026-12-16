@@ -48,6 +48,18 @@ var roleLsCmd = &cobra.Command{
 			if r.Stage != "" {
 				fmt.Fprintf(out, "  stage: %s\n", r.Stage)
 			}
+			// A file that follows a default says whether it is still as
+			// Armada wrote it: an update replaces such a file, and merges
+			// into one that has changes.
+			if r.Default != "" {
+				state := "changed"
+				if data, err := os.ReadFile(role.File(root, r.Name)); err == nil {
+					if rest, mark := role.Unmark(string(data)); role.Hash(rest) == mark {
+						state = "unchanged"
+					}
+				}
+				fmt.Fprintf(out, "  default: %s\n", state)
+			}
 			fmt.Fprintf(out, "  %s\n", r.Description)
 		}
 		return nil
@@ -77,6 +89,7 @@ Armada runs a small fleet of Claude Code agents per change to a repo. An admiral
 - "tools" lists Claude Code's built-in tools the role gets; without it, all of them.
 - "stage" is the word Armada's tree shows on a voyage whose newest task is the role's, such as "review"; without it the role's tasks leave the stage as it is. The admiral's is the stage of a voyage with no such task yet.
 - A role's name is its file's: lower-case letters, digits and "-".
+- "default" is Armada's own line, in a file that started as one of Armada's defaults: the mark of that default, by which a new build updates the file. Leave it as it is, and give a file you write none.
 
 No course is fixed: for each change I say which roles it gets and in what order, or the admiral proposes that and I agree. admiral.md holds the rules that hold on any course, how work is handed out, and under "A whole change" the course Armada suggests, which names roles step by step. Armada adds a list to the end of the admiral's guide, every other role with its description: that list is what the admiral and I pick from, and the description is all the admiral knows of a role that admiral.md does not name.
 
@@ -128,6 +141,7 @@ Write nothing outside %s.`, rel, rel, rel)
 		if open && !maps.Equal(before, roleFiles(root)) {
 			fmt.Fprintln(out, "Agents in open voyages keep the guide they have read: for the change to count there, tell the admiral to run `armada guide` again.")
 		}
+		fmt.Fprint(out, oldGuideNote(root))
 		return nil
 	},
 }

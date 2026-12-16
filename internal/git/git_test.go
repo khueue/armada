@@ -299,3 +299,26 @@ func TestDefaultBaseWithoutABranch(t *testing.T) {
 		t.Errorf("on no branch: %s", got)
 	}
 }
+
+func TestMergeFile(t *testing.T) {
+	original := "one\ntwo\nthree\nfour\nfive\n"
+	// Changes in different places merge.
+	merged, clean, err := MergeFile("one\ntwo\nthree\nfour\nfive\nsix\n", original, "ONE\ntwo\nthree\nfour\nfive\n")
+	if err != nil || !clean || merged != "ONE\ntwo\nthree\nfour\nfive\nsix\n" {
+		t.Errorf("a clean merge: %q, %v, %v", merged, clean, err)
+	}
+	// Changes to the same line do not, and no text with markers comes back.
+	merged, clean, err = MergeFile("one\ntwo\nmine\nfour\nfive\n", original, "one\ntwo\ntheirs\nfour\nfive\n")
+	if err != nil || clean || merged != "" {
+		t.Errorf("a conflict: %q, %v, %v", merged, clean, err)
+	}
+	// The same change on both sides is no conflict.
+	merged, clean, err = MergeFile("one\ntwo\nboth\nfour\nfive\n", original, "one\ntwo\nboth\nfour\nfive\n")
+	if err != nil || !clean || merged != "one\ntwo\nboth\nfour\nfive\n" {
+		t.Errorf("the same change twice: %q, %v, %v", merged, clean, err)
+	}
+	// Text that git will not merge is an error.
+	if _, _, err := MergeFile("a\x00b", "c\x00d", "e\x00f"); err == nil {
+		t.Error("binary texts: no error")
+	}
+}

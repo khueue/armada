@@ -99,7 +99,7 @@ demo: build
 	@ git init -q $(DEMO_DIR)
 	@ cp -R example/voyages $(DEMO_DIR)/.armada/
 	@ cp example/governor.json $(DEMO_DIR)/.armada/
-	@ mkdir -p $(DEMO_DIR)/.armada/roles && cp internal/role/defaults/*.md $(DEMO_DIR)/.armada/roles/
+	@ cd $(DEMO_DIR) && $(CURDIR)/$(BUILD_DIR)/$(BINARY_NAME) init --no-ignore > /dev/null
 	@ t=$$(( $$(date +%s) - 720 )); \
 		started=$$(date -u -r $$t +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d @$$t +%Y-%m-%dT%H:%M:%SZ); \
 		sed "s/2026-12-14T22:00:00Z/$$started/" example/voyages/$(DEMO_REVIEW) > $(DEMO_VOYAGES)/$(DEMO_REVIEW)

@@ -94,6 +94,15 @@ type Row struct {
 // Fleet is what the tree shows: the repo's governor, when there is one to
 // show, over the voyages.
 type Fleet struct {
+	// Fresh is set for a repo that has no fleet yet. The screen then shows
+	// Welcome, which says what setting one up writes, and asks before it
+	// does.
+	Fresh   bool
+	Welcome string
+	// Stale is set when the build that draws the screen is no longer the
+	// one installed: a new one was put in its place.
+	Stale bool
+
 	Governor *voyage.AgentView
 	Voyages  []voyage.View
 }
@@ -122,10 +131,18 @@ func FleetRows(f Fleet, now time.Time) []Row {
 // from a voyage, whose name is lower case, and from an agent's role.
 const governorTitle = "Governor"
 
+// oldGuide is what the governor's line says when its guide has changed
+// since its session read it.
+const oldGuide = "old guide"
+
 // governorLine is the governor's line: it stands as a voyage does, and its
 // state lines up with the agents'.
 func governorLine(g voyage.AgentView, l look) string {
-	return l.voyage.Render(fmt.Sprintf("%-15s  ", governorTitle)) + l.state(g.State).Render(mark(g.State)+" "+g.State)
+	text := l.voyage.Render(fmt.Sprintf("%-15s  ", governorTitle)) + l.state(g.State).Render(mark(g.State)+" "+g.State)
+	if g.OldGuide {
+		text += l.plain.Render("  " + oldGuide)
+	}
+	return text
 }
 
 // Rows lays the voyages out as a tree: a line per voyage, with its agents

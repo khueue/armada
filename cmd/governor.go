@@ -42,11 +42,22 @@ var governorCmd = &cobra.Command{
 			return err
 		}
 		fmt.Fprintf(out, "The governor %s: claude attach %s\n", said, claude.ShortID(sessionID))
+		fmt.Fprint(out, oldGuideNote(root))
 		if rex.Self() != "" {
 			return showGovernor(root, sessionID)
 		}
 		return nil
 	},
+}
+
+// oldGuideNote is the line that says what to do about a governor whose
+// guide has changed since its session read it, and nothing otherwise.
+func oldGuideNote(root string) string {
+	g, err := governor.Load(root)
+	if err != nil || !g.OldGuide(governorGuide(root)) {
+		return ""
+	}
+	return "The governor's guide has changed since it read it: tell it to run `armada guide " + role.Governor + "` again.\n"
 }
 
 // governorPane is the label of the governor's pane. Where a voyage's pane
@@ -82,6 +93,9 @@ func ensureGovernor(root string) (sessionID, said string, err error) {
 		if err != nil {
 			return "", "", fmt.Errorf("the governor did not start: %w", err)
 		}
+		// It reads its guide as its first step, and that is the guide of
+		// this moment. "armada guide" notes a later reading.
+		g.Guide = governorGuide(root)
 		return g.SessionID, "is started", g.Save(root)
 	}
 	if _, listed := sessions[g.SessionID]; !listed {

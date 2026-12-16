@@ -4,6 +4,7 @@ package cmd
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 
 	"github.com/khueue/armada/internal/claude"
@@ -12,6 +13,8 @@ import (
 	"github.com/khueue/armada/internal/rex"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/ui"
+	"github.com/khueue/armada/internal/update"
+	"github.com/khueue/armada/internal/version"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )
@@ -25,18 +28,53 @@ var rootCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if _, err := voyage.Load(root); err != nil {
-			return err
-		}
-		load := func() (ui.Fleet, error) { return fleet(root) }
 		inRex := rex.Self() != ""
-		err = ui.Run(filepath.Base(root), load, screenActions(root, inRex))
-		if !inRex {
+		err = ui.Run(filepath.Base(root), version.Short(), screenLoader(root, replaced()), screenActions(root, inRex))
+		// A repo the user left at the welcome has no panes to close.
+		if !inRex || !hasFleet(root) {
 			return err
 		}
 		// The panes beside the tree belong to it, and go when it does.
 		return errors.Join(err, closePanes(root))
 	},
+}
+
+// screenLoader is what the screen shows: a welcome in a repo without a
+// fleet, and otherwise the fleet, with a word on whether the build that
+// draws it is still the one installed.
+func screenLoader(root string, stale func() bool) ui.Loader {
+	return func() (ui.Fleet, error) {
+		if !hasFleet(root) {
+			return ui.Fleet{Fresh: true, Welcome: welcome(root)}, nil
+		}
+		f, err := fleet(root)
+		f.Stale = stale()
+		return f, err
+	}
+}
+
+// replaced returns a check of whether the file this build runs from has
+// changed since: a new build was installed over it, and the screen still
+// runs the old one, while the agents it starts run the new.
+func replaced() func() bool {
+	path, err := os.Executable()
+	if err != nil {
+		return func() bool { return false }
+	}
+	return changed(path)
+}
+
+// changed returns a check of whether the file has changed since now. A file
+// that cannot be read, as in the middle of an install, has not.
+func changed(path string) func() bool {
+	was, err := os.Stat(path)
+	if err != nil {
+		return func() bool { return false }
+	}
+	return func() bool {
+		now, err := os.Stat(path)
+		return err == nil && (!now.ModTime().Equal(was.ModTime()) || now.Size() != was.Size())
+	}
 }
 
 // screenActions is what the screen's keys do to the repo's voyages and its
@@ -75,6 +113,13 @@ func screenActions(root string, inRex bool) ui.Actions {
 			return sessionID, err
 		},
 		EndGovernor: func() (string, error) { return endGovernor(root) },
+		SetUp: func() (string, error) {
+			_, err := setUp(root, true)
+			return "The fleet is ready in " + voyage.Dir + "/. n starts a voyage, and g opens the governor, who starts them on your word.", err
+		},
+		News:    func() (string, bool, error) { return news(root) },
+		Discuss: func() (*exec.Cmd, error) { return updateSession(root) },
+		Read:    func() error { return update.Read(root) },
 	}
 	if inRex {
 		act.Open = func(name, role string) error { return openVoyage(root, name, role) }
@@ -95,7 +140,12 @@ func repoRoot() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return git.MainCheckout(dir)
+	root, err := git.MainCheckout(dir)
+	if err != nil {
+		return "", err
+	}
+	// A folder that a newer build has changed is not for this one.
+	return root, update.Check(root)
 }
 
 // fleet loads the repo's governor and voyages, and combines them with
@@ -113,7 +163,7 @@ func fleet(root string) (ui.Fleet, error) {
 	if err != nil {
 		return ui.Fleet{}, err
 	}
-	view := g.View(sessions)
+	view := g.View(sessions, governorGuide(root))
 	return ui.Fleet{Governor: &view, Voyages: viewsOf(voyages, sessions, role.Stages(root))}, nil
 }
 

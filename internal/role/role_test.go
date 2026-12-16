@@ -66,10 +66,23 @@ func TestCheckName(t *testing.T) {
 }
 
 func TestDefaults(t *testing.T) {
+	// The files Armada comes with, written as a set-up writes them: each
+	// with its mark.
 	root := t.TempDir()
-	written, err := WriteDefaults(root)
-	if err != nil || !slices.Equal(written, []string{"admiral", "challenger", "governor", "implementor", "reviewer"}) {
-		t.Fatalf("written: %v, %v", written, err)
+	if got := Defaults(); !slices.Equal(got, []string{"admiral", "challenger", "governor", "implementor", "reviewer"}) {
+		t.Fatalf("defaults: %v", got)
+	}
+	if err := os.MkdirAll(Dir(root), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range Defaults() {
+		text, ok := Default(name)
+		if !ok || os.WriteFile(File(root, name), []byte(Mark(text)), 0o644) != nil {
+			t.Fatalf("the default of %s", name)
+		}
+	}
+	if _, ok := Default("planner"); ok {
+		t.Error("a default for a role Armada does not come with")
 	}
 	roles, err := Load(root)
 	if err != nil || len(roles) != 5 {
@@ -149,28 +162,53 @@ func TestDefaults(t *testing.T) {
 		t.Errorf("the admiral's tools: %v", tools[Admiral])
 	}
 
-	// Written again, a file that is there stays as it is, and one that is
-	// missing comes back.
+	// A file of the user's own reads as before.
 	if err := os.WriteFile(File(root, "reviewer"), []byte("Mine.\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(File(root, "challenger")); err != nil {
-		t.Fatal(err)
-	}
-	written, err = WriteDefaults(root)
-	if err != nil || !slices.Equal(written, []string{"challenger"}) {
-		t.Errorf("written again: %v, %v", written, err)
-	}
-	if r, err := Find(root, "reviewer"); err != nil || r.Guide != "Mine.\n" || r.Name != "reviewer" {
+	if r, err := Find(root, "reviewer"); err != nil || r.Guide != "Mine.\n" || r.Name != "reviewer" || r.Default != "" {
 		t.Errorf("the edited role: %+v, %v", r, err)
 	}
+}
 
-	// Where the folder cannot be made, that is the error.
-	if err := os.WriteFile(filepath.Join(root, "file"), nil, 0o644); err != nil {
-		t.Fatal(err)
+func TestMark(t *testing.T) {
+	// Every default takes a mark as the last of its settings, reads with
+	// it, and comes back as it was without it: the mark of a file nobody
+	// changed is the hash of the rest.
+	for _, name := range Defaults() {
+		text, _ := Default(name)
+		marked := Mark(text)
+		rest, mark := Unmark(marked)
+		if marked == text || rest != text || mark != Hash(text) || len(mark) != 12 {
+			t.Errorf("%s: mark %q", name, mark)
+		}
+		if !strings.Contains(marked, "\ndefault: "+mark+"\n---\n") {
+			t.Errorf("%s: the mark is not the last setting", name)
+		}
+		if r, err := Parse(marked); err != nil || r.Default != mark || r.Description == "" {
+			t.Errorf("%s marked: %+v, %v", name, r, err)
+		}
 	}
-	if _, err := WriteDefaults(filepath.Join(root, "file")); err == nil {
-		t.Error("want an error for a root that is a file")
+	// A changed file keeps its mark, which then is not its hash.
+	rest, mark := Unmark("---\ndescription: Mine.\n default : abc \nstage: x\n---\n\nGuide.\n")
+	if rest != "---\ndescription: Mine.\nstage: x\n---\n\nGuide.\n" || mark != "abc" || Hash(rest) == mark {
+		t.Errorf("a changed file: %q, %q", rest, mark)
+	}
+	// A file without a mark, or without settings, is whole and has none:
+	// a line in the guide that looks like one is guide.
+	for _, text := range []string{
+		"---\ndescription: Mine.\n---\n\ndefault: abc\n",
+		"default: abc\nGuide.\n",
+		"---\ndefault: abc\nno end\n",
+		"",
+	} {
+		if rest, mark := Unmark(text); rest != text || mark != "" {
+			t.Errorf("%q: %q, %q", text, rest, mark)
+		}
+	}
+	// A text without settings takes no mark.
+	if got := Mark("Guide.\n"); got != "Guide.\n" {
+		t.Errorf("a text without settings: %q", got)
 	}
 }
 

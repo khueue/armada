@@ -78,20 +78,61 @@ func TestView(t *testing.T) {
 		voyage.Working: {"g-full": {Status: "busy", State: "working"}},
 		voyage.Waiting: {"g-full": {Status: "idle", State: "blocked"}},
 	} {
-		if got := g.View(sessions); got.State != want || got.Role != "governor" || got.SessionID != "g-full" {
+		if got := g.View(sessions, ""); got.State != want || got.Role != "governor" || got.SessionID != "g-full" {
 			t.Errorf("got %+v, want %s", got, want)
 		}
 	}
 	// Busy between turns, with a background command running, it is idle.
 	between := map[string]claude.Session{"g-full": {Status: "busy", State: "working", Tempo: "idle"}}
-	if got := g.View(between).State; got != voyage.Idle {
+	if got := g.View(between, "").State; got != voyage.Idle {
 		t.Errorf("between turns: %s", got)
 	}
 	prompt := map[string]claude.Session{"g-full": {Status: "waiting", WaitingFor: "permission prompt"}}
-	if got := g.View(prompt).State; got != voyage.Waiting {
+	if got := g.View(prompt, "").State; got != voyage.Waiting {
 		t.Errorf("on a permission prompt: %s", got)
 	}
-	if got := (Governor{}).View(between).State; got != voyage.NotStarted {
+	if got := (Governor{}).View(between, "").State; got != voyage.NotStarted {
 		t.Errorf("never started: %s", got)
+	}
+}
+
+// A governor follows an old guide when its session read another one than
+// the role's file has now. Where one of the two is not known, as with a
+// session from before Armada noted it, nothing is said.
+func TestOldGuide(t *testing.T) {
+	for _, c := range []struct {
+		g     Governor
+		guide string
+		want  bool
+	}{
+		{Governor{SessionID: "g-full", Guide: "aaa"}, "bbb", true},
+		{Governor{SessionID: "g-full", Guide: "aaa"}, "aaa", false},
+		{Governor{SessionID: "g-full"}, "bbb", false},
+		{Governor{SessionID: "g-full", Guide: "aaa"}, "", false},
+		{Governor{Guide: "aaa"}, "bbb", false},
+	} {
+		if got := c.g.OldGuide(c.guide); got != c.want {
+			t.Errorf("%+v with the guide %q: %v", c.g, c.guide, got)
+		}
+		if got := c.g.View(nil, c.guide).OldGuide; got != c.want {
+			t.Errorf("the view of %+v with the guide %q: %v", c.g, c.guide, got)
+		}
+	}
+	// The record keeps the guide, and one without it is written as before.
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, voyage.Dir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Governor{SessionID: "g-full", Guide: "aaa"}).Save(root); err != nil {
+		t.Fatal(err)
+	}
+	if g, err := Load(root); err != nil || g.Guide != "aaa" {
+		t.Errorf("loaded %+v, %v", g, err)
+	}
+	if err := (Governor{SessionID: "g-full"}).Save(root); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(File(root)); strings.Contains(string(data), "guide") {
+		t.Errorf("a record without a guide: %s", data)
 	}
 }

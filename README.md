@@ -28,20 +28,16 @@ make install-user   # to ~/.local/bin
 
 ## Use
 
-In a repo, once:
-
-```sh
-armada init
-```
-
-It adds `.armada/` to `.gitignore`. `armada init --no-ignore` leaves that
-to you.
-
-Then:
+In a repo:
 
 ```sh
 armada
 ```
+
+The first time, it says what it will set up and waits for Enter: a folder
+`.armada/` with a file per role, and a line for it in `.gitignore`. Then
+you are in the tree. `armada init` does the same from a shell, and
+`armada init --no-ignore` leaves `.gitignore` to you.
 
 | Key | Does |
 | --- | --- |
@@ -88,6 +84,11 @@ admiral's pane. Armada knows no ticket system: what the
 governor should know of your repo, such as how you name voyages, goes in
 `.armada/roles/governor.md`.
 
+The governor stays for as long as you let it, and follows the guide it
+read when it started. When you change `governor.md`, or a new build does,
+its line says `old guide`. Tell it to run `armada guide governor` again,
+or end its session with `c` and open a new one.
+
 From a shell: `armada governor`, and `armada governor --end` to end its
 session.
 
@@ -115,6 +116,15 @@ The role files start with the `model` line commented out: remove the `#` to
 use it.
 The text below is the role's guide. A change counts from the agent's next
 start.
+
+A file that Armada wrote also has a line `default: <mark>`, which says
+which of Armada's defaults it started from. With a new build, Armada
+replaces a file you never changed with its new default, and merges the new
+default into one you did change. It keeps the files as they were in
+`.armada/updates/`, and the tree says what it did: `u` goes through it
+with Claude, Esc puts it away. A file where your change and the new
+default clash is left as it is, for you and Claude to merge. Take the
+`default:` line out of a file and updates leave it alone.
 
 `armada role ls` lists the roles. `armada role edit` opens Claude to change
 the roles with you, or to write, rename or remove one, and to work the

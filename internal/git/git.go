@@ -2,6 +2,7 @@
 package git
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -162,4 +163,35 @@ func DefaultBase(root string) string {
 		return "origin/" + current
 	}
 	return current
+}
+
+// MergeFile brings the changes between original and theirs into ours, as a
+// three-way merge of text does, and says whether that went without a
+// conflict. The merged text is "" when it did not.
+func MergeFile(ours, original, theirs string) (merged string, clean bool, err error) {
+	dir, err := os.MkdirTemp("", "armada-merge-")
+	if err != nil {
+		return "", false, err
+	}
+	defer os.RemoveAll(dir)
+	files := make([]string, 3)
+	for i, text := range []string{ours, original, theirs} {
+		files[i] = filepath.Join(dir, []string{"ours", "original", "theirs"}[i])
+		if err := os.WriteFile(files[i], []byte(text), 0o644); err != nil {
+			return "", false, err
+		}
+	}
+	// It exits with the number of conflicts, and with more than 127 when
+	// it could not merge at all.
+	out, err := exec.Command("git", "merge-file", "-p", files[0], files[1], files[2]).Output()
+	if exit, failed := errors.AsType[*exec.ExitError](err); failed {
+		if exit.ExitCode() > 0 && exit.ExitCode() <= 127 {
+			return "", false, nil
+		}
+		return "", false, fmt.Errorf("git merge-file: %s", strings.TrimSpace(string(exit.Stderr)))
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return string(out), true, nil
 }

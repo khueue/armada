@@ -100,6 +100,10 @@ type AgentView struct {
 	SessionID string `json:"sessionId,omitempty"`
 	// Since is when the agent's current task started, set while it works.
 	Since time.Time `json:"since,omitzero"`
+	// OldGuide is set for a governor whose guide has changed since its
+	// session read it. A voyage's agents keep the guides they started
+	// with, and nothing is said of them.
+	OldGuide bool `json:"oldGuide,omitempty"`
 }
 
 // View is a voyage as the screen shows it.

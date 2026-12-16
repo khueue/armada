@@ -2,8 +2,11 @@ package cmd
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
+	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/governor"
 	"github.com/khueue/armada/internal/role"
 	"github.com/spf13/cobra"
 )
@@ -21,30 +24,75 @@ var guideCmd = &cobra.Command{
 		if len(args) == 1 {
 			name = args[0]
 		}
-		r, err := role.Find(root, name)
+		text, err := guideText(root, name)
 		if err != nil {
 			return err
 		}
-		var text strings.Builder
-		text.WriteString(strings.TrimRight(r.Guide, "\n"))
-		text.WriteString("\n")
-		if name == role.Admiral {
-			roles, err := role.Load(root)
-			if err != nil {
-				return err
-			}
-			text.WriteString("\n## Roles\n\nThe roles you can hand tasks to, from `.armada/roles/` in the main checkout:\n\n")
-			for _, r := range roles {
-				// The admiral is the one who reads this, and the governor
-				// is no part of a voyage.
-				if r.Name != role.Admiral && r.Name != role.Governor {
-					fmt.Fprintf(&text, "- `%s`: %s\n", r.Name, r.Description)
-				}
+		fmt.Fprint(cmd.OutOrStdout(), text)
+		if name == role.Governor {
+			if err := noteGuide(root, text); err != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "This is the guide, but Armada could not note that the governor read it: %v\n", err)
 			}
 		}
-		fmt.Fprint(cmd.OutOrStdout(), text.String())
 		return nil
 	},
+}
+
+// guideText is what "armada guide <name>" prints: the role's guide, and
+// for the admiral the roles it can hand tasks to.
+func guideText(root, name string) (string, error) {
+	r, err := role.Find(root, name)
+	if err != nil {
+		return "", err
+	}
+	var text strings.Builder
+	text.WriteString(strings.TrimRight(r.Guide, "\n"))
+	text.WriteString("\n")
+	if name == role.Admiral {
+		roles, err := role.Load(root)
+		if err != nil {
+			return "", err
+		}
+		text.WriteString("\n## Roles\n\nThe roles you can hand tasks to, from `.armada/roles/` in the main checkout:\n\n")
+		for _, r := range roles {
+			// The admiral is the one who reads this, and the governor
+			// is no part of a voyage.
+			if r.Name != role.Admiral && r.Name != role.Governor {
+				fmt.Fprintf(&text, "- `%s`: %s\n", r.Name, r.Description)
+			}
+		}
+	}
+	return text.String(), nil
+}
+
+// governorGuide is the mark of the governor's guide as its file has it
+// now, or "" when the file gives none.
+func governorGuide(root string) string {
+	text, err := guideText(root, role.Governor)
+	if err != nil {
+		return ""
+	}
+	return role.Hash(text)
+}
+
+// noteGuide records which guide the governor has read, when it is the
+// governor's own session that asks for it: Claude Code names the session
+// to the commands it runs. Anyone else who reads the guide, the user in a
+// shell among them, leaves the record as it is.
+func noteGuide(root, text string) error {
+	asker := os.Getenv(claude.SessionEnv)
+	if asker == "" {
+		return nil
+	}
+	g, err := governor.Load(root)
+	if err != nil {
+		return err
+	}
+	if g.SessionID != asker || g.Guide == role.Hash(text) {
+		return nil
+	}
+	g.Guide = role.Hash(text)
+	return g.Save(root)
 }
 
 func init() {
