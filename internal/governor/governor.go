@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/khueue/armada/internal/folder"
+
 	"github.com/khueue/armada/internal/atomicfile"
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/role"
@@ -26,7 +28,7 @@ type Governor struct {
 
 // File is where the repo's governor is recorded.
 func File(root string) string {
-	return filepath.Join(root, voyage.Dir, "governor.json")
+	return filepath.Join(root, folder.Name, "governor.json")
 }
 
 // Load reads the governor's record. A repo whose governor never started

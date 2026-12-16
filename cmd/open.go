@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"github.com/khueue/armada/internal/role"
 	"github.com/spf13/cobra"
 )
 
@@ -13,7 +14,7 @@ var openCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return openVoyage(root, args[0], "admiral")
+		return openVoyage(root, args[0], role.Admiral)
 	},
 }
 

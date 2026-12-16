@@ -3,6 +3,7 @@
 package claude
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -42,9 +43,9 @@ func (s Session) InTurn() bool {
 // that was stopped is still on Claude Code's list, and is left out here: to
 // Armada it is gone, and comes back as any session that is gone does.
 func Sessions() (map[string]Session, error) {
-	out, err := exec.Command("claude", "agents", "--json", "--all").Output()
+	out, err := run("agents", "--json", "--all")
 	if err != nil {
-		return nil, fmt.Errorf("claude agents: %w", err)
+		return nil, err
 	}
 	var list []Session
 	if err := json.Unmarshal(out, &list); err != nil {
@@ -96,6 +97,14 @@ const SessionEnv = "CLAUDE_CODE_SESSION_ID"
 // Attach returns the command that opens a session in the terminal.
 func Attach(sessionID string) *exec.Cmd {
 	return exec.Command("claude", "attach", ShortID(sessionID))
+}
+
+// Interactive returns a session that starts with the prompt and talks to the
+// user in the terminal, with dir as its folder.
+func Interactive(dir, prompt string) *exec.Cmd {
+	cmd := exec.Command("claude", prompt)
+	cmd.Dir = dir
+	return cmd
 }
 
 // ShortID is the id Claude Code's commands take: the start of the session
@@ -154,6 +163,7 @@ func Continue(dir, sessionID string, o Options, prompt string) error {
 		if err := Remove(s.ID); err != nil {
 			return err
 		}
+		return resume(dir, sessionID, o, prompt)
 	}
 	return Resume(dir, sessionID, o, prompt)
 }
@@ -165,6 +175,11 @@ func Continue(dir, sessionID string, o Options, prompt string) error {
 // again: a resumed session keeps its model but not its limit on tools.
 func Resume(dir, sessionID string, o Options, prompt string) error {
 	_ = Remove(ShortID(sessionID)) // fails when it is not listed, which is fine
+	return resume(dir, sessionID, o, prompt)
+}
+
+// resume is Resume for a session that is off Claude Code's list.
+func resume(dir, sessionID string, o Options, prompt string) error {
 	args := append([]string{"--bg", "--resume", sessionID}, o.flags()...)
 	if prompt != "" {
 		args = append(args, "--", prompt)
@@ -176,19 +191,34 @@ func Resume(dir, sessionID string, o Options, prompt string) error {
 // Stop ends a session's work. Its conversation can be continued later. id
 // is the short id.
 func Stop(id string) error {
-	if out, err := exec.Command("claude", "stop", id).CombinedOutput(); err != nil {
-		return fmt.Errorf("claude stop %s: %s", id, strings.TrimSpace(string(out)))
-	}
-	return nil
+	_, err := run("stop", id)
+	return err
 }
 
 // Remove stops a session and takes it off Claude Code's list. Its
 // transcript stays. id is the short id.
 func Remove(id string) error {
-	if out, err := exec.Command("claude", "rm", id).CombinedOutput(); err != nil {
-		return fmt.Errorf("claude rm %s: %s", id, strings.TrimSpace(string(out)))
+	_, err := run("rm", id)
+	return err
+}
+
+// run runs one of Claude Code's commands and returns what it prints.
+func run(args ...string) ([]byte, error) {
+	cmd := exec.Command("claude", args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		said := strings.TrimSpace(stderr.String() + stdout.String())
+		if said == "" {
+			said = err.Error()
+		}
+		what := args[0]
+		if len(args) > 1 && !strings.HasPrefix(args[1], "-") {
+			what += " " + args[1] // the session's id
+		}
+		return nil, fmt.Errorf("claude %s: %s", what, said)
 	}
-	return nil
+	return stdout.Bytes(), nil
 }
 
 func background(dir string, args []string) (string, error) {

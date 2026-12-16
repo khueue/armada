@@ -6,10 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/khueue/armada/internal/claude"
+
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/update"
 	"github.com/khueue/armada/internal/version"
-	"github.com/khueue/armada/internal/voyage"
 )
 
 // pending brings the repo's role files up to this build's, and returns
@@ -65,9 +66,7 @@ func updateSession(root string) (*exec.Cmd, error) {
 	if unread == nil && len(waiting) == 0 {
 		return nil, fmt.Errorf("the role files have nothing to go through")
 	}
-	session := exec.Command("claude", updateBrief(root, unread, waiting))
-	session.Dir = root
-	return session, nil
+	return claude.Interactive(root, updateBrief(root, unread, waiting)), nil
 }
 
 // updateBrief is what the session is told.
@@ -78,12 +77,12 @@ func updateBrief(root string, unread *update.Report, waiting []update.Entry) str
 		}
 		return path
 	}
-	roles := filepath.Join(voyage.Dir, "roles")
+	roles := role.Folder
 	var b strings.Builder
 	fmt.Fprintf(&b, `A new build of Armada has something for the role files of this repo, and I want to go through it with you.
 
 Armada runs a small fleet of Claude Code agents per change to a repo. A role is one file in %s: settings on top between two lines of "---", and below them the role's guide, which its agent reads when it starts. Armada comes with a default for some roles. A file that started as a default carries the line "default: <mark>" among its settings: the mark of the default it started from. Every default this repo has had is kept in %s, as <mark>.md. With a new build, a file that nobody changed is replaced by its new default, and one that I changed has the new default's changes merged into it.
-`, roles, rel(filepath.Dir(update.Original(root, "x"))))
+`, roles, rel(update.DefaultsDir(root)))
 	if unread != nil {
 		dir := update.Folder(root, unread.ID)
 		fmt.Fprintf(&b, "\nWhat the build did: %s The report is %s: read it first. It names every file, and the files as they were are in %s.\n",

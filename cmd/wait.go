@@ -30,8 +30,13 @@ var waitCmd = &cobra.Command{
 	Short: "Return when each role has reported, or one needs attention",
 	Args:  cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		root, m, err := currentVoyage()
+		if err != nil {
+			return err
+		}
+		worktree := m.WorktreePath(root)
 		for {
-			_, m, err := currentVoyage()
+			m, err := voyage.ForWorktree(root, worktree)
 			if err != nil {
 				return err
 			}

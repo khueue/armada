@@ -3,9 +3,12 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
+	"slices"
 	"time"
 
 	"charm.land/lipgloss/v2"
+	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
@@ -46,6 +49,30 @@ var statusCmd = &cobra.Command{
 		}
 		return err
 	},
+}
+
+// orphans lists Armada's worktrees that no voyage has, relative to the
+// main checkout.
+func orphans(root string) ([]string, error) {
+	voyages, err := voyage.Load(root)
+	if err != nil {
+		return nil, err
+	}
+	paths, err := git.Worktrees(root)
+	if err != nil {
+		return nil, err
+	}
+	var found []string
+	for _, path := range paths {
+		rel, err := filepath.Rel(root, path)
+		if err != nil || filepath.Dir(rel) != voyage.Worktrees {
+			continue
+		}
+		if !slices.ContainsFunc(voyages, func(m voyage.Voyage) bool { return filepath.Clean(m.Worktree) == rel }) {
+			found = append(found, rel)
+		}
+	}
+	return found, nil
 }
 
 func init() {

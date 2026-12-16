@@ -2,10 +2,8 @@ package cmd
 
 import (
 	"fmt"
-	"os/exec"
 
 	"github.com/khueue/armada/internal/git"
-	"github.com/khueue/armada/internal/rex"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )
@@ -43,32 +41,11 @@ var renameCmd = &cobra.Command{
 		}
 		fmt.Fprintf(cmd.OutOrStdout(), "Voyage %s: branch %s\n", m.Name, m.Branch)
 		// The panes are found by their labels, so those follow the name.
-		if _, err := exec.LookPath("rex"); err == nil {
-			if err := relabelPanes(old, name); err != nil && rex.Self() != "" {
-				fmt.Fprintf(cmd.ErrOrStderr(), "The voyage is renamed, but its panes are not: %v\n", err)
-			}
+		if err := withRex(func() error { return relabelPanes(old, name) }); err != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "The voyage is renamed, but its panes are not: %v\n", err)
 		}
 		return nil
 	},
-}
-
-// relabelPanes gives the panes of a voyage that changed its name their new
-// labels, in whatever tab they are.
-func relabelPanes(old, name string) error {
-	tabs, err := rex.Tabs()
-	if err != nil {
-		return err
-	}
-	for _, tab := range tabs {
-		for _, p := range tab.Panes {
-			if n, role, ok := paneParts(p.Label); ok && n == old {
-				if err := rex.Relabel(p.ID, paneLabel(name, role)); err != nil {
-					return err
-				}
-			}
-		}
-	}
-	return nil
 }
 
 func init() {

@@ -4,14 +4,11 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/git"
-	"github.com/khueue/armada/internal/rex"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )
@@ -40,10 +37,11 @@ var rmCmd = &cobra.Command{
 				return nil
 			}
 		}
-		if err := removeVoyage(root, args[0]); err != nil {
+		said, err := removeVoyage(root, args[0])
+		if err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "Voyage %s deleted\n", args[0])
+		fmt.Fprintln(out, said)
 		return nil
 	},
 }
@@ -51,12 +49,9 @@ var rmCmd = &cobra.Command{
 // removeQuestion asks whether to delete the voyage, naming what would be
 // lost. Only a closed voyage can be deleted.
 func removeQuestion(root, name string) (string, error) {
-	m, err := voyage.Find(root, name)
+	m, err := closedVoyage(root, name)
 	if err != nil {
 		return "", err
-	}
-	if !m.Closed {
-		return "", fmt.Errorf("voyage %s is not closed: close it first", name)
 	}
 	question := "Delete " + name + " for good?"
 	if lost := losses(root, m); len(lost) > 0 {
@@ -68,7 +63,7 @@ func removeQuestion(root, name string) (string, error) {
 // losses lists what deleting the voyage destroys that exists nowhere else.
 func losses(root string, m voyage.Voyage) []string {
 	var lost []string
-	worktree := filepath.Join(root, m.Worktree)
+	worktree := m.WorktreePath(root)
 	if _, err := os.Stat(worktree); err == nil {
 		if dirty, err := git.Dirty(worktree); err != nil || dirty {
 			lost = append(lost, "changes that are not committed")
@@ -105,65 +100,36 @@ func losses(root string, m voyage.Voyage) []string {
 
 // removeVoyage deletes a closed voyage: any sessions and panes it still
 // has, its worktree with whatever is in it, its local branch and its folder.
-// The remote branch and the PR are left alone.
-func removeVoyage(root, name string) error {
-	m, err := voyage.Find(root, name)
+// The remote branch and the PR are left alone. It returns what it did, in a sentence.
+func removeVoyage(root, name string) (string, error) {
+	m, err := closedVoyage(root, name)
 	if err != nil {
-		return err
-	}
-	if !m.Closed {
-		return fmt.Errorf("voyage %s is not closed: close it first", name)
+		return "", err
 	}
 	sessions, err := claude.Sessions()
 	if err != nil {
-		return err
+		return "", err
 	}
-	for _, role := range m.Roles() {
-		if err := removeSession(sessions, m.Agents[role].SessionID); err != nil {
-			return err
+	for _, agent := range m.Roles() {
+		if err := removeSession(sessions, m.Agents[agent].SessionID); err != nil {
+			return "", err
 		}
 	}
-	if _, err := exec.LookPath("rex"); err == nil {
-		if err := closeVoyagePanes(name); err != nil && rex.Self() != "" {
-			return err
-		}
+	if err := withRex(func() error { return closeVoyagePanes(name) }); err != nil {
+		return "", err
 	}
-	if err := git.DiscardWorktree(root, filepath.Join(root, m.Worktree)); err != nil {
-		return err
+	if err := git.DiscardWorktree(root, m.WorktreePath(root)); err != nil {
+		return "", err
 	}
 	if git.HasBranch(root, m.Branch) {
 		if err := git.DeleteBranch(root, m.Branch); err != nil {
-			return err
+			return "", err
 		}
 	}
 	if err := os.RemoveAll(m.Folder); err != nil {
-		return err
+		return "", err
 	}
-	return nil
-}
-
-// orphans lists Armada's worktrees that no voyage has, relative to the
-// main checkout.
-func orphans(root string) ([]string, error) {
-	voyages, err := voyage.Load(root)
-	if err != nil {
-		return nil, err
-	}
-	paths, err := git.Worktrees(root)
-	if err != nil {
-		return nil, err
-	}
-	var found []string
-	for _, path := range paths {
-		rel, err := filepath.Rel(root, path)
-		if err != nil || filepath.Dir(rel) != voyage.Worktrees {
-			continue
-		}
-		if !slices.ContainsFunc(voyages, func(m voyage.Voyage) bool { return filepath.Clean(m.Worktree) == rel }) {
-			found = append(found, rel)
-		}
-	}
-	return found, nil
+	return "Voyage " + name + " deleted", nil
 }
 
 func init() {

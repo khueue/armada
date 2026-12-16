@@ -78,33 +78,53 @@ func mark(state string) string {
 	return "○"
 }
 
-// Row is one line of the tree.
-type Row struct {
-	Text string
-	// Lit is the line as the selected one, on the selection's bar.
-	Lit string
-	// Voyage and Agent index into the views; Agent is -1 on a voyage's
-	// line, and Voyage is -1 on the governor's line, on a section's heading
-	// and on an empty line. The last two cannot be selected, but for the
-	// heading of closed voyages that fold.
-	Voyage int
-	Agent  int
-	// Governor marks the governor's line.
-	Governor bool
-	// Fold marks the heading of the closed voyages, where they fold: Enter
-	// on it folds them into it, or shows them again.
-	Fold bool
+// kind is what a line of the tree stands for.
+type kind int
+
+const (
+	plainRow    kind = iota // a section's heading or an empty line: it cannot be selected
+	governorRow             // the governor
+	voyageRow               // a voyage
+	agentRow                // an agent of a voyage
+	foldRow                 // the heading of closed voyages that fold: Enter folds them or shows them
+)
+
+// spot tells a line of the tree from the others, also after the tree has
+// changed: by the voyage's id, which stays when the voyage is renamed, and
+// the agent's role.
+type spot struct {
+	kind kind
+	id   string
+	role string
 }
 
-// selectable says whether the line can be selected: a voyage's or an
-// agent's, the governor's, or the heading of closed voyages that fold.
-func (r Row) selectable() bool {
-	return r.Voyage >= 0 || r.Governor || r.Fold
+// row is one line of the tree.
+type row struct {
+	spot
+	text string
+	lit  string // the line as the selected one, on the selection's bar
+
+	voyage voyage.View      // on a voyage's line and its agents'
+	agent  voyage.AgentView // on an agent's line
 }
 
-// FoldOver is how many closed voyages the screen shows before it folds
+// selectable says whether the line can be selected.
+func (r row) selectable() bool {
+	return r.kind != plainRow
+}
+
+// foldOver is how many closed voyages the screen shows before it folds
 // them into their heading.
-const FoldOver = 9
+const foldOver = 9
+
+// folding is what becomes of more closed voyages than foldOver.
+type folding int
+
+const (
+	foldNever folding = iota // they are shown like fewer are
+	foldShut                 // their heading stands for them
+	foldOpen                 // they are shown, under a heading that folds them
+)
 
 // Fleet is what the tree shows: the repo's governor, when there is one to
 // show, over the voyages.
@@ -120,31 +140,6 @@ type Fleet struct {
 
 	Governor *voyage.AgentView
 	Voyages  []voyage.View
-
-	// Foldable lets the closed voyages fold into their heading when there
-	// are more than FoldOver of them, as the screen does without a filter.
-	// Unfolded shows them all the same.
-	Foldable, Unfolded bool
-}
-
-// FleetRows lays the fleet out: the governor's line, then the voyages as
-// Rows gives them.
-func FleetRows(f Fleet, now time.Time) []Row {
-	rows := Rows(f.Voyages, now, f.Foldable, f.Unfolded)
-	if f.Governor == nil {
-		return rows
-	}
-	governor := Row{
-		Text:     governorLine(*f.Governor, treeLook),
-		Lit:      governorLine(*f.Governor, barLook),
-		Voyage:   -1,
-		Agent:    -1,
-		Governor: true,
-	}
-	if len(rows) == 0 {
-		return []Row{governor}
-	}
-	return append([]Row{governor, {Voyage: -1, Agent: -1}}, rows...)
 }
 
 // governorTitle is what the governor's line reads. The capital tells it
@@ -165,76 +160,70 @@ func governorLine(g voyage.AgentView, l look) string {
 	return text
 }
 
-// Rows lays the voyages out as a tree: a line per voyage, with its agents
-// under it. The open voyages that changed today come first, under "TODAY",
-// and the other open ones under "OLDER", in the order they are given,
-// parted by empty lines. The closed voyages come last, under "CLOSED", a
-// line each, the one closed last first. With foldable set, more than
-// FoldOver of them fold into their heading unless unfolded is set.
-func Rows(views []voyage.View, now time.Time, foldable, unfolded bool) []Row {
+// layout lays the fleet out as a tree: the governor's line when there is
+// one, then a line per voyage with its agents under it. The open voyages
+// that changed today come first, under "TODAY", and the other open ones
+// under "OLDER", in the order they are given, parted by empty lines. The
+// closed voyages come last, under "CLOSED", a line each, the one closed last
+// first.
+func layout(governor *voyage.AgentView, views []voyage.View, now time.Time, fold folding) []row {
 	nameWidth, prWidth := 0, 0
-	var closed []int
-	for i, v := range views {
+	var today, older, closed []voyage.View
+	for _, v := range views {
 		nameWidth = max(nameWidth, len(v.Name))
 		prWidth = max(prWidth, len(prText(v.PR)))
-		if v.Closed {
-			closed = append(closed, i)
+		switch {
+		case v.Closed:
+			closed = append(closed, v)
+		case sameDay(v.Active, now):
+			today = append(today, v)
+		default:
+			older = append(older, v)
 		}
 	}
-	slices.SortStableFunc(closed, func(a, b int) int { return views[b].Active.Compare(views[a].Active) })
+	slices.SortStableFunc(closed, func(a, b voyage.View) int { return b.Active.Compare(a.Active) })
 
-	var rows []Row
-	empty := Row{Voyage: -1, Agent: -1}
-	heading := func(title string) {
+	var rows []row
+	// add adds lines under an empty one, unless they are the first.
+	add := func(more ...row) {
 		if len(rows) > 0 {
-			rows = append(rows, empty)
+			rows = append(rows, row{})
 		}
-		rows = append(rows, Row{Text: dimStyle.Render(title), Voyage: -1, Agent: -1})
+		rows = append(rows, more...)
 	}
-	add := func(i int) {
-		text := voyageLines(views[i], nameWidth, prWidth, now, treeLook)
-		lit := voyageLines(views[i], nameWidth, prWidth, now, barLook)
-		for n := range text {
-			rows = append(rows, Row{Text: text[n].text, Lit: lit[n].text, Voyage: i, Agent: text[n].agent})
-		}
+	if governor != nil {
+		add(row{
+			kind: governorRow,
+			text: governorLine(*governor, treeLook),
+			lit:  governorLine(*governor, barLook),
+		})
 	}
 	for _, section := range []struct {
-		title string
-		today bool
-	}{{"TODAY", true}, {"OLDER", false}} {
-		first := true
-		for i, v := range views {
-			if v.Closed || sameDay(v.Active, now) != section.today {
-				continue
+		title   string
+		voyages []voyage.View
+	}{{"TODAY", today}, {"OLDER", older}} {
+		for i, v := range section.voyages {
+			lines := voyageRows(v, nameWidth, prWidth, now)
+			if i == 0 {
+				lines = slices.Insert(lines, 0, row{text: dimStyle.Render(section.title)})
 			}
-			if first {
-				heading(section.title)
-				first = false
-			} else {
-				rows = append(rows, empty)
-			}
-			add(i)
+			add(lines...)
 		}
 	}
 	if len(closed) == 0 {
 		return rows
 	}
-	if !foldable || len(closed) <= FoldOver {
-		heading("CLOSED")
-		for _, i := range closed {
-			add(i)
+	heading := row{text: dimStyle.Render("CLOSED")}
+	if fold != foldNever && len(closed) > foldOver {
+		title := fmt.Sprintf("CLOSED (%d)", len(closed))
+		heading = row{kind: foldRow, text: treeLook.dim.Render(title), lit: barLook.dim.Render(title)}
+		if fold == foldShut {
+			closed = nil
 		}
-		return rows
 	}
-	// The heading of voyages that fold says how many they are, and can be
-	// selected, to fold them or show them.
-	heading("")
-	title := fmt.Sprintf("CLOSED (%d)", len(closed))
-	rows[len(rows)-1] = Row{Text: treeLook.dim.Render(title), Lit: barLook.dim.Render(title), Voyage: -1, Agent: -1, Fold: true}
-	if unfolded {
-		for _, i := range closed {
-			add(i)
-		}
+	add(heading)
+	for _, v := range closed {
+		rows = append(rows, voyageRows(v, nameWidth, prWidth, now)...)
 	}
 	return rows
 }
@@ -246,25 +235,52 @@ func sameDay(a, b time.Time) bool {
 	return ay == by && am == bm && ad == bd
 }
 
-// line is one line of a voyage: its own, with agent -1, or an agent's.
-type line struct {
-	text  string
-	agent int
+// voyageRows are a voyage's line and, unless it is closed, the lines of its
+// agents that have started, which hang off it.
+func voyageRows(v voyage.View, nameWidth, prWidth int, now time.Time) []row {
+	rows := []row{{
+		kind: voyageRow, id: v.ID,
+		text:   voyageLine(v, nameWidth, prWidth, treeLook),
+		lit:    voyageLine(v, nameWidth, prWidth, barLook),
+		voyage: v,
+	}}
+	if v.Closed {
+		return rows
+	}
+	var agents []voyage.AgentView
+	for _, a := range v.Agents {
+		if a.State != voyage.NotStarted {
+			agents = append(agents, a)
+		}
+	}
+	for i, a := range agents {
+		branch := "├─ "
+		if i == len(agents)-1 {
+			branch = "└─ "
+		}
+		rows = append(rows, row{
+			kind: agentRow, id: v.ID, role: a.Role,
+			text:   branchLine(a, branch, now, treeLook),
+			lit:    branchLine(a, branch, now, barLook),
+			voyage: v,
+			agent:  a,
+		})
+	}
+	return rows
 }
 
-// voyageLines are a voyage's line and its agents' lines, which hang off it.
-func voyageLines(v voyage.View, nameWidth, prWidth int, now time.Time, l look) []line {
-	if v.Closed {
-		// A closed voyage is one dim line, without its agents.
-		text := fmt.Sprintf("%-*s", nameWidth, v.Name)
-		if prWidth > 0 {
-			text += fmt.Sprintf("  %-*s", prWidth, prText(v.PR))
-		}
-		return []line{{l.dim.Render(text + "  " + v.Stage), -1}}
-	}
-	text := l.voyage.Render(fmt.Sprintf("%-*s", nameWidth, v.Name))
+// voyageLine is a voyage's own line. A closed voyage's is all dim.
+func voyageLine(v voyage.View, nameWidth, prWidth int, l look) string {
+	name, pr := fmt.Sprintf("%-*s", nameWidth, v.Name), ""
 	if prWidth > 0 {
-		text += l.dim.Render(fmt.Sprintf("  %-*s", prWidth, prText(v.PR)))
+		pr = fmt.Sprintf("  %-*s", prWidth, prText(v.PR))
+	}
+	if v.Closed {
+		return l.dim.Render(name + pr + "  " + v.Stage)
+	}
+	text := l.voyage.Render(name)
+	if pr != "" {
+		text += l.dim.Render(pr)
 	}
 	if v.Stage != "" {
 		text += l.plain.Render("  " + v.Stage)
@@ -272,36 +288,24 @@ func voyageLines(v voyage.View, nameWidth, prWidth int, now time.Time, l look) [
 	if v.NeedsUser() {
 		text += l.plain.Render("  ") + l.needs.Render("!")
 	}
-	lines := []line{{text, -1}}
-	last := -1
-	for j, a := range v.Agents {
-		if a.State != voyage.NotStarted {
-			last = j
-		}
+	return text
+}
+
+// branchLine is an agent's line, on its branch off the voyage's.
+func branchLine(a voyage.AgentView, branch string, now time.Time, l look) string {
+	text := l.dim.Render(branch) + l.plain.Render(fmt.Sprintf("%-12s  ", a.Role)) +
+		l.state(a.State).Render(mark(a.State)+" "+a.State)
+	if !a.Since.IsZero() {
+		text += l.dim.Render("  " + age(now.Sub(a.Since)))
 	}
-	for j, a := range v.Agents {
-		if a.State == voyage.NotStarted {
-			continue
-		}
-		branch := "├─ "
-		if j == last {
-			branch = "└─ "
-		}
-		text := l.dim.Render(branch) + l.plain.Render(fmt.Sprintf("%-12s  ", a.Role)) +
-			l.state(a.State).Render(mark(a.State)+" "+a.State)
-		if !a.Since.IsZero() {
-			text += l.dim.Render("  " + age(now.Sub(a.Since)))
-		}
-		lines = append(lines, line{text, j})
-	}
-	return lines
+	return text
 }
 
 // Plain renders the tree without a selection, for "armada status".
 func Plain(f Fleet, now time.Time) string {
 	var b strings.Builder
-	for _, r := range FleetRows(f, now) {
-		b.WriteString(r.Text)
+	for _, r := range layout(f.Governor, f.Voyages, now, foldNever) {
+		b.WriteString(r.text)
 		b.WriteString("\n")
 	}
 	if len(f.Voyages) == 0 {

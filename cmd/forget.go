@@ -52,14 +52,11 @@ var forgetCmd = &cobra.Command{
 // folder, its branch and its PR stay, and "armada forget --undo" brings it
 // back. It returns what it did, in a sentence.
 func forgetVoyage(root, name string) (string, error) {
-	m, err := voyage.Find(root, name)
+	m, err := closedVoyage(root, name)
 	if err != nil {
 		return "", err
 	}
-	switch {
-	case !m.Closed:
-		return "", fmt.Errorf("voyage %s is open: close it first", name)
-	case m.Forgotten:
+	if m.Forgotten {
 		return "", fmt.Errorf("voyage %s is forgotten already", name)
 	}
 	m.Forgotten = true

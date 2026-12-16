@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/khueue/armada/internal/folder"
+
 	"github.com/khueue/armada/internal/role"
 )
 
@@ -95,7 +97,7 @@ func TestSetUp(t *testing.T) {
 	if err != nil || !has || rec.Layout != Layout || rec.Version != "v2" || rec.Unread != nil || len(rec.Defaults) != len(names) {
 		t.Errorf("record: %+v, %v", rec, err)
 	}
-	if _, err := os.Stat(filepath.Join(Dir(root), "updates")); err == nil {
+	if _, err := os.Stat(filepath.Join(filepath.Join(root, folder.Name), "updates")); err == nil {
 		t.Error("a set-up kept an update")
 	}
 	// Run again, it finds nothing to do.

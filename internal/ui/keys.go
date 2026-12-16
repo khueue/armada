@@ -1,0 +1,180 @@
+package ui
+
+import (
+	tea "charm.land/bubbletea/v2"
+	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/voyage"
+)
+
+// welcomeKey handles a key in a repo without a fleet: Enter sets one up,
+// and the tree's other keys have nothing to act on yet.
+func (m *Model) welcomeKey(key string) tea.Cmd {
+	switch key {
+	case "ctrl+c", "q", "esc":
+		return tea.Quit
+	case "enter":
+		return m.run("Setting up…", m.act.SetUp)
+	}
+	return nil
+}
+
+// key handles a key in the tree.
+func (m *Model) key(key string) tea.Cmd {
+	name := m.current().voyage.Name // none on the governor's line
+	switch key {
+	case "ctrl+c", "q":
+		return tea.Quit
+	case "esc":
+		// Esc takes a filter away, and then the news, before it quits.
+		switch {
+		case m.filter != "":
+			m.filter = ""
+			m.show()
+		case m.news != "":
+			m.news = ""
+			return m.putAway
+		default:
+			return tea.Quit
+		}
+	case "u":
+		// The news of a new build, gone through with Claude in this
+		// terminal.
+		if m.news != "" && m.talk && m.busy == "" {
+			return m.discuss
+		}
+	case "/":
+		m.mode = modeFilter
+	case "up", "k":
+		m.move(-1)
+	case "down", "j":
+		m.move(1)
+	case "enter":
+		return m.attach()
+	case "g":
+		// The governor from anywhere in the tree.
+		if i := m.find(spot{kind: governorRow}); i >= 0 {
+			m.selected = i
+			return m.openGovernor()
+		}
+	case "n":
+		// A voyage starts at once, without a name: its admiral names it
+		// when it knows what the voyage is for.
+		return m.start("Starting a voyage…", func() doneMsg {
+			created, said, err := m.act.New()
+			return doneMsg{said: said, err: err, want: created}
+		})
+	case "c":
+		if m.on(governorRow) && m.governor.State != voyage.NotStarted && m.busy == "" {
+			m.mode = modeConfirm
+			m.ask = askMsg{"End the governor's session? The next one starts anew.", "Ending the governor's session…", m.act.EndGovernor}
+		}
+		if name != "" && m.busy == "" {
+			m.mode = modeConfirm
+			m.ask = askMsg{"Close " + name + "? Its agents stop.", "Closing " + name + "…", func() (string, error) { return m.act.Close(name) }}
+		}
+	case "f":
+		// Forgetting loses nothing, so it asks nothing.
+		if name != "" {
+			return m.run("Forgetting "+name+"…", func() (string, error) { return m.act.Forget(name) })
+		}
+	case "d":
+		if name != "" && m.busy == "" {
+			return func() tea.Msg {
+				question, err := m.act.Ask(name)
+				if err != nil {
+					return asideMsg{err}
+				}
+				return askMsg{question, "Deleting " + name + "…", func() (string, error) { return m.act.Remove(name) }}
+			}
+		}
+	case "r":
+		if name != "" {
+			return m.run("Resuming "+name+"…", func() (string, error) { return m.act.Resume(name) })
+		}
+	}
+	return nil
+}
+
+// typeFilter handles a key while the filter is typed. The tree follows
+// every key, and the arrows still move in it, as the letters are text here.
+func (m *Model) typeFilter(msg tea.KeyPressMsg) {
+	switch msg.String() {
+	case "enter":
+		m.mode = modeTree
+		return
+	case "up":
+		m.move(-1)
+		return
+	case "down":
+		m.move(1)
+		return
+	case "esc", "ctrl+c":
+		m.mode, m.filter = modeTree, ""
+	case "backspace":
+		if r := []rune(m.filter); len(r) > 0 {
+			m.filter = string(r[:len(r)-1])
+		}
+	default:
+		m.filter += msg.Text
+	}
+	m.show()
+}
+
+// start starts an action, unless one is under way.
+func (m *Model) start(busy string, action func() doneMsg) tea.Cmd {
+	if m.busy != "" {
+		return nil
+	}
+	m.busy, m.said = busy, ""
+	return func() tea.Msg { return action() }
+}
+
+// run starts an action that says what it did, and no more.
+func (m *Model) run(busy string, action func() (string, error)) tea.Cmd {
+	return m.start(busy, func() doneMsg {
+		said, err := action()
+		return doneMsg{said: said, err: err}
+	})
+}
+
+// openGovernor shows the governor, starting its session or bringing it
+// back when it does not run: in Rex as a pane beside the tree, elsewhere in
+// this terminal.
+func (m *Model) openGovernor() tea.Cmd {
+	return m.start("Opening the governor…", func() doneMsg {
+		sessionID, err := m.act.Governor()
+		if m.act.Open != nil {
+			sessionID = "" // Rex shows it in a pane
+		}
+		return doneMsg{err: err, attach: sessionID}
+	})
+}
+
+// attach shows the selected agent, or the admiral on a voyage's line: in Rex
+// as a pane beside the tree, elsewhere in this terminal, coming back to the
+// tree when the user leaves the session. On the governor's line it shows
+// the governor, and on the heading of the closed voyages it folds them or
+// shows them.
+func (m *Model) attach() tea.Cmd {
+	r := m.current()
+	agent := r.agent
+	switch r.kind {
+	case plainRow:
+		return nil
+	case governorRow:
+		return m.openGovernor()
+	case foldRow:
+		m.unfolded = !m.unfolded
+		m.show()
+		return nil
+	case voyageRow:
+		agent = r.voyage.Agents[0]
+	}
+	if m.act.Open != nil {
+		return func() tea.Msg { return asideMsg{m.act.Open(r.voyage.Name, agent.Role)} }
+	}
+	if agent.State == voyage.NotStarted || agent.State == voyage.Stopped {
+		return nil
+	}
+	return tea.ExecProcess(claude.Attach(agent.SessionID), func(error) tea.Msg { return asideMsg{} })
+}

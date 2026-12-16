@@ -793,7 +793,8 @@ and looks in each for the tab that shows the voyage.
 
 ## Project
 
-Go: `main.go`, `cmd/` with one file per command (cobra), and `internal/`:
+Go: `main.go`, `cmd/` with the commands (cobra), a file for each or for a
+few that belong together, and `internal/`:
 
 - `internal/voyage`: voyages, agents and tasks, and `voyage.json`.
 - `internal/governor`: the governor's record, `governor.json`.
@@ -806,6 +807,7 @@ Go: `main.go`, `cmd/` with one file per command (cobra), and `internal/`:
 - `internal/version`: the build's version, from Go's build info.
 - `internal/update`: bringing a repo's role files up to a build's defaults,
   and the folder's record, `armada.json`.
+- `internal/folder`: the name of the folder a repo keeps its fleet in.
 - `internal/atomicfile`: replacing a file in one step.
 - `internal/fakeclaude`, `internal/fakerex`, `internal/fakegh`: stand-ins
   for tests, and `internal/fake`, which keeps every test from the real

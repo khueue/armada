@@ -95,18 +95,18 @@ func TestModel(t *testing.T) {
 	m.Update(m.Init()())
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
 
-	if name, role := m.selection(); name != "solo" || role != "" {
+	if name, role := selection(m); name != "solo" || role != "" {
 		t.Fatalf("first selection: %s %s", name, role)
 	}
 	press(m, "k") // already at the top
 	press(m, "j")
 	press(m, "j")
-	if name, role := m.selection(); name != "group/one" || role != "" {
+	if name, role := selection(m); name != "group/one" || role != "" {
 		t.Fatalf("after two steps: %s %s", name, role)
 	}
 	press(m, "j")
 	press(m, "j")
-	if name, role := m.selection(); name != "group/one" || role != "reviewer" {
+	if name, role := selection(m); name != "group/one" || role != "reviewer" {
 		t.Fatalf("after four steps: %s %s", name, role)
 	}
 	if press(m, "enter") == nil {
@@ -116,7 +116,7 @@ func TestModel(t *testing.T) {
 	// A refresh keeps the selection, also when lines are added above it.
 	views[0].Agents[1].State = voyage.Idle
 	m.Update(m.refresh())
-	if name, role := m.selection(); name != "group/one" || role != "reviewer" {
+	if name, role := selection(m); name != "group/one" || role != "reviewer" {
 		t.Fatalf("after a refresh: %s %s", name, role)
 	}
 	// The logo's lines go from light to deep blue.
@@ -132,14 +132,14 @@ func TestModel(t *testing.T) {
 	// When the agent's line goes, the selection falls back to its voyage.
 	views[1].Agents = views[1].Agents[:1]
 	m.Update(m.refresh())
-	if name, role := m.selection(); name != "group/one" || role != "" {
+	if name, role := selection(m); name != "group/one" || role != "" {
 		t.Fatalf("after the agent went: %s %s", name, role)
 	}
 
 	for range 10 {
 		press(m, "j")
 	}
-	if name, role := m.selection(); name != "group/two" || role != "admiral" {
+	if name, role := selection(m); name != "group/two" || role != "admiral" {
 		t.Fatalf("at the bottom: %s %s", name, role)
 	}
 	if press(m, "enter") != nil {
@@ -247,7 +247,7 @@ func TestModelActions(t *testing.T) {
 		t.Error("one action at a time")
 	}
 	do(cmd)
-	if name, _ := m.selection(); name != "261215-104230" {
+	if name, _ := selection(m); name != "261215-104230" {
 		t.Errorf("selected after new: %s", name)
 	}
 	if got := m.View().Content; !strings.Contains(got, "new done") {
@@ -350,6 +350,21 @@ func TestClosedVoyage(t *testing.T) {
 	}
 }
 
+// selection names the selected voyage and, on an agent's line, its role.
+func selection(m *Model) (name, role string) {
+	r := m.current()
+	return r.voyage.Name, r.role
+}
+
+// drawn is the tree of the voyages, as the screen folds them.
+func drawn(views []voyage.View, fold folding) string {
+	var text strings.Builder
+	for _, r := range layout(nil, views, now, fold) {
+		text.WriteString(r.text + "\n")
+	}
+	return text.String()
+}
+
 // closedViews returns n closed voyages, the first closed last, and an open
 // one.
 func closedViews(n int) []voyage.View {
@@ -366,14 +381,14 @@ func closedViews(n int) []voyage.View {
 // and Enter on it shows them. The printed tree shows them all.
 func TestFold(t *testing.T) {
 	// Nine do not fold.
-	if got := ansi.Strip(Plain(Fleet{Voyages: closedViews(9), Foldable: true}, now)); !strings.Contains(got, "\nCLOSED\nc00   done\n") || !strings.HasSuffix(got, "c08   done\n") {
+	if got := ansi.Strip(drawn(closedViews(9), foldShut)); !strings.Contains(got, "\nCLOSED\nc00   done\n") || !strings.HasSuffix(got, "c08   done\n") {
 		t.Errorf("nine closed: %s", got)
 	}
 	// Ten do, where they may, and say how many they are.
-	if got := ansi.Strip(Plain(Fleet{Voyages: closedViews(10), Foldable: true}, now)); !strings.HasSuffix(got, "\n\nCLOSED (10)\n") || strings.Contains(got, "c00") {
+	if got := ansi.Strip(drawn(closedViews(10), foldShut)); !strings.HasSuffix(got, "\n\nCLOSED (10)\n") || strings.Contains(got, "c00") {
 		t.Errorf("ten folded: %s", got)
 	}
-	if got := ansi.Strip(Plain(Fleet{Voyages: closedViews(10), Foldable: true, Unfolded: true}, now)); !strings.Contains(got, "\nCLOSED (10)\nc00   done\n") {
+	if got := ansi.Strip(drawn(closedViews(10), foldOpen)); !strings.Contains(got, "\nCLOSED (10)\nc00   done\n") {
 		t.Errorf("ten unfolded: %s", got)
 	}
 	if got := ansi.Strip(Plain(Fleet{Voyages: closedViews(10)}, now)); !strings.Contains(got, "\nCLOSED\nc00   done\n") || !strings.HasSuffix(got, "c09   done\n") {
@@ -394,12 +409,12 @@ func TestFold(t *testing.T) {
 	if got := shown(m); !strings.HasSuffix(strings.Split(got, "\n\n ↑↓")[0], "\n\n CLOSED (12)") || strings.Contains(got, "c00") {
 		t.Errorf("folded: %s", got)
 	}
-	if name, _ := m.selection(); name != "open" {
+	if name, _ := selection(m); name != "open" {
 		t.Errorf("selected %q", name)
 	}
 	press(m, "j")
 	press(m, "j")
-	if !m.onFold() || !strings.Contains(shown(m), "enter show ·") {
+	if !m.on(foldRow) || !strings.Contains(shown(m), "enter show ·") {
 		t.Errorf("on the heading: %s", shown(m))
 	}
 	if press(m, "c") != nil || press(m, "r") != nil || press(m, "d") != nil || press(m, "f") != nil || m.mode != modeTree {
@@ -408,21 +423,21 @@ func TestFold(t *testing.T) {
 	if press(m, "enter") != nil {
 		t.Error("Enter on the heading does more than show")
 	}
-	if got := shown(m); !strings.Contains(got, "CLOSED (12)\n c00   done\n c01   done\n") || !strings.Contains(got, "c11   done") || !m.onFold() || !strings.Contains(got, "enter fold ·") {
+	if got := shown(m); !strings.Contains(got, "CLOSED (12)\n c00   done\n c01   done\n") || !strings.Contains(got, "c11   done") || !m.on(foldRow) || !strings.Contains(got, "enter fold ·") {
 		t.Errorf("unfolded: %s", got)
 	}
 	// They stay shown through a refresh, and Enter folds them again.
 	m.Update(m.reload())
-	if !m.onFold() || !strings.Contains(shown(m), "c00   done") {
+	if !m.on(foldRow) || !strings.Contains(shown(m), "c00   done") {
 		t.Errorf("after a refresh: %s", shown(m))
 	}
 	press(m, "j")
-	if name, _ := m.selection(); name != "c00" {
+	if name, _ := selection(m); name != "c00" {
 		t.Errorf("under the heading: %q", name)
 	}
 	press(m, "k")
 	press(m, "enter")
-	if got := shown(m); strings.Contains(got, "c00") || !m.onFold() {
+	if got := shown(m); strings.Contains(got, "c00") || !m.on(foldRow) {
 		t.Errorf("folded again: %s", got)
 	}
 
@@ -441,7 +456,7 @@ func TestFold(t *testing.T) {
 	for range 3 {
 		press(m, "k")
 	}
-	if name, _ := m.selection(); name != "open" {
+	if name, _ := selection(m); name != "open" {
 		t.Fatalf("selected %q", name)
 	}
 	press(m, "c")
@@ -449,7 +464,7 @@ func TestFold(t *testing.T) {
 	m.Update(cmd())
 	views[0].Closed, views[0].Active = true, now.Add(time.Hour)
 	m.Update(m.reload())
-	if len(closed) != 1 || !m.onFold() || !strings.Contains(shown(m), "CLOSED (13)") {
+	if len(closed) != 1 || !m.on(foldRow) || !strings.Contains(shown(m), "CLOSED (13)") {
 		t.Errorf("after closing: %v, %s", closed, shown(m))
 	}
 }
@@ -485,23 +500,23 @@ func TestForget(t *testing.T) {
 	for range 3 {
 		press(m, "j")
 	}
-	if name, _ := m.selection(); name != "c01" {
+	if name, _ := selection(m); name != "c01" {
 		t.Fatalf("selected %q", name)
 	}
 	views = slices.Delete(views, 2, 3)
 	m.Update(m.reload())
-	if name, _ := m.selection(); name != "c02" {
+	if name, _ := selection(m); name != "c02" {
 		t.Errorf("after c01 went: %q", name)
 	}
 	views = views[:2]
 	m.Update(m.reload())
-	if name, _ := m.selection(); name != "c00" {
+	if name, _ := selection(m); name != "c00" {
 		t.Errorf("after the last went: %q", name)
 	}
 	// The last closed voyage gone, it goes to the open one's last line.
 	views = views[:1]
 	m.Update(m.reload())
-	if name, role := m.selection(); name != "open" || role != "admiral" {
+	if name, role := selection(m); name != "open" || role != "admiral" {
 		t.Errorf("after every closed one went: %q %q", name, role)
 	}
 }
@@ -537,18 +552,18 @@ func TestSelectionBar(t *testing.T) {
 func TestSections(t *testing.T) {
 	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{})
 	m.Update(m.refresh())
-	if name, _ := m.selection(); name != "solo" {
+	if name, _ := selection(m); name != "solo" {
 		t.Fatalf("the first voyage is selected, not the heading: %s", name)
 	}
 	for range 5 {
 		press(m, "j")
 	}
 	// Past the empty line and the "OLDER" heading.
-	if name, role := m.selection(); name != "group/two" || role != "" {
+	if name, role := selection(m); name != "group/two" || role != "" {
 		t.Errorf("after five steps: %s %s", name, role)
 	}
 	press(m, "k")
-	if name, role := m.selection(); name != "group/one" || role != "reviewer" {
+	if name, role := selection(m); name != "group/one" || role != "reviewer" {
 		t.Errorf("back up: %s %s", name, role)
 	}
 }
@@ -617,7 +632,7 @@ func TestFilter(t *testing.T) {
 		strings.Contains(got, "solo") || strings.Contains(got, "group/two") {
 		t.Errorf("filtered: %s", got)
 	}
-	if name, role := m.selection(); name != "group/one" || role != "" {
+	if name, role := selection(m); name != "group/one" || role != "" {
 		t.Errorf("the selection goes to the first voyage left: %s %s", name, role)
 	}
 
@@ -630,11 +645,11 @@ func TestFilter(t *testing.T) {
 	typeIn("n")
 	press(m, "backspace")
 	press(m, "down")
-	if name, role := m.selection(); name != "group/one" || role != "admiral" {
+	if name, role := selection(m); name != "group/one" || role != "admiral" {
 		t.Errorf("down: %s %s", name, role)
 	}
 	press(m, "up")
-	if name, role := m.selection(); name != "group/one" || role != "" {
+	if name, role := selection(m); name != "group/one" || role != "" {
 		t.Errorf("up: %s %s", name, role)
 	}
 
@@ -646,7 +661,7 @@ func TestFilter(t *testing.T) {
 		t.Errorf("a kept filter: %s", got)
 	}
 	press(m, "j")
-	if name, role := m.selection(); name != "group/one" || role != "admiral" {
+	if name, role := selection(m); name != "group/one" || role != "admiral" {
 		t.Errorf("j under a kept filter: %s %s", name, role)
 	}
 	press(m, "c")
@@ -661,7 +676,7 @@ func TestFilter(t *testing.T) {
 	if got := shown(); !strings.Contains(got, "2 of 4") || !strings.Contains(got, "zone") || strings.Contains(got, "solo") {
 		t.Errorf("after a refresh: %s", got)
 	}
-	if name, role := m.selection(); name != "group/one" || role != "admiral" {
+	if name, role := selection(m); name != "group/one" || role != "admiral" {
 		t.Errorf("after a refresh: %s %s", name, role)
 	}
 
@@ -672,7 +687,7 @@ func TestFilter(t *testing.T) {
 	if got := shown(); !strings.Contains(got, " / filter\n") || !strings.Contains(got, "solo") {
 		t.Errorf("after esc: %s", got)
 	}
-	if name, role := m.selection(); name != "group/one" || role != "admiral" {
+	if name, role := selection(m); name != "group/one" || role != "admiral" {
 		t.Errorf("after esc: %s %s", name, role)
 	}
 	if press(m, "esc") == nil {
@@ -688,11 +703,11 @@ func TestFilter(t *testing.T) {
 	} {
 		press(m, "/")
 		typeIn(filter)
-		if name, _ := m.selection(); len(m.views) != 1 || name != want {
-			t.Errorf("%q leaves %d voyages, the first %s", filter, len(m.views), name)
+		if name, _ := selection(m); m.shown != 1 || name != want {
+			t.Errorf("%q leaves %d voyages, the first %s", filter, m.shown, name)
 		}
 		press(m, "esc")
-		if got := shown(); !strings.Contains(got, " / filter\n") || len(m.views) != 4 {
+		if got := shown(); !strings.Contains(got, " / filter\n") || m.shown != 4 {
 			t.Errorf("after esc in the bar: %s", got)
 		}
 	}
@@ -702,8 +717,8 @@ func TestFilter(t *testing.T) {
 	for _, filter := range []string{"eno", "pa", "p1", "gpn plan"} {
 		press(m, "/")
 		typeIn(filter)
-		if len(m.views) != 0 {
-			t.Errorf("%q leaves %d voyages", filter, len(m.views))
+		if m.shown != 0 {
+			t.Errorf("%q leaves %d voyages", filter, m.shown)
 		}
 		press(m, "esc")
 	}
@@ -730,14 +745,14 @@ func TestFilter(t *testing.T) {
 	typeIn("group")
 	press(m, "enter")
 	start("docs")
-	if name, _ := m.selection(); name != "docs" || !strings.Contains(shown(), " / filter\n") {
+	if name, _ := selection(m); name != "docs" || !strings.Contains(shown(), " / filter\n") {
 		t.Errorf("a new voyage outside the filter: %s", shown())
 	}
 	press(m, "/")
 	typeIn("group")
 	press(m, "enter")
 	start("group/three")
-	if name, _ := m.selection(); name != "group/three" || !strings.Contains(shown(), " / group  3 of 6\n") {
+	if name, _ := selection(m); name != "group/three" || !strings.Contains(shown(), " / group  3 of 6\n") {
 		t.Errorf("a new voyage inside the filter: %s", shown())
 	}
 }
@@ -789,16 +804,16 @@ func TestGovernor(t *testing.T) {
 	}
 
 	// The tree opens on the first voyage, with the governor one step up.
-	if name, _ := m.selection(); name != "solo" || m.onGovernor() {
-		t.Fatalf("first selection: %q, on the governor: %v", name, m.onGovernor())
+	if name, _ := selection(m); name != "solo" || m.on(governorRow) {
+		t.Fatalf("first selection: %q, on the governor: %v", name, m.on(governorRow))
 	}
 	if got := ansi.Strip(m.View().Content); !strings.Contains(got, " / filter\n\n Governor         ○ idle\n\n OLDER\n solo") || !strings.Contains(got, "/ filter · g governor · n new") {
 		t.Errorf("view: %s", got)
 	}
 	press(m, "k")
 	press(m, "k") // already at the top
-	if name, role := m.selection(); !m.onGovernor() || name != "" || role != "" {
-		t.Fatalf("after going up: on the governor %v, %q %q", m.onGovernor(), name, role)
+	if name, role := selection(m); !m.on(governorRow) || name != "" || role != "" {
+		t.Fatalf("after going up: on the governor %v, %q %q", m.on(governorRow), name, role)
 	}
 	// The keys that are a voyage's do nothing there.
 	if press(m, "r") != nil || press(m, "d") != nil {
@@ -815,8 +830,8 @@ func TestGovernor(t *testing.T) {
 	}
 	do(cmd)
 	m.Update(m.refresh())
-	if !m.onGovernor() || strings.Join(calls, " ") != "open" {
-		t.Errorf("after enter: on the governor %v, calls %v", m.onGovernor(), calls)
+	if !m.on(governorRow) || strings.Join(calls, " ") != "open" {
+		t.Errorf("after enter: on the governor %v, calls %v", m.on(governorRow), calls)
 	}
 	// A failure is said.
 	fail = errors.New("no rex")
@@ -843,12 +858,12 @@ func TestGovernor(t *testing.T) {
 	// g opens it from anywhere, and takes the selection there.
 	press(m, "j")
 	press(m, "j")
-	if name, role := m.selection(); name != "solo" || role != "admiral" {
+	if name, role := selection(m); name != "solo" || role != "admiral" {
 		t.Fatalf("back in the tree: %q %q", name, role)
 	}
 	do(press(m, "g"))
-	if !m.onGovernor() || strings.Join(calls, " ") != "open open end open" {
-		t.Errorf("after g: on the governor %v, calls %v", m.onGovernor(), calls)
+	if !m.on(governorRow) || strings.Join(calls, " ") != "open open end open" {
+		t.Errorf("after g: on the governor %v, calls %v", m.on(governorRow), calls)
 	}
 
 	// The filter leaves the governor where it is, also when no voyage is
@@ -858,13 +873,13 @@ func TestGovernor(t *testing.T) {
 		press(m, string(r))
 	}
 	press(m, "enter")
-	if got := ansi.Strip(m.View().Content); !m.onGovernor() || !strings.Contains(got, "0 of 3\n\n Governor         ○ idle") || !strings.Contains(got, "\n\n No voyages match.\n") {
-		t.Errorf("filtered: on the governor %v, %s", m.onGovernor(), got)
+	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, "0 of 3\n\n Governor         ○ idle") || !strings.Contains(got, "\n\n No voyages match.\n") {
+		t.Errorf("filtered: on the governor %v, %s", m.on(governorRow), got)
 	}
 	press(m, "esc")
 	m.Update(doneMsg{want: "group/one"})
 	m.Update(m.reload())
-	if name, _ := m.selection(); name != "group/one" {
+	if name, _ := selection(m); name != "group/one" {
 		t.Errorf("after a new voyage: %q", name)
 	}
 
@@ -874,8 +889,8 @@ func TestGovernor(t *testing.T) {
 	fleet = Fleet{Governor: &governor}
 	m = NewModel("repo", func() (Fleet, error) { return fleet, nil }, inRex)
 	m.Update(m.refresh())
-	if got := ansi.Strip(m.View().Content); !m.onGovernor() || !strings.Contains(got, " / filter\n\n Governor         ○ not started\n\n No voyages.\n") {
-		t.Errorf("not started: on the governor %v, %s", m.onGovernor(), got)
+	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, " / filter\n\n Governor         ○ not started\n\n No voyages.\n") {
+		t.Errorf("not started: on the governor %v, %s", m.on(governorRow), got)
 	}
 	press(m, "c")
 	if m.mode != modeTree {
@@ -1124,7 +1139,7 @@ func TestRenameKeepsTheSelection(t *testing.T) {
 	renamed.Name = "zone"
 	views = []voyage.View{views[0], views[2], renamed}
 	m.Update(m.reload())
-	if name, _ := m.selection(); name != "zone" {
+	if name, _ := selection(m); name != "zone" {
 		t.Errorf("selected %q", name)
 	}
 }
@@ -1171,14 +1186,14 @@ func TestNewFromTheFold(t *testing.T) {
 	m.Update(m.refresh())
 	press(m, "j")
 	press(m, "j")
-	if !m.onFold() {
+	if !m.on(foldRow) {
 		t.Fatal("not on the heading")
 	}
 	cmd := press(m, "n")
 	views = append(views, voyage.View{ID: "new", Name: "new", Active: now, Agents: views[0].Agents})
 	m.Update(cmd())
 	m.Update(m.reload())
-	if name, _ := m.selection(); name != "new" {
+	if name, _ := selection(m); name != "new" {
 		t.Errorf("selected %q", name)
 	}
 }

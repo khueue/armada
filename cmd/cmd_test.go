@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/khueue/armada/internal/folder"
+
 	"github.com/charmbracelet/x/ansi"
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/fake"
@@ -194,7 +196,7 @@ func TestOutsideARepoAndWithoutInit(t *testing.T) {
 	if out, err := armada(t, dir, "role", "ls"); err != nil || !strings.HasPrefix(out, "No roles: `armada init`") {
 		t.Errorf("role ls without init: %q, %v", out, err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, voyage.Dir)); err == nil {
+	if _, err := os.Stat(filepath.Join(dir, folder.Name)); err == nil {
 		t.Error("a command other than init made .armada")
 	}
 }

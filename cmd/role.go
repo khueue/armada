@@ -4,10 +4,11 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/khueue/armada/internal/claude"
 
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
@@ -54,7 +55,7 @@ var roleLsCmd = &cobra.Command{
 			if r.Default != "" {
 				state := "changed"
 				if data, err := os.ReadFile(role.File(root, r.Name)); err == nil {
-					if rest, mark := role.Unmark(string(data)); role.Hash(rest) == mark {
+					if role.Unchanged(string(data)) {
 						state = "unchanged"
 					}
 				}
@@ -79,8 +80,41 @@ var roleEditCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		rel := filepath.Join(voyage.Dir, "roles")
-		prompt := fmt.Sprintf(`Help me work on the Armada roles of this repo.
+		before := roleFiles(root)
+		session := claude.Interactive(root, roleBrief())
+		session.Stdin, session.Stdout, session.Stderr = cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr()
+		if err := session.Run(); err != nil {
+			return fmt.Errorf("claude: %w", err)
+		}
+		// A file that does not read well is said now, not at the next start.
+		roles, err := role.Load(root)
+		if err != nil {
+			return err
+		}
+		out := cmd.OutOrStdout()
+		names := make([]string, len(roles))
+		for i, r := range roles {
+			names[i] = r.Name
+		}
+		fmt.Fprintf(out, "Roles: %s\n", strings.Join(names, ", "))
+		// The description is the role's line in the list the admiral gets.
+		for _, r := range roles {
+			if r.Name != role.Admiral && r.Name != role.Governor && r.Description == "" {
+				fmt.Fprintf(out, "%s has no description: the admiral has nothing to choose it by.\n", r.Name)
+			}
+		}
+		open := slices.ContainsFunc(voyages, func(v voyage.Voyage) bool { return !v.Closed })
+		if open && !maps.Equal(before, roleFiles(root)) {
+			fmt.Fprintln(out, "Agents in open voyages keep the guide they have read: for the change to count there, tell the admiral to run `armada guide` again.")
+		}
+		fmt.Fprint(out, oldGuideNote(root))
+		return nil
+	},
+}
+
+// roleBrief is what the session on the roles is told.
+func roleBrief() string {
+	return fmt.Sprintf(`Help me work on the Armada roles of this repo.
 
 Armada runs a small fleet of Claude Code agents per change to a repo. An admiral talks to the user and hands the other roles tasks. A role is one file in %s: optional settings on top between two lines of "---" (description, model, tools, stage), and below them the guide the role's agent reads before its first task.
 
@@ -112,38 +146,7 @@ Before you finish, read admiral.md and the other guides again, and for every rol
 
 Show me each change to admiral.md, or to a guide other than the role's own, before you make it. When you are done, run "armada role ls" to check that every file reads well, and "armada guide" to read the admiral's guide as the admiral gets it, with the list of roles.
 
-Write nothing outside %s.`, rel, rel, rel)
-		before := roleFiles(root)
-		claude := exec.Command("claude", prompt)
-		claude.Dir = root
-		claude.Stdin, claude.Stdout, claude.Stderr = cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr()
-		if err := claude.Run(); err != nil {
-			return fmt.Errorf("claude: %w", err)
-		}
-		// A file that does not read well is said now, not at the next start.
-		roles, err := role.Load(root)
-		if err != nil {
-			return err
-		}
-		out := cmd.OutOrStdout()
-		names := make([]string, len(roles))
-		for i, r := range roles {
-			names[i] = r.Name
-		}
-		fmt.Fprintf(out, "Roles: %s\n", strings.Join(names, ", "))
-		// The description is the role's line in the list the admiral gets.
-		for _, r := range roles {
-			if r.Name != role.Admiral && r.Name != role.Governor && r.Description == "" {
-				fmt.Fprintf(out, "%s has no description: the admiral has nothing to choose it by.\n", r.Name)
-			}
-		}
-		open := slices.ContainsFunc(voyages, func(v voyage.Voyage) bool { return !v.Closed })
-		if open && !maps.Equal(before, roleFiles(root)) {
-			fmt.Fprintln(out, "Agents in open voyages keep the guide they have read: for the change to count there, tell the admiral to run `armada guide` again.")
-		}
-		fmt.Fprint(out, oldGuideNote(root))
-		return nil
-	},
+Write nothing outside %s.`, role.Folder, role.Folder, role.Folder)
 }
 
 // roleFiles returns the text of every role file, by its path.

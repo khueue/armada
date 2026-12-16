@@ -1,11 +1,15 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"maps"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/khueue/armada/internal/role"
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/rex"
@@ -24,23 +28,23 @@ const paneSep = " · "
 // paneLabel is how Armada labels, and finds, an agent's pane. The role
 // comes first: it tells a voyage's panes apart, also when a narrow pane
 // cuts its label short.
-func paneLabel(name, role string) string {
-	return role + paneSep + name
+func paneLabel(name, agent string) string {
+	return agent + paneSep + name
 }
 
 // paneParts splits a label as paneLabel makes it into voyage and role. The
 // governor's pane is no voyage's: its label names the repo, and is not
 // taken apart here.
-func paneParts(label string) (name, role string, ok bool) {
-	role, name, ok = strings.Cut(label, paneSep)
-	return name, role, ok && role != "" && name != "" && role != governorRole
+func paneParts(label string) (name, agent string, ok bool) {
+	agent, name, ok = strings.Cut(label, paneSep)
+	return name, agent, ok && agent != "" && name != "" && agent != role.Governor
 }
 
 // paneOf splits a pane's label into voyage and role, if Armada made it:
 // if it names one of the voyages.
-func paneOf(label string, voyages []voyage.Voyage) (name, role string, ok bool) {
-	name, role, ok = paneParts(label)
-	return name, role, ok &&
+func paneOf(label string, voyages []voyage.Voyage) (name, agent string, ok bool) {
+	name, agent, ok = paneParts(label)
+	return name, agent, ok &&
 		slices.ContainsFunc(voyages, func(m voyage.Voyage) bool { return m.Name == name })
 }
 
@@ -53,65 +57,25 @@ func paneOf(label string, voyages []voyage.Voyage) (name, role string, ok bool) 
 // governor's. Without it, the tab is the one that shows the voyage already,
 // and when none does nothing happens.
 func panes(root string, m voyage.Voyage, sessions map[string]claude.Session, beside string) (map[string]string, error) {
-	voyages, err := voyage.Load(root)
-	if err != nil {
+	shown, err := panesNow(root, m, beside)
+	if shown == nil || err != nil {
 		return nil, err
 	}
-	tabs, err := rex.Tabs()
-	if err != nil {
-		return nil, err
-	}
-	shown := map[string]string{}
-	found := false
-	for _, tab := range tabs {
-		if beside != "" && !tab.Has(beside) {
-			continue
-		}
-		var others []string
-		for _, p := range tab.Panes {
-			name, role, ok := paneOf(p.Label, voyages)
-			switch {
-			case ok && name == m.Name:
-				shown[role] = p.ID
-			case ok, p.Label == governorPane(root):
-				others = append(others, p.ID)
-			}
-		}
-		if beside != "" {
-			if err := rex.Close(others...); err != nil {
-				return nil, err
-			}
-			found = true
-			break
-		}
-		if len(shown) > 0 {
-			found = true
-			break
-		}
-	}
-	if !found {
-		if beside != "" {
-			return nil, fmt.Errorf("no tab holds the pane Armada runs in")
-		}
-		return nil, nil
-	}
-
-	worktree := filepath.Join(root, m.Worktree)
 	last := "" // the newest pane that is not the admiral's
-	roles := m.Roles()
-	for _, role := range roles {
-		session, listed := sessions[m.Agents[role].SessionID]
-		pane, has := shown[role]
+	agents := m.Roles()
+	for _, agent := range agents {
+		session, listed := sessions[m.Agents[agent].SessionID]
+		pane, has := shown[agent]
 		if !has && listed {
-			anchor, direction, ratio := place(shown, roles, role, last, beside)
-			pane, err = rex.Split(anchor, direction, ratio, paneLabel(m.Name, role), worktree, "claude", "attach", session.ID)
+			anchor, direction, ratio := place(shown, agents, agent, last, beside)
+			pane, err = rex.Split(anchor, direction, ratio, paneLabel(m.Name, agent), m.WorktreePath(root), "claude", "attach", session.ID)
 			if err != nil {
 				return shown, err
 			}
-			shown[role] = pane
+			shown[agent] = pane
 			has = true
 		}
-		if has && role != "admiral" {
+		if has && agent != role.Admiral {
 			last = pane
 		}
 	}
@@ -121,19 +85,127 @@ func panes(root string, m voyage.Voyage, sessions map[string]claude.Session, bes
 	return shown, nil
 }
 
+// panesNow returns the panes the voyage has, by role, in the tab that
+// panes fills, and closes there what does not belong beside them. It
+// returns nil when no tab shows the voyage and beside is not set.
+func panesNow(root string, m voyage.Voyage, beside string) (map[string]string, error) {
+	if beside != "" {
+		tab, err := tabWith(beside)
+		if err != nil {
+			return nil, err
+		}
+		shown, others, err := sortPanes(root, tab, m.Name)
+		if err != nil {
+			return nil, err
+		}
+		return shown, rex.Close(others...)
+	}
+	tabs, err := rex.Tabs()
+	if err != nil {
+		return nil, err
+	}
+	for _, tab := range tabs {
+		shown, _, err := sortPanes(root, tab, m.Name)
+		if err != nil || len(shown) > 0 {
+			return shown, err
+		}
+	}
+	return nil, nil
+}
+
+// sortPanes finds Armada's panes in the tab: those of the named voyage, by
+// role, and the others, which are other voyages' and the governor's. The
+// user's own panes are in neither.
+func sortPanes(root string, tab rex.Tab, name string) (shown map[string]string, others []string, err error) {
+	voyages, err := voyage.Load(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	shown = map[string]string{}
+	for _, p := range tab.Panes {
+		of, agent, ok := paneOf(p.Label, voyages)
+		switch {
+		case ok && of == name:
+			shown[agent] = p.ID
+		case ok, p.Label == governorPane(root):
+			others = append(others, p.ID)
+		}
+	}
+	return shown, others, nil
+}
+
+// errNoTab says that Rex does not show the pane looked for.
+var errNoTab = errors.New("no tab holds the pane Armada runs in")
+
+// tabWith returns the tab that holds the pane.
+func tabWith(pane string) (rex.Tab, error) {
+	tabs, err := rex.Tabs()
+	if err != nil {
+		return rex.Tab{}, err
+	}
+	for _, tab := range tabs {
+		if tab.Has(pane) {
+			return tab, nil
+		}
+	}
+	return rex.Tab{}, errNoTab
+}
+
+// labelled returns the panes whose label matches, in whatever tab they are.
+func labelled(match func(label string) bool) ([]rex.Pane, error) {
+	tabs, err := rex.Tabs()
+	if err != nil {
+		return nil, err
+	}
+	var found []rex.Pane
+	for _, tab := range tabs {
+		for _, p := range tab.Panes {
+			if match(p.Label) {
+				found = append(found, p)
+			}
+		}
+	}
+	return found, nil
+}
+
+// closeLabelled closes the panes whose label matches.
+func closeLabelled(match func(label string) bool) error {
+	found, err := labelled(match)
+	if err != nil {
+		return err
+	}
+	ids := make([]string, len(found))
+	for i, p := range found {
+		ids[i] = p.ID
+	}
+	return rex.Close(ids...)
+}
+
+// withRex does something to the panes when there is a rex to ask. Outside
+// Rex there may be no panes, and what goes wrong then is nobody's concern.
+func withRex(do func() error) error {
+	if _, err := exec.LookPath("rex"); err != nil {
+		return nil
+	}
+	if err := do(); err != nil && rex.Self() != "" {
+		return err
+	}
+	return nil
+}
+
 // place says where a role's new pane goes. The admiral has the left of the
 // voyage's area and the others share the right, top to bottom.
-func place(shown map[string]string, roles []string, role, last, beside string) (anchor, direction string, ratio int) {
-	admiral, hasAdmiral := shown["admiral"]
+func place(shown map[string]string, agents []string, agent, last, beside string) (anchor, direction string, ratio int) {
+	admiral, hasAdmiral := shown[role.Admiral]
 	switch {
 	case len(shown) == 0:
 		return beside, "right", treeShare
-	case role == "admiral":
+	case agent == role.Admiral:
 		return anyPane(shown), "left", 50
 	case last != "":
 		return last, "below", 50
-	case later(shown, roles, role) != "":
-		return later(shown, roles, role), "above", 50
+	case later(shown, agents, agent) != "":
+		return later(shown, agents, agent), "above", 50
 	case hasAdmiral:
 		return admiral, "right", 50
 	}
@@ -142,8 +214,8 @@ func place(shown map[string]string, roles []string, role, last, beside string) (
 
 // later returns the pane of the first role after the given one that has a
 // pane, leaving the admiral out.
-func later(shown map[string]string, roles []string, role string) string {
-	for _, r := range roles[max(slices.Index(roles, role)+1, 1):] {
+func later(shown map[string]string, agents []string, agent string) string {
+	for _, r := range agents[max(slices.Index(agents, agent)+1, 1):] {
 		if pane, ok := shown[r]; ok {
 			return pane
 		}
@@ -153,11 +225,11 @@ func later(shown map[string]string, roles []string, role string) string {
 
 // anyPane returns the admiral's pane, or else any.
 func anyPane(shown map[string]string) string {
-	if pane, ok := shown["admiral"]; ok {
+	if pane, ok := shown[role.Admiral]; ok {
 		return pane
 	}
-	for _, role := range slices.Sorted(maps.Keys(shown)) {
-		return shown[role]
+	for _, agent := range slices.Sorted(maps.Keys(shown)) {
+		return shown[agent]
 	}
 	return ""
 }
@@ -165,7 +237,7 @@ func anyPane(shown map[string]string) string {
 // openVoyage shows the voyage to the right of the pane Armada runs in, in
 // place of any other voyage there, and focuses the role's pane, or the
 // first pane there is.
-func openVoyage(root, name, role string) error {
+func openVoyage(root, name, agent string) error {
 	if rex.Self() == "" {
 		return fmt.Errorf("panes need Rex: start Armada in a Rex terminal")
 	}
@@ -181,7 +253,7 @@ func openVoyage(root, name, role string) error {
 	if err != nil {
 		return err
 	}
-	pane, ok := shown[role]
+	pane, ok := shown[agent]
 	if !ok {
 		pane = anyPane(shown)
 	}
@@ -191,42 +263,84 @@ func openVoyage(root, name, role string) error {
 // closePanes closes the agents' panes in the tab Armada runs in, the
 // governor's among them. The sessions keep running.
 func closePanes(root string) error {
-	voyages, err := voyage.Load(root)
+	tab, err := tabWith(rex.Self())
+	if errors.Is(err, errNoTab) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	tabs, err := rex.Tabs()
+	_, mine, err := sortPanes(root, tab, "")
 	if err != nil {
 		return err
 	}
-	for _, tab := range tabs {
-		if !tab.Has(rex.Self()) {
-			continue
-		}
-		var mine []string
-		for _, p := range tab.Panes {
-			if _, _, ok := paneOf(p.Label, voyages); ok || p.Label == governorPane(root) {
-				mine = append(mine, p.ID)
-			}
-		}
-		return rex.Close(mine...)
-	}
-	return nil
+	return rex.Close(mine...)
 }
 
 // closeVoyagePanes closes the voyage's panes, in whatever tab they are.
 func closeVoyagePanes(name string) error {
-	tabs, err := rex.Tabs()
+	return closeLabelled(func(label string) bool {
+		of, _, ok := paneParts(label)
+		return ok && of == name
+	})
+}
+
+// relabelPanes gives the panes of a voyage that changed its name their new
+// labels, in whatever tab they are.
+func relabelPanes(old, name string) error {
+	found, err := labelled(func(label string) bool {
+		of, _, ok := paneParts(label)
+		return ok && of == old
+	})
 	if err != nil {
 		return err
 	}
-	var mine []string
-	for _, tab := range tabs {
-		for _, p := range tab.Panes {
-			if n, _, ok := paneParts(p.Label); ok && n == name {
-				mine = append(mine, p.ID)
-			}
+	for _, p := range found {
+		_, agent, _ := paneParts(p.Label)
+		if err := rex.Relabel(p.ID, paneLabel(name, agent)); err != nil {
+			return err
 		}
 	}
-	return rex.Close(mine...)
+	return nil
+}
+
+// governorPane is the label of the governor's pane. Where a voyage's pane
+// names its voyage, the governor's names the repo.
+func governorPane(root string) string {
+	return paneLabel(filepath.Base(root), role.Governor)
+}
+
+// showGovernor shows the governor to the right of the pane Armada runs in,
+// in place of any voyage there, and focuses it.
+func showGovernor(root, sessionID string) error {
+	tab, err := tabWith(rex.Self())
+	if err != nil {
+		return err
+	}
+	_, others, err := sortPanes(root, tab, "")
+	if err != nil {
+		return err
+	}
+	pane := ""
+	for _, p := range tab.Panes {
+		if p.Label == governorPane(root) {
+			pane = p.ID
+		}
+	}
+	others = slices.DeleteFunc(others, func(id string) bool { return id == pane })
+	if err := rex.Close(others...); err != nil {
+		return err
+	}
+	if pane == "" {
+		pane, err = rex.Split(rex.Self(), "right", treeShare, governorPane(root), root, "claude", "attach", claude.ShortID(sessionID))
+		if err != nil {
+			return err
+		}
+	}
+	return rex.Focus(pane)
+}
+
+// closeGovernorPanes closes the governor's panes, in whatever tab they are.
+func closeGovernorPanes(root string) error {
+	return closeLabelled(func(label string) bool { return label == governorPane(root) })
 }

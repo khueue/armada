@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 
+	"github.com/khueue/armada/internal/folder"
+
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/governor"
@@ -86,24 +88,23 @@ func screenActions(root string, inRex bool) ui.Actions {
 		New: func() (string, string, error) {
 			m, err := createVoyage(root, "", "", "", "")
 			if err == nil && inRex {
-				err = openVoyage(root, m.Name, "admiral")
+				err = openVoyage(root, m.Name, role.Admiral)
 			}
 			return m.Name, "Voyage " + m.Name + " started on branch " + m.Branch, err
 		},
 		Close: func(name string) (string, error) {
-			said, err := closeVoyage(root, name)
-			return "Voyage " + name + " closed, " + said, err
+			return closeVoyage(root, name)
 		},
 		Resume: func(name string) (string, error) {
-			restarted, err := resumeVoyage(root, name)
+			said, err := resumeVoyage(root, name)
 			if err == nil && inRex {
-				err = openVoyage(root, name, "admiral")
+				err = openVoyage(root, name, role.Admiral)
 			}
-			return "Voyage " + name + ": " + resumed(restarted), err
+			return said, err
 		},
 		Ask: func(name string) (string, error) { return removeQuestion(root, name) },
 		Remove: func(name string) (string, error) {
-			return "Voyage " + name + " deleted", removeVoyage(root, name)
+			return removeVoyage(root, name)
 		},
 		Governor: func() (string, error) {
 			sessionID, _, err := ensureGovernor(root)
@@ -116,7 +117,7 @@ func screenActions(root string, inRex bool) ui.Actions {
 		EndGovernor: func() (string, error) { return endGovernor(root) },
 		SetUp: func() (string, error) {
 			_, err := setUp(root, true)
-			return "The fleet is ready in " + voyage.Dir + "/. n starts a voyage, and g opens the governor, who starts them on your word.", err
+			return "The fleet is ready in " + folder.Name + "/. n starts a voyage, and g opens the governor, who starts them on your word.", err
 		},
 		News:    func() (string, bool, error) { return news(root) },
 		Discuss: func() (*exec.Cmd, error) { return updateSession(root) },

@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/khueue/armada/internal/folder"
 )
 
 // Admiral is the role every voyage starts with.
@@ -46,9 +48,12 @@ func CheckName(name string) error {
 	return nil
 }
 
+// Folder is the folder with the role files, relative to the main checkout.
+var Folder = filepath.Join(folder.Name, "roles")
+
 // Dir returns the folder with the repo's role files.
 func Dir(root string) string {
-	return filepath.Join(root, ".armada", "roles")
+	return filepath.Join(root, Folder)
 }
 
 // File returns where the role's file is.
@@ -88,9 +93,15 @@ func Hash(text string) string {
 // started from, wherever the file goes, and Unmark gives the text back as
 // it was. A text without settings is returned as it is.
 func Mark(text string) string {
+	return MarkAs(text, Hash(text))
+}
+
+// MarkAs gives a text the mark of a default it is not itself, as one that
+// follows the default with changes of the user's.
+func MarkAs(text, mark string) string {
 	lines := strings.SplitAfter(text, "\n")
 	if end := settingsEnd(lines); end > 0 {
-		lines = slices.Insert(lines, end, markKey+": "+Hash(text)+"\n")
+		lines = slices.Insert(lines, end, markKey+": "+mark+"\n")
 	}
 	return strings.Join(lines, "")
 }
@@ -107,6 +118,13 @@ func Unmark(text string) (rest, mark string) {
 		}
 	}
 	return text, ""
+}
+
+// Unchanged says whether a marked file is still the default it started
+// from.
+func Unchanged(text string) bool {
+	rest, mark := Unmark(text)
+	return Hash(rest) == mark
 }
 
 // settingsEnd returns the index of the line that closes the settings, or 0

@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/khueue/armada/internal/folder"
+
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/update"
@@ -31,7 +33,7 @@ var initCmd = &cobra.Command{
 			return err
 		}
 		out := cmd.OutOrStdout()
-		fmt.Fprintf(out, "%s is ready in %s\n", voyage.Dir, root)
+		fmt.Fprintf(out, "%s is ready in %s\n", folder.Name, root)
 		// A first set-up says which roles it wrote. An update says what it
 		// did to the files that were there, and where that is kept.
 		if report.SetUp {
@@ -39,7 +41,7 @@ var initCmd = &cobra.Command{
 			for _, e := range report.Entries {
 				written = append(written, e.Role)
 			}
-			fmt.Fprintf(out, "Roles written to %s: %s\n", filepath.Join(voyage.Dir, "roles"), strings.Join(written, ", "))
+			fmt.Fprintf(out, "Roles written to %s: %s\n", role.Folder, strings.Join(written, ", "))
 			return nil
 		}
 		if line := update.Line(report.Entries); line != "" {
@@ -59,12 +61,12 @@ var initCmd = &cobra.Command{
 // ignoreIt it has git ignore the folder, by .gitignore. It returns what it
 // did to the role files.
 func setUp(root string, ignoreIt bool) (update.Report, error) {
-	if err := os.MkdirAll(filepath.Join(root, voyage.Dir, "voyages"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, folder.Name, "voyages"), 0o755); err != nil {
 		return update.Report{}, err
 	}
 	// A repo that ignores the folder some other way is left as it is.
-	if ignoreIt && !git.Ignored(root, voyage.Dir) {
-		if err := ignore(filepath.Join(root, ".gitignore"), voyage.Dir+"/"); err != nil {
+	if ignoreIt && !git.Ignored(root, folder.Name) {
+		if err := ignore(filepath.Join(root, ".gitignore"), folder.Name+"/"); err != nil {
 			return update.Report{}, err
 		}
 	}
@@ -73,8 +75,7 @@ func setUp(root string, ignoreIt bool) (update.Report, error) {
 
 // hasFleet says whether the repo has been set up.
 func hasFleet(root string) bool {
-	_, err := os.Stat(filepath.Join(root, voyage.Dir))
-	return err == nil
+	return voyage.NeedFleet(root) == nil
 }
 
 // welcome says what setting up does in the repo, as a list, for the screen
@@ -82,15 +83,15 @@ func hasFleet(root string) bool {
 func welcome(root string) string {
 	names := role.Defaults()
 	roles := strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
-	ignore := "- Adds " + voyage.Dir + "/ to .gitignore."
+	ignore := "- Adds " + folder.Name + "/ to .gitignore."
 	// The folder is not there yet, and git matches a pattern for folders
 	// only against a path that it can tell is one: by the slash.
-	if git.Ignored(root, voyage.Dir+"/") {
+	if git.Ignored(root, folder.Name+"/") {
 		ignore = "- Leaves .gitignore as it is: git ignores the folder already."
 	}
 	return "This repo has no fleet yet. Enter sets one up:\n\n" +
-		"- Makes the folder " + voyage.Dir + "/ here.\n" +
-		"- Writes a file for each role to " + voyage.Dir + "/roles/, yours to edit: " + roles + ".\n" +
+		"- Makes the folder " + folder.Name + "/ here.\n" +
+		"- Writes a file for each role to " + folder.Name + "/roles/, yours to edit: " + roles + ".\n" +
 		ignore + "\n\n" +
 		"Nothing else in the repo changes."
 }

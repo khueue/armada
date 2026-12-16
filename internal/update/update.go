@@ -17,6 +17,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/khueue/armada/internal/folder"
+
 	"github.com/khueue/armada/internal/atomicfile"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/role"
@@ -70,20 +72,21 @@ type Record struct {
 	Unread *Report `json:"unread,omitempty"`
 }
 
-// Dir is Armada's folder in a repo.
-func Dir(root string) string {
-	return filepath.Join(root, ".armada")
+// DefaultsDir returns where the folder keeps the defaults it has been
+// offered.
+func DefaultsDir(root string) string {
+	return filepath.Join(root, folder.Name, "defaults")
 }
 
 // Original returns where the folder keeps the default with the given mark.
 func Original(root, mark string) string {
-	return filepath.Join(Dir(root), "defaults", mark+".md")
+	return filepath.Join(DefaultsDir(root), mark+".md")
 }
 
 // Folder returns where the folder keeps what belongs to an update: the
 // report, and under "before" the role files as they were.
 func Folder(root, id string) string {
-	return filepath.Join(Dir(root), "updates", id)
+	return filepath.Join(root, folder.Name, "updates", id)
 }
 
 // newID returns an id for an update at the given time: the date and time to
@@ -99,7 +102,7 @@ func newID(root string, now time.Time) string {
 }
 
 func recordFile(root string) string {
-	return filepath.Join(Dir(root), "armada.json")
+	return filepath.Join(root, folder.Name, "armada.json")
 }
 
 // Load reads the folder's record, and says whether it has one. A folder
@@ -139,7 +142,7 @@ func Check(root string) error {
 	}
 	if rec.Layout > Layout {
 		return fmt.Errorf("%s was written by a newer Armada (%s, layout %d) than this one (layout %d): install the newer build",
-			Dir(root), rec.Version, rec.Layout, Layout)
+			filepath.Join(root, folder.Name), rec.Version, rec.Layout, Layout)
 	}
 	return nil
 }
@@ -176,7 +179,7 @@ func Run(root, build string, restore bool) (Report, error) {
 	report := Report{ID: newID(root, time.Now())}
 	_, statErr := os.Stat(role.Dir(root))
 	report.SetUp = os.IsNotExist(statErr)
-	for _, dir := range []string{role.Dir(root), filepath.Dir(Original(root, "x"))} {
+	for _, dir := range []string{role.Dir(root), DefaultsDir(root)} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return Report{}, err
 		}
@@ -228,7 +231,7 @@ func Run(root, build string, restore bool) (Report, error) {
 				entry.Action = Unmarked
 			case mark == "" || mark == to:
 				continue // the user's own, or up to date
-			case role.Hash(rest) == mark:
+			case role.Unchanged(string(data)):
 				entry.Action, text = Replaced, role.Mark(fresh)
 			default:
 				original, err := os.ReadFile(Original(root, mark))
@@ -243,7 +246,7 @@ func Run(root, build string, restore bool) (Report, error) {
 				case !clean:
 					entry.Action = Conflict
 				default:
-					entry.Action, text = Merged, remark(merged, to)
+					entry.Action, text = Merged, role.MarkAs(merged, to)
 				}
 			}
 		}
@@ -292,14 +295,6 @@ func keep(file, text string) error {
 		return nil
 	}
 	return os.WriteFile(file, []byte(text), 0o644)
-}
-
-// remark gives a merged text the mark of the default it now follows. The
-// text is the user's, so the mark is not its hash, and the file counts as
-// changed.
-func remark(text, mark string) string {
-	marked := role.Mark(text)
-	return strings.Replace(marked, "default: "+role.Hash(text), "default: "+mark, 1)
 }
 
 // Changes says whether the entry is something the update did, and not

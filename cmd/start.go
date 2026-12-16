@@ -4,14 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"time"
 
 	"github.com/khueue/armada/internal/claude"
-	"github.com/khueue/armada/internal/git"
-	"github.com/khueue/armada/internal/rex"
-	roles "github.com/khueue/armada/internal/role"
+	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )
@@ -23,11 +20,11 @@ var startCmd = &cobra.Command{
 	Short: "Hand a role a task, starting or continuing its agent",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		role := args[0]
-		switch role {
-		case roles.Admiral:
+		name := args[0]
+		switch name {
+		case role.Admiral:
 			return fmt.Errorf("the admiral is not a role to start")
-		case roles.Governor:
+		case role.Governor:
 			return fmt.Errorf("the governor is not a role to start: it is no part of a voyage")
 		}
 		text, err := os.ReadFile(startTask)
@@ -38,80 +35,64 @@ var startCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		settings, err := roles.Find(root, role)
+		r, err := role.Find(root, name)
 		if err != nil {
 			return err
 		}
-
-		task := m.AddTask(role, time.Now())
-		if err := m.Save(); err != nil {
-			return err
-		}
-		if err := os.WriteFile(m.TaskFile(task.ID), text, 0o644); err != nil {
-			return err
-		}
-		// A task written in the voyage's tasks folder is moved, not copied.
-		if given, err := filepath.Abs(startTask); err == nil && filepath.Dir(given) == filepath.Dir(m.TaskFile(task.ID)) && given != m.TaskFile(task.ID) {
-			os.Remove(given)
-		}
-
-		prompt := fmt.Sprintf("Your task: %s\nWrite your report to: %s\nRun `armada guide %s` for your rules, unless you have them from an earlier task.",
-			m.TaskFile(task.ID), m.ReportFile(task.ID), role)
-		worktree := filepath.Join(root, m.Worktree)
-		if agent := m.Agents[role]; agent.SessionID != "" {
-			err = claude.Continue(worktree, agent.SessionID, options(settings), prompt)
-		} else {
-			var sessionID string
-			sessionID, err = claude.Start(worktree, m.Name+" "+role, options(settings), prompt)
-			if err == nil {
-				m.Agents[role] = voyage.Agent{SessionID: sessionID}
-			}
-		}
+		task, err := handTask(root, &m, r, text)
 		if err != nil {
-			m.SetStatus(task.ID, voyage.TaskFailed)
-			return errors.Join(err, m.Save())
-		}
-		if err := m.Save(); err != nil {
 			return err
 		}
-		fmt.Fprintf(cmd.OutOrStdout(), "%s: task %s\n", role, task.ID)
+		fmt.Fprintf(cmd.OutOrStdout(), "%s: task %s\n", name, task.ID)
 		// A tab that shows the voyage gets the agent's pane: a new one, or
 		// again, as continuing a session closes the pane it had. The admiral's
 		// session may not know it is in Rex, so this is tried whenever there
 		// is a rex to ask.
-		if _, err := exec.LookPath("rex"); err == nil {
+		err = withRex(func() error {
 			sessions, err := claude.Sessions()
 			if err == nil {
 				_, err = panes(root, m, sessions, "")
 			}
-			if err != nil && rex.Self() != "" {
-				fmt.Fprintf(cmd.ErrOrStderr(), "The agent runs, but its pane did not open: %v\n", err)
-			}
+			return err
+		})
+		if err != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "The agent runs, but its pane did not open: %v\n", err)
 		}
 		return nil
 	},
 }
 
-// currentVoyage returns the main checkout and the voyage whose worktree
-// Armada is started in.
-func currentVoyage() (string, voyage.Voyage, error) {
-	root, err := repoRoot()
+// handTask records a task for the role and starts its agent on it, or
+// continues the agent it has. A task whose agent does not start has failed.
+func handTask(root string, m *voyage.Voyage, r role.Role, text []byte) (voyage.Task, error) {
+	task := m.AddTask(r.Name, time.Now())
+	if err := m.Save(); err != nil {
+		return task, err
+	}
+	if err := os.WriteFile(m.TaskFile(task.ID), text, 0o644); err != nil {
+		return task, err
+	}
+	// A task written in the voyage's tasks folder is moved, not copied.
+	if given, err := filepath.Abs(startTask); err == nil && filepath.Dir(given) == filepath.Dir(m.TaskFile(task.ID)) && given != m.TaskFile(task.ID) {
+		os.Remove(given)
+	}
+	prompt := fmt.Sprintf("Your task: %s\nWrite your report to: %s\nRun `armada guide %s` for your rules, unless you have them from an earlier task.",
+		m.TaskFile(task.ID), m.ReportFile(task.ID), r.Name)
+	worktree := m.WorktreePath(root)
+	var err error
+	if agent := m.Agents[r.Name]; agent.SessionID != "" {
+		err = claude.Continue(worktree, agent.SessionID, options(r), prompt)
+	} else {
+		var sessionID string
+		sessionID, err = claude.Start(worktree, m.Name+" "+r.Name, options(r), prompt)
+		if err == nil {
+			m.Agents[r.Name] = voyage.Agent{SessionID: sessionID}
+		}
+	}
 	if err != nil {
-		return "", voyage.Voyage{}, err
+		m.SetStatus(task.ID, voyage.TaskFailed)
 	}
-	dir, err := os.Getwd()
-	if err != nil {
-		return "", voyage.Voyage{}, err
-	}
-	worktree, err := git.Toplevel(dir)
-	if err != nil {
-		return "", voyage.Voyage{}, err
-	}
-	m, err := voyage.ForWorktree(root, worktree)
-	if m.Agents == nil {
-		m.Agents = map[string]voyage.Agent{}
-	}
-	return root, m, err
+	return task, errors.Join(err, m.Save())
 }
 
 func init() {

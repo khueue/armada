@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/khueue/armada/internal/folder"
+
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/voyage"
 )
@@ -16,7 +18,7 @@ func TestRecord(t *testing.T) {
 	if err := (Governor{SessionID: "g-full"}).Save(root); err == nil {
 		t.Error("saved without the .armada folder")
 	}
-	if err := os.MkdirAll(filepath.Join(root, voyage.Dir), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, folder.Name), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
@@ -120,7 +122,7 @@ func TestOldGuide(t *testing.T) {
 	}
 	// The record keeps the guide, and one without it is written as before.
 	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, voyage.Dir), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, folder.Name), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := (Governor{SessionID: "g-full", Guide: "aaa"}).Save(root); err != nil {

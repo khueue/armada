@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/khueue/armada/internal/folder"
+
 	"github.com/khueue/armada/internal/claude"
 )
 
@@ -27,7 +29,7 @@ func TestLoad(t *testing.T) {
 		t.Fatal("want an error without .armada")
 	}
 
-	if err := os.Mkdir(filepath.Join(root, Dir), 0o755); err != nil {
+	if err := os.Mkdir(filepath.Join(root, folder.Name), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	voyages, err := Load(root)
@@ -35,7 +37,7 @@ func TestLoad(t *testing.T) {
 		t.Fatalf("want no voyages and no error, got %v, %v", voyages, err)
 	}
 
-	base := filepath.Join(root, Dir, "voyages")
+	base := filepath.Join(root, folder.Name, "voyages")
 	write(t, filepath.Join(base, "b", "voyage.json"), `{"name":"b"}`)
 	write(t, filepath.Join(base, "261215-104230", "voyage.json"), `{"name":"group/a"}`)
 	write(t, filepath.Join(base, "261215-104301", "voyage.json"), `{}`)
@@ -328,7 +330,7 @@ func TestNewID(t *testing.T) {
 }
 
 func TestTasks(t *testing.T) {
-	m := Voyage{Folder: filepath.Join("repo", Dir, "voyages", "261215-104230")}
+	m := Voyage{Folder: filepath.Join("repo", folder.Name, "voyages", "261215-104230")}
 	now := time.Date(2026, 12, 15, 10, 42, 30, 500, time.FixedZone("east", 3600))
 
 	// Tasks are numbered per role, and start as working.
@@ -357,7 +359,7 @@ func TestTasks(t *testing.T) {
 		t.Errorf("statuses: %v", statuses)
 	}
 
-	tasks := filepath.Join("repo", Dir, "voyages", "261215-104230", "tasks")
+	tasks := filepath.Join("repo", folder.Name, "voyages", "261215-104230", "tasks")
 	if got := m.TaskFile("reviewer-2"); got != filepath.Join(tasks, "reviewer-2.task.md") {
 		t.Errorf("task file: %s", got)
 	}

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/khueue/armada/internal/folder"
+
 	"github.com/khueue/armada/internal/atomicfile"
 )
 
@@ -26,16 +28,21 @@ func CheckName(name string) error {
 
 // FolderOf returns the folder of the voyage with the given id.
 func FolderOf(root, id string) string {
-	return filepath.Join(root, Dir, "voyages", id)
+	return filepath.Join(root, folder.Name, "voyages", id)
 }
 
 // Worktrees is the folder of Armada's worktrees, relative to the main
 // checkout. Every worktree in it is Armada's.
-var Worktrees = filepath.Join(Dir, "worktrees")
+var Worktrees = filepath.Join(folder.Name, "worktrees")
 
 // WorktreeOf returns a voyage's worktree, relative to the main checkout.
 func WorktreeOf(id string) string {
 	return filepath.Join(Worktrees, id)
+}
+
+// WorktreePath returns where the voyage's worktree is.
+func (m Voyage) WorktreePath(root string) string {
+	return filepath.Join(root, m.Worktree)
 }
 
 // NewID returns an id for a voyage that starts now: the date and time to
@@ -63,6 +70,49 @@ func (m Voyage) Unnamed() bool {
 	return m.Name == m.ID
 }
 
+// NeedFleet says what to do in a repo that has not been set up, and nothing
+// in one that has.
+func NeedFleet(root string) error {
+	if _, err := os.Stat(filepath.Join(root, folder.Name)); err != nil {
+		return fmt.Errorf("no %s folder in %s: run \"armada init\" first", folder.Name, root)
+	}
+	return nil
+}
+
+// Load reads every voyage under root's .armada folder, sorted by name.
+func Load(root string) ([]Voyage, error) {
+	if err := NeedFleet(root); err != nil {
+		return nil, err
+	}
+	base := filepath.Join(root, folder.Name)
+	voyages := []Voyage{}
+	files, err := filepath.Glob(filepath.Join(base, "voyages", "*", "voyage.json"))
+	if err != nil {
+		return nil, err
+	}
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		var v Voyage
+		if err := json.Unmarshal(data, &v); err != nil {
+			return nil, fmt.Errorf("%s: %w", file, err)
+		}
+		v.Folder = filepath.Dir(file)
+		v.ID = filepath.Base(v.Folder)
+		if v.Name == "" {
+			v.Name = v.ID
+		}
+		if info, err := os.Stat(file); err == nil {
+			v.Active = info.ModTime()
+		}
+		voyages = append(voyages, v)
+	}
+	slices.SortFunc(voyages, func(a, b Voyage) int { return strings.Compare(a.Name, b.Name) })
+	return voyages, nil
+}
+
 // Find loads the voyage with the given name.
 func Find(root, name string) (Voyage, error) {
 	voyages, err := Load(root)
@@ -85,7 +135,7 @@ func ForWorktree(root, worktree string) (Voyage, error) {
 	}
 	want := resolve(worktree)
 	for _, m := range voyages {
-		if resolve(filepath.Join(root, m.Worktree)) == want {
+		if resolve(m.WorktreePath(root)) == want {
 			return m, nil
 		}
 	}
