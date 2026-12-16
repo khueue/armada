@@ -252,7 +252,7 @@ func (m *Model) keys() []keyHelp {
 		{"/", "show only the voyages that match what you type"},
 	}
 	if m.governor != nil {
-		keys = append(keys, keyHelp{"g", "open the governor, who starts, closes and resumes voyages on your word"})
+		keys = append(keys, keyHelp{"g", "open the governor, who starts, closes and resumes voyages and runs errands on your word"})
 	}
 	return append(keys,
 		keyHelp{"n", "start a voyage: a branch, a worktree and an admiral to talk to"},

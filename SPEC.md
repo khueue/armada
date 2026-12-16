@@ -239,11 +239,12 @@ started in one breath.
 governor, and it works in the main checkout as any Claude Code session
 does: edits, branches, commits. The asking is the go. It commits on the
 default branch only when told to, and pushes or opens a PR only when asked.
-Its guide says no more than that, so that it stays free in form. Armada
-tracks no errand. The governor is busy while it runs one, and its
-conversation fills faster, so it is ended more often. Where git does not
-know `origin/HEAD`, a voyage starts from the branch the main checkout is
-on, so during an errand the governor names the voyage's base itself.
+On a branch the change has nothing to do with, it says so before it edits.
+Its guide opens with this and says no more on errands, so that it stays
+free in form: the guide's rules are for voyages. Armada tracks no errand.
+The governor is busy while it runs one, and its conversation fills faster,
+so it is ended more often. Where git does not know `origin/HEAD`, a voyage
+starts from the branch the main checkout is on, so during an errand the governor names the voyage's base itself.
 
 Armada knows no ticket system, and no other place a change comes from.
 The governor reads a ticket with whatever tools its session has, the
