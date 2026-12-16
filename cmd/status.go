@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -9,6 +8,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/khueue/armada/internal/git"
+	"github.com/khueue/armada/internal/jsonfmt"
 	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
@@ -31,9 +31,12 @@ var statusCmd = &cobra.Command{
 		}
 		out := cmd.OutOrStdout()
 		if statusJSON {
-			enc := json.NewEncoder(out)
-			enc.SetIndent("", "  ")
-			return enc.Encode(fleet.Voyages)
+			data, err := jsonfmt.Marshal(fleet.Voyages)
+			if err != nil {
+				return err
+			}
+			_, err = out.Write(data)
+			return err
 		}
 		// A governor that never started is the screen's to offer, not
 		// something to report.

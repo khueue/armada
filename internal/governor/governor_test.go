@@ -38,6 +38,17 @@ func TestRecord(t *testing.T) {
 	if data, _ := os.ReadFile(File(root)); string(data) != "{\n  \"sessionId\": \"g-full\"\n}\n" {
 		t.Errorf("governor.json: %q", data)
 	}
+	if err := (Governor{SessionID: "g-full", Guide: "a<b"}).Save(root); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(File(root)); string(data) != "{\n  \"sessionId\": \"g-full\",\n  \"guide\": \"a<b\"\n}\n" {
+		t.Errorf("governor.json with a guide: %q", data)
+	}
+	// A build before encoding/json/v2 wrote "<" as an escape.
+	testkit.Write(t, File(root), `{"sessionId": "g-full", "guide": "a\u003cb"}`)
+	if g, err = Load(root); err != nil || g.Guide != "a<b" {
+		t.Errorf("an older record: %+v, %v", g, err)
+	}
 	if g, err = Load(root); err != nil || g.SessionID != "g-full" {
 		t.Fatalf("loaded: %+v, %v", g, err)
 	}

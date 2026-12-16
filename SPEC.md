@@ -782,6 +782,7 @@ few that belong together, and `internal/`:
   and the folder's record, `armada.json`.
 - `internal/folder`: the name of the folder a repo keeps its fleet in.
 - `internal/atomicfile`: replacing a file in one step.
+- `internal/jsonfmt`: the format of the JSON that Armada writes.
 - `internal/fakeclaude`, `internal/fakerex`, `internal/fakegh`: stand-ins
   for tests, and `internal/fake`, which keeps every test from the real
   tools.

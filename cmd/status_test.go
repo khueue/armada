@@ -1,10 +1,12 @@
 package cmd
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/testkit"
@@ -85,4 +87,33 @@ func TestStatusJSON(t *testing.T) {
 	if strings.Contains(out, filepath.Join("worktrees", "lost")) {
 		t.Errorf("status --json names a worktree without a voyage: %s", out)
 	}
+}
+
+// Scripts read this text: what is zero is left out, and the rest keeps its
+// order and indent, with a newline at the end.
+func TestStatusJSONFormat(t *testing.T) {
+	dir := testkit.Repo(t)
+	must(t, dir, "init")
+	fakeclaude.Install(t)
+	file := filepath.Join(dir, ".armada", "voyages", "261215-104230", "voyage.json")
+	testkit.Write(t, file, `{"name": "a<b", "agents": null, "tasks": null}`)
+	changed := time.Date(2026, 12, 15, 10, 42, 30, 0, time.Local)
+	if err := os.Chtimes(file, changed, changed); err != nil {
+		t.Fatal(err)
+	}
+	says(t, `[
+  {
+    "id": "261215-104230",
+    "name": "a<b",
+    "stage": "plan",
+    "active": "`+changed.Format(time.RFC3339)+`",
+    "agents": [
+      {
+        "role": "admiral",
+        "state": "not started"
+      }
+    ]
+  }
+]
+`, dir, "status", "--json")
 }

@@ -457,3 +457,86 @@ func TestSaveAndFind(t *testing.T) {
 		t.Error("want an error from ForWorktree without .armada")
 	}
 }
+
+// voyage.json is read by people and by later builds: what is zero is left
+// out, agents are sorted, and an empty list is a list.
+func TestFormat(t *testing.T) {
+	m := Voyage{ID: "x", Name: "x", Branch: "a<b>&c", Base: "main", Worktree: "w", Folder: filepath.Join(t.TempDir(), "x")}
+	saved := func() string {
+		t.Helper()
+		if err := m.Save(); err != nil {
+			t.Fatal(err)
+		}
+		return testkit.Read(t, filepath.Join(m.Folder, "voyage.json"))
+	}
+	if got, want := saved(), `{
+  "name": "x",
+  "branch": "a<b>&c",
+  "base": "main",
+  "worktree": "w",
+  "agents": {},
+  "tasks": []
+}
+`; got != want {
+		t.Errorf("an empty voyage: %s, want %s", got, want)
+	}
+
+	m.PR, m.Closed, m.Forgotten = 7, true, true
+	m.Agents = map[string]Agent{"reviewer": {SessionID: "r"}, "admiral": {SessionID: "a"}, "implementor": {SessionID: "i"}}
+	m.AddTask("reviewer", time.Date(2026, 12, 15, 10, 42, 30, 0, time.UTC))
+	m.Tasks[0].BlockedBy = []string{}
+	want := `{
+  "name": "x",
+  "branch": "a<b>&c",
+  "base": "main",
+  "worktree": "w",
+  "pr": 7,
+  "closed": true,
+  "forgotten": true,
+  "agents": {
+    "admiral": {
+      "sessionId": "a"
+    },
+    "implementor": {
+      "sessionId": "i"
+    },
+    "reviewer": {
+      "sessionId": "r"
+    }
+  },
+  "tasks": [
+    {
+      "id": "reviewer-1",
+      "role": "reviewer",
+      "status": "working",
+      "startedAt": "2026-12-15T10:42:30Z"
+    }
+  ]
+}
+`
+	// Maps have no order of their own, so once could be luck.
+	for range 20 {
+		if got := saved(); got != want {
+			t.Fatalf("a voyage: %s, want %s", got, want)
+		}
+	}
+}
+
+// Builds before encoding/json/v2 wrote null for an empty list, and escaped
+// "<", ">" and "&".
+func TestLoadOlderFile(t *testing.T) {
+	root := t.TempDir()
+	testkit.Write(t, filepath.Join(FolderOf(root, "x"), "voyage.json"), `{
+  "name": "x",
+  "branch": "a<b>&c",
+  "base": "a<b",
+  "worktree": "w",
+  "agents": null,
+  "tasks": null
+}
+`)
+	m, err := Find(root, "x")
+	if err != nil || m.Branch != "a<b>&c" || m.Base != "a<b" || len(m.Agents) != 0 || len(m.Tasks) != 0 {
+		t.Errorf("got %+v, %v", m, err)
+	}
+}
