@@ -10,6 +10,7 @@ import (
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakegh"
 	"github.com/khueue/armada/internal/fakerex"
+	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/testkit"
 	"github.com/khueue/armada/internal/voyage"
 )
@@ -269,4 +270,31 @@ func TestWhenClaudeFails(t *testing.T) {
 	}
 	t.Setenv(fakeclaude.FailEnv, "")
 	says(t, "Voyage one deleted\n", dir, "rm", "one", "--yes")
+}
+
+// What another command records while an agent starts stays: here the report
+// that "armada wait" noted, and the pull request.
+func TestStartKeepsWhatOthersWrite(t *testing.T) {
+	dir, _ := started(t, "one")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	stale := find(t, dir, "one")
+	other := stale
+	if err := other.Change(func(v *voyage.Voyage) {
+		v.PR = 7
+		v.AddTask("implementor", time.Now())
+		v.SetStatus("implementor-1", voyage.TaskReported)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := role.Find(dir, "reviewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := handTask(dir, &stale, r, []byte("do it")); err != nil {
+		t.Fatal(err)
+	}
+	if v := find(t, dir, "one"); v.PR != 7 || len(v.Tasks) != 2 || v.Tasks[0].Status != voyage.TaskReported || v.Agents["reviewer"].SessionID != "bbbbbbbb-full" {
+		t.Errorf("voyage: %+v", v)
+	}
 }

@@ -59,8 +59,14 @@ func closeVoyage(root, name string) (string, error) {
 	} else if err := git.RemoveWorktree(root, m.WorktreePath(root)); err != nil {
 		said = "worktree kept: " + err.Error()
 	}
-	m.Closed = true
-	if err := m.Save(); err != nil {
+	pr := m.PR // as keepWorktree found it
+	err = m.Change(func(m *voyage.Voyage) {
+		m.Closed = true
+		if pr != 0 {
+			m.PR = pr
+		}
+	})
+	if err != nil {
 		return "", err
 	}
 	if err := removeSession(sessions, m.Agents[role.Admiral].SessionID); err != nil {

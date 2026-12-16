@@ -44,12 +44,15 @@ var waitCmd = &cobra.Command{
 			if err != nil {
 				return err
 			}
-			before := fmt.Sprint(m.Tasks)
-			pending, exit := look(&m, args, sessions, time.Now())
-			// Saving only what changed keeps a task that "armada start"
-			// records meanwhile.
-			if fmt.Sprint(m.Tasks) != before {
-				if err := m.Save(); err != nil {
+			ended, pending, exit := look(m, args, sessions, time.Now())
+			if len(ended) > 0 {
+				record := m // m stays as it was looked at
+				err := record.Change(func(m *voyage.Voyage) {
+					for id, status := range ended {
+						m.SetStatus(id, status)
+					}
+				})
+				if err != nil {
 					return err
 				}
 			}
@@ -68,35 +71,42 @@ var waitCmd = &cobra.Command{
 	},
 }
 
-// look checks each role's newest task once. It says whether a role is still
-// working, or returns the exit that ends the wait.
-func look(m *voyage.Voyage, roles []string, sessions map[string]claude.Session, now time.Time) (pending bool, exit error) {
+// look checks each role's newest task once. It returns the tasks that have
+// ended since they were last recorded, with their status, and says whether a
+// role is still working, or returns the exit that ends the wait.
+func look(m voyage.Voyage, roles []string, sessions map[string]claude.Session, now time.Time) (ended map[string]string, pending bool, exit error) {
+	ended = map[string]string{}
+	end := func(task voyage.Task, status string) {
+		if task.Status != status {
+			ended[task.ID] = status
+		}
+	}
 	for _, role := range roles {
 		task, ok := m.LastTask(role)
 		if !ok {
-			return false, fmt.Errorf("%s has no task", role)
+			return ended, false, fmt.Errorf("%s has no task", role)
 		}
 		if _, err := os.Stat(m.ReportFile(task.ID)); err == nil {
-			m.SetStatus(task.ID, voyage.TaskReported)
+			end(task, voyage.TaskReported)
 			continue
 		}
 		session, listed := sessions[m.Agents[role].SessionID]
 		switch {
 		case !listed:
-			m.SetStatus(task.ID, voyage.TaskFailed)
-			return false, &ExitError{exitEnded, role + ": its session is gone, and there is no report"}
+			end(task, voyage.TaskFailed)
+			return ended, false, &ExitError{exitEnded, role + ": its session is gone, and there is no report"}
 		case session.Status == "waiting":
-			return false, &ExitError{exitPrompt, role + ": waits on a " + session.WaitingFor}
+			return ended, false, &ExitError{exitPrompt, role + ": waits on a " + session.WaitingFor}
 		case session.Status == "busy" || session.State == "working" || now.Sub(task.StartedAt) < waitGrace:
 			pending = true
 		case session.State == "blocked":
-			return false, &ExitError{exitAsking, role + ": asked something instead of reporting"}
+			return ended, false, &ExitError{exitAsking, role + ": asked something instead of reporting"}
 		default:
-			m.SetStatus(task.ID, voyage.TaskFailed)
-			return false, &ExitError{exitEnded, role + ": ended its turn without a report"}
+			end(task, voyage.TaskFailed)
+			return ended, false, &ExitError{exitEnded, role + ": ended its turn without a report"}
 		}
 	}
-	return pending, nil
+	return ended, pending, nil
 }
 
 func init() {

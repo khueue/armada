@@ -48,17 +48,12 @@ var stopCmd = &cobra.Command{
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%s: stopped\n", agent)
 		}
-		// Stopping takes a while, and the record may have changed meanwhile:
-		// it is read again, and written only when there is something to note.
 		if len(failed) > 0 {
-			_, m, err := currentVoyage()
-			if err == nil {
+			errs = append(errs, m.Change(func(m *voyage.Voyage) {
 				for _, id := range failed {
 					m.SetStatus(id, voyage.TaskFailed)
 				}
-				err = m.Save()
-			}
-			errs = append(errs, err)
+			}))
 		}
 		return errors.Join(errs...)
 	},

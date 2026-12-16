@@ -59,8 +59,7 @@ func forgetVoyage(root, name string) (string, error) {
 	if m.Forgotten {
 		return "", fmt.Errorf("voyage %s is forgotten already", name)
 	}
-	m.Forgotten = true
-	if err := m.Save(); err != nil {
+	if err := m.Change(func(m *voyage.Voyage) { m.Forgotten = true }); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("Voyage %s forgotten: `armada forget --undo %s` brings it back", name, name), nil
@@ -76,8 +75,7 @@ func unforgetVoyage(root, name string) (string, error) {
 	if !m.Forgotten {
 		return "", fmt.Errorf("voyage %s is not forgotten", name)
 	}
-	m.Forgotten = false
-	if err := m.Save(); err != nil {
+	if err := m.Change(func(m *voyage.Voyage) { m.Forgotten = false }); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("Voyage %s is back among the closed voyages", name), nil

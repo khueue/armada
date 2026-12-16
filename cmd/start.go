@@ -65,8 +65,8 @@ var startCmd = &cobra.Command{
 // handTask records a task for the role and starts its agent on it, or
 // continues the agent it has. A task whose agent does not start has failed.
 func handTask(root string, m *voyage.Voyage, r role.Role, text []byte) (voyage.Task, error) {
-	task := m.AddTask(r.Name, time.Now())
-	if err := m.Save(); err != nil {
+	var task voyage.Task
+	if err := m.Change(func(m *voyage.Voyage) { task = m.AddTask(r.Name, time.Now()) }); err != nil {
 		return task, err
 	}
 	if err := os.WriteFile(m.TaskFile(task.ID), text, 0o644); err != nil {
@@ -79,20 +79,21 @@ func handTask(root string, m *voyage.Voyage, r role.Role, text []byte) (voyage.T
 	prompt := fmt.Sprintf("Your task: %s\nWrite your report to: %s\nRun `armada guide %s` for your rules, unless you have them from an earlier task.",
 		m.TaskFile(task.ID), m.ReportFile(task.ID), r.Name)
 	worktree := m.WorktreePath(root)
-	var err error
 	if agent := m.Agents[r.Name]; agent.SessionID != "" {
-		err = claude.Continue(worktree, agent.SessionID, options(r), prompt)
-	} else {
-		var sessionID string
-		sessionID, err = claude.Start(worktree, m.Name+" "+r.Name, options(r), prompt)
+		err := claude.Continue(worktree, agent.SessionID, options(r), prompt)
 		if err == nil {
-			m.Agents[r.Name] = voyage.Agent{SessionID: sessionID}
+			return task, nil
 		}
+		return task, errors.Join(err, m.Change(func(m *voyage.Voyage) { m.SetStatus(task.ID, voyage.TaskFailed) }))
 	}
-	if err != nil {
-		m.SetStatus(task.ID, voyage.TaskFailed)
-	}
-	return task, errors.Join(err, m.Save())
+	sessionID, err := claude.Start(worktree, m.Name+" "+r.Name, options(r), prompt)
+	return task, errors.Join(err, m.Change(func(m *voyage.Voyage) {
+		if err != nil {
+			m.SetStatus(task.ID, voyage.TaskFailed)
+			return
+		}
+		m.Agents[r.Name] = voyage.Agent{SessionID: sessionID}
+	}))
 }
 
 func init() {

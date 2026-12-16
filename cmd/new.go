@@ -100,8 +100,9 @@ func createVoyage(root, name, base, branch, message string) (voyage.Voyage, erro
 	if err != nil {
 		return m, fmt.Errorf("the voyage is created, but its admiral did not start: %w", err)
 	}
-	m.Agents[role.Admiral] = voyage.Agent{SessionID: sessionID}
-	return m, m.Save()
+	// The admiral runs by now, and may have named the voyage already.
+	err = m.Change(func(m *voyage.Voyage) { m.Agents[role.Admiral] = voyage.Agent{SessionID: sessionID} })
+	return m, err
 }
 
 // nameFree says what is wrong with a new name for a voyage, if anything.

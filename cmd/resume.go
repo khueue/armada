@@ -81,8 +81,7 @@ func resumeVoyage(root, name string) (string, error) {
 	}
 	// An open voyage is in the tree, whether it was forgotten or not.
 	if m.Closed || m.Forgotten {
-		m.Closed, m.Forgotten = false, false
-		errs = append(errs, m.Save())
+		errs = append(errs, m.Change(func(m *voyage.Voyage) { m.Closed, m.Forgotten = false, false }))
 	}
 	err = errors.Join(errs...)
 	switch {

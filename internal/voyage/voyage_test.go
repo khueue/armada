@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -538,5 +539,56 @@ func TestLoadOlderFile(t *testing.T) {
 	m, err := Find(root, "x")
 	if err != nil || m.Branch != "a<b>&c" || m.Base != "a<b" || len(m.Agents) != 0 || len(m.Tasks) != 0 {
 		t.Errorf("got %+v, %v", m, err)
+	}
+}
+
+// Commands change a voyage at the same time, each from its own copy, and
+// none loses what another wrote.
+func TestChange(t *testing.T) {
+	root := t.TempDir()
+	v := Voyage{Name: "one", Folder: FolderOf(root, "1"), Agents: map[string]Agent{}}
+	if err := v.Save(); err != nil {
+		t.Fatal(err)
+	}
+	const writers = 20
+	var group sync.WaitGroup
+	for range writers {
+		mine := v
+		group.Go(func() {
+			if err := mine.Change(func(v *Voyage) { v.AddTask("reviewer", time.Now()) }); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	group.Wait()
+	// A copy from before all that changes its own field only, and is the
+	// whole record afterwards.
+	if err := v.Change(func(v *Voyage) { v.PR = 7 }); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Find(root, "one")
+	if err != nil || got.PR != 7 || len(got.Tasks) != writers || len(v.Tasks) != writers {
+		t.Fatalf("after %d changes: %+v, %v", writers, got, err)
+	}
+	ids := map[string]bool{}
+	for _, task := range got.Tasks {
+		ids[task.ID] = true
+	}
+	if len(ids) != writers {
+		t.Errorf("tasks share ids: %+v", got.Tasks)
+	}
+
+	// A record that does not read is left as it is.
+	file := filepath.Join(v.Folder, "voyage.json")
+	testkit.Write(t, file, "{")
+	if err := v.Change(func(v *Voyage) { v.PR = 8 }); err == nil || testkit.Read(t, file) != "{" {
+		t.Errorf("changed a broken record: %v", err)
+	}
+	// A voyage that was deleted meanwhile does not come back.
+	if err := os.RemoveAll(v.Folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Change(func(v *Voyage) { v.PR = 8 }); err == nil || testkit.Exists(v.Folder) {
+		t.Errorf("changed a deleted voyage: %v", err)
 	}
 }

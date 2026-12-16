@@ -702,6 +702,10 @@ stops and says so. In a repo without `.armada/` the screen offers to set it
 up, `init` does, and the other commands say to run `armada init`.
 
 When `voyage.json` was last written is when the voyage last changed.
+Commands write it at the same time, as `armada start` and `armada wait` do.
+So a command that changes it locks the voyage for a moment, with the file
+`.lock` in its folder, reads the record again, and writes only its own
+change. The lock goes with the process, so nothing is left locked.
 
 `voyage.json` holds the voyage's name, branch, base, worktree, PR number
 and whether it is closed and forgotten; per agent the session id; and per
@@ -858,6 +862,3 @@ Undecided:
   a report back, with the admiral relaying. Is there a cheaper way for
   agents to talk to each other, and should the governor ever reach a
   voyage under way?
-- **Two writers of `voyage.json`:** `armada wait` and `armada start` can
-  write at the same time. `wait` saves only what it changed, which narrows
-  the gap but does not close it.

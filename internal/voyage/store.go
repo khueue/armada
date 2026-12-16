@@ -2,6 +2,7 @@ package voyage
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/khueue/armada/internal/atomicfile"
@@ -91,26 +93,35 @@ func Load(root string) ([]Voyage, error) {
 		return nil, err
 	}
 	for _, file := range files {
-		data, err := os.ReadFile(file)
+		v, err := read(file)
 		if err != nil {
 			return nil, err
-		}
-		var v Voyage
-		if err := json.Unmarshal(data, &v); err != nil {
-			return nil, fmt.Errorf("%s: %w", file, err)
-		}
-		v.Folder = filepath.Dir(file)
-		v.ID = filepath.Base(v.Folder)
-		if v.Name == "" {
-			v.Name = v.ID
-		}
-		if info, err := os.Stat(file); err == nil {
-			v.Active = info.ModTime()
 		}
 		voyages = append(voyages, v)
 	}
 	slices.SortFunc(voyages, func(a, b Voyage) int { return strings.Compare(a.Name, b.Name) })
 	return voyages, nil
+}
+
+// read reads one voyage.json.
+func read(file string) (Voyage, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return Voyage{}, err
+	}
+	var v Voyage
+	if err := json.Unmarshal(data, &v); err != nil {
+		return Voyage{}, fmt.Errorf("%s: %w", file, err)
+	}
+	v.Folder = filepath.Dir(file)
+	v.ID = filepath.Base(v.Folder)
+	if v.Name == "" {
+		v.Name = v.ID
+	}
+	if info, err := os.Stat(file); err == nil {
+		v.Active = info.ModTime()
+	}
+	return v, nil
 }
 
 // Find loads the voyage with the given name.
@@ -149,7 +160,40 @@ func resolve(path string) string {
 	return filepath.Clean(path)
 }
 
-// Save writes voyage.json, replacing it in one step.
+// Change changes the voyage's record and nothing that another command has
+// written in it: it reads voyage.json again, makes the change and writes the
+// file, while any other Change of the voyage waits. m is then the voyage as
+// recorded. The change is made under the lock, so it must be quick: find out
+// first what to write.
+func (m *Voyage) Change(change func(*Voyage)) error {
+	lock, err := os.OpenFile(filepath.Join(m.Folder, ".lock"), os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return err
+	}
+	defer lock.Close() // lets go of the lock, as the end of the process does
+	for {
+		err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, syscall.EINTR) {
+			return fmt.Errorf("%s: %w", lock.Name(), err)
+		}
+	}
+	now, err := read(filepath.Join(m.Folder, "voyage.json"))
+	if err != nil {
+		return err
+	}
+	change(&now)
+	if err := now.Save(); err != nil {
+		return err
+	}
+	*m = now
+	return nil
+}
+
+// Save writes voyage.json whole, replacing it in one step. It is for a new
+// voyage: one that is there already is changed with Change.
 func (m Voyage) Save() error {
 	if err := os.MkdirAll(filepath.Join(m.Folder, "tasks"), 0o755); err != nil {
 		return err

@@ -35,8 +35,7 @@ var renameCmd = &cobra.Command{
 			}
 			branch = name
 		}
-		m.Name, m.Branch = name, branch
-		if err := m.Save(); err != nil {
+		if err := m.Change(func(m *voyage.Voyage) { m.Name, m.Branch = name, branch }); err != nil {
 			return err
 		}
 		fmt.Fprintf(cmd.OutOrStdout(), "Voyage %s: branch %s\n", m.Name, m.Branch)

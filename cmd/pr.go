@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/khueue/armada/internal/gh"
+	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )
 
@@ -17,12 +18,12 @@ var prCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		var number int
 		if len(args) == 1 {
-			number, err := strconv.Atoi(args[0])
+			number, err = strconv.Atoi(args[0])
 			if err != nil || number <= 0 {
 				return fmt.Errorf("%q is not a pull request number", args[0])
 			}
-			m.PR = number
 		} else {
 			pr, has, err := gh.ForBranch(root, m.Branch)
 			if err != nil {
@@ -31,9 +32,9 @@ var prCmd = &cobra.Command{
 			if !has {
 				return fmt.Errorf("branch %s has no pull request", m.Branch)
 			}
-			m.PR = pr.Number
+			number = pr.Number
 		}
-		if err := m.Save(); err != nil {
+		if err := m.Change(func(m *voyage.Voyage) { m.PR = number }); err != nil {
 			return err
 		}
 		fmt.Fprintf(cmd.OutOrStdout(), "Voyage %s: PR #%d\n", m.Name, m.PR)
