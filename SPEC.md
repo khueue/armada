@@ -12,7 +12,7 @@ agent at a glance, and puts each agent in a pane of the Rex terminal so the
 user can watch it work.
 Beside the voyages sits a governor: an agent the user talks to, which
 starts voyages on their word, closes, resumes and forgets them when asked,
-and answers questions about the fleet.
+runs errands, and answers questions about the fleet.
 
 It is one Go binary. The user runs it to see and manage voyages. The admiral
 runs it to start the other agents and wait for them. The governor runs it
@@ -39,9 +39,11 @@ The name is Armada in prose and `armada` as the command.
   the one role every voyage has.
 - **Governor:** the one agent of a repo that is no part of a voyage. It
   stays in the main checkout, beside the tree: the user talks to it to
-  start voyages, to close, resume and forget them, and to ask about the
-  fleet. It is one Claude Code background session, started the first time
+  start voyages, to close, resume and forget them, to have errands run, and
+  to ask about the fleet. It is one Claude Code background session, started the first time
   it is opened, and its guide is the role file `governor.md`.
+- **Errand:** a small change the governor makes in the main checkout when
+  the user asks, without a voyage. Armada keeps no record of it.
 - **Agent:** one role in one voyage. It is one Claude Code background
   session, started when first needed.
 - **Task:** one piece of work the admiral hands an agent. A fix round is a new
@@ -92,7 +94,8 @@ The name is Armada in prose and `armada` as the command.
    one, and it answers questions about them. It hands out no task, answers
    no admiral and gives no go: the user's go on a plan goes to the admiral,
    in the admiral's pane. It deletes no voyage: that is the user's, with
-   `d`. Its guide says so, and nothing enforces it.
+   `d`. What it changes itself is an errand, in the main checkout and never
+   in a voyage's worktree. Its guide says so, and nothing enforces it.
 10. **A new build changes only what Armada wrote.** A role file is the
     user's to change in any way. A new build replaces one that nobody
     changed, merges its new default into one that was changed, and leaves
@@ -224,13 +227,23 @@ in its place. It deletes no voyage: what `armada rm` takes may exist
 nowhere else, so that stays the user's, with `d`.
 
 It acts on voyages as wholes and commands nothing inside one. It hands out
-no task, stops and renames nothing, changes no file in the repo, and does
-not speak for the user to an admiral. Once a voyage is started the user
-talks to its admiral, and the go on a plan is given there. So no second
-layer stands between the user and what changes the repo. After starting a
+no task, stops and renames nothing, writes in no voyage's folder or
+worktree, and does not speak for the user to an admiral. Once a voyage is
+started the user talks to its admiral, and the go on a plan is given there.
+So no second layer stands between the user and what changes the repo. After starting a
 voyage the governor stays where it is: the voyage shows in the tree, and
 gets its `!` when the admiral wants the user, so several voyages can be
 started in one breath.
+
+**Errands.** For a change too small for a voyage the user asks the
+governor, and it works in the main checkout as any Claude Code session
+does: edits, branches, commits. The asking is the go. It commits on the
+default branch only when told to, and pushes or opens a PR only when asked.
+Its guide says no more than that, so that it stays free in form. Armada
+tracks no errand. The governor is busy while it runs one, and its
+conversation fills faster, so it is ended more often. Where git does not
+know `origin/HEAD`, a voyage starts from the branch the main checkout is
+on, so during an errand the governor names the voyage's base itself.
 
 Armada knows no ticket system, and no other place a change comes from.
 The governor reads a ticket with whatever tools its session has, the
@@ -533,8 +546,9 @@ comes with have no Edit or Write. An agent that stops on a prompt shows it
 in its pane, and the tree marks it. The guides' rules against changing live
 systems are not enforced. The tool list covers Claude Code's built-in tools
 only: an agent still has the user's MCP tools, and one with Bash can write
-files whatever the list says. The governor has no tool list. That it changes
-nothing in the repo is its guide's rule, and no fence.
+files whatever the list says. The governor has no tool list, and is let
+edit in the main checkout, see What Armada relies on. What it leaves alone,
+such as the voyages' worktrees, is its guide's rule, and no fence.
 
 ## Updates
 
@@ -740,6 +754,7 @@ Tried with Claude Code 2.1.347 and Rex on 2026-12-14:
 | --- | --- | --- |
 | Start a session | `claude --bg -n <name> --model <model> --tools <a,b> -- <prompt>` | Returns an id at once. Tried on 2026-12-15: the session ran on that model and listed only those tools. |
 | Keep the settings on resume | `claude --bg --resume <session id> --model <model> --tools <a,b>` | Without the flags the resumed session kept its model and had every tool again; with them it had only those tools. |
+| Edit in the main checkout | `--settings '{"worktree":{"bgIsolation":"none"}}'` with `claude --bg`, on start and on resume | Tried on 2026-12-16 with Claude Code 2.1.348, with the Edit tool: without it a session in the main checkout was refused edits, also of a file git ignores; with it the session edited in place. It did not survive `claude rm` and a resume: without the flag edits were refused again. A session started without it and resumed with it edited in place. |
 | List and state | `claude agents --json --all` | `working`, `done`, `waiting` with `waitingFor` on a permission prompt, and `idle` with state `blocked` after a turn that ended in a question. The state is Claude Code's summary of the last turn: on 2026-12-15 an admiral that had ended its turn with a question was listed as `idle` with state `working`, so the admiral is working only by its status, and by its tempo in the next row. Seen over two voyages the same day: an idle admiral had state `blocked` after each turn that ended with a question for the user, `working` while it waited for its agents, and `done` at the end. An idle admiral that is `blocked` is therefore shown as waiting for the user, and a question that Claude Code sums up as `working` shows as idle. |
 | A turn, or between turns | `tempo` in `~/.claude/jobs/<id>/state.json`, or in `jobs/` under `CLAUDE_CONFIG_DIR` when that is set | The list calls a session `busy` in a turn, and also between turns while a background command of its runs, as `armada wait` does for the admiral. Tried on 2026-12-15 with a session that ran `sleep 60` in the background and ended its turn: the list said `busy` from start to end, and the record said `active` in each turn and `idle` between them. So a busy admiral whose tempo is `idle` is between turns. The record is Claude Code's own and not made for others to read: when it is missing or says no tempo, a busy admiral is shown as working, as before. |
 | The user's connectors | `claude --bg`, with and without `--tools` | Tried on 2026-12-16: both sessions listed the tools of the user's connectors, a ticket system's among them, a few seconds after they started. Not tried: calling one from a session with a `--tools` list, which lacks the built-in tool that loads them. |
@@ -760,8 +775,9 @@ Tried with Claude Code 2.1.347 and Rex on 2026-12-14:
 
 A background session started outside a worktree refuses file edits until it
 has made a worktree of its own. Starting it inside the voyage's worktree
-avoids that. The governor is started outside one, in the main checkout,
-and edits nothing.
+avoids that. The governor is started outside one, in the main checkout, and
+runs errands there, so it gets the setting that lifts this, on every start
+and every resume. No voyage's agent gets it.
 
 `claude --bg` refuses to start in a folder Claude Code does not trust yet,
 and says to run `claude` there once. Armada passes that message on. Trust

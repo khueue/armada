@@ -20,8 +20,8 @@ import (
 const Admiral = "admiral"
 
 // Governor is the role of the one agent that is no part of a voyage: it
-// stays in the main checkout and starts voyages on the user's word. It gets
-// no tasks, so it is not among the roles an admiral picks from.
+// stays in the main checkout, and starts voyages and runs errands on the
+// user's word. It gets no tasks, so it is not among the roles an admiral picks from.
 const Governor = "governor"
 
 //go:embed defaults/*.md

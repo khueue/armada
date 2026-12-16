@@ -16,7 +16,7 @@ var governorEnd bool
 
 var governorCmd = &cobra.Command{
 	Use:   "governor",
-	Short: "Open the governor, who starts voyages on your word, starting it when it does not run",
+	Short: "Open the governor, who starts voyages and runs errands on your word, starting it when it does not run",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
@@ -67,6 +67,9 @@ func ensureGovernor(root string) (sessionID, said string, err error) {
 	if err != nil {
 		return "", "", err
 	}
+	// Its errands are edits in the main checkout.
+	o := options(settings)
+	o.InPlace = true
 	g, err := governor.Load(root)
 	if err != nil {
 		return "", "", err
@@ -78,7 +81,7 @@ func ensureGovernor(root string) (sessionID, said string, err error) {
 	if g.SessionID == "" {
 		prompt := "You are the governor of the Armada fleet of the repo in " + root +
 			". Run `armada guide " + role.Governor + "` and follow it."
-		g.SessionID, err = claude.Start(root, filepath.Base(root)+" "+role.Governor, options(settings), prompt)
+		g.SessionID, err = claude.Start(root, filepath.Base(root)+" "+role.Governor, o, prompt)
 		if err != nil {
 			return "", "", fmt.Errorf("the governor did not start: %w", err)
 		}
@@ -88,7 +91,7 @@ func ensureGovernor(root string) (sessionID, said string, err error) {
 		return g.SessionID, "is started", g.Save(root)
 	}
 	if _, listed := sessions[g.SessionID]; !listed {
-		if err := claude.Resume(root, g.SessionID, options(settings), ""); err != nil {
+		if err := claude.Resume(root, g.SessionID, o, ""); err != nil {
 			return "", "", fmt.Errorf("the governor did not come back, and `armada governor --end` lets a new one start: %w", err)
 		}
 		return g.SessionID, "is back", nil

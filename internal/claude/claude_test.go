@@ -174,6 +174,14 @@ func TestStart(t *testing.T) {
 		t.Errorf("calls without settings: %s", got)
 	}
 
+	// One that edits in place gets Claude Code's setting for it.
+	if _, err := claude.Start(dir, "one", claude.Options{InPlace: true}, "Hello"); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls(); got != `--bg -n one --settings {"worktree":{"bgIsolation":"none"}} -- Hello`+"\nagents --json --all\n" {
+		t.Errorf("calls in place: %s", got)
+	}
+
 	// Each way a start goes wrong is an error, in claude's words where it
 	// has some.
 	for id, want := range map[string]string{
@@ -217,6 +225,15 @@ func TestContinueAndResume(t *testing.T) {
 	}
 	if got := calls(); got != "rm bbbbbbbb\n--bg --resume bbbbbbbb-2222 --model haiku\n" {
 		t.Errorf("resume: %s", got)
+	}
+
+	// The leave to edit in place does not survive a resume, so it is given
+	// again.
+	if err := claude.Resume(dir, "bbbbbbbb-2222", claude.Options{InPlace: true}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls(); got != "rm bbbbbbbb\n"+`--bg --resume bbbbbbbb-2222 --settings {"worktree":{"bgIsolation":"none"}}`+"\n" {
+		t.Errorf("resume in place: %s", got)
 	}
 
 	// A listed session that cannot be removed is not continued. One that

@@ -47,7 +47,7 @@ func TestGovernor(t *testing.T) {
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	says(t, "The governor is started: claude attach bbbbbbbb\n", dir, "governor")
-	if got := claudeCalls(); !strings.Contains(got, "--bg -n "+filepath.Base(dir)+" governor -- You are the governor of the Armada fleet of the repo in "+dir+". Run `armada guide governor` and follow it.\n") {
+	if got := claudeCalls(); !strings.Contains(got, "--bg -n "+filepath.Base(dir)+" governor "+inPlace+" -- You are the governor of the Armada fleet of the repo in "+dir+". Run `armada guide governor` and follow it.\n") {
 		t.Errorf("starting the governor: %s", got)
 	}
 	if got := record(); got != "bbbbbbbb-full" {
@@ -74,7 +74,7 @@ func TestGovernor(t *testing.T) {
 	}
 	claudeCalls()
 	says(t, "The governor is back: claude attach bbbbbbbb\n", dir, "governor")
-	if got := claudeCalls(); !strings.Contains(got, "rm bbbbbbbb\n--bg --resume bbbbbbbb-full\n") {
+	if got := claudeCalls(); !strings.Contains(got, "rm bbbbbbbb\n--bg --resume bbbbbbbb-full "+inPlace+"\n") {
 		t.Errorf("bringing the governor back: %s", got)
 	}
 	t.Setenv(fakeclaude.FailEnv, "--bg")
@@ -169,6 +169,33 @@ func TestGovernor(t *testing.T) {
 	if got := claudeCalls(); !strings.Contains(got, "rm cccccccc\n") {
 		t.Errorf("ending a governor that does not run: %s", got)
 	}
+}
+
+// inPlace is what lets a session edit files in the main checkout.
+const inPlace = `--settings {"worktree":{"bgIsolation":"none"}}`
+
+// Only the governor edits in place. A voyage's agents have a worktree, and
+// get no such setting: not when they start, continue or come back.
+func TestOnlyTheGovernorEditsInPlace(t *testing.T) {
+	dir, worktree := started(t, "one")
+	calls := fakeclaude.Install(t)
+	none := func(what string, starts int) {
+		t.Helper()
+		if got := calls(); strings.Count(got, "--bg") != starts || strings.Contains(got, "--settings") {
+			t.Errorf("%s: %s", what, got)
+		}
+	}
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	must(t, dir, "new", "two", "--base", "main")
+	none("an admiral that starts", 1)
+	must(t, worktree, "start", "implementor", "--task", taskFile(t))
+	none("a role that starts", 1)
+	must(t, worktree, "start", "implementor", "--task", taskFile(t))
+	none("a role that continues", 1)
+	fakeclaude.SetSessions(t)
+	must(t, dir, "resume", "one")
+	none("a voyage that comes back", 2)
 }
 
 // Armada notes which guide the governor's session has read, and says when
