@@ -412,20 +412,27 @@ line Enter focuses the admiral.
 
 Keys: up and down (or `k` and `j`) move, Enter as above, `/` filters, `g`
 opens the governor, `n` starts a voyage, `c` closes the selected one, `r`
-resumes it, `d` deletes it, `f` forgets it, `q` or Esc quits. While the
-screen has news of an update, `u` goes through it with Claude and Esc puts
-it away, see Updates. `n` starts a voyage at once, from the default base,
-without a name and with no message for the admiral: it asks for nothing, as
-the admiral names the voyage when the user has said what it is for. A voyage
-is given a name from the start with `armada new <name>`. In Rex a new voyage
-is shown at once, as Enter would show it, with the admiral's pane focused;
-so is a resumed one. `c` asks first, and only `y` closes. `d` asks too, with
-the question `armada rm` puts, and says so when the voyage is not closed.
-`f` asks nothing, as forgetting loses nothing. One action runs at a time;
-the line under the tree says what is under way, and then how it went.
-Quitting closes the agents' panes beside the tree, the governor's too, as
-they belong to it, and stops no session. Panes that `armada open` made from
-a shell stay until the user closes them.
+resumes it, `d` deletes it, `f` forgets it, `?` explains the keys, `q` or
+Esc quits. While the screen has news of an update, `u` goes through it with
+Claude and Esc puts it away, see Updates. `n` starts a voyage at once, from
+the default base, without a name and with no message for the admiral: it
+asks for nothing, as the admiral names the voyage when the user has said
+what it is for. A voyage is given a name from the start with `armada new
+<name>`. In Rex a new voyage is shown at once, as Enter would show it, with
+the admiral's pane focused; so is a resumed one. `c` asks first, and only
+`y` closes. `d` asks too, with the question `armada rm` puts, and says so
+when the voyage is not closed. `f` asks nothing, as forgetting loses
+nothing. One action runs at a time; the line under the tree says what is
+under way, and then how it went. Quitting closes the agents' panes beside
+the tree, the governor's too, as they belong to it, and stops no session.
+Panes that `armada open` made from a shell stay until the user closes them.
+
+`?` explains the keys: the line of keys under the tree becomes a list, a
+line or a few per key, of what it does, whether it asks first and what is
+kept. Enter and `c` are explained for the selected line, as they do other
+things on the governor and on the heading of closed voyages. `?` or Esc
+folds the list again. In a pane too low for all of it the tree keeps its
+selected line and the list is cut. The screen starts with the short line.
 
 The tree refreshes from `claude agents --json` and the voyages' files every
 3 seconds, and keeps the selection on the same agent. For a session that the
@@ -440,8 +447,8 @@ or leaves that file as it is when git ignores the folder already. Enter
 sets it up as `armada init` does, and
 the tree follows at once, with a line on what to do next: `n` starts a
 voyage and `g` opens the governor. Nothing more is asked and no session is
-started, so a new user is in the tree after one key. `q` quits with
-nothing written.
+started, so a new user is in the tree after one key. `q` or Esc quits
+with nothing written.
 
 **A new build.** The screen keeps running the build it was started from,
 while the agents it starts run whatever `armada` is on their `PATH`. When

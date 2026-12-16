@@ -24,6 +24,11 @@ var (
 
 func (m *Model) View() tea.View {
 	head, foot := m.head(), m.footer()
+	// The explained keys can be more than a low pane holds: the tree keeps
+	// its selected line, and the last keys are cut.
+	if room := m.height - strings.Count(head, "\n") - 2; m.explain && m.height > 0 && lipgloss.Height(foot) > room {
+		foot = strings.Join(append(strings.Split(foot, "\n")[:max(room-1, 0)], dimStyle.Render("…")), "\n")
+	}
 	// The body gets the lines that the head, the footer and the empty line
 	// between them leave.
 	body := m.body(m.height - strings.Count(head, "\n") - 1 - lipgloss.Height(foot))
@@ -168,19 +173,28 @@ func (m *Model) footer() string {
 	case m.act.Open != nil:
 		enter = "open"
 	}
-	items := []string{"↑↓ move", "enter " + enter, "/ filter", "n new", "c close", "r resume", "d delete", "f forget", "q quit"}
+	// Esc quits too, when it has nothing to clear or hide first.
+	quit := "q/esc quit"
+	if !m.fresh && (m.filter != "" || m.news != "") {
+		quit = "q quit"
+	}
+	items := []string{"↑↓ move", "enter " + enter, "/ filter", "n new", "c close", "r resume", "d delete", "f forget", "? explain", quit}
 	if m.governor != nil {
 		items = slices.Insert(items, 3, "g governor")
 	}
 	switch {
 	case m.fresh:
-		items = []string{"enter set up", "q quit"}
+		items = []string{"enter set up", quit}
 	case m.mode == modeFilter:
 		items = []string{"↑↓ move", "enter keep", "esc clear"}
 	case m.filter != "":
 		items = slices.Insert(items, 3, "esc clear")
 	}
-	lines := []string{dimStyle.Render(wrap(items, m.room()))}
+	legend := wrap(items, m.room())
+	if m.explain && !m.fresh && m.mode == modeTree {
+		legend = explained(m.keys(), m.room())
+	}
+	lines := []string{dimStyle.Render(legend)}
 	wide := lipgloss.NewStyle().Width(m.room()) // wraps to the pane
 	if m.said != "" {
 		said := wide
@@ -201,6 +215,68 @@ func (m *Model) footer() string {
 	// The screen keeps running the build it was started from.
 	if m.stale {
 		lines = slices.Insert(lines, 0, wide.Inherit(needsStyle).Render(staleNote))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// keyHelp is a key and what it does.
+type keyHelp struct{ key, does string }
+
+// keys are the tree's keys with what each does, for the selected line where
+// that makes a difference.
+func (m *Model) keys() []keyHelp {
+	enter := "attach this terminal to the agent"
+	switch {
+	case m.on(foldRow) && m.unfolded:
+		enter = "fold the closed voyages"
+	case m.on(foldRow):
+		enter = "show the closed voyages"
+	case m.on(governorRow) && m.act.Open != nil:
+		enter = "show the governor beside the tree"
+	case m.on(governorRow):
+		enter = "attach this terminal to the governor"
+	case m.act.Open != nil:
+		enter = "show the voyage's agents beside the tree"
+	}
+	closes := "close the voyage: its agents stop. The worktree goes only when the PR is merged or closed and no work would be lost. Asks first"
+	if m.on(governorRow) {
+		closes = "end the governor's session: the next one starts anew. Asks first"
+	}
+	quit := "quit. The agents keep running"
+	if m.act.Open != nil {
+		quit = "quit, and close the agents' panes. The agents keep running"
+	}
+	keys := []keyHelp{
+		{"↑↓", "move, as k and j do"},
+		{"enter", enter},
+		{"/", "show only the voyages that match what you type"},
+	}
+	if m.governor != nil {
+		keys = append(keys, keyHelp{"g", "open the governor, who starts, closes and resumes voyages on your word"})
+	}
+	return append(keys,
+		keyHelp{"n", "start a voyage: a branch, a worktree and an admiral to talk to"},
+		keyHelp{"c", closes},
+		keyHelp{"r", "resume a voyage after a restart, or open a closed one again"},
+		keyHelp{"d", "delete a closed voyage for good: its folder, worktree and local branch. Says what would be lost and asks first"},
+		keyHelp{"f", "forget a closed voyage: it leaves the tree and nothing is deleted. armada forget --undo brings it back"},
+		keyHelp{"?", "fold these keys again"},
+		keyHelp{"q", quit},
+		keyHelp{"esc", "step back: fold these keys, clear the filter, hide the news of a build, and with none of those left quit"},
+	)
+}
+
+// explained lists the keys, a line each. What does not fit the width goes
+// on under its own text.
+func explained(keys []keyHelp, width int) string {
+	const column = 7 // the longest key and two spaces
+	var lines []string
+	for _, k := range keys {
+		lead := k.key + strings.Repeat(" ", column-lipgloss.Width(k.key))
+		for part := range strings.SplitSeq(lipgloss.NewStyle().Width(max(width-column, 0)).Render(k.does), "\n") {
+			lines = append(lines, lead+strings.TrimRight(part, " "))
+			lead = strings.Repeat(" ", column)
+		}
 	}
 	return strings.Join(lines, "\n")
 }

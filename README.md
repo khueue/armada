@@ -54,7 +54,8 @@ there once first, and say yes to its question.
 | `r` | Resumes a voyage after a restart, or opens a closed one again while its worktree is there. |
 | `f` | Forgets a closed voyage: it leaves the tree, and its folder and branch stay. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. |
 | `d` | Deletes a closed voyage: folder, worktree and local branch. Asks first. |
-| `q` | Quits. The agents keep running. |
+| `?` | Lists the keys with what each does, and folds the list again. |
+| `q` | Quits. The agents keep running. Esc quits too, once there is no list, filter or news for it to put away. |
 
 Closed voyages sit at the bottom, under CLOSED, the one that changed last first.
 Past nine they fold into one line, and Enter on it shows them. So a

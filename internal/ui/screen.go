@@ -115,6 +115,7 @@ type Model struct {
 	rows     []row
 	selected int  // index into rows
 	unfolded bool // the closed voyages are shown, also when they fold
+	explain  bool // the keys are listed with what each does
 	err      error
 	loaded   bool
 	height   int

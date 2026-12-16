@@ -485,7 +485,7 @@ func TestWelcome(t *testing.T) {
 		" - Makes the folder.\n"+
 		" - Writes a file for each role, yours to edit: admiral,\n"+
 		"   challenger and reviewer.\n\n"+
-		" Nothing else changes.\n\n enter set up · q quit") ||
+		" Nothing else changes.\n\n enter set up · q/esc quit") ||
 		strings.Contains(got, "/ filter") {
 		t.Errorf("welcome: %s", got)
 	}
@@ -566,5 +566,77 @@ func TestPaneDuringAnAction(t *testing.T) {
 	m.Update(press(m, "enter")())
 	if strings.Contains(shown(m), "Error: ") {
 		t.Errorf("a pane that opens: %s", shown(m))
+	}
+}
+
+// ? lists the keys with what each does, and ? or Esc folds them again.
+func TestExplainedKeys(t *testing.T) {
+	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
+	load := func() (Fleet, error) { return Fleet{Governor: &governor, Voyages: closedViews(10)}, nil }
+	m := NewModel("infra", load, Actions{Open: func(string, string) error { return nil }})
+	m.Update(tea.WindowSizeMsg{Width: 60, Height: 60})
+	m.Update(m.refresh())
+	if got := shown(m); !strings.Contains(got, "? explain") || !strings.Contains(got, "q/esc quit") || strings.Contains(got, "for good") {
+		t.Errorf("the short keys: %s", got)
+	}
+	press(m, "?")
+	got := shown(m)
+	for _, want := range []string{"\n d      delete a closed voyage for good: ", "\n enter  show the voyage's agents", "\n c      close the voyage: ", "\n ?      fold"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the explained keys lack %q: %s", want, got)
+		}
+	}
+	for line := range strings.SplitSeq(got, "\n") {
+		if ansi.StringWidth(line) > 60 {
+			t.Errorf("wider than the pane: %q", line)
+		}
+	}
+	// Enter and c do other things on other lines.
+	press(m, "up")
+	if got := shown(m); !m.on(governorRow) || !strings.Contains(got, "enter  show the governor") || !strings.Contains(got, "c      end the governor's session") {
+		t.Errorf("on the governor: %s", got)
+	}
+	for range 5 {
+		press(m, "down")
+	}
+	if got := shown(m); !m.on(foldRow) || !strings.Contains(got, "enter  show the closed voyages") {
+		t.Errorf("on the fold: %s", got)
+	}
+	press(m, "enter")
+	if got := shown(m); !strings.Contains(got, "enter  fold the closed voyages") {
+		t.Errorf("on the open fold: %s", got)
+	}
+
+	// A low pane keeps the selected line, and is not overrun.
+	m.Update(tea.WindowSizeMsg{Width: 40, Height: 16})
+	if got := shown(m); strings.Count(got, "\n") >= 16 || !strings.Contains(got, "CLOSED (10)") || !strings.HasSuffix(strings.TrimRight(got, "\n"), "…") {
+		t.Errorf("in a low pane: %s", got)
+	}
+
+	// Esc folds the keys before it does anything else.
+	if cmd := press(m, "esc"); cmd != nil || strings.Contains(shown(m), "for good") || !strings.Contains(shown(m), "? explain") {
+		t.Errorf("after esc: %s", shown(m))
+	}
+	press(m, "?")
+	press(m, "?")
+	if m.explain {
+		t.Error("? did not fold the keys")
+	}
+
+	// Outside Rex Enter attaches, and a filter is cleared with Esc.
+	m = NewModel("infra", load, Actions{})
+	m.Update(m.refresh())
+	m.filter = "open"
+	m.show()
+	if got := shown(m); !strings.Contains(got, "esc clear") || strings.Contains(got, "q/esc") {
+		t.Errorf("under a filter: %s", got)
+	}
+	press(m, "?")
+	if got := shown(m); !strings.Contains(got, "enter  attach this terminal to the agent") || !strings.Contains(got, "esc    step back: fold these keys, clear the filter") {
+		t.Errorf("outside Rex: %s", got)
+	}
+	press(m, "up")
+	if got := shown(m); !strings.Contains(got, "enter  attach this terminal to the governor") {
+		t.Errorf("the governor outside Rex: %s", got)
 	}
 }

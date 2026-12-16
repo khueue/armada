@@ -25,8 +25,11 @@ func (m *Model) key(key string) tea.Cmd {
 	case "ctrl+c", "q":
 		return tea.Quit
 	case "esc":
-		// Esc takes a filter away, and then the news, before it quits.
+		// Esc folds the explained keys, takes a filter away, and then the
+		// news, before it quits.
 		switch {
+		case m.explain:
+			m.explain = false
 		case m.filter != "":
 			m.filter = ""
 			m.show()
@@ -42,6 +45,8 @@ func (m *Model) key(key string) tea.Cmd {
 		if m.news != "" && m.talk && m.busy == "" {
 			return m.discuss
 		}
+	case "?":
+		m.explain = !m.explain
 	case "/":
 		m.mode = modeFilter
 	case "up", "k":
