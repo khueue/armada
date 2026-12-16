@@ -4,12 +4,13 @@
 package rex
 
 import (
-	"encoding/json/v2"
 	"fmt"
 	"os"
 	"os/exec"
 	"strconv"
 	"strings"
+
+	"github.com/khueue/armada/internal/jsonfmt"
 )
 
 // Self returns the pane Armada runs in, or "" outside Rex.
@@ -55,7 +56,7 @@ func Tabs() ([]Tab, error) {
 			SessionID string `json:"session_id"`
 		} `json:"sessions"`
 	}
-	if err := json.Unmarshal(out, &listing); err != nil {
+	if err := jsonfmt.UnmarshalLenient(out, &listing); err != nil {
 		return nil, fmt.Errorf("rex ls: %w", err)
 	}
 	all := []Tab{}
@@ -85,7 +86,7 @@ func tabs(out []byte) ([]Tab, error) {
 			} `json:"layers"`
 		} `json:"windows"`
 	}
-	if err := json.Unmarshal(out, &listing); err != nil {
+	if err := jsonfmt.UnmarshalLenient(out, &listing); err != nil {
 		return nil, fmt.Errorf("rex window ls: %w", err)
 	}
 	found := []Tab{}
@@ -116,7 +117,7 @@ func Split(anchor, direction string, ratio int, label, dir string, command ...st
 	var created struct {
 		BlockIDs []string `json:"block_ids"`
 	}
-	if err := json.Unmarshal(out, &created); err != nil || len(created.BlockIDs) == 0 {
+	if err := jsonfmt.UnmarshalLenient(out, &created); err != nil || len(created.BlockIDs) == 0 {
 		return "", fmt.Errorf("rex split: no pane in %q", strings.TrimSpace(string(out)))
 	}
 	return created.BlockIDs[0], nil

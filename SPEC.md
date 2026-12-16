@@ -764,6 +764,11 @@ admiral's session is not in a pane Rex knows, so `rex window ls` fails there
 with "requires one session"; Armada then lists the sessions with `rex ls`
 and looks in each for the tab that shows the voyage.
 
+What `claude`, `rex` and `gh` print, and Claude Code's `state.json`, is read
+leniently: text that is not valid Unicode and a name given twice are let
+through. One session's name, cut in the middle of an emoji, must not hide
+every session. Armada's own files are read strictly.
+
 ## Project
 
 Go: `main.go`, `cmd/` with the commands (cobra), a file for each or for a
@@ -782,7 +787,8 @@ few that belong together, and `internal/`:
   and the folder's record, `armada.json`.
 - `internal/folder`: the name of the folder a repo keeps its fleet in.
 - `internal/atomicfile`: replacing a file in one step.
-- `internal/jsonfmt`: the format of the JSON that Armada writes.
+- `internal/jsonfmt`: the format of the JSON that Armada writes, and the
+  lenient reading of what other tools write.
 - `internal/fakeclaude`, `internal/fakerex`, `internal/fakegh`: stand-ins
   for tests, and `internal/fake`, which keeps every test from the real
   tools.

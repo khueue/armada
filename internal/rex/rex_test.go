@@ -77,6 +77,16 @@ func TestTabs(t *testing.T) {
 	}
 }
 
+// A label cut in the middle of an emoji does not hide the panes.
+func TestTabsWithHalfAnEmoji(t *testing.T) {
+	fakerex.Install(t)
+	fakerex.SetTabs(t, fakerex.Tab("a", `1=cut \ud83d`, "2=admiral"))
+	tabs, err := rex.Tabs()
+	if err != nil || len(tabs) != 1 || len(tabs[0].Panes) != 2 || tabs[0].Panes[0].Label != "cut \uFFFD" || tabs[0].Panes[1].Label != "admiral" {
+		t.Errorf("got %+v, %v", tabs, err)
+	}
+}
+
 func TestPanes(t *testing.T) {
 	calls := fakerex.Install(t)
 	pane, err := rex.Split("block:a", "below", 50, "reviewer · one", "/work", "claude", "attach", "abc")

@@ -2,10 +2,11 @@
 package gh
 
 import (
-	"encoding/json/v2"
 	"fmt"
 	"os/exec"
 	"strings"
+
+	"github.com/khueue/armada/internal/jsonfmt"
 )
 
 // PR is a pull request, as far as Armada cares.
@@ -25,7 +26,7 @@ func ForBranch(dir, branch string) (PR, bool, error) {
 		return PR{}, false, fmt.Errorf("gh pr list: %s", strings.TrimSpace(stderr.String()+" "+err.Error()))
 	}
 	var prs []PR
-	if err := json.Unmarshal(out, &prs); err != nil {
+	if err := jsonfmt.UnmarshalLenient(out, &prs); err != nil {
 		return PR{}, false, fmt.Errorf("gh pr list: %w", err)
 	}
 	if len(prs) == 0 {

@@ -28,6 +28,17 @@ func TestSessions(t *testing.T) {
 	}
 }
 
+// A name cut in the middle of an emoji ends in half of one. The session is
+// listed all the same, and so are the others.
+func TestSessionsWithHalfAnEmoji(t *testing.T) {
+	fakeclaude.Install(t)
+	fakeclaude.SetAgents(t, `[{"id":"aaaaaaaa","sessionId":"a","name":"cut \ud83d","status":"idle"},{"id":"bbbbbbbb","sessionId":"b","status":"idle"}]`)
+	sessions, err := claude.Sessions()
+	if err != nil || len(sessions) != 2 || sessions["a"].Name != "cut \uFFFD" {
+		t.Errorf("got %+v, %v", sessions, err)
+	}
+}
+
 // A busy session's tempo comes from Claude Code's own record of it. A
 // record that is missing, or not as expected, leaves the tempo empty, and
 // the session is then in a turn for as long as it is busy.
@@ -53,7 +64,7 @@ func TestTempo(t *testing.T) {
 		}
 	}
 	record("aaaaaaaa", `{"state":"working","tempo":"active"}`)
-	record("bbbbbbbb", `{"state":"working","tempo":"idle","inFlight":{"tasks":1}}`)
+	record("bbbbbbbb", `{"state":"working","tempo":"idle","inFlight":{"tasks":1},"detail":"cut \ud83d"}`)
 	record("cccccccc", `not json`)
 	record("eeeeeeee", `{"tempo":"idle"}`)
 	sessions, err := claude.Sessions()
@@ -65,7 +76,7 @@ func TestTempo(t *testing.T) {
 		inTurn bool
 	}{
 		"a": {"active", true},
-		"b": {"idle", false}, // between turns, with a background command
+		"b": {"idle", false}, // between turns, with a background command, and half an emoji in the record
 		"c": {"", true},      // a record that is not JSON
 		"d": {"", true},      // no record
 		"e": {"", false},     // not busy: the record is not read

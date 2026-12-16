@@ -4,13 +4,14 @@ package claude
 
 import (
 	"bytes"
-	"encoding/json/v2"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/khueue/armada/internal/jsonfmt"
 )
 
 // Session is one entry of "claude agents --json".
@@ -48,7 +49,7 @@ func Sessions() (map[string]Session, error) {
 		return nil, err
 	}
 	var list []Session
-	if err := json.Unmarshal(out, &list); err != nil {
+	if err := jsonfmt.UnmarshalLenient(out, &list); err != nil {
 		return nil, fmt.Errorf("claude agents: %w", err)
 	}
 	sessions := make(map[string]Session, len(list))
@@ -84,7 +85,7 @@ func tempo(id string) string {
 	var record struct {
 		Tempo string `json:"tempo"`
 	}
-	if json.Unmarshal(data, &record) != nil {
+	if jsonfmt.UnmarshalLenient(data, &record) != nil {
 		return ""
 	}
 	return record.Tempo
