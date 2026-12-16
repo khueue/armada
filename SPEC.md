@@ -841,13 +841,9 @@ What this spec describes is built, but for a task's open status and
 blocked-by, which nothing sets. Not yet tried for real, and covered by tests
 only:
 
-- An admiral closing its own voyage.
 - Resume on a voyage after a reboot.
 - `armada role edit` with a real Claude Code session.
-- The governor reading a ticket through a connector.
 - `armada governor` from a shell, outside Rex.
-- The governor closing a voyage that fits the user's rule, resuming one
-  and forgetting one.
 - A session on an update that leaves a file waiting, and one in a repo
   with running agents.
 - A repo from before the marks, and a role file from another repo.
