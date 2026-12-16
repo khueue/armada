@@ -40,7 +40,10 @@ var resumeCmd = &cobra.Command{
 			return err
 		}
 		restarted, err := resumeVoyage(root, args[0])
-		fmt.Fprintf(cmd.OutOrStdout(), "Voyage %s: %s\n", args[0], resumed(restarted))
+		// When some came back and others did not, both are said.
+		if err == nil || len(restarted) > 0 {
+			fmt.Fprintf(cmd.OutOrStdout(), "Voyage %s: %s\n", args[0], resumed(restarted))
+		}
 		if err != nil {
 			return err
 		}

@@ -73,27 +73,6 @@ func label(args []string) string {
 	return ""
 }
 
-// Shadow puts the fake first on PATH for the whole test binary, so that a
-// test that installs nothing never reaches a real rex: Armada looks for one
-// on PATH by itself. Until a test calls Install the fake fails every call.
-// Call it in TestMain, and what it returns when the tests are done.
-func Shadow() (remove func()) {
-	dir, err := os.MkdirTemp("", "fakerex")
-	if err == nil {
-		var self string
-		if self, err = os.Executable(); err == nil {
-			err = os.Symlink(self, filepath.Join(dir, "rex"))
-		}
-	}
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "fake rex:", err)
-		os.Exit(99)
-	}
-	os.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	os.Setenv("GORACE", "atexit_sleep_ms=0") // see Install
-	return func() { os.RemoveAll(dir) }
-}
-
 // Install puts the fake on PATH for the test and makes Armada believe it
 // runs in Rex. It returns the file that calls are logged to.
 func Install(t *testing.T) string {

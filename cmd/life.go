@@ -115,10 +115,8 @@ func closeVoyage(root, name string) (string, error) {
 	// The admiral goes last, after everything is recorded: when the admiral runs
 	// this itself, removing its session ends this command too.
 	for _, role := range m.Roles()[1:] {
-		if session, listed := sessions[m.Agents[role].SessionID]; listed {
-			if err := claude.Remove(session.ID); err != nil {
-				return "", err
-			}
+		if err := removeSession(sessions, m.Agents[role].SessionID); err != nil {
+			return "", err
 		}
 	}
 	if _, err := exec.LookPath("rex"); err == nil {
@@ -137,12 +135,24 @@ func closeVoyage(root, name string) (string, error) {
 	if err := m.Save(); err != nil {
 		return "", err
 	}
-	if session, listed := sessions[m.Agents["admiral"].SessionID]; listed {
-		if err := claude.Remove(session.ID); err != nil {
-			return "", err
-		}
+	if err := removeSession(sessions, m.Agents["admiral"].SessionID); err != nil {
+		return "", err
 	}
 	return said, nil
+}
+
+// removeSession takes a session off Claude Code's list, given the sessions
+// that run. One that was stopped is still on that list, though not among
+// those that run, and one that is gone is not: there is no telling them
+// apart, and nothing runs in either, so for them a failure is none.
+func removeSession(sessions map[string]claude.Session, sessionID string) error {
+	if session, listed := sessions[sessionID]; listed {
+		return claude.Remove(session.ID)
+	}
+	if sessionID != "" {
+		_ = claude.Remove(claude.ShortID(sessionID))
+	}
+	return nil
 }
 
 // keepWorktree says why the voyage's worktree must stay, or "" when it can

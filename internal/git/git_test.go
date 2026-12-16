@@ -322,3 +322,19 @@ func TestMergeFile(t *testing.T) {
 		t.Error("binary texts: no error")
 	}
 }
+
+// A tag with the branch's name makes git warn and take the bare name for
+// the tag. The count is the branch's all the same.
+func TestUnpushedWithATagOfTheSameName(t *testing.T) {
+	dir := repo(t)
+	pushed(t, dir)
+	gitRun(t, dir, "checkout", "-q", "-b", "one")
+	gitRun(t, dir, "tag", "one")
+	if n, err := Unpushed(dir, "one"); err != nil || n != 0 {
+		t.Errorf("nothing unpushed: %d, %v", n, err)
+	}
+	gitRun(t, dir, "commit", "-q", "--allow-empty", "-m", "more")
+	if n, err := Unpushed(dir, "one"); err != nil || n != 1 {
+		t.Errorf("one unpushed: %d, %v", n, err)
+	}
+}

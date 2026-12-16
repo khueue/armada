@@ -119,10 +119,8 @@ func removeVoyage(root, name string) error {
 		return err
 	}
 	for _, role := range m.Roles() {
-		if session, listed := sessions[m.Agents[role].SessionID]; listed {
-			if err := claude.Remove(session.ID); err != nil {
-				return err
-			}
+		if err := removeSession(sessions, m.Agents[role].SessionID); err != nil {
+			return err
 		}
 	}
 	if _, err := exec.LookPath("rex"); err == nil {

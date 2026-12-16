@@ -19,15 +19,15 @@ var now = time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 
 func sample() []voyage.View {
 	return []voyage.View{
-		{Name: "solo", Active: now, Stage: "plan", Agents: []voyage.AgentView{
+		{ID: "solo", Name: "solo", Active: now, Stage: "plan", Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Waiting, SessionID: "s1"},
 			{Role: "challenger", State: voyage.NotStarted},
 		}},
-		{Name: "group/one", PR: 12, Active: now.Add(-time.Hour), Stage: "review", Agents: []voyage.AgentView{
+		{ID: "group/one", Name: "group/one", PR: 12, Active: now.Add(-time.Hour), Stage: "review", Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Idle, SessionID: "s2"},
 			{Role: "reviewer", State: voyage.Working, SessionID: "s3", Since: now.Add(-12 * time.Minute)},
 		}},
-		{Name: "group/two", Active: now.Add(-48 * time.Hour), Stage: "implement", Agents: []voyage.AgentView{
+		{ID: "group/two", Name: "group/two", Active: now.Add(-48 * time.Hour), Stage: "implement", Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Stopped, SessionID: "s4"},
 		}},
 	}
@@ -238,7 +238,7 @@ func TestModelActions(t *testing.T) {
 
 	// New: n starts a voyage at once, without asking for a name. It goes
 	// by its id, and the selection lands on it.
-	views = append([]voyage.View{{Name: "261215-104230", Stage: "plan", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
+	views = append([]voyage.View{{ID: "261215-104230", Name: "261215-104230", Stage: "plan", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
 	cmd := press(m, "n")
 	if got := m.View().Content; !strings.Contains(got, "Starting a voyage…") {
 		t.Errorf("busy: %s", got)
@@ -321,14 +321,14 @@ func TestNarrowPane(t *testing.T) {
 
 // A voyage whose roles name no stage has none on its line.
 func TestNoStage(t *testing.T) {
-	views := []voyage.View{{Name: "bare", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Waiting, SessionID: "s"}}}}
+	views := []voyage.View{{ID: "bare", Name: "bare", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Waiting, SessionID: "s"}}}}
 	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != "OLDER\nbare  !\n└─ admiral       ! waiting for you\n" {
 		t.Errorf("got %q", got)
 	}
 }
 
 func TestClosedVoyage(t *testing.T) {
-	views := []voyage.View{{Name: "old", PR: 5, Stage: voyage.StageDone, Closed: true, Agents: []voyage.AgentView{
+	views := []voyage.View{{ID: "old", Name: "old", PR: 5, Stage: voyage.StageDone, Closed: true, Agents: []voyage.AgentView{
 		{Role: "admiral", State: voyage.Stopped, SessionID: "s"},
 	}}}
 	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != "CLOSED\nold  PR #5  done\n" {
@@ -339,8 +339,8 @@ func TestClosedVoyage(t *testing.T) {
 	// changed today does not matter there.
 	views[0].Active = now.Add(-72 * time.Hour)
 	views = append(views,
-		voyage.View{Name: "older", Stage: voyage.StageDone, Closed: true, Active: now},
-		voyage.View{Name: "open", Stage: "review", Agents: []voyage.AgentView{
+		voyage.View{ID: "older", Name: "older", Stage: voyage.StageDone, Closed: true, Active: now},
+		voyage.View{ID: "open", Name: "open", Stage: "review", Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Asking, SessionID: "a"},
 			{Role: "reviewer", State: voyage.Reported, SessionID: "b"},
 		}})
@@ -353,11 +353,11 @@ func TestClosedVoyage(t *testing.T) {
 // closedViews returns n closed voyages, the first closed last, and an open
 // one.
 func closedViews(n int) []voyage.View {
-	views := []voyage.View{{Name: "open", Active: now, Stage: "plan", Agents: []voyage.AgentView{
+	views := []voyage.View{{ID: "open", Name: "open", Active: now, Stage: "plan", Agents: []voyage.AgentView{
 		{Role: "admiral", State: voyage.Idle, SessionID: "s"},
 	}}}
 	for i := range n {
-		views = append(views, voyage.View{Name: fmt.Sprintf("c%02d", i), Stage: voyage.StageDone, Closed: true, Active: now.Add(-time.Duration(i) * time.Hour)})
+		views = append(views, voyage.View{ID: fmt.Sprintf("c%02d", i), Name: fmt.Sprintf("c%02d", i), Stage: voyage.StageDone, Closed: true, Active: now.Add(-time.Duration(i) * time.Hour)})
 	}
 	return views
 }
@@ -656,7 +656,7 @@ func TestFilter(t *testing.T) {
 	press(m, "x")
 
 	// A refresh keeps the filter and the selection.
-	views = append(views, voyage.View{Name: "zone", Stage: voyage.StageDone, Closed: true})
+	views = append(views, voyage.View{ID: "zone", Name: "zone", Stage: voyage.StageDone, Closed: true})
 	m.Update(m.refresh())
 	if got := shown(); !strings.Contains(got, "2 of 4") || !strings.Contains(got, "zone") || strings.Contains(got, "solo") {
 		t.Errorf("after a refresh: %s", got)
@@ -722,7 +722,7 @@ func TestFilter(t *testing.T) {
 	start := func(name string) {
 		t.Helper()
 		next = name
-		views = append(views, voyage.View{Name: name, Stage: "plan", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}})
+		views = append(views, voyage.View{ID: name, Name: name, Stage: "plan", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}})
 		_, reload := m.Update(press(m, "n")())
 		m.Update(reload())
 	}
@@ -1109,5 +1109,76 @@ func TestNews(t *testing.T) {
 	quiet.Update(quiet.Init()())
 	if strings.Contains(shown(quiet), "esc hides") || press(quiet, "u") != nil {
 		t.Error("a screen without news shows some")
+	}
+}
+
+// A voyage keeps the selection when it gets another name, and with it
+// another place in the tree.
+func TestRenameKeepsTheSelection(t *testing.T) {
+	views := sample()
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{})
+	m.Update(m.refresh())
+	m.Update(doneMsg{want: "group/one"})
+	m.Update(m.reload())
+	renamed := views[1]
+	renamed.Name = "zone"
+	views = []voyage.View{views[0], views[2], renamed}
+	m.Update(m.reload())
+	if name, _ := m.selection(); name != "zone" {
+		t.Errorf("selected %q", name)
+	}
+}
+
+// Showing a pane while an action runs leaves the action running, so no
+// second one starts.
+func TestPaneDuringAnAction(t *testing.T) {
+	var fail error
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{
+		Open:  func(name, role string) error { return fail },
+		Close: func(name string) (string, error) { return "closed", nil },
+	})
+	m.Update(m.refresh())
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+	press(m, "c")
+	closing := press(m, "y")
+	m.Update(press(m, "enter")())
+	if m.busy == "" || press(m, "n") != nil {
+		t.Errorf("the action is forgotten: %s", shown(m))
+	}
+	m.Update(closing())
+	if m.busy != "" || !strings.Contains(shown(m), "closed") {
+		t.Errorf("after the action: %s", shown(m))
+	}
+	// A pane that does not open is said, until one does.
+	fail = exec.ErrNotFound
+	m.Update(press(m, "enter")())
+	if !strings.Contains(shown(m), "Error: ") {
+		t.Errorf("a pane that fails: %s", shown(m))
+	}
+	fail = nil
+	m.Update(press(m, "enter")())
+	if strings.Contains(shown(m), "Error: ") {
+		t.Errorf("a pane that opens: %s", shown(m))
+	}
+}
+
+// A voyage started from the heading of the closed ones is selected.
+func TestNewFromTheFold(t *testing.T) {
+	views := closedViews(12)
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{
+		New: func() (string, string, error) { return "new", "started", nil },
+	})
+	m.Update(m.refresh())
+	press(m, "j")
+	press(m, "j")
+	if !m.onFold() {
+		t.Fatal("not on the heading")
+	}
+	cmd := press(m, "n")
+	views = append(views, voyage.View{ID: "new", Name: "new", Active: now, Agents: views[0].Agents})
+	m.Update(cmd())
+	m.Update(m.reload())
+	if name, _ := m.selection(); name != "new" {
+		t.Errorf("selected %q", name)
 	}
 }

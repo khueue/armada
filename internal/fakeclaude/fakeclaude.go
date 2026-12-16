@@ -11,7 +11,8 @@ import (
 	"testing"
 )
 
-// AgentsEnv names the file printed by "claude agents". Unset, the fake fails.
+// AgentsEnv names the file printed by "claude agents". Unset, the fake
+// fails every call.
 const AgentsEnv = "FAKE_CLAUDE_AGENTS"
 
 // IDEnv is the short id "claude --bg" answers with. Unset, "--bg" fails.
@@ -37,6 +38,10 @@ func RunIfInvoked() {
 }
 
 func run(args []string) int {
+	if os.Getenv(AgentsEnv) == "" {
+		fmt.Fprintln(os.Stderr, "fake claude: not installed by the test")
+		return 99
+	}
 	if path := os.Getenv(LogEnv); path != "" {
 		f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 		if err != nil {

@@ -57,15 +57,21 @@ func AddWorktree(root, path, branch, base string) error {
 	return err
 }
 
+// run returns what git writes to standard output. Its warnings go to
+// standard error, and are no part of an answer.
 func run(dir string, args ...string) (string, error) {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
-	text := strings.TrimSpace(string(out))
-	if err != nil {
-		return "", fmt.Errorf("git %s: %s", strings.Join(args, " "), text)
+	var stdout, stderr strings.Builder
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		said := strings.TrimSpace(stderr.String())
+		if said == "" {
+			said = err.Error()
+		}
+		return "", fmt.Errorf("git %s: %s", strings.Join(args, " "), said)
 	}
-	return text, nil
+	return strings.TrimSpace(stdout.String()), nil
 }
 
 // Dirty says whether the worktree has changes that are not committed.
@@ -74,9 +80,10 @@ func Dirty(worktree string) (bool, error) {
 	return out != "", err
 }
 
-// Unpushed counts the branch's commits that no remote has.
+// Unpushed counts the branch's commits that no remote has. The branch is
+// named in full, as git takes a bare name for a tag when there is one.
 func Unpushed(root, branch string) (int, error) {
-	out, err := run(root, "rev-list", "--count", branch, "--not", "--remotes")
+	out, err := run(root, "rev-list", "--count", "refs/heads/"+branch, "--not", "--remotes")
 	if err != nil {
 		return 0, err
 	}

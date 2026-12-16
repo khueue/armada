@@ -806,8 +806,10 @@ Go: `main.go`, `cmd/` with one file per command (cobra), and `internal/`:
 - `internal/version`: the build's version, from Go's build info.
 - `internal/update`: bringing a repo's role files up to a build's defaults,
   and the folder's record, `armada.json`.
+- `internal/atomicfile`: replacing a file in one step.
 - `internal/fakeclaude`, `internal/fakerex`, `internal/fakegh`: stand-ins
-  for tests.
+  for tests, and `internal/fake`, which keeps every test from the real
+  tools.
 
 Tests exercise Armada against stand-ins for `claude`, `rex` and `gh` put on
 `PATH`, and against real git in temporary repos. Each stand-in is the test

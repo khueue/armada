@@ -28,6 +28,7 @@ var stopCmd = &cobra.Command{
 			return err
 		}
 		var errs []error
+		var failed []string // the tasks cut off
 		for _, role := range args {
 			session, listed := sessions[m.Agents[role].SessionID]
 			if !listed {
@@ -41,12 +42,24 @@ var stopCmd = &cobra.Command{
 			// A task without a report failed; one with a report stands.
 			if task, has := m.LastTask(role); has {
 				if _, err := os.Stat(m.ReportFile(task.ID)); err != nil {
-					m.SetStatus(task.ID, voyage.TaskFailed)
+					failed = append(failed, task.ID)
 				}
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%s: stopped\n", role)
 		}
-		return errors.Join(append(errs, m.Save())...)
+		// Stopping takes a while, and the record may have changed meanwhile:
+		// it is read again, and written only when there is something to note.
+		if len(failed) > 0 {
+			_, m, err := currentVoyage()
+			if err == nil {
+				for _, id := range failed {
+					m.SetStatus(id, voyage.TaskFailed)
+				}
+				err = m.Save()
+			}
+			errs = append(errs, err)
+		}
+		return errors.Join(errs...)
 	},
 }
 

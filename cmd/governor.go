@@ -160,14 +160,8 @@ func endGovernor(root string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if session, listed := sessions[g.SessionID]; listed {
-		if err := claude.Remove(session.ID); err != nil {
-			return "", err
-		}
-	} else {
-		// One that was stopped is still on Claude Code's list, and one that
-		// is gone is not: either way nothing is left running.
-		_ = claude.Remove(claude.ShortID(g.SessionID))
+	if err := removeSession(sessions, g.SessionID); err != nil {
+		return "", err
 	}
 	if _, err := exec.LookPath("rex"); err == nil {
 		if err := closeGovernorPanes(root); err != nil && rex.Self() != "" {

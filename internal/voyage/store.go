@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/khueue/armada/internal/atomicfile"
 )
 
 var validName = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
@@ -106,11 +108,7 @@ func (m Voyage) Save() error {
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(m.Folder, "voyage.json.tmp")
-	if err := os.WriteFile(tmp, append(data, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(m.Folder, "voyage.json"))
+	return atomicfile.Write(filepath.Join(m.Folder, "voyage.json"), append(data, '\n'))
 }
 
 // AddTask records a new task for the role and returns it.

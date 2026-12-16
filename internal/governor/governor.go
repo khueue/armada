@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/khueue/armada/internal/atomicfile"
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
@@ -45,13 +46,14 @@ func Load(root string) (Governor, error) {
 	return g, nil
 }
 
-// Save writes the record.
+// Save writes the record, replacing it in one step: the screen may be
+// reading it.
 func (g Governor) Save(root string) error {
 	data, err := json.MarshalIndent(g, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(File(root), append(data, '\n'), 0o644)
+	return atomicfile.Write(File(root), append(data, '\n'))
 }
 
 // Forget removes the record, so that the next governor starts a session of

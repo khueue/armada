@@ -15,6 +15,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/fake"
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakegh"
 	"github.com/khueue/armada/internal/fakerex"
@@ -29,8 +30,8 @@ func TestMain(m *testing.M) {
 	fakeclaude.RunIfInvoked()
 	fakerex.RunIfInvoked()
 	fakegh.RunIfInvoked()
-	os.Unsetenv("REX_BLOCK")   // tests are outside Rex unless they install the fake
-	remove := fakerex.Shadow() // and never reach a real rex
+	os.Unsetenv("REX_BLOCK") // tests are outside Rex unless they install the fake
+	remove := fake.Shadow("claude", "rex", "gh")
 	code := m.Run()
 	remove()
 	os.Exit(code)
@@ -2061,9 +2062,11 @@ func TestGovernorGuide(t *testing.T) {
 	// A record that cannot be written is said, and the guide is printed
 	// all the same.
 	change("Answer in two lines.")
-	if err := os.Chmod(governor.File(dir), 0o444); err != nil {
+	folder := filepath.Dir(governor.File(dir))
+	if err := os.Chmod(folder, 0o555); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { os.Chmod(folder, 0o755) })
 	said := errOutput(t)
 	out, err := armada(t, dir, "guide", "governor")
 	if err != nil || !strings.HasSuffix(out, "Answer in two lines.\n") || !strings.Contains(said.String(), "could not note that the governor read it") {
@@ -2071,6 +2074,57 @@ func TestGovernorGuide(t *testing.T) {
 	}
 	if got := noted(); got != second {
 		t.Errorf("noted in a record that cannot be written: %q", got)
+	}
+}
+
+// An agent stopped before its voyage is closed or deleted is still on
+// Claude Code's list, and is taken off it too.
+func TestStoppedAgentsAreRemoved(t *testing.T) {
+	dir, worktree := started(t, "one")
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	fakeclaude.Install(t, agents("aaaaaaaa "+done, "bbbbbbbb "+busy))
+	if _, err := armada(t, worktree, "start", "reviewer", "--task", taskFile(t)); err != nil {
+		t.Fatal(err)
+	}
+	fakeclaude.Install(t, agents("aaaaaaaa "+done, `bbbbbbbb "state":"stopped"`))
+	log := filepath.Join(t.TempDir(), "log")
+	t.Setenv(fakeclaude.LogEnv, log)
+	for _, args := range [][]string{{"close", "one"}, {"rm", "one", "--yes"}} {
+		os.Remove(log)
+		if _, err := armada(t, dir, args...); err != nil {
+			t.Fatal(err)
+		}
+		if calls, _ := os.ReadFile(log); !strings.Contains(string(calls), "rm bbbbbbbb\n") {
+			t.Errorf("%v leaves the stopped agent: %s", args, calls)
+		}
+	}
+}
+
+// Stopping an agent that does not run leaves the record alone: another
+// command may be writing it.
+func TestStopWritesNothingForNothing(t *testing.T) {
+	dir, worktree := started(t, "one")
+	m, err := voyage.Find(dir, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-48 * time.Hour)
+	if err := os.Chtimes(filepath.Join(m.Folder, "voyage.json"), old, old); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := armada(t, worktree, "stop", "reviewer"); err != nil || out != "reviewer: not running\n" {
+		t.Errorf("stop: %q, %v", out, err)
+	}
+	if m, err := voyage.Find(dir, "one"); err != nil || time.Since(m.Active) < 47*time.Hour {
+		t.Errorf("the record was written: %v, %v", m.Active, err)
+	}
+}
+
+// Resuming a voyage that is not there says so, and nothing else.
+func TestResumeNoVoyage(t *testing.T) {
+	dir, _ := started(t, "one")
+	if out, err := armada(t, dir, "resume", "nine"); err == nil || out != "" {
+		t.Errorf("resume: %q, %v", out, err)
 	}
 }
 

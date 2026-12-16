@@ -91,9 +91,13 @@ type talkedMsg struct{ err error }
 type doneMsg struct {
 	said   string
 	err    error
-	want   string // the voyage to select
+	want   string // the id of the voyage to select
 	attach string // the session to attach this terminal to, outside Rex
 }
+
+// asideMsg ends something done beside the actions, such as showing a pane.
+// An action under way goes on.
+type asideMsg struct{ err error }
 
 // askMsg puts a question that only "y" answers with yes.
 type askMsg struct {
@@ -136,7 +140,7 @@ type Model struct {
 	mode   int
 	ask    askMsg // the question asked
 	filter string // what the shown voyages must hold
-	want   string // the voyage to select after the next load
+	want   string // the id of the voyage to select after the next load
 	busy   string // the action under way
 	said   string // how the last action went
 	failed bool
@@ -239,7 +243,15 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			m.said = fmt.Sprintf("Error: %v", msg.err)
 		} else if msg.attach != "" {
-			return m, tea.ExecProcess(claude.Attach(msg.attach), func(error) tea.Msg { return doneMsg{} })
+			return m, tea.ExecProcess(claude.Attach(msg.attach), func(error) tea.Msg { return asideMsg{} })
+		}
+		return m, m.reload
+	case asideMsg:
+		switch {
+		case msg.err != nil:
+			m.said, m.failed = fmt.Sprintf("Error: %v", msg.err), true
+		case m.failed:
+			m.said, m.failed = "", false
 		}
 		return m, m.reload
 	case sessionMsg:
@@ -294,7 +306,7 @@ func (m *Model) key(key string) tea.Cmd {
 			m.news = ""
 			return func() tea.Msg {
 				if err := m.act.Read(); err != nil {
-					return doneMsg{err: err}
+					return asideMsg{err}
 				}
 				return nil
 			}
@@ -308,7 +320,7 @@ func (m *Model) key(key string) tea.Cmd {
 			return func() tea.Msg {
 				session, err := m.act.Discuss()
 				if err != nil {
-					return doneMsg{err: err}
+					return asideMsg{err}
 				}
 				return sessionMsg{session}
 			}
@@ -358,7 +370,7 @@ func (m *Model) key(key string) tea.Cmd {
 			return func() tea.Msg {
 				question, err := m.act.Ask(name)
 				if err != nil {
-					return doneMsg{err: err}
+					return asideMsg{err}
 				}
 				return askMsg{question, "Deleting " + name + "…", func() (string, error) { return m.act.Remove(name) }}
 			}
@@ -453,15 +465,15 @@ func (m *Model) setFleet(fleet Fleet, err error) {
 // nothing to keep it goes to the first voyage, and to the governor when
 // there is none.
 func (m *Model) show() {
-	name, role := m.selection()
+	id, role := m.selectedID()
 	onGovernor, onFold, was := m.onGovernor(), m.onFold(), m.selected
-	gone := name != "" && !slices.ContainsFunc(m.all, func(v voyage.View) bool { return v.Name == name })
+	gone := id != "" && !slices.ContainsFunc(m.all, func(v voyage.View) bool { return v.ID == id })
 	if m.want != "" {
 		for _, v := range m.all {
-			if v.Name != m.want {
+			if v.ID != m.want {
 				continue
 			}
-			name, role, m.want, onGovernor = v.Name, "", "", false
+			id, role, m.want, onGovernor, onFold = v.ID, "", "", false, false
 			if !matches(v, m.filter) {
 				m.filter = "" // a voyage just started is not hidden
 			}
@@ -488,7 +500,7 @@ func (m *Model) show() {
 		if r.Fold {
 			fold = i
 		}
-		if r.Voyage < 0 || onGovernor || onFold || views[r.Voyage].Name != name {
+		if r.Voyage < 0 || onGovernor || onFold || views[r.Voyage].ID != id {
 			continue
 		}
 		if r.Agent < 0 && (role == "" || m.selected < 0) {
@@ -500,7 +512,7 @@ func (m *Model) show() {
 	}
 	// A voyage folded away, as one just closed, leaves the selection on
 	// the heading it is folded into.
-	if m.selected < 0 && name != "" && fold >= 0 && slices.ContainsFunc(views, func(v voyage.View) bool { return v.Name == name && v.Closed }) {
+	if m.selected < 0 && id != "" && fold >= 0 && slices.ContainsFunc(views, func(v voyage.View) bool { return v.ID == id && v.Closed }) {
 		m.selected = fold
 	}
 	if m.selected < 0 && gone && len(m.rows) > 0 {
@@ -534,15 +546,27 @@ func (m *Model) onGovernor() bool {
 // selection names the selected voyage and, on an agent's line, its role.
 // On the governor's line it names none.
 func (m *Model) selection() (name, role string) {
+	v, role := m.selectedVoyage()
+	return v.Name, role
+}
+
+// selectedID is selection by the voyage's id, which stays when the voyage
+// is renamed.
+func (m *Model) selectedID() (id, role string) {
+	v, role := m.selectedVoyage()
+	return v.ID, role
+}
+
+func (m *Model) selectedVoyage() (v voyage.View, role string) {
 	if m.selected < 0 || m.selected >= len(m.rows) || m.rows[m.selected].Voyage < 0 {
-		return "", ""
+		return voyage.View{}, ""
 	}
 	r := m.rows[m.selected]
-	name = m.views[r.Voyage].Name
+	v = m.views[r.Voyage]
 	if r.Agent >= 0 {
-		role = m.views[r.Voyage].Agents[r.Agent].Role
+		role = v.Agents[r.Agent].Role
 	}
-	return name, role
+	return v, role
 }
 
 // move steps the selection past lines that cannot be selected.
@@ -593,12 +617,12 @@ func (m *Model) attach() tea.Cmd {
 	agent := m.views[r.Voyage].Agents[max(r.Agent, 0)]
 	if m.act.Open != nil {
 		name := m.views[r.Voyage].Name
-		return func() tea.Msg { return doneMsg{err: m.act.Open(name, agent.Role)} }
+		return func() tea.Msg { return asideMsg{m.act.Open(name, agent.Role)} }
 	}
 	if agent.State == voyage.NotStarted || agent.State == voyage.Stopped {
 		return nil
 	}
-	return tea.ExecProcess(claude.Attach(agent.SessionID), func(error) tea.Msg { return doneMsg{} })
+	return tea.ExecProcess(claude.Attach(agent.SessionID), func(error) tea.Msg { return asideMsg{} })
 }
 
 // logo is Armada's name over the tree, in the FIGlet font Tmplr, and

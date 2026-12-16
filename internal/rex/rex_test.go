@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/khueue/armada/internal/fake"
 	"github.com/khueue/armada/internal/fakerex"
 	"github.com/khueue/armada/internal/rex"
 )
@@ -12,7 +13,7 @@ import (
 func TestMain(m *testing.M) {
 	fakerex.RunIfInvoked()
 	os.Unsetenv("REX_BLOCK")
-	remove := fakerex.Shadow()
+	remove := fake.Shadow("rex")
 	code := m.Run()
 	remove()
 	os.Exit(code)

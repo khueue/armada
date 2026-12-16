@@ -8,15 +8,18 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/khueue/armada/internal/fake"
 	"github.com/khueue/armada/internal/fakeclaude"
+	"github.com/khueue/armada/internal/fakegh"
 	"github.com/khueue/armada/internal/fakerex"
 )
 
 func TestMain(m *testing.M) {
 	fakeclaude.RunIfInvoked()
 	fakerex.RunIfInvoked()
+	fakegh.RunIfInvoked()
 	os.Unsetenv("REX_BLOCK")
-	remove := fakerex.Shadow()
+	remove := fake.Shadow("claude", "rex", "gh")
 	code := m.Run()
 	remove()
 	os.Exit(code)

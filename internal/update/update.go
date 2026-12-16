@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/khueue/armada/internal/atomicfile"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/role"
 )
@@ -85,6 +86,18 @@ func Folder(root, id string) string {
 	return filepath.Join(Dir(root), "updates", id)
 }
 
+// newID returns an id for an update at the given time: the date and time to
+// the second, with a letter added for each update that has it already.
+func newID(root string, now time.Time) string {
+	id := now.Format("060102-150405")
+	for {
+		if _, err := os.Stat(Folder(root, id)); err != nil {
+			return id
+		}
+		id += "a"
+	}
+}
+
 func recordFile(root string) string {
 	return filepath.Join(Dir(root), "armada.json")
 }
@@ -114,7 +127,7 @@ func (rec Record) save(root string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(recordFile(root), append(data, '\n'), 0o644)
+	return atomicfile.Write(recordFile(root), append(data, '\n'))
 }
 
 // Check says what keeps this build from using the repo's folder: a newer
@@ -160,7 +173,7 @@ func Run(root, build string, restore bool) (Report, error) {
 	if rec.Layout > Layout {
 		return Report{}, Check(root)
 	}
-	report := Report{ID: time.Now().Format("060102-150405")}
+	report := Report{ID: newID(root, time.Now())}
 	_, statErr := os.Stat(role.Dir(root))
 	report.SetUp = os.IsNotExist(statErr)
 	for _, dir := range []string{role.Dir(root), filepath.Dir(Original(root, "x"))} {
