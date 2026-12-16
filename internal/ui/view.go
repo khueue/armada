@@ -33,12 +33,17 @@ func (m *Model) View() tea.View {
 // head is what stands over the tree: the logo, the repo and the filter.
 func (m *Model) head() string {
 	var b strings.Builder
-	// The build's version stands beside the logo, on the line its letters
-	// stand on, and the repo's name under it.
+	// The build's version stands in the logo's top left, in the room before
+	// the stem of the d, and is cut when it is longer. The repo's name
+	// stands under the logo.
 	for i, text := range logo {
-		line := voyageStyle.Foreground(lipgloss.Color(logoColours[i])).Render(text)
-		if i == len(logo)-1 && m.Version != "" {
-			line += "  " + dimStyle.Render(m.Version)
+		style := voyageStyle.Foreground(lipgloss.Color(logoColours[i]))
+		line := style.Render(text)
+		if i == 0 && m.Version != "" {
+			stem := strings.TrimLeft(text, " ")
+			room := len(text) - len(stem)
+			version := ansi.Truncate(m.Version, room-1, "…")
+			line = dimStyle.Render(version) + strings.Repeat(" ", room-ansi.StringWidth(version)) + style.Render(stem)
 		}
 		b.WriteString(m.cut(line))
 		b.WriteString("\n")

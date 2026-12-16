@@ -475,19 +475,24 @@ func TestWelcome(t *testing.T) {
 		set = fail == nil
 		return "The fleet is ready.", fail
 	}})
-	m.Version = "f9ef119+dirty"
+	m.Version = "f9ef119+"
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 30})
-	// The build's version stands beside the logo, over the repo's name,
-	// and a repo without a fleet has no filter. What setting up does is a
+	// The build's version stands in the logo's top left, before the stem of
+	// the d, and a repo without a fleet has no filter. What setting up does is a
 	// list, and an item's second line stands under its first word.
-	if got := shown(m); !strings.Contains(got, " ┗┻┛ ┛┗┗┗┻┗┻┗┻  f9ef119+dirty\n repo\n\n This repo has no fleet yet. Enter sets one up:\n\n"+
+	if got := shown(m); !strings.Contains(got, " f9ef119+  ┓\n ┏┓┏┓┏┳┓┏┓┏┫┏┓\n ┗┻┛ ┛┗┗┗┻┗┻┗┻\n repo\n\n This repo has no fleet yet. Enter sets one up:\n\n"+
 		" - Makes the folder.\n"+
 		" - Writes a file for each role, yours to edit: admiral,\n"+
 		"   challenger and reviewer.\n\n"+
 		" Nothing else changes.\n\n enter set up · q quit") ||
 		strings.Contains(got, "/ filter") {
 		t.Errorf("welcome: %s", got)
+	}
+	// A version too long for the room before the stem is cut.
+	m.Version = "v1.10.0-rc.1"
+	if got := shown(m); !strings.Contains(got, " v1.10.0-… ┓\n ┏┓") {
+		t.Errorf("a long version: %s", got)
 	}
 	// The tree's keys have nothing to act on yet.
 	for _, key := range []string{"n", "g", "/", "c", "d", "r", "j"} {

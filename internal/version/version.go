@@ -18,8 +18,8 @@ func String() string {
 }
 
 // Short returns the version for a narrow place: a tag as it is, and for a
-// build between tags the commit's short hash, with +dirty as in String.
-// It is "" for a build that carries no version.
+// build between tags the commit's short hash. A + after either stands for
+// String's +dirty. It is "" for a build that carries no version.
 func Short() string {
 	return short(String())
 }
@@ -32,15 +32,19 @@ func of(info *debug.BuildInfo, ok bool) string {
 }
 
 // between matches the end of a version Go makes up for a commit without a
-// tag: the commit's time, its hash and, for a changed checkout, +dirty.
-var between = regexp.MustCompile(`[-.]\d{14}-([0-9a-f]{12})(\+dirty)?$`)
+// tag: the commit's time and its hash.
+var between = regexp.MustCompile(`[-.]\d{14}-([0-9a-f]{12})$`)
 
 func short(version string) string {
 	if version == Unknown {
 		return ""
 	}
+	version, dirty := strings.CutSuffix(strings.TrimSpace(version), "+dirty")
 	if m := between.FindStringSubmatch(version); m != nil {
-		return m[1][:7] + m[2]
+		version = m[1][:7]
 	}
-	return strings.TrimSpace(version)
+	if dirty {
+		version += "+"
+	}
+	return version
 }

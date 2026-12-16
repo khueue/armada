@@ -97,8 +97,8 @@ const (
 
 // Model is the screen.
 type Model struct {
-	// Version is the build's version, shown beside the logo. Empty shows
-	// none.
+	// Version is the build's version, shown in the logo's top left. Empty
+	// shows none.
 	Version string
 
 	load     Loader
@@ -135,7 +135,7 @@ func NewModel(repo string, load Loader, act Actions) *Model {
 }
 
 // Run shows the screen until the user quits. version is the build's, and
-// stands beside the logo.
+// stands in the logo's top left.
 func Run(repo, version string, load Loader, act Actions) error {
 	m := NewModel(repo, load, act)
 	m.Version = version

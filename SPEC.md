@@ -272,14 +272,16 @@ Every voyage of the repo, in one tree, with its fleet and each agent's
 state. Several voyages are usually under way at once, and the tree is how
 the user gets to the one they want. Over the tree stands
 Armada's name in three lines of box-drawing characters, the FIGlet font
-Tmplr, in the sea's blues, lighter at the top. Beside it, on the line its
-letters stand on, is the build's version: a tag, or a commit's short hash.
-Under it stands the repo's name, and then the filter's line over the tree:
+Tmplr, in the sea's blues, lighter at the top. In its top left, before the
+stem of the d, is the build's version: a tag, or a commit's short hash, with
+a `+` when the checkout had changes that were not committed. One too long for
+the room there is cut. Under the logo stands the repo's name, and then the
+filter's line over the tree:
 
 ```text
-          ┓
+d4213a5   ┓
 ┏┓┏┓┏┳┓┏┓┏┫┏┓
-┗┻┛ ┛┗┗┗┻┗┻┗┻  d4213a5
+┗┻┛ ┛┗┗┗┻┗┻┗┻
 infra
 
 / filter
