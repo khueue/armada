@@ -142,9 +142,9 @@ type Fleet struct {
 	Voyages  []voyage.View
 }
 
-// governorTitle is what the governor's line reads. The capital tells it
-// from a voyage, whose name is lower case, and from an agent's role.
-const governorTitle = "Governor"
+// governorTitle is what the governor's line reads, in lower case as the
+// agents' roles are. The dash before it tells it from a voyage.
+const governorTitle = "governor"
 
 // oldGuide is what the governor's line says when its guide has changed
 // since its session read it.

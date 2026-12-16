@@ -300,7 +300,7 @@ infra
 
 / filter
 
-── Governor      ○ idle
+── governor      ○ idle
 
 TODAY
 api/pagination               implement
@@ -345,11 +345,11 @@ for the one of closed voyages that fold.
 
 Over the sections stands the governor's line, with its state in the agents'
 column: not started before its first session, and then working, idle,
-waiting for you or stopped, as an admiral's. It reads `Governor`, with a
-capital: it is no voyage and no role of one. The dash before it lines it up
-with the agents, though it hangs off no voyage. After its state it says `old
-guide` when its guide has changed since its session read it, see The
-governor. Enter on it shows the governor beside the tree, where a voyage
+waiting for you or stopped, as an admiral's. It reads `governor`, in
+lower case as the roles are. The dash before it lines it up with the agents,
+and hangs off nothing: the governor is part of no voyage. After its state it
+says `old guide` when its guide has changed since its session read it, see
+The governor. Enter on it shows the governor beside the tree, where a voyage
 would be shown: it starts the governor's session the first time, and brings
 a stopped one back. `g` does the same from anywhere in the tree. `c` on it
 ends its session, after a question. The other keys of a voyage do nothing
