@@ -92,8 +92,9 @@ why. Deleting a voyage stays yours, with `d`.
 It runs errands too: small changes that need no voyage, made in your own
 checkout. "Fix that typo on a branch and commit it" is enough, as in any
 Claude session. It commits on your main branch only when you say so, and
-pushes or opens a PR only when you ask. An errand keeps it busy and fills
-its conversation, so end its session with `c` now and then.
+pushes or opens a PR only when you ask. When the branch you are on has
+nothing to do with the change, it says so first. An errand keeps it busy
+and fills its conversation, so end its session with `c` now and then.
 
 And it answers questions about the fleet: which voyages wait for you, what
 a reviewer said.

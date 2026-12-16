@@ -131,7 +131,7 @@ func TestDefaults(t *testing.T) {
 	// every tool, the user's connectors among them: a ticket is read with
 	// whatever reads it.
 	governor, _ := Find(root, Governor)
-	for _, heading := range []string{"\n## Rules\n", "\n## Starting a voyage\n", "\n## Closing, resuming and forgetting voyages\n", "\n## Errands\n", "\n## Questions about the fleet\n"} {
+	for _, heading := range []string{"\n## Errands\n", "\n## Rules for voyages\n", "\n## Starting a voyage\n", "\n## Closing, resuming and forgetting voyages\n", "\n## Questions about the fleet\n"} {
 		if !strings.Contains(governor.Guide, heading) {
 			t.Errorf("the governor's guide lacks %q", heading)
 		}
