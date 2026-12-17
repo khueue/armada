@@ -18,9 +18,6 @@ import (
 type Session struct {
 	ID         string `json:"id"`
 	SessionID  string `json:"sessionId"`
-	Name       string `json:"name"`
-	Cwd        string `json:"cwd"`
-	Kind       string `json:"kind"`
 	Status     string `json:"status"`
 	State      string `json:"state"`
 	WaitingFor string `json:"waitingFor"`

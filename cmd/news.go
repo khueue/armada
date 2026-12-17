@@ -3,10 +3,10 @@ package cmd
 import (
 	"fmt"
 	"os/exec"
-	"path/filepath"
 	"strings"
 
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/update"
 	"github.com/khueue/armada/internal/version"
@@ -60,12 +60,7 @@ func updateSession(root string) (*exec.Cmd, error) {
 
 // updateBrief is what the session is told.
 func updateBrief(root string, unread *update.Report, waiting []update.Entry) string {
-	rel := func(path string) string {
-		if p, err := filepath.Rel(root, path); err == nil {
-			return p
-		}
-		return path
-	}
+	rel := func(path string) string { return folder.Rel(root, path) }
 	roles := role.Folder
 	var b strings.Builder
 	fmt.Fprintf(&b, `A new build of Armada has something for the role files of this repo, and I want to go through it with you.

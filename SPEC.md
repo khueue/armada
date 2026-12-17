@@ -996,7 +996,8 @@ few that belong together, and `internal/`:
 - `internal/version`: the build's version, from Go's build info.
 - `internal/update`: bringing a repo's role files up to a build's defaults,
   and the folder's record, `armada.json`.
-- `internal/folder`: the name of the folder a repo keeps its fleet in.
+- `internal/folder`: the name of the folder a repo keeps its fleet in, the
+  ids of what is in it, and paths as they are from the main checkout.
 - `internal/atomicfile`: replacing a file in one step.
 - `internal/lock`: the locks that have commands take turns.
 - `internal/jsonfmt`: the format of the JSON that Armada writes, and the

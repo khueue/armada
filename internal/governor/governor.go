@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/khueue/armada/internal/atomicfile"
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/jsonfmt"
@@ -52,11 +51,7 @@ func Load(root string) (Governor, error) {
 // Save writes the record, replacing it in one step: the screen may be
 // reading it.
 func (g Governor) Save(root string) error {
-	data, err := jsonfmt.Marshal(g)
-	if err != nil {
-		return err
-	}
-	return atomicfile.Write(File(root), data)
+	return jsonfmt.Write(File(root), g)
 }
 
 // Lock keeps every other command from starting, bringing back or ending the

@@ -5,6 +5,8 @@ package jsonfmt
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+
+	"github.com/khueue/armada/internal/atomicfile"
 )
 
 // Marshal returns v as JSON indented by two spaces and ended by a newline,
@@ -15,6 +17,16 @@ func Marshal(v any) ([]byte, error) {
 		return nil, err
 	}
 	return append(data, '\n'), nil
+}
+
+// Write puts v in the file at path as JSON, replacing it in one step: the
+// screen may be reading it.
+func Write(path string, v any) error {
+	data, err := Marshal(v)
+	if err != nil {
+		return err
+	}
+	return atomicfile.Write(path, data)
 }
 
 // UnmarshalLenient reads JSON that another tool wrote. Armada cannot mend

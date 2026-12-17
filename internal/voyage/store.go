@@ -7,11 +7,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
-	"github.com/khueue/armada/internal/atomicfile"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/jsonfmt"
 	"github.com/khueue/armada/internal/lock"
@@ -46,19 +44,14 @@ func (m Voyage) WorktreePath(root string) string {
 	return filepath.Join(root, m.Worktree)
 }
 
-// NewID returns an id for a voyage that starts now: the date and time to
-// the second, with a letter added when that is taken.
+// NewID returns an id for a voyage that starts now, which neither a voyage
+// nor a worktree that one left behind has.
 func NewID(root string, now time.Time) string {
-	id := now.Format("060102-150405")
-	for _, suffix := range " abcdefghijklmnopqrstuvwxyz" {
-		try := strings.TrimSpace(id + string(suffix))
-		_, folder := os.Stat(FolderOf(root, try))
-		_, worktree := os.Stat(filepath.Join(root, WorktreeOf(try)))
-		if folder != nil && worktree != nil {
-			return try
-		}
-	}
-	return id + "-" + strconv.FormatInt(now.UnixNano(), 36)
+	return folder.NewID(now, func(id string) bool {
+		_, voyage := os.Stat(FolderOf(root, id))
+		_, worktree := os.Stat(filepath.Join(root, WorktreeOf(id)))
+		return voyage == nil || worktree == nil
+	})
 }
 
 // PlaceholderBranch is the branch of a voyage that has no name yet.
@@ -228,9 +221,5 @@ func (m Voyage) Save() error {
 	if err := os.MkdirAll(m.LettersDir(), 0o755); err != nil {
 		return err
 	}
-	data, err := jsonfmt.Marshal(m)
-	if err != nil {
-		return err
-	}
-	return atomicfile.Write(filepath.Join(m.Folder, "voyage.json"), data)
+	return jsonfmt.Write(filepath.Join(m.Folder, "voyage.json"), m)
 }

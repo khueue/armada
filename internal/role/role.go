@@ -174,16 +174,9 @@ func Find(root, name string) (Role, error) {
 	}
 	r, err := read(File(root, name))
 	if os.IsNotExist(err) {
-		return Role{}, fmt.Errorf("no role %q: %s does not exist (`armada init` writes the roles Armada comes with)", name, relative(root, File(root, name)))
+		return Role{}, fmt.Errorf("no role %q: %s does not exist (`armada init` writes the roles Armada comes with)", name, folder.Rel(root, File(root, name)))
 	}
 	return r, err
-}
-
-func relative(root, file string) string {
-	if rel, err := filepath.Rel(root, file); err == nil {
-		return rel
-	}
-	return file
 }
 
 func read(file string) (Role, error) {

@@ -17,7 +17,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/khueue/armada/internal/atomicfile"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/jsonfmt"
@@ -87,18 +86,6 @@ func Before(root, id string) string {
 	return filepath.Join(root, folder.Name, "updates", id, "before")
 }
 
-// newID returns an id for an update at the given time: the date and time to
-// the second, with a letter added for each update that has it already.
-func newID(root string, now time.Time) string {
-	id := now.Format("060102-150405")
-	for {
-		if _, err := os.Stat(filepath.Dir(Before(root, id))); err != nil {
-			return id
-		}
-		id += "a"
-	}
-}
-
 func recordFile(root string) string {
 	return filepath.Join(root, folder.Name, "armada.json")
 }
@@ -123,11 +110,7 @@ func Load(root string) (Record, bool, error) {
 }
 
 func (rec Record) save(root string) error {
-	data, err := jsonfmt.Marshal(rec)
-	if err != nil {
-		return err
-	}
-	return atomicfile.Write(recordFile(root), data)
+	return jsonfmt.Write(recordFile(root), rec)
 }
 
 // Check says what keeps this build from using the repo's folder: a newer
@@ -172,7 +155,10 @@ func Run(root, build string, restore bool) (Report, error) {
 	if rec.Layout > Layout {
 		return Report{}, Check(root)
 	}
-	report := Report{ID: newID(root, time.Now())}
+	report := Report{ID: folder.NewID(time.Now(), func(id string) bool {
+		_, err := os.Stat(Before(root, id))
+		return err == nil
+	})}
 	_, statErr := os.Stat(role.Dir(root))
 	report.SetUp = os.IsNotExist(statErr)
 	for _, dir := range []string{role.Dir(root), DefaultsDir(root)} {
@@ -317,19 +303,19 @@ func Line(entries []Entry) string {
 		{Merged, "merged a new default into %s", "merged new defaults into %s"},
 	} {
 		if files := by[part.action]; len(files) > 0 {
-			did = append(did, fmt.Sprintf(pick(len(files), part.one, part.many), list(files)))
+			did = append(did, fmt.Sprintf(pick(len(files), part.one, part.many), List(files)))
 		}
 	}
 	var said []string
 	if len(did) > 0 {
-		said = append(said, "This build of Armada "+list(did)+".")
+		said = append(said, "This build of Armada "+List(did)+".")
 	}
 	for _, part := range []struct{ action, one, many string }{
 		{Conflict, "%s has a new default that does not merge with your changes.", "%s have new defaults that do not merge with your changes."},
 		{Unknown, "%s is marked with a default this repo has no copy of.", "%s are marked with defaults this repo has no copy of."},
 	} {
 		if files := by[part.action]; len(files) > 0 {
-			said = append(said, fmt.Sprintf(pick(len(files), part.one, part.many), list(files)))
+			said = append(said, fmt.Sprintf(pick(len(files), part.one, part.many), List(files)))
 		}
 	}
 	return strings.Join(said, " ")
@@ -342,8 +328,8 @@ func pick(n int, one, many string) string {
 	return many
 }
 
-// list joins the items as a sentence does: "a, b and c".
-func list(items []string) string {
+// List joins the items as a sentence does: "a, b and c".
+func List(items []string) string {
 	if len(items) < 2 {
 		return strings.Join(items, "")
 	}

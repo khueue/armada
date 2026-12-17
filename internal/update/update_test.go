@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/role"
@@ -310,18 +309,6 @@ func TestLine(t *testing.T) {
 		if got := Line(c.entries); got != c.want {
 			t.Errorf("%+v:\n got %s\nwant %s", c.entries, got, c.want)
 		}
-	}
-}
-
-// Two updates in the same second have a folder each.
-func TestNewID(t *testing.T) {
-	root, now := t.TempDir(), time.Now()
-	first := newID(root, now)
-	if err := os.MkdirAll(Before(root, first), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if second := newID(root, now); second != first+"a" {
-		t.Errorf("got %q after %q", second, first)
 	}
 }
 
