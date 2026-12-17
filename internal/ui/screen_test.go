@@ -490,7 +490,12 @@ func TestWelcome(t *testing.T) {
 		strings.Contains(got, "/ filter") {
 		t.Errorf("welcome: %s", got)
 	}
-	// A version too long for the room before the stem is cut.
+	// Nine characters fill the room before the stem, and a longer version is
+	// cut.
+	m.Version = "v1.10.10+"
+	if got := shown(m); !strings.Contains(got, " v1.10.10+ ┓\n ┏┓") {
+		t.Errorf("a version that fits: %s", got)
+	}
 	m.Version = "v1.10.0-rc.1"
 	if got := shown(m); !strings.Contains(got, " v1.10.0-… ┓\n ┏┓") {
 		t.Errorf("a long version: %s", got)

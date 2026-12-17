@@ -414,14 +414,16 @@ Every voyage of the repo, in one tree, with its agents and their states.
 Several voyages are usually under way at once, and the tree is how the user
 gets to the one they want. Over the tree stands Armada's name in three lines
 of box-drawing characters, the FIGlet font Tmplr, in the sea's blues, lighter
-at the top. In its top left, before the stem of the d, is the build's version:
-a tag, or a commit's short hash, with a `+` when the checkout had changes that
-were not committed. One too long for the room there is cut. Under the logo
-stands the repo's name, in the text's own colour after a dim `repo: `, and
+at the top. In its top left, before the stem of the d, is the build's version,
+in short: the last tag, such as `v1.0.0`, with a `+` when the build has more
+than the tag, be it later commits or changes that were not committed. With no
+tag behind it, it is the commit's short hash, with a `+` for such changes. See
+Versions. The room there is nine characters, and a longer one is cut. Under the
+logo stands the repo's name, in the text's own colour after a dim `repo: `, and
 then the filter's line over the tree:
 
 ```text
-d4213a5   ┓
+v1.0.0+   ┓
 ┏┓┏┓┏┳┓┏┓┏┫┏┓
 ┗┻┛ ┛┗┗┗┻┗┻┗┻
 repo: infra
@@ -785,7 +787,7 @@ For the user:
 | Command | Does |
 | --- | --- |
 | `armada` | Opens the screen. In a repo without `.armada/` the screen first offers to set it up, see The screen. |
-| `armada version` | Prints which build this is, as Go stamped it: the tag, for a build from a tagged commit, and otherwise the commit's time and hash, with `+dirty` when the checkout had changes that were not committed. `armada --version` says the same. |
+| `armada version` | Prints which build this is: `v1.0.0` from a tagged commit, `v1.0.0+8210879` from a later one, with `+dirty` after either when the checkout had changes that were not committed, see Versions. `armada --version` says the same. |
 | `armada init` | Creates `.armada/` with the roles Armada comes with, and adds it to `.gitignore` unless git ignores it already. `--no-ignore` leaves `.gitignore` as it is, for a repo that checks in some of `.armada/`. Run again it updates the role files, and writes again a default that was deleted, see Updates. It says what it did. |
 | `armada role ls` | Lists the roles with their model, tools, stage and description, and for a file that follows a default whether it is unchanged or changed. |
 | `armada role edit` | Opens Claude Code in the terminal, in the main checkout, to change, create, rename or remove a role with the user, see Roles. When the session ends Armada reads every role file. It names what is wrong with one, and a role without a description. When a file changed while a voyage is open it says that the agents under way keep the guide they have read, and when the governor's guide changed it says how the governor gets the new one. |
@@ -955,7 +957,8 @@ few that belong together, and `internal/`:
 - `internal/gh`: the GitHub CLI command Armada calls.
 - `internal/ui`: the screen (Bubble Tea, Lip Gloss).
 - `internal/role`: role files, and the ones Armada comes with, embedded.
-- `internal/version`: the build's version, from Go's build info.
+- `internal/version`: the build's version, in full and in short, from Go's
+  build info, see Versions.
 - `internal/update`: bringing a repo's role files up to a build's defaults,
   and the folder's record, `armada.json`.
 - `internal/folder`: the name of the folder a repo keeps its fleet in.
@@ -975,6 +978,30 @@ binary itself, linked under the tool's name. The Makefile has `check`,
 fails when they cover less than 93% of the module's statements, the
 stand-ins left out. The Go version is marked `UPGRADE_POINT` in `go.mod` and
 is raised by hand.
+
+## Versions
+
+A version is a git tag on `main`, such as `v1.0.0`, and nothing else: no file
+holds it and no build flag sets it. Go stamps every build made in a checkout
+with a version it works out from the tags, so a plain `go build` is enough.
+Armada reads that stamp:
+
+| The build | Go's stamp | `armada version` | The screen |
+| --- | --- | --- | --- |
+| From a tagged commit | `v1.0.0` | `v1.0.0` | `v1.0.0` |
+| From a later commit | `v1.0.1-0.<time>-<hash>` | `v1.0.0+8210879` | `v1.0.0+` |
+| After a pre-release | `v1.0.0-rc.1.0.<time>-<hash>` | `v1.0.0-rc.1+8210879` | `v1.0.0-rc.1+`, cut |
+| With no tag behind it | `v0.0.0-<time>-<hash>` | The stamp | `8210879` |
+| Any, with changes that were not committed | `+dirty` at the end | `+dirty` at the end | One `+` at the end |
+| Without a stamp, such as a test | None | `unknown` | Nothing |
+
+`armada.json` keeps the full version of the build that last changed the
+folder, to name it in a message. No code compares versions: what a build can
+read is the layout's number, and what it brings is the defaults' marks.
+
+Go takes a tag of `v2.0.0` or higher for this module only when the module's
+path in `go.mod` ends in `/v2`. Until then it passes over such a tag, and the
+build shows the last `v1`.
 
 ## Not in version one
 
