@@ -137,6 +137,10 @@ func TestStaleBuild(t *testing.T) {
 	if got := ansi.Strip(m.View().Content); !strings.Contains(got, " ┗┻┛ ┛┗┗┗┻┗┻┗┻\n repo: repo\n\n") {
 		t.Errorf("without a version: %s", got)
 	}
+	// The repo's name has a colour of its own.
+	if got := m.View().Content; !strings.Contains(got, repoStyle.Render("repo")) {
+		t.Errorf("the repo's name has no colour: %q", got)
+	}
 	stale = true
 	m.said = "Voyage one closed, worktree kept"
 	m.Update(m.refresh())

@@ -35,12 +35,16 @@ func (m *Model) View() tea.View {
 	return tea.View{AltScreen: true, Content: m.margin(head + body + "\n" + foot)}
 }
 
+// repoStyle is the style of the repo's name: a light yellow, which says
+// nothing in the tree.
+var repoStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("221"))
+
 // head is what stands over the tree: the logo, the repo and the filter.
 func (m *Model) head() string {
 	var b strings.Builder
 	// The build's version stands in the logo's top left, in the room before
 	// the stem of the d, and is cut when it is longer. The repo's name
-	// stands under the logo, in the text's own colour after a dim "repo: ".
+	// stands under the logo, in a light yellow after a dim "repo: ".
 	for i, text := range logo {
 		style := voyageStyle.Foreground(lipgloss.Color(logoColours[i]))
 		line := style.Render(text)
@@ -53,7 +57,7 @@ func (m *Model) head() string {
 		b.WriteString(m.cut(line))
 		b.WriteString("\n")
 	}
-	b.WriteString(m.cut(dimStyle.Render("repo: ") + m.repo))
+	b.WriteString(m.cut(dimStyle.Render("repo: ") + repoStyle.Render(m.repo)))
 	b.WriteString("\n\n")
 	// A repo without a fleet has nothing to filter.
 	if !m.fresh {
