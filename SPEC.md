@@ -483,17 +483,17 @@ The other keys of a voyage do nothing there. The tree opens with the first
 voyage selected, and with the governor when there is no voyage.
 
 `/` starts the filter, and the tree follows every key typed. It keeps the
-voyages whose name holds the filter's letters in their order, though not
-side by side, in either case: `apr` finds `api/rate-limit`. A pull request
-is found by a piece of it as it stands: `128`. A space parts the text, and
-each part must be found: `apr 128`. The voyages kept have all their agents
-and keep their order, and the line says how many are left: `/ api  2 of 4`.
-When none is left the tree says so. While the filter is typed the letters are text, so only the arrows
-move; Enter keeps the filter and gives the keys back to the tree, and Esc
-clears it. Under a kept filter Esc clears it before it quits. A refresh
-keeps the filter. A voyage started with `n` that the filter would hide
-takes the filter away, so it is shown. The governor's line stays whatever
-the filter says. `armada status` has no filter.
+voyages whose name holds the filter's letters in their order, though not side
+by side, in either case: `apr` finds `api/rate-limit`. A pull request is found
+by a piece of it as it stands: `128`. A space parts the text, and each part
+must be found: `apr 128`. The voyages kept have all their agents and keep
+their order, and the line says how many are left: `/ api  2 of 4`. When none is
+left the tree says so. While the filter is typed the letters are text, so only
+the arrows move; Enter keeps the filter and gives the keys back to the tree,
+and Esc clears it. Under a kept filter Esc clears it before it quits. A
+refresh keeps the filter. A voyage started with `n` that the filter would hide
+takes the filter away, so it is shown. The governor's line stays whatever the
+filter says. `armada status` has no filter.
 
 - **Agent states:** what the session does, and nothing about what was asked
   of it. Working (the admiral and the governor only while they take a turn;
