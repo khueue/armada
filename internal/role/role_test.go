@@ -162,6 +162,10 @@ func TestDefaults(t *testing.T) {
 	if !strings.Contains(governor.Guide, "\narmada send --voyage <name> admiral - <<'LETTER'\n") || !strings.Contains(governor.Guide, "\n- Write to a voyage's roles: only to its admiral.\n") {
 		t.Error("the governor's guide: letters")
 	}
+	// Most of a resumed voyage's agents can stay stopped.
+	if !strings.Contains(strings.Join(strings.Fields(governor.Guide), " "), "The rest stay `stopped` until their next letter") {
+		t.Error("the governor's guide: who comes back on a resume")
+	}
 	// It resumes without showing the voyage, which would take its place
 	// beside the tree, and removal stays the user's.
 	if !strings.Contains(governor.Guide, "\narmada close <name>\narmada resume <name> --no-open\n") ||
