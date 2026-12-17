@@ -1000,14 +1000,15 @@ folder, to name it in a message. No code compares versions: what a build can
 read is the layout's number, and what it brings is the defaults' marks.
 
 `make release v=v1.0.0` makes a version, and only the user runs it. It refuses
-unless the version has the form `vX.Y.Z`, the checkout is a clean `main` that
-is the same as origin's, and the tag is neither here nor on origin. It runs the
-tests, makes the tag and pushes it. When the push fails it takes the tag away
-again.
+unless the version has the form `vX.Y.Z` and Go would take it, see below, the
+checkout is a clean `main` that is the same as origin's, and the tag is neither
+here nor on origin. It runs the tests, makes the tag and pushes it. When the
+push fails it takes the tag away again.
 
 Go takes a tag of `v2.0.0` or higher for this module only when the module's
-path in `go.mod` ends in `/v2`. Until then it passes over such a tag, and the
-build shows the last `v1`.
+path in `go.mod` ends in `/v2`, or whatever the major version is. Until then it
+passes over such a tag, and the build shows the last `v1`. So `make release`
+refuses it, and says what `go.mod` needs.
 
 ## Not in version one
 

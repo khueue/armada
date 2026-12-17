@@ -50,6 +50,17 @@ func TestRelease(t *testing.T) {
 	for _, v := range []string{"1.0.0", "v1.0", "v1.0.0-rc.1", "v01.0.0", "v1.0.0 v1.0.1", "v1.0.0;true"} {
 		refuses("give the version", "v="+v)
 	}
+	// From v2 on, Go takes a tag only when the module's path says so.
+	gomod := filepath.Join(dir, "go.mod")
+	testkit.Write(t, gomod, "module example.com/a\n\ngo 1.27\n")
+	refuses("the module's path in go.mod must end in /v2 first", "v=v2.0.0")
+	refuses("the module's path in go.mod must end in /v10 first", "v=v10.0.0")
+	testkit.Write(t, gomod, "module example.com/a/v2\n\ngo 1.27\n")
+	refuses("the module's path in go.mod must end in /v3 first", "v=v3.0.0")
+	refuses("the checkout has changes", "v=v2.0.0")
+	if err := os.Remove(gomod); err != nil {
+		t.Fatal(err)
+	}
 	// Only a clean main that origin has too is released.
 	testkit.Git(t, dir, "switch", "-q", "-c", "other")
 	refuses("the checkout is not on main", "v=v1.0.0")

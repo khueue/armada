@@ -188,7 +188,8 @@ make release v=v1.0.0   # test, tag, and push the tag
 ```
 
 Builds take their version from the tag: `armada version` says `v1.0.0`, and
-`v1.0.0+8210879` for a build from a later commit.
+`v1.0.0+8210879` for a build from a later commit. For `v2.0.0` and up, the
+module's path in `go.mod` must end in `/v2` first.
 
 ## License
 

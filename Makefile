@@ -111,13 +111,20 @@ demo: build
 # "make release v=v1.0.0". A build takes its version from the tag, so there
 # is nothing else to change. It refuses unless the checkout is a clean main
 # that is the same as origin's, and the tag is new both here and there, and
-# runs the tests first. It is one script, and calls no other target: make
+# runs the tests first. It also refuses a tag that Go would pass over: from v2
+# on, the module's path in go.mod must end in the major version. It is one
+# script, and calls no other target: make
 # runs a line that names $(MAKE) even under "make -n".
 release:
 	@ set -e; \
 		fail() { echo "No release: $$1" >&2; exit 1; }; \
 		printf '%s\n' "$$v" | grep -Eqx 'v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}' \
 			|| fail "give the version as v=v1.0.0"; \
+		major=$${v%%.*}; \
+		case "$$major" in v0|v1) ;; *) \
+			grep -Eqx "module .*/$$major" go.mod \
+				|| fail "the module's path in go.mod must end in /$$major first, or Go passes over the tag";; \
+		esac; \
 		[ "$$(git symbolic-ref -q --short HEAD)" = main ] || fail "the checkout is not on main"; \
 		changes=$$(git status --porcelain) || fail "git status failed"; \
 		[ -z "$$changes" ] || fail "the checkout has changes that are not committed"; \
