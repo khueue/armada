@@ -280,10 +280,9 @@ Nobody is told twice of the same letter. One session is started or continued by
 one command at a time: the others wait, and then look again. So do the commands
 that stop or restart agents, `armada stop`, `armada close` and `armada resume`.
 In a voyage that was closed meanwhile nobody is told but the governor, and no
-agent is started: the letter waits. A session that was told of a letter less
-than 15 seconds ago may look idle or gone without being so, as Claude Code
-takes a moment to list it as working: it is then knocked on, and not stopped,
-continued or started again.
+agent is started: the letter waits. One that was told a moment ago and is about
+to start, see below, is knocked on, and not stopped, continued or started
+again.
 
 Sending interrupts nobody. A role that should read a letter at once is stopped
 first, with `armada stop`: the letter then brings it back, at once, as a role
@@ -292,13 +291,20 @@ that was stopped is not about to start on what it was told before.
 **Running, idle and gone.** A session runs when Claude Code lists it with a
 status, which it does as long as the session has a process. One that is listed
 without is gone, as a stopped one is. An agent is at work while its session is
-busy, also when that is only a background command, and in the first 15 seconds
-after it was told of a letter. So is a role in the first 15 seconds after a
-letter was filed that it was not told of, as the send may be at that. It is
-idle when it runs, is not at work and waits on no permission prompt. This is
-what sending and `armada wait` go by. The tree shows what the session does, so
-a role that was told of a letter a moment ago may show as idle there, see The
+busy, also when that is only a background command, and when it is about to
+start. It is idle when it runs, is not at work and waits on no permission
+prompt. This is what sending and `armada wait` go by. The tree shows what the
+session does, so a role that is about to start may show as idle there, see The
 screen.
+
+**About to start.** Claude Code takes a moment to list a session as working, so
+one may look idle or gone without being so. For 15 seconds after an agent was
+told of a letter Armada takes it to be about to start. The same goes for the 15
+seconds after a letter was filed that its reader was not told of, as the send
+may be at that. A role that was stopped is not about to start on what it was
+told before. To the tree and to `armada close --idle`, neither is an admiral
+that has read the letter or does not run. An older letter starts no turn by
+itself, as after a knock that failed.
 
 **Owing a letter.** An agent owes a letter when it has unread letters, or has
 sent none since it read its newest one. One that owes nothing is not thereby
@@ -538,11 +544,9 @@ it is the user's move: to answer, to say what comes next, or to close a voyage
 that is done. A command that the admiral itself runs in the background does
 not count as work, though the admiral takes a turn when it ends.
 
-At work is what it is to `armada wait`, see Letters. In the same way an admiral
-is idle for 15 seconds after it was told of a letter that it has not read, or
-after the letter was filed when it was never told: its turn is about to start.
-An older letter starts no turn by itself, as after a knock that failed, so then
-the line has both the `!` and the `✉`. A role on a permission prompt is not at
+At work is what it is to `armada wait`, see Letters. An admiral that is about
+to start, see there too, is idle. With an unread letter older than that the
+line has both the `!` and the `✉`. A role on a permission prompt is not at
 work, so with no other at work both it and the admiral wait for the user.
 
 What the rule does not show is a question that the admiral asks while a role
@@ -801,7 +805,7 @@ For the user:
 | `armada new [name]` | Creates the voyage: worktree, folder, and the admiral. `--base` and `--branch` name another base and branch than those under State. Text after `--` is the voyage's first letter, to the admiral. More than one word before the `--`, and a `--` with no text after it, are refused. |
 | `armada governor` | Makes sure the governor's session runs, see The governor. In Rex it then shows the governor to the right of the pane it is run in, in place of a voyage shown there, and focuses it; elsewhere it says how to attach. It says when the governor follows an old guide. `--end` ends the session. |
 | `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter does in the screen, and focuses the admiral. |
-| `armada close <name>` | Ends the voyage, see A voyage's life, and says what it did with the worktree. With `--idle` it refuses, changes nothing and names the agents when one has a turn under way or about to start: one that works, one on a permission prompt or another question in the middle of a turn, and one that was told of a letter less than 15 seconds ago, or has one filed as lately that it was not told of. An admiral that has read its letter, or does not run, is not about to start. |
+| `armada close <name>` | Ends the voyage, see A voyage's life, and says what it did with the worktree. With `--idle` it refuses, changes nothing and names the agents when one has a turn under way or about to start: one that works, one on a permission prompt or another question in the middle of a turn, and one that is about to start, see Letters. |
 | `armada resume <name>` | Brings a voyage back after a restart, or opens a closed one again, see A voyage's life, and says which agents it restarted. In Rex it then shows the voyage, as `armada open` does, unless the governor runs it: the voyage would take the governor's place. |
 | `armada rm <name>` | Deletes a closed voyage for good, see A voyage's life. It says what would be lost and asks; `--yes`, or `-y`, skips the question. |
 | `armada forget [name]` | Takes a closed voyage off the tree, see A voyage's life. Without a name it lists the forgotten voyages. `--undo <name>` brings one back. |
