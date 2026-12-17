@@ -91,6 +91,11 @@ func TestDefaults(t *testing.T) {
 		t.Fatalf("roles: %+v, %v", roles, err)
 	}
 	for _, r := range roles {
+		// The guides share a shape: who the agent is, what it does and
+		// what it does not.
+		if !strings.Contains(r.Guide, "\nYou are the "+r.Name) || !strings.Contains(r.Guide, "\n## Do\n") || !strings.Contains(r.Guide, "\n## Don't\n") {
+			t.Errorf("%s: its guide has another shape", r.Name)
+		}
 		// Each says what it is for, and runs on the user's default model
 		// until the user takes the "#" off its model line.
 		data, _ := os.ReadFile(File(root, r.Name))
@@ -100,49 +105,41 @@ func TestDefaults(t *testing.T) {
 		if r.Name == Admiral || r.Name == Governor {
 			continue
 		}
-		// The roles the admiral directs are told what their report holds,
-		// and that it ends with a handoff.
-		if !strings.Contains(r.Guide, "\n## Report\n") || !strings.Contains(r.Guide, "- `## Handoff`, last:") {
+		// The roles the admiral directs are told to write their report
+		// last, and to hand over what a later reader needs.
+		if words := strings.Join(strings.Fields(r.Guide), " "); !strings.Contains(words, "Write your report to the file you were given, last and whole:") ||
+			!strings.Contains(words, "what someone who picks this up later needs to know") {
 			t.Errorf("%s: its guide does not say what the report holds", r.Name)
 		}
 	}
-	// The roles a whole change goes through name the tree's stages; the
+	// The roles a large change goes through name the tree's stages; the
 	// challenger names none, as it works beside them.
 	stages := Stages(root)
 	if len(stages) != 3 || stages[Admiral] != "plan" || stages["implementor"] != "implement" || stages["reviewer"] != "review" {
 		t.Errorf("stages: %v", stages)
 	}
-	// The admiral's guide fixes no course: it holds the rules, how a
-	// course is chosen, and the one Armada suggests.
+	// The admiral's guide explains what it cannot know by itself: the
+	// commands, what "armada wait" answers, and a first message from the
+	// governor.
 	admiral, _ := Find(root, Admiral)
-	for _, heading := range []string{"\n## Rules\n", "\n## The course\n", "\n## Handing out work\n", "\n## A whole change\n", "\n## PR comments\n"} {
-		if !strings.Contains(admiral.Guide, heading) {
-			t.Errorf("the admiral's guide lacks %q", heading)
+	for _, text := range []string{"\narmada start <role> --task <file>\narmada wait <role>...\n", "\n- 0: ", "\n- 3: ", "\n- 4: ", "\n- 5: ", "`armada stop <role>...`", "`armada rename <name>`", "`armada pr`", "`armada close <name>`", "\"From the governor\""} {
+		if !strings.Contains(admiral.Guide, text) {
+			t.Errorf("the admiral's guide lacks %q", text)
 		}
 	}
 
-	// A voyage the governor started has a first message the admiral knows
-	// how to read.
-	if !strings.Contains(admiral.Guide, "\n## A voyage the governor started\n") {
-		t.Error("the admiral's guide says nothing of the governor")
-	}
 	// The governor starts, closes and resumes voyages, runs errands and
 	// answers questions. It names no stage, as it is no part of a voyage, and has
 	// every tool, the user's connectors among them: a ticket is read with
 	// whatever reads it.
 	governor, _ := Find(root, Governor)
-	for _, heading := range []string{"\n## Errands\n", "\n## Rules for voyages\n", "\n## Starting a voyage\n", "\n## Closing, resuming and forgetting voyages\n", "\n## Questions about the fleet\n"} {
-		if !strings.Contains(governor.Guide, heading) {
-			t.Errorf("the governor's guide lacks %q", heading)
-		}
-	}
 	if governor.Stage != "" || len(governor.Tools) != 0 || !strings.Contains(governor.Guide, "armada new <name> -- ") || !strings.Contains(governor.Guide, "armada forget <name>\n") {
 		t.Errorf("the governor: stage %q, tools %v", governor.Stage, governor.Tools)
 	}
 	// It resumes without showing the voyage, which would take its place
 	// beside the tree, and removal stays the user's.
 	if !strings.Contains(governor.Guide, "\narmada close <name>\narmada resume <name> --no-open\n") ||
-		!strings.Contains(governor.Guide, "Never\n  run `armada rm`") {
+		!strings.Contains(governor.Guide, "\n- Delete a voyage. The user does that with `d`") {
 		t.Error("the governor's guide: closing, resuming and removing")
 	}
 

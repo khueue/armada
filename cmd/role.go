@@ -124,11 +124,11 @@ Armada runs a small fleet of Claude Code agents per change to a repo. An admiral
 - A role's name is its file's: lower-case letters, digits and "-".
 - "default" is Armada's own line, in a file that started as one of Armada's defaults: the mark of that default, by which a new build updates the file. Leave it as it is, and give a file you write none.
 
-No course is fixed: for each change I say which roles it gets and in what order, or the admiral proposes that and I agree. admiral.md holds the rules that hold on any course, how work is handed out, and under "A whole change" the course Armada suggests, which names roles step by step. Armada adds a list to the end of the admiral's guide, every other role with its description: that list is what the admiral and I pick from, and the description is all the admiral knows of a role that admiral.md does not name.
+No course is fixed: for each change I say which roles it gets and in what order, or the admiral proposes that and I agree. admiral.md says how the admiral works on any course, what it suggests for a small and a large change, and how work is handed out. Armada adds a list to the end of the admiral's guide, every other role with its description: that list is what the admiral and I pick from, and the description is all the admiral knows of a role that admiral.md does not name.
 
 governor.md is a file of another kind: the guide of the governor, the one agent outside the voyages. It is my Claude session in the main checkout, beside the tree, and does what I ask there as any session would. It also starts voyages on my word, each with a name and a first message for its admiral, and closes, resumes and forgets voyages when I ask. It is no role of a voyage: it gets no tasks, has no stage and is not on the admiral's list. What it should know of this repo, such as how voyages are named or where the tickets are, goes there.
 
-First read the files in %s, admiral.md included, to learn the format, the rules, the suggested course, and what every role's guide shares: the task file, the report file written last, the "## Handoff" section, the limits.
+First read the files in %s, admiral.md included, to learn the format and the shape the guides share: who the agent is, what it does and what it does not unless told otherwise, and the report it writes last. Keep to that shape, and keep a guide short: what matters to me and what Claude cannot know by itself. The rest is the agent's judgment.
 
 Then ask me which role to change, create, rename or remove, and what I want from it. For a new role, ask what it is for, what it may and may not change, which tools it needs and which model it runs on. Give every role a description.
 
@@ -136,7 +136,7 @@ Ask one question at a time, with your recommendation first.
 
 Before you finish, read admiral.md and the other guides again, and for every role that is new, renamed, removed or has another purpose, settle with me how the rest follows:
 
-- Where it comes in: whether the suggested course in admiral.md gets a step for it, and beside or instead of which role. A role that is picked by its description alone needs no step: say that this is what we chose, and make the description say when to use it.
+- Where it comes in: whether what admiral.md suggests for a change names it, and beside or instead of which role. A role that is picked by its description alone needs no mention: say that this is what we chose, and make the description say when to use it.
 - Its stage: whether the tree should say something of its own while the role works, and what.
 - What its task holds, and what the admiral keeps from it: a role that judges a change is not given its author's account of it.
 - What the admiral does with its report: what goes to me, what becomes a task for another role, and what waits for my go.
