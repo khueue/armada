@@ -44,8 +44,9 @@ var resumeCmd = &cobra.Command{
 // a word, are restarted from their transcripts when they no longer run.
 // They are told nothing: each comes back idle, with its conversation, and
 // waits for the user or the admiral. The others come back with their next
-// letter. It returns what it did, in a sentence: when some came
-// back and others did not, with an error.
+// letter. An admiral that never started is started, as a new voyage's is. It
+// returns what it did, in a sentence: when some came back and others did
+// not, with an error.
 func resumeVoyage(root, name string) (string, error) {
 	m, err := voyage.Find(root, name)
 	if err != nil {
@@ -58,15 +59,22 @@ func resumeVoyage(root, name string) (string, error) {
 	if _, err := claude.Sessions(); err != nil {
 		return "", err
 	}
+	var did []string
 	var restarted []string
 	var errs []error
 	for _, agent := range m.Roles() {
-		did, err := resumeAgent(root, &m, agent)
-		if err != nil {
+		what, err := resumeAgent(root, &m, agent)
+		switch {
+		case err != nil:
 			errs = append(errs, fmt.Errorf("%s: %w", agent, err))
-		} else if did {
+		case what == wasStarted:
+			did = append(did, "started "+agent)
+		case what == wasRestarted:
 			restarted = append(restarted, agent)
 		}
+	}
+	if len(restarted) > 0 {
+		did = append(did, "restarted "+strings.Join(restarted, ", "))
 	}
 	// An open voyage is in the tree, whether it was forgotten or not.
 	if m.Closed || m.Forgotten {
@@ -74,37 +82,47 @@ func resumeVoyage(root, name string) (string, error) {
 	}
 	err = errors.Join(errs...)
 	switch {
-	case len(restarted) > 0:
-		return "Voyage " + name + ": restarted " + strings.Join(restarted, ", "), err
+	case len(did) > 0:
+		return "Voyage " + name + ": " + strings.Join(did, ", "), err
 	case err != nil:
 		return "", err
 	}
 	return "Voyage " + name + ": nothing to restart", nil
 }
 
-// resumeAgent restarts the agent when resumeVoyage brings it back, and says
-// whether it did. It looks at the session while no other command starts or
+// What resumeAgent did with an agent.
+const (
+	leftAlone = iota
+	wasStarted
+	wasRestarted
+)
+
+// resumeAgent restarts the agent when resumeVoyage brings it back, or starts
+// the admiral when it never was, and says which it did. It looks at the session while no other command starts or
 // stops the agent: a letter may have brought it back a moment ago, and to
 // restart it then would cut it off.
-func resumeAgent(root string, m *voyage.Voyage, name string) (bool, error) {
+func resumeAgent(root string, m *voyage.Voyage, name string) (did int, err error) {
 	unlock, err := m.LockAgent(name)
 	if err != nil {
-		return false, err
+		return leftAlone, err
 	}
 	defer unlock()
 	agent := m.Agents[name]
-	if agent.SessionID == "" || name != role.Admiral && !m.Owes(name) {
-		return false, nil
+	switch {
+	case agent.SessionID == "" && name == role.Admiral:
+		return wasStarted, startAdmiral(root, m)
+	case agent.SessionID == "" || name != role.Admiral && !m.Owes(name):
+		return leftAlone, nil
 	}
 	session, err := settled(agent)
 	if err != nil || session.Runs() {
-		return false, err
+		return leftAlone, err
 	}
 	r, err := role.Find(root, name)
 	if err != nil {
-		return false, err
+		return leftAlone, err
 	}
-	return true, claude.Resume(m.WorktreePath(root), agent.SessionID, options(r), "")
+	return wasRestarted, claude.Resume(m.WorktreePath(root), agent.SessionID, options(r), "")
 }
 
 func init() {

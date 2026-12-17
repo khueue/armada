@@ -75,8 +75,8 @@ func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error
 		m.Branch = voyage.PlaceholderBranch(id)
 	}
 
-	admiral, err := role.Find(root, role.Admiral)
-	if err != nil {
+	// Nothing is made when there is no role to start.
+	if _, err := role.Find(root, role.Admiral); err != nil {
 		return m, err
 	}
 	if err := git.Fetch(root, m.Base); err != nil {
@@ -90,12 +90,6 @@ func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error
 		return m, err
 	}
 
-	prompt := "You are the admiral of the Armada voyage \"" + m.Name + "\". Its folder is " + m.Folder +
-		". Run `armada guide` and follow it."
-	if m.Unnamed() {
-		prompt = "You are the admiral of an Armada voyage that has no name yet. Its folder is " + m.Folder +
-			". Run `armada guide` and follow it."
-	}
 	if letter != "" {
 		from := user
 		if isGovernor(root) {
@@ -104,22 +98,48 @@ func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error
 		if _, err := m.Post(role.Admiral, from, []byte(letter+"\n")); err != nil {
 			return m, err
 		}
+	}
+	unlock, err := m.LockAgent(role.Admiral)
+	if err != nil {
+		return m, err
+	}
+	defer unlock()
+	if err := startAdmiral(root, &m); err != nil {
+		return m, fmt.Errorf("voyage %s is created, but its admiral did not start: `armada resume %s` starts it once the cause is gone: %w", m.Name, m.Name, err)
+	}
+	return m, nil
+}
+
+// startAdmiral starts the voyage's admiral with its first prompt, which
+// tells it of the letters it has. The caller holds the admiral's lock.
+func startAdmiral(root string, m *voyage.Voyage) error {
+	admiral, err := role.Find(root, role.Admiral)
+	if err != nil {
+		return err
+	}
+	prompt := "You are the admiral of the Armada voyage \"" + m.Name + "\". Its folder is " + m.Folder +
+		". Run `armada guide` and follow it."
+	if m.Unnamed() {
+		prompt = "You are the admiral of an Armada voyage that has no name yet. Its folder is " + m.Folder +
+			". Run `armada guide` and follow it."
+	}
+	newest := m.Newest(role.Admiral)
+	if newest > 0 {
 		prompt += " You have a letter in your inbox, " + m.Inbox(role.Admiral) + ": run `armada inbox`."
 	}
-	sessionID, err := claude.Start(worktree, m.Name, options(admiral), prompt)
+	sessionID, err := claude.Start(m.WorktreePath(root), m.Name, options(admiral), prompt)
 	if err != nil {
-		return m, fmt.Errorf("the voyage is created, but its admiral did not start: %w", err)
+		return err
 	}
 	// The admiral runs by now, and may have named the voyage already.
-	err = m.Change(func(m *voyage.Voyage) {
+	return m.Change(func(m *voyage.Voyage) {
 		a := m.Agents[role.Admiral]
 		a.SessionID = sessionID
 		m.Agents[role.Admiral] = a
-		if newest := m.Newest(role.Admiral); newest > 0 {
+		if newest > 0 {
 			m.MarkTold(role.Admiral, newest, time.Now())
 		}
 	})
-	return m, err
 }
 
 // nameFree says what is wrong with a new name for a voyage, if anything.

@@ -113,12 +113,15 @@ The name is Armada in prose and `armada` as the command.
 ## A voyage's life
 
 **New.** Armada fetches the base, creates the branch and worktree, writes
-`voyage.json`, and starts the admiral in the worktree. Its first message
-names the voyage, or says that it has no name yet, names its folder and says
-to run `armada guide` and follow it. A text the voyage is started with is
-its first letter: from the governor when the governor's session started it,
-and otherwise from `user`. The first message then names the admiral's inbox
-too. Without text, the admiral asks the user what the change is.
+`voyage.json`, and starts the admiral in the worktree. Its first message names
+the voyage, or says that it has no name yet, names its folder and says to run
+`armada guide` and follow it. A text the voyage is started with is its first
+letter: from the governor when the governor's session started it, and
+otherwise from `user`. The first message then names the admiral's inbox too.
+Without text, the admiral asks the user what the change is. When the admiral
+does not start, for one because Claude Code does not trust the folder, the
+voyage stays: Armada says that `armada resume <name>` starts it once the cause
+is gone.
 
 **From the governor.** A voyage the governor starts is an `armada new` with a
 name and a text: the user's words in quotes, as they said them, and what they
@@ -180,11 +183,11 @@ closes the voyage's panes. The admiral's session goes last, after everything
 else is done and recorded: when the admiral runs the command, removing its
 session ends the command too. The voyage is marked closed before the first
 agent is stopped, so that no letter starts one again, and it is open again
-when an agent cannot be stopped. `armada close` removes the worktree only when the branch's
-PR is merged or closed, the worktree is clean and nothing is unpushed;
-otherwise it leaves the worktree and says why. It looks the PR up with `gh`,
-and when that fails the worktree stays. The branch and the voyage's folder
-stay, and the voyage shows as done.
+when an agent cannot be stopped. `armada close` removes the worktree only when
+the branch's PR is merged or closed, the worktree is clean and nothing is
+unpushed; otherwise it leaves the worktree and says why. It looks the PR up
+with `gh`, and when that fails the worktree stays. The branch and the voyage's
+folder stay, and the voyage shows as done.
 
 **Delete.** `armada rm`, and `d` in the tree, take a closed voyage away:
 any sessions and panes it still has, its worktree with whatever is in it,
@@ -219,8 +222,10 @@ off stays so until the admiral writes, and its `armada wait` is gone: its
 guide says to ask its agents where they stand. Until someone talks to them the
 admiral shows as waiting for you, since Claude Code lists a session that waits
 for a prompt the same way as one that asked something, and the other agents as
-idle. An agent that owes nothing comes back with its next letter. Resuming a
-closed voyage opens it again, as long as its worktree exists.
+idle. An agent that owes nothing comes back with its next letter. An admiral
+that never started is started, with the first message that `armada new` would
+have given it. Resuming a closed voyage opens it again, as long as its
+worktree exists.
 
 ## Letters
 
@@ -762,11 +767,11 @@ For the user:
 | `armada init` | Creates `.armada/` with the roles Armada comes with, and adds it to `.gitignore` unless git ignores it already. `--no-ignore` leaves `.gitignore` as it is, for a repo that checks in some of `.armada/`. Run again it updates the role files, and writes again a default that was deleted, see Updates. It says what it did. |
 | `armada role ls` | Lists the roles with their model, tools, stage and description, and for a file that follows a default whether it is unchanged or changed. |
 | `armada role edit` | Opens Claude Code in the terminal, in the main checkout, to change, create, rename or remove a role with the user, see Roles. When the session ends Armada reads every role file. It names what is wrong with one, and a role without a description. When a file changed while a voyage is open it says that the agents under way keep the guide they have read, and when the governor's guide changed it says how the governor gets the new one. |
-| `armada new [name]` | Creates the voyage: worktree, folder, and the admiral. `--base` and `--branch` override the base and the branch name, which defaults to the voyage's name. Without a name the voyage goes by its id, on the branch `armada/<id>`, until `armada rename`. Text after `--` is the voyage's first letter, to the admiral. If the admiral does not start, the voyage stays and Armada says so. |
+| `armada new [name]` | Creates the voyage: worktree, folder, and the admiral. `--base` and `--branch` override the base and the branch name, which defaults to the voyage's name. Without a name the voyage goes by its id, on the branch `armada/<id>`, until `armada rename`. Text after `--` is the voyage's first letter, to the admiral. If the admiral does not start, the voyage stays, and Armada says so and that `armada resume <name>` starts it. |
 | `armada governor` | Makes sure the governor's session runs, see The governor. In Rex it then shows the governor to the right of the pane it is run in, in place of a voyage shown there, and focuses it; elsewhere it says how to attach. It says when the governor follows an old guide. `--end` ends the session. |
 | `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter does in the screen, and focuses the admiral. |
 | `armada close <name>` | Ends the voyage, see A voyage's life, and says what it did with the worktree. |
-| `armada resume <name>` | Brings a voyage back after a restart, or opens a closed one again, see A voyage's life, and says which agents it restarted. In Rex it then shows the voyage, as `armada open` does; `--no-open` leaves the panes as they are. |
+| `armada resume <name>` | Brings a voyage back after a restart, or opens a closed one again, see A voyage's life, and says which agents it restarted. It starts an admiral that never started. In Rex it then shows the voyage, as `armada open` does; `--no-open` leaves the panes as they are. |
 | `armada rm <name>` | Deletes a closed voyage for good, see A voyage's life. It says what would be lost and asks; `--yes`, or `-y`, skips the question. |
 | `armada forget [name]` | Takes a closed voyage off the tree, see A voyage's life. Without a name it lists the forgotten voyages. `--undo <name>` brings one back. |
 | `armada status` | Prints the tree, with the governor's line first once the governor has a session or an unread letter, then each worktree of Armada's that no voyage has. `--json` for scripts: the voyages but the forgotten ones, without the governor and those worktrees. |
