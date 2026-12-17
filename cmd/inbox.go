@@ -51,20 +51,30 @@ func readInbox(out io.Writer, m *voyage.Voyage, name string) error {
 		fmt.Fprintln(out, "No unread letters.")
 		return nil
 	}
-	if err := printLetters(out, "", unread); err != nil {
+	if err := printLetters(out, countLetters(len(unread)), "", unread); err != nil {
 		return err
 	}
 	return m.MarkRead(name, unread[len(unread)-1].Number)
 }
 
-// printLetters prints each letter whole, under a line with its number, its
+// countLetters is what an inbox opens with, so that a reader whose output is
+// cut knows that there is more.
+func countLetters(n int) string {
+	if n == 1 {
+		return "1 unread letter:\n\n"
+	}
+	return fmt.Sprintf("%d unread letters:\n\n", n)
+}
+
+// printLetters prints the opening, and each letter whole under a line with its number, its
 // writer, the voyage when one is given, and its file. When one cannot be
 // read it prints none.
-func printLetters(out io.Writer, of string, letters []voyage.Letter) error {
+func printLetters(out io.Writer, opening, of string, letters []voyage.Letter) error {
 	if of != "" {
 		of = ", voyage " + of
 	}
 	var all strings.Builder
+	all.WriteString(opening)
 	for _, l := range letters {
 		text, err := os.ReadFile(l.Path)
 		if err != nil {
@@ -83,16 +93,20 @@ func governorInbox(out io.Writer, root string, mark bool) error {
 	if err != nil {
 		return err
 	}
-	found := false
+	total := 0
+	for _, m := range voyages {
+		total += len(m.Unread(role.Governor))
+	}
+	opening := countLetters(total)
 	for _, m := range voyages {
 		unread := m.Unread(role.Governor)
 		if len(unread) == 0 {
 			continue
 		}
-		found = true
-		if err := printLetters(out, m.Name, unread); err != nil {
+		if err := printLetters(out, opening, m.Name, unread); err != nil {
 			return err
 		}
+		opening = ""
 		if mark {
 			if err := m.MarkRead(role.Governor, unread[len(unread)-1].Number); err != nil {
 				return err
@@ -100,7 +114,7 @@ func governorInbox(out io.Writer, root string, mark bool) error {
 		}
 	}
 	switch {
-	case !found:
+	case total == 0:
 		fmt.Fprintln(out, "No unread letters.")
 	case !mark:
 		fmt.Fprintln(out, "These are the governor's, and stay unread until its own session runs this.")

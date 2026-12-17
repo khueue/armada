@@ -83,9 +83,11 @@ You can send several letters before one is answered.
 
 Armada tells you when a letter comes for you. Run `armada inbox` then, when a
 turn starts, and before you end one: you are not told of a letter that comes
-while you are on a permission prompt. It prints your unread letters, each with
-its writer and its file, and marks them read. A letter may be a result, a
-question or a note along the way: judge which, and whether its writer is done.
+while you are on a permission prompt. It says how many unread letters you
+have, prints them, each with its writer and its path, and marks them read. A
+long inbox may be cut: each letter's path is there, to read it whole. A letter
+may be a result, a question or a note along the way: judge which, and whether
+its writer is done.
 
 Run `armada wait` in the background while agents work, to hear of trouble.
 You are woken when it ends, and its exit code says why:

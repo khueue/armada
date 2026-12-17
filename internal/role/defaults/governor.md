@@ -82,8 +82,9 @@ LETTER
 
 Armada tells you when a letter comes. Run `armada inbox` here then, and before
 you end a turn: you are not told of a letter that comes while you are on a
-permission prompt. It prints the letters you have not read, each with its
-voyage, its writer and its file, and marks them read.
+permission prompt. It says how many unread letters you have, prints them, each
+with its voyage, its writer and its path, and marks them read. A long inbox
+may be cut: each letter's path is there, to read it whole.
 
 **Closing, resuming, forgetting.**
 
