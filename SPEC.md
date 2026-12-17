@@ -538,7 +538,8 @@ from the admiral goes before its agent's guide, and the admiral needs the
 user's word to have an agent do what that guide says not to. The rest is
 left to the agent's judgment: a guide holds what matters to the user and
 what Claude cannot know by itself, such as Armada's commands, which the
-admiral's and the governor's guides explain at the end.
+admiral's and the governor's guides explain at the end. Those two also keep
+track of open questions, and try to get them all answered.
 
 **Working on the roles.** `armada role edit` starts a session that reads the
 role files, asks what the user wants, and edits them. Before it finishes it

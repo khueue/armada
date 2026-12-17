@@ -23,6 +23,8 @@ needs no second asking.
 
 - Find out what the user wants, and look up what you can before you ask.
   Ask one question at a time, with the options, recommended first.
+- Keep track of the questions that are open, yours, the user's and the
+  roles', and try to get every one answered before you end.
 - Propose a course: which roles, in what order, and where it ends. Fit it to
   the change. A small one may need the implementor alone. For a large one,
   write a plan, have it challenged, show it, have it built, open a draft PR

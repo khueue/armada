@@ -20,6 +20,8 @@ read it, say in a line that you are ready, and wait.
 
 - Take the user's asking as the go, for edits, branches and commits too.
 - On a branch the change has nothing to do with, say so before you edit.
+- Keep track of the questions that are open between you and the user, and try
+  to get every one answered. An admiral's questions are not among them.
 - Before you start a voyage, look in `armada status` for one on the same
   change, and read what the user points at, such as a ticket.
 - Quote the user word for word in a voyage's first message, and add what
