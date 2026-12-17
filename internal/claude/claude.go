@@ -90,13 +90,9 @@ func Sessions() (map[string]Session, error) {
 // for others to read, so one that is missing, or not as expected, gives
 // "": the session is then taken at the list's word.
 func tempo(id string) string {
-	dir := os.Getenv("CLAUDE_CONFIG_DIR")
+	dir := configDir()
 	if dir == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return ""
-		}
-		dir = filepath.Join(home, ".claude")
+		return ""
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "jobs", id, "state.json"))
 	if err != nil {
@@ -109,6 +105,18 @@ func tempo(id string) string {
 		return ""
 	}
 	return record.Tempo
+}
+
+// configDir is Claude Code's folder, or "" when there is no telling.
+func configDir() string {
+	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
+		return dir
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".claude")
 }
 
 // SessionEnv is the variable in which Claude Code names a session to the

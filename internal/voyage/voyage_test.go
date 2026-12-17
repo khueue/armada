@@ -59,6 +59,8 @@ func mail(to ...string) []Letter {
 }
 
 func TestView(t *testing.T) {
+	config := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", config)
 	told := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 	m := Voyage{
 		Name: "m",
@@ -173,6 +175,32 @@ func TestView(t *testing.T) {
 		if got := view(sessions, "admiral").State; got != c.want {
 			t.Errorf("admiral %+v, implementor %+v: got %s, want %s", c.admiral, c.implementor, got, c.want)
 		}
+	}
+
+	// An admiral whose last message asks something waits for the user also
+	// while an agent works, and is not judged by it in any other state.
+	transcript := filepath.Join(config, "projects", "-repo", "admiral.jsonl")
+	testkit.Write(t, transcript, `{"type":"assistant","message":{"content":[{"type":"text","text":"Which one?"}]}}`)
+	for _, c := range []struct {
+		admiral claude.Session
+		want    string
+	}{
+		{between, Waiting},
+		{claude.Session{Status: "busy", State: "working", Tempo: "idle"}, Waiting},
+		{works, Working},
+		{claude.Session{}, Stopped},
+	} {
+		sessions := map[string]claude.Session{"admiral": c.admiral, "implementor": works}
+		if got := view(sessions, "admiral"); got.State != c.want || got.OnPrompt {
+			t.Errorf("asked, %+v: got %+v, want %s", c.admiral, got, c.want)
+		}
+		// A role asks in letters, and the admiral's question is not its.
+		if got := view(sessions, "implementor").State; got != Working {
+			t.Errorf("asked, %+v: the implementor is %s", c.admiral, got)
+		}
+	}
+	if err := os.Remove(transcript); err != nil {
+		t.Fatal(err)
 	}
 
 	// An agent told of a letter a moment ago is about to work, though its

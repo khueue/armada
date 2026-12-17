@@ -84,15 +84,20 @@ func (m Voyage) View(sessions map[string]claude.Session) View {
 	}
 	// An admiral between turns waits for its agents while one of them is at
 	// work, is about to take a turn when a letter has just come, and waits
-	// otherwise for the user. An agent on a prompt waits for the user itself,
-	// however lately it was told of a letter. Claude Code's summary of the
-	// admiral's last turn does not say which: a turn that ended with a
-	// question has been summed up as blocked, as working and as done.
+	// otherwise for the user. It waits for the user in the first two cases
+	// too when its last message asks something. Claude Code's summary of its
+	// last turn does not say: a turn that ended with a question has been
+	// summed up as blocked, as working and as done. An agent on a prompt
+	// waits for the user itself, however lately it was told of a letter.
 	atWork := func(a AgentView) bool {
 		return a.Role != role.Admiral && !a.OnPrompt && m.AtWork(a.Role, sessions)
 	}
 	for i, a := range v.Agents {
-		if a.Role == role.Admiral && a.State == Idle && !m.letterCame(a.Role, time.Now()) && !slices.ContainsFunc(v.Agents, atWork) {
+		if a.Role != role.Admiral || a.State != Idle {
+			continue
+		}
+		busy := m.letterCame(a.Role, time.Now()) || slices.ContainsFunc(v.Agents, atWork)
+		if !busy || claude.Asks(a.SessionID) {
 			v.Agents[i].State = Waiting
 		}
 	}
