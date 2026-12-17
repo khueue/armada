@@ -34,7 +34,7 @@ var initCmd = &cobra.Command{
 		out := cmd.OutOrStdout()
 		fmt.Fprintf(out, "%s is ready in %s\n", folder.Name, root)
 		// A first set-up says which roles it wrote. An update says what it
-		// did to the files that were there, and where that is kept.
+		// did to the files that were there, and where they are kept.
 		if report.SetUp {
 			var written []string
 			for _, e := range report.Entries {
@@ -45,10 +45,10 @@ var initCmd = &cobra.Command{
 		}
 		if line := update.Line(report.Entries); line != "" {
 			fmt.Fprintln(out, line)
-		}
-		if report.ID != "" {
-			rel, _ := filepath.Rel(root, update.Folder(root, report.ID))
-			fmt.Fprintf(out, "The report and the files as they were are in %s. In the screen, u goes through it with Claude.\n", rel)
+			if report.ID != "" {
+				fmt.Fprintf(out, "The files as they were are in %s.\n", folder.Rel(root, update.Before(root, report.ID)))
+			}
+			fmt.Fprintln(out, "In the screen, u goes through it with Claude.")
 		}
 		return nil
 	},
@@ -80,8 +80,7 @@ func hasFleet(root string) bool {
 // welcome says what setting up does in the repo, as a list, for the screen
 // to show before it does: the first thing a new user reads.
 func welcome(root string) string {
-	names := role.Defaults()
-	roles := strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+	roles := update.List(role.Defaults())
 	ignore := "- Adds " + folder.Name + "/ to .gitignore."
 	// The folder is not there yet, and git matches a pattern for folders
 	// only against a path that it can tell is one: by the slash.

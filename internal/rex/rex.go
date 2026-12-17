@@ -26,9 +26,8 @@ type Pane struct {
 	Label string
 }
 
-// Tab is a tab and its panes.
+// Tab is a tab: its panes.
 type Tab struct {
-	ID    string
 	Panes []Pane
 }
 
@@ -79,8 +78,7 @@ func Tabs(ctx context.Context) ([]Tab, error) {
 func tabs(out []byte) ([]Tab, error) {
 	var listing struct {
 		Windows []struct {
-			WindowID string `json:"window_id"`
-			Layers   []struct {
+			Layers []struct {
 				Blocks []struct {
 					BlockID string `json:"block_id"`
 					Label   string `json:"label"`
@@ -93,7 +91,7 @@ func tabs(out []byte) ([]Tab, error) {
 	}
 	found := []Tab{}
 	for _, w := range listing.Windows {
-		tab := Tab{ID: w.WindowID}
+		tab := Tab{}
 		for _, layer := range w.Layers {
 			for _, b := range layer.Blocks {
 				tab.Panes = append(tab.Panes, Pane{ID: b.BlockID, Label: b.Label})

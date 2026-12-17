@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/khueue/armada/internal/fakeclaude"
+	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/testkit"
 )
 
@@ -21,23 +22,27 @@ func TestGuideAndRoles(t *testing.T) {
 	// A role is its file: what is edited there is what Armada uses, and
 	// init leaves it alone.
 	text := "---\ndescription: Reads plans.\n# a note\nmodel: haiku\ntools: Read, Grep\n---\n\nYou read plans.\n"
-	for _, role := range []string{"planner", "reviewer"} {
-		testkit.Write(t, file(role), text)
+	for _, name := range []string{"planner", "reviewer"} {
+		testkit.Write(t, file(name), text)
 	}
 	if out, err := armada(t, dir, "init"); err != nil || strings.Contains(out, "Roles written") {
 		t.Errorf("second init: %q, %v", out, err)
 	}
-	says(t, "You read plans.\n", dir, "guide", "reviewer")
+	// How letters are read and written follows every guide but the admiral's
+	// and the governor's, whoever wrote it.
+	for _, name := range []string{"planner", "reviewer"} {
+		says(t, "You read plans.\n\n"+role.Letters, dir, "guide", name)
+	}
 	// The admiral's guide ends with the roles it can write to. The
 	// governor is not one: it is no part of a voyage.
 	out, err := armada(t, dir, "guide")
 	if err != nil || !strings.Contains(out, "# Armada: the admiral") || strings.Contains(out, "description:") ||
 		!strings.HasSuffix(out, "- `planner`: Reads plans.\n- `reviewer`: Reads plans.\n") ||
-		strings.Contains(out, "- `admiral`") || strings.Contains(out, "- `governor`") {
+		strings.Contains(out, "- `admiral`") || strings.Contains(out, "- `governor`") || strings.Contains(out, role.Letters) {
 		t.Errorf("guide: %q, %v", out, err)
 	}
 	// The governor's guide is its own, with no list of roles.
-	if out, err := armada(t, dir, "guide", "governor"); err != nil || !strings.HasPrefix(out, "# Armada: the governor\n") || strings.Contains(out, "## Roles") {
+	if out, err := armada(t, dir, "guide", "governor"); err != nil || !strings.HasPrefix(out, "# Armada: the governor\n") || strings.Contains(out, "## Roles") || strings.Contains(out, role.Letters) {
 		t.Errorf("guide governor: %q, %v", out, err)
 	}
 	out, err = armada(t, dir, "role", "ls")
@@ -49,7 +54,7 @@ func TestGuideAndRoles(t *testing.T) {
 
 	// A file without settings is all guide; a broken one names its line.
 	testkit.Write(t, file("planner"), "Just a guide.\n")
-	says(t, "Just a guide.\n", dir, "guide", "planner")
+	says(t, "Just a guide.\n\n"+role.Letters, dir, "guide", "planner")
 	for text, want := range map[string]string{
 		"---\nmodel: x\ncolour: red\n---\n": "planner.md:3: unknown setting \"colour\"",
 		"---\nmodel\n---\n":                 "planner.md:2: want \"name: value\"",

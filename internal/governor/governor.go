@@ -1,7 +1,8 @@
 // Package governor holds the repo's governor: the one agent that is no
-// part of a voyage. It stays in the main checkout, starts voyages on the
-// user's word and answers questions about them. Armada keeps its session's
-// id in .armada/governor.json, with the guide that session has read.
+// part of a voyage. It stays in the main checkout, and on the user's word
+// starts, closes, resumes and forgets voyages, makes small changes and answers
+// questions. Armada keeps its session's id in .armada/governor.json, with the
+// guide that session has read.
 package governor
 
 import (
@@ -10,10 +11,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/khueue/armada/internal/atomicfile"
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/jsonfmt"
+	"github.com/khueue/armada/internal/lock"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
 )
@@ -51,11 +52,13 @@ func Load(root string) (Governor, error) {
 // Save writes the record, replacing it in one step: the screen may be
 // reading it.
 func (g Governor) Save(root string) error {
-	data, err := jsonfmt.Marshal(g)
-	if err != nil {
-		return err
-	}
-	return atomicfile.Write(File(root), data)
+	return jsonfmt.Write(File(root), g)
+}
+
+// Lock keeps every other command from starting, bringing back or ending the
+// governor's session until unlock is called.
+func Lock(root string) (unlock func(), err error) {
+	return lock.Take(filepath.Join(root, folder.Name, "locks", "governor"))
 }
 
 // Forget removes the record, so that the next governor starts a session of

@@ -86,6 +86,14 @@ func TestDefaults(t *testing.T) {
 		t.Fatalf("roles: %+v, %v", roles, err)
 	}
 	for _, r := range roles {
+		// The roles the admiral directs get how letters are written from
+		// Armada, and none says it itself.
+		if r.Name != Admiral && r.Name != Governor {
+			if strings.Contains(r.Guide, "## Letters") {
+				t.Errorf("%s: its guide says what Armada adds", r.Name)
+			}
+			r.Guide += "\n" + Letters
+		}
 		// Every one says how a letter is written.
 		if words := strings.Join(strings.Fields(r.Guide), " "); !strings.Contains(words, "Write letters in plain English. Open with what the letter is") ||
 			!strings.Contains(words, "what you need from the reader. Leave out what the reader does not need, and nothing that they do.") ||
@@ -119,7 +127,7 @@ func TestDefaults(t *testing.T) {
 	// commands, what "armada wait" answers, and a first letter from the
 	// governor.
 	admiral, _ := Find(root, Admiral)
-	for _, text := range []string{"\narmada send <role> - <<'LETTER'\n", "`armada inbox`", "`--interrupt`", "`armada wait`", "\n- You have unread letters.", "\n- An agent waits for the user in the middle of a turn", "\n- Nobody is at work.", "`armada stop <role>...`", "`armada rename <name>`", "`armada pr`", "`armada close <name>`", "`armada send governor -`", "`armada guide <role>`"} {
+	for _, text := range []string{"\narmada send <role> - <<'LETTER'\n", "`armada inbox`", "`armada wait`", "\n- You have unread letters.", "\n- An agent waits for the user in the middle of a turn", "\n- Nobody is at work.", "`armada stop <role>...`", "`armada rename <name>`", "`armada pr`", "`armada close <name>`", "`armada send governor -`", "`armada guide <role>`", "**A first letter from `user`** is the text that `armada new` was given"} {
 		if !strings.Contains(admiral.Guide, text) {
 			t.Errorf("the admiral's guide lacks %q", text)
 		}
@@ -169,7 +177,7 @@ func TestDefaults(t *testing.T) {
 	}
 	// It resumes without showing the voyage, which would take its place
 	// beside the tree, and removal stays the user's.
-	if !strings.Contains(governor.Guide, "\narmada close <name>\narmada resume <name> --no-open\n") ||
+	if !strings.Contains(governor.Guide, "\narmada close [--idle] <name>\narmada resume <name>\n") ||
 		!strings.Contains(governor.Guide, "\n- Delete a voyage. The user does that with `d`") {
 		t.Error("the governor's guide: closing, resuming and removing")
 	}

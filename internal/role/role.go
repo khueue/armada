@@ -20,13 +20,20 @@ import (
 const Admiral = "admiral"
 
 // Governor is the role of the one agent that is no part of a voyage: it
-// stays in the main checkout, and starts voyages and makes small changes on
-// the user's word. It gets no work from an admiral, so it is not among the
-// roles one picks from.
+// stays in the main checkout, and on the user's word starts, closes, resumes
+// and forgets voyages, makes small changes and answers questions. It gets no
+// work from an admiral, so it is not among the roles one picks from.
 const Governor = "governor"
 
 //go:embed defaults/*.md
 var defaults embed.FS
+
+// Letters is what every role that an admiral directs is told of letters:
+// how it reads and writes them. It ends the guide of each, also of a role the
+// user wrote. The admiral's and the governor's guides have their own.
+//
+//go:embed letters.md
+var Letters string
 
 var validName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
@@ -174,16 +181,9 @@ func Find(root, name string) (Role, error) {
 	}
 	r, err := read(File(root, name))
 	if os.IsNotExist(err) {
-		return Role{}, fmt.Errorf("no role %q: %s does not exist (`armada init` writes the roles Armada comes with)", name, relative(root, File(root, name)))
+		return Role{}, fmt.Errorf("no role %q: %s does not exist (`armada init` writes the roles Armada comes with)", name, folder.Rel(root, File(root, name)))
 	}
 	return r, err
-}
-
-func relative(root, file string) string {
-	if rel, err := filepath.Rel(root, file); err == nil {
-		return rel
-	}
-	return file
 }
 
 func read(file string) (Role, error) {

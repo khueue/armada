@@ -41,8 +41,8 @@ func TestTabs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", about, err)
 		}
-		if len(tabs) != 2 || tabs[0].ID != "window:a" || len(tabs[0].Panes) != 2 || tabs[0].Panes[0] != (rex.Pane{ID: "block:1", Label: "admiral · one"}) ||
-			tabs[1].ID != "window:b" || len(tabs[1].Panes) != 0 {
+		if len(tabs) != 2 || len(tabs[0].Panes) != 2 || tabs[0].Panes[0] != (rex.Pane{ID: "block:1", Label: "admiral · one"}) ||
+			len(tabs[1].Panes) != 0 {
 			t.Fatalf("%s: %+v", about, tabs)
 		}
 		if !tabs[0].Has("block:2") || tabs[0].Has("block:9") || tabs[1].Has("block:1") {

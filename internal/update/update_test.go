@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/role"
@@ -136,27 +135,14 @@ func TestUpdate(t *testing.T) {
 	if _, err := os.Stat(role.File(root, "challenger")); err == nil {
 		t.Error("a deleted role came back")
 	}
-	// The files as they were are kept with the report, and the report
-	// says where everything is.
-	dir := Folder(root, report.ID)
-	if testkit.Read(t, filepath.Join(dir, "before", "admiral.md")) != role.Mark(older(t, "admiral")) ||
-		testkit.Read(t, filepath.Join(dir, "before", "reviewer.md")) != reviewer+"\nAlso read the changelog.\n" {
+	// The files as they were are kept, and nothing else with them.
+	dir := Before(root, report.ID)
+	if testkit.Read(t, filepath.Join(dir, "admiral.md")) != role.Mark(older(t, "admiral")) ||
+		testkit.Read(t, filepath.Join(dir, "reviewer.md")) != reviewer+"\nAlso read the changelog.\n" {
 		t.Error("the files as they were")
 	}
-	if _, err := os.Stat(filepath.Join(dir, "before", "implementor.md")); err == nil {
+	if _, err := os.Stat(filepath.Join(dir, "implementor.md")); err == nil {
 		t.Error("a file that did not change was kept as it was")
-	}
-	text := testkit.Read(t, filepath.Join(dir, "report.md"))
-	for _, part := range []string{
-		"# Armada update " + report.ID + "\n\nBuild: v2\n\nThis build of Armada replaced admiral.md with its new default and merged a new default into reviewer.md.",
-		"## admiral.md: replaced\n",
-		"- The file: .armada/roles/admiral.md\n- As it was: .armada/updates/" + report.ID + "/before/admiral.md\n- The default it started from: .armada/defaults/" + role.Hash(older(t, "admiral")) + ".md\n- The build's default: .armada/defaults/" + role.Hash(fresh("admiral")) + ".md\n",
-		"## implementor.md: conflict\n",
-		"## governor.md: unknown\n",
-	} {
-		if !strings.Contains(text, part) {
-			t.Errorf("the report lacks %q:\n%s", part, text)
-		}
 	}
 	// What was done waits to be read. What waits for the user does not:
 	// it is found again at every run.
@@ -175,14 +161,14 @@ func TestUpdate(t *testing.T) {
 	if rec, _, _ := Load(root); rec.Unread == nil || rec.Unread.ID != report.ID {
 		t.Error("a run with nothing new took the unread update away")
 	}
-	// Read, it is gone from the record, and the report stays on disk.
+	// Read, it is gone from the record, and the files stay.
 	if err := Read(root); err != nil {
 		t.Fatal(err)
 	}
 	if rec, _, _ := Load(root); rec.Unread != nil {
 		t.Error("the update is still unread")
 	}
-	if err := Read(root); err != nil || testkit.Read(t, filepath.Join(dir, "report.md")) != text {
+	if err := Read(root); err != nil || !testkit.Exists(filepath.Join(dir, "admiral.md")) {
 		t.Errorf("read twice: %v", err)
 	}
 
@@ -241,51 +227,24 @@ func TestANewRoleAndAnOlderBuild(t *testing.T) {
 	}
 }
 
-func TestAdoption(t *testing.T) {
-	// A repo from before the marks has no record. A file that is the
-	// default gets its mark, one that is missing is written, and one that
-	// differs is left alone and said once: nobody can tell an older
-	// default from the user's changes.
+// A repo with role files and no record gets what it lacks, and a file
+// without a mark is the user's, also when it reads as the default does.
+func TestNoRecord(t *testing.T) {
 	root := t.TempDir()
-	for _, name := range []string{"admiral", "challenger", "implementor"} {
-		fresh, _ := role.Default(name)
-		testkit.Write(t, role.File(root, name), fresh)
-	}
-	testkit.Write(t, role.File(root, "reviewer"), "---\ndescription: Mine.\n---\n\nReview.\n")
-	report, err := Run(root, "v2", false)
-	want := []string{"admiral marked", "challenger marked", "governor written", "implementor marked", "reviewer unmarked"}
-	if err != nil || !slices.Equal(actions(report), want) || report.SetUp {
-		t.Fatalf("adoption: %v, %v", actions(report), err)
-	}
 	fresh, _ := role.Default("admiral")
-	if testkit.Read(t, role.File(root, "admiral")) != role.Mark(fresh) || testkit.Read(t, role.File(root, "reviewer")) != "---\ndescription: Mine.\n---\n\nReview.\n" {
-		t.Error("the files after adoption")
+	const mine = "---\ndescription: Mine.\n---\n\nReview.\n"
+	testkit.Write(t, role.File(root, "admiral"), fresh)
+	testkit.Write(t, role.File(root, "reviewer"), mine)
+	report, err := Run(root, "v2", false)
+	want := []string{"challenger written", "governor written", "implementor written"}
+	if err != nil || !slices.Equal(actions(report), want) || report.SetUp {
+		t.Fatalf("report: %v, %v", actions(report), err)
 	}
-	rec, _, _ := Load(root)
-	if rec.Unread == nil || !strings.HasSuffix(Line(rec.Unread.Entries), "reviewer.md is not the default and has no mark, so updates leave it alone.") {
-		t.Errorf("unread: %+v", rec.Unread)
+	if testkit.Read(t, role.File(root, "admiral")) != fresh || testkit.Read(t, role.File(root, "reviewer")) != mine {
+		t.Error("a file without a mark changed")
 	}
-	// From then on the file without a mark is the user's, and no news.
 	if again, err := Run(root, "v2", false); err != nil || len(again.Entries) != 0 {
 		t.Errorf("again: %v, %v", actions(again), err)
-	}
-
-	// A repo whose files are all the defaults is marked, and that alone
-	// is nothing to go through with anyone.
-	plain := t.TempDir()
-	for _, name := range role.Defaults() {
-		fresh, _ := role.Default(name)
-		testkit.Write(t, role.File(plain, name), fresh)
-	}
-	report, err = Run(plain, "v2", false)
-	if err != nil || len(report.Entries) != len(role.Defaults()) || report.Talk() || report.ID == "" {
-		t.Fatalf("marks only: %v, %v", actions(report), err)
-	}
-	if rec, _, _ := Load(plain); rec.Unread != nil {
-		t.Error("marks alone wait to be read")
-	}
-	if got := Line(report.Entries); got != "This build of Armada marked admiral.md, challenger.md, governor.md, implementor.md and reviewer.md as defaults." {
-		t.Errorf("line: %s", got)
 	}
 }
 
@@ -343,25 +302,13 @@ func TestLine(t *testing.T) {
 			"a.md and b.md have new defaults that do not merge with your changes. c.md is marked with a default this repo has no copy of.",
 		},
 		{
-			[]Entry{{Role: "a", Action: Marked}, {Role: "b", Action: Unknown}, {Role: "c", Action: Unknown}, {Role: "d", Action: Unmarked}, {Role: "e", Action: Unmarked}},
-			"This build of Armada marked a.md as a default. b.md and c.md are marked with defaults this repo has no copy of. d.md and e.md are not the defaults and have no mark, so updates leave them alone.",
+			[]Entry{{Role: "b", Action: Unknown}, {Role: "c", Action: Unknown}},
+			"b.md and c.md are marked with defaults this repo has no copy of.",
 		},
 	} {
 		if got := Line(c.entries); got != c.want {
 			t.Errorf("%+v:\n got %s\nwant %s", c.entries, got, c.want)
 		}
-	}
-}
-
-// Two updates in the same second have a folder each.
-func TestNewID(t *testing.T) {
-	root, now := t.TempDir(), time.Now()
-	first := newID(root, now)
-	if err := os.MkdirAll(Folder(root, first), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if second := newID(root, now); second != first+"a" {
-		t.Errorf("got %q after %q", second, first)
 	}
 }
 

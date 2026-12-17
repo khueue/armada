@@ -8,7 +8,7 @@
   <img src="assets/demo/full-view.png" alt="Armada in Rex: the tree of voyages on the left, and beside it the open voyage's admiral, implementor and reviewer, each in a pane">
 </p>
 
-Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the voyage's agents aligned. Beside the voyages sits a governor, who starts voyages and makes small changes on your word.
+Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the voyage's agents aligned. Beside the voyages sits a governor, who starts, closes, resumes and forgets voyages, makes small changes and answers questions.
 
 ## Why?
 
@@ -88,11 +88,13 @@ have this reviewed", "implement it, no review". No course is fixed. When
 you do not say, the admiral proposes one that fits the change and waits for
 your yes: for a large change that is a plan, a challenge of it, your go,
 the implementation, a draft PR and a review. The admiral edits the repo
-itself, merges or closes the voyage only when you tell it to.
+itself, merges or closes the voyage only when you tell it to. Its line has a
+`!` when it waits for you: on a permission prompt, or between turns with no
+agent at work and no letter that came just now.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first letter>]`,
 `armada status`, `armada open|close|resume|forget|rm <name>`. A name you give
-there stays, unless you agree to another the admiral proposes.
+there stays.
 
 ## Letters
 
@@ -107,47 +109,30 @@ You can write one too, from a shell in the voyage's worktree, or anywhere in
 the repo with `--voyage <name>`:
 
 ```sh
-echo "Leave the docs alone." | armada send implementor - --from user
+echo "Leave the docs alone." | armada send implementor -
 ```
 
-A role that works reads it between its steps. `--interrupt` stops it and has
-it read the letter now.
+A role that works reads it between its steps. `armada stop implementor`, in the
+worktree, stops it first, and the letter then starts it again.
 
 ## The governor
 
-The governor has the line over the voyages. Open it and say what you want
-started: "start a voyage on ticket 1234", or three tickets at once. It
-reads what you point at, with whatever your Claude Code can read it with,
-names the voyage and starts it, with your words as the admiral's first
-letter. You stay with the governor. The voyage shows in the tree, and
-its admiral's line has a `!` when it waits for you: between turns, with no
-agent at work and no letter that came just now.
+The governor has the line over the voyages. Open it with `g` and say what you
+want started: "start a voyage on ticket 1234", or three tickets at once. It
+reads what you point at, names the voyage and starts it, with your words as
+the admiral's first letter.
 
-It also closes, resumes and forgets voyages when you ask: "close every voyage
-that is finished and pushed", "forget the closed ones whose PR is merged", or
-"bring them all back" after a restart. It checks each voyage first, and says
-which it closed and which it left, and why. Deleting a voyage stays yours,
-with `d`.
+It also closes, resumes and forgets voyages when you ask, by name or by a rule
+such as "close every voyage that is finished and pushed": it checks each one
+first, and says which it left and why. It makes small changes in your own
+checkout, as any Claude session does, and answers questions about the fleet.
+Deleting a voyage stays yours, and so does the go on a plan, which you give
+the admiral.
 
-It also makes small changes that need no voyage, in your own checkout. "Fix
-that typo on a branch and commit it" is enough, as in any Claude session. It
-commits on your main branch only when you say so, and pushes or opens a PR
-only when you ask. When the branch you are on has nothing to do with the
-change, it says so first. Such a change keeps it busy and fills its
-conversation, so end its session with `c` now and then.
-
-And it answers questions about the fleet: which voyages wait for you, what
-a reviewer said.
-
-It can write to a voyage's admiral, and an admiral to it, but it commands no
-voyage. Your go on a plan still goes to the admiral, in the admiral's pane.
-Armada knows no ticket system: what the governor should know of your repo,
-such as how you name voyages, goes in `.armada/roles/governor.md`.
-
-The governor stays for as long as you let it, and follows the guide it
-read when it started. When you change `governor.md`, or a new build does,
-its line says `old guide`. Tell it to run `armada guide governor` again,
-or end its session with `c` and open a new one.
+What it should know of your repo, such as how you name voyages, goes in
+`.armada/roles/governor.md`. When that file changes, its line says `old guide`:
+tell it to run `armada guide governor` again, or end its session with `c` and
+open a new one. Do that too when its conversation has grown long.
 
 From a shell: `armada governor`, and `armada governor --end` to end its
 session.
@@ -170,9 +155,9 @@ You review one change against its plan…
 `description` says what the role is for: you and the admiral choose a role
 by it. `model` and `tools` are optional: without them the agent gets your
 default model and every tool. The role files start with the `model` line
-commented out: remove the `#` to use it.
-The text below is the role's guide. A change counts from the agent's next
-start.
+commented out: remove the `#` to use it. The text below is the role's guide.
+Armada adds to it how the agent reads and writes letters. A change counts
+from the agent's next start.
 
 A file that Armada wrote also has a line `default: <mark>`, which says
 which of Armada's defaults it started from. With a new build, Armada

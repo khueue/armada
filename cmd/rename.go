@@ -13,32 +13,32 @@ var renameCmd = &cobra.Command{
 	Short: "Give the voyage a name, and its branch too, before anything is pushed",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		root, m, err := currentVoyage()
+		root, v, err := currentVoyage()
 		if err != nil {
 			return err
 		}
-		old, name := m.Name, args[0]
+		old, name := v.Name, args[0]
 		if err := nameFree(root, name); err != nil {
 			return err
 		}
 		// The branch follows the name unless the user chose it with --branch.
-		branch := m.Branch
-		if m.Branch == old || m.Branch == voyage.PlaceholderBranch(m.ID) {
+		branch := v.Branch
+		if v.Branch == old || v.Branch == voyage.PlaceholderBranch(v.ID) {
 			switch {
-			case m.PR != 0 || git.Pushed(root, m.Branch):
-				return fmt.Errorf("the branch %s is pushed: the voyage keeps its name", m.Branch)
+			case v.PR != 0 || git.Pushed(root, v.Branch):
+				return fmt.Errorf("the branch %s is pushed: the voyage keeps its name", v.Branch)
 			case git.HasBranch(root, name):
 				return fmt.Errorf("a branch %s exists already", name)
 			}
-			if err := git.RenameBranch(root, m.Branch, name); err != nil {
+			if err := git.RenameBranch(root, v.Branch, name); err != nil {
 				return err
 			}
 			branch = name
 		}
-		if err := m.Change(func(m *voyage.Voyage) { m.Name, m.Branch = name, branch }); err != nil {
+		if err := v.Change(func(v *voyage.Voyage) { v.Name, v.Branch = name, branch }); err != nil {
 			return err
 		}
-		fmt.Fprintf(cmd.OutOrStdout(), "Voyage %s: branch %s\n", m.Name, m.Branch)
+		fmt.Fprintf(cmd.OutOrStdout(), "Voyage %s: branch %s\n", v.Name, v.Branch)
 		// The panes are found by their labels, so those follow the name.
 		if err := withRex(func() error { return relabelPanes(old, name) }); err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "The voyage is renamed, but its panes are not: %v\n", err)

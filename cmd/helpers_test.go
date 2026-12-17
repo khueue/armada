@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -142,8 +143,15 @@ func started(t *testing.T, name string) (dir, worktree string) {
 // returns what Armada did with the one it is to.
 func write(t *testing.T, worktree, to string) string {
 	t.Helper()
+	v, err := voyage.ForWorktree(filepath.Join(worktree, "..", "..", ".."), worktree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	was := os.Getenv(claude.SessionEnv)
+	os.Setenv(claude.SessionEnv, v.Agents["admiral"].SessionID)
+	defer os.Setenv(claude.SessionEnv, was)
 	stdin = "do it\n"
-	out := must(t, worktree, "send", to, "-", "--from", "admiral")
+	out := must(t, worktree, "send", to, "-")
 	_, did, _ := strings.Cut(out, "\n")
 	return did
 }

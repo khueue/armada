@@ -42,7 +42,7 @@ func (m *Model) key(key string) tea.Cmd {
 	case "u":
 		// The news of a new build, gone through with Claude in this
 		// terminal.
-		if m.news != "" && m.talk && m.busy == "" {
+		if m.news != "" && m.busy == "" {
 			return m.discuss
 		}
 	case "?":

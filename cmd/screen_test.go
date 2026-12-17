@@ -55,11 +55,11 @@ func TestScreenActions(t *testing.T) {
 	if question, err := act.Ask("one"); err != nil || question != "Delete one for good?" {
 		t.Errorf("ask with nothing to lose: %q, %v", question, err)
 	}
-	m := find(t, dir, "one")
+	v := find(t, dir, "one")
 	// What the admiral wrote in the folder is named file by file, whatever
 	// it is called; a hidden file is not.
 	for _, file := range []string{"plan.md", "notes.md", ".DS_Store", "letters/reviewer/001-admiral.md", "letters/admiral/002-reviewer.md"} {
-		testkit.Write(t, filepath.Join(m.Folder, file), "x")
+		testkit.Write(t, filepath.Join(v.Folder, file), "x")
 	}
 	if question, err := act.Ask("one"); err != nil || question != "Delete one for good? Lost: notes.md, plan.md, 2 letters." {
 		t.Errorf("ask: %q, %v", question, err)
@@ -70,7 +70,7 @@ func TestScreenActions(t *testing.T) {
 	if said, err := act.Resume("one"); err != nil || said != "Voyage one: restarted admiral" {
 		t.Errorf("resume: %q, %v", said, err)
 	}
-	if m = find(t, dir, "one"); m.Closed {
+	if v = find(t, dir, "one"); v.Closed {
 		t.Error("the resumed voyage is still closed")
 	}
 

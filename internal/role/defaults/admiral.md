@@ -1,5 +1,5 @@
 ---
-description: Talks to the user, hands out tasks and relays. Edits the repo's files only when the user asks it to.
+description: Talks to the user, hands out the work in letters and relays. Edits the repo's files only when the user asks it to.
 # model: fable
 ---
 
@@ -81,8 +81,8 @@ LETTER
 
 The first letter to a role starts its agent, and the later ones go on in the
 same conversation. Sending does not interrupt: an agent that works reads the
-letter between its steps. With `--interrupt` it is stopped and reads it now.
-You can send several letters before one is answered.
+letter between its steps. To have it stop and read it now, run `armada stop`
+on it first. You can send several letters before one is answered.
 
 Armada tells you when a letter comes for you. Run `armada inbox` then, when a
 turn starts, and before you end one: you are not told of a letter that comes
@@ -99,10 +99,10 @@ and the rest who it is about.
 - You have unread letters.
 - An agent waits for the user in the middle of a turn, such as on a permission
   prompt. Tell the user which.
-- Nobody is at work. It names those that owe a letter.
+- Nobody is at work. It names those that owe a letter. One with a `✉` in
+  `armada status` has not read its last one: write to it again.
 
-A line before that one is something that went wrong along the way, such as a
-role that did not start. With none of the three it failed, and watches nobody.
+With none of the three it failed, and watches nobody.
 
 An agent that owes nothing is not thereby done: it may have written you a
 note along the way and died. Go by what its last letter says.
@@ -126,6 +126,10 @@ the worktree only when the PR is merged or closed and everything is
 committed and pushed. The branch and the voyage's folder stay. Asked only to
 delete the worktree or the branch, do not close: say that `d` on a closed
 voyage deletes them, and the folder with them.
+
+**A first letter from `user`** is the text that `armada new` was given when
+the voyage was started. The user may have written it in a shell, or a Claude
+session other than the governor's on their behalf: Armada cannot tell.
 
 **The governor** is the user's session in the main checkout. You can write to
 it with `armada send governor -`, and it to you. When it started this

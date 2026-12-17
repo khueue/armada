@@ -124,7 +124,7 @@ No course is fixed: for each change I say which roles it gets and in what order,
 
 governor.md is a file of another kind: the guide of the governor, the one agent outside the voyages. It is my Claude session in the main checkout, beside the tree, and does what I ask there as any session would. It also starts voyages on my word, each with a name and a first letter to its admiral, and closes, resumes and forgets voyages when I ask. It is no role of a voyage: it gets no work from an admiral and is not on the admiral's list. What it should know of this repo, such as how voyages are named or where the tickets are, goes there.
 
-First read the files in %s, admiral.md included, to learn the format and the shape the guides share: who the agent is, what it does and what it does not unless told otherwise, and how it writes letters: along the way when something changes what the admiral would do, and one with the whole result last. Keep to that shape, and keep a guide short: what matters to me and what Claude cannot know by itself. The rest is the agent's judgment.
+First read the files in %s, admiral.md included, to learn the format and the shape the guides share: who the agent is, what it does and what it does not unless told otherwise, and what its last letter holds. How an agent reads and writes letters is in no file but admiral.md and governor.md: Armada adds it to the end of every other guide, so leave it out. Keep to that shape, and keep a guide short: what matters to me and what Claude cannot know by itself. The rest is the agent's judgment.
 
 Then ask me which role to change, create, rename or remove, and what I want from it. For a new role, ask what it is for, what it may and may not change, which tools it needs and which model it runs on. Give every role a description.
 
@@ -138,7 +138,7 @@ Before you finish, read admiral.md and the other guides again, and for every rol
 - Names: a role that admiral.md or another guide mentions has a file under that name. A role renamed or removed is mentioned nowhere under its old name.
 - Overlap: where two roles would do the same work, the guides and descriptions say which does what.
 
-Show me each change to admiral.md, or to a guide other than the role's own, before you make it. When you are done, run "armada role ls" to check that every file reads well, and "armada guide" to read the admiral's guide as the admiral gets it, with the list of roles.
+Show me each change to admiral.md, or to a guide other than the role's own, before you make it. When you are done, run "armada role ls" to check that every file reads well, and "armada guide <role>" to read a guide as its agent gets it.
 
 Write nothing outside %s.`, role.Folder, role.Folder, role.Folder)
 }

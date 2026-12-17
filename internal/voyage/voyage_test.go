@@ -60,7 +60,7 @@ func mail(to ...string) []Letter {
 
 func TestView(t *testing.T) {
 	told := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
-	m := Voyage{
+	v := Voyage{
 		Name: "m",
 		PR:   7,
 		Agents: map[string]Agent{
@@ -72,7 +72,7 @@ func TestView(t *testing.T) {
 		Letters: mail("challenger", "implementor", "admiral", "implementor", "implementor", "governor"),
 	}
 	view := func(sessions map[string]claude.Session, role string) AgentView {
-		for _, a := range m.View(sessions).Agents {
+		for _, a := range v.View(sessions).Agents {
 			if a.Role == role {
 				return a
 			}
@@ -83,7 +83,7 @@ func TestView(t *testing.T) {
 
 	// The admiral comes first, then the roles as they got their first
 	// letter. The governor is none of the voyage's.
-	if got := strings.Join(m.Roles(), " "); got != "admiral challenger implementor" {
+	if got := strings.Join(v.Roles(), " "); got != "admiral challenger implementor" {
 		t.Errorf("roles: %s", got)
 	}
 	// Then come the agents without a letter, by name.
@@ -192,7 +192,7 @@ func TestView(t *testing.T) {
 		{Grace / 2, prompt, Waiting},
 		{2 * Grace, between, Waiting},
 	} {
-		m.Agents["implementor"] = Agent{SessionID: "implementor", Read: 2, ToldAt: time.Now().Add(-c.ago)}
+		v.Agents["implementor"] = Agent{SessionID: "implementor", Read: 2, ToldAt: time.Now().Add(-c.ago)}
 		sessions := map[string]claude.Session{"admiral": between, "implementor": c.implementor}
 		if got := view(sessions, "admiral").State; got != c.want {
 			t.Errorf("told %v ago, implementor %+v: the admiral is %s, want %s", c.ago, c.implementor, got, c.want)
@@ -216,7 +216,7 @@ func TestView(t *testing.T) {
 		{0, 0, prompt, Waiting},
 		{0, 0, claude.Session{}, Stopped},
 	} {
-		m.Agents["admiral"] = Agent{SessionID: "admiral", Read: c.read, Told: 3, ToldAt: time.Now().Add(-c.ago)}
+		v.Agents["admiral"] = Agent{SessionID: "admiral", Read: c.read, Told: 3, ToldAt: time.Now().Add(-c.ago)}
 		if got := view(map[string]claude.Session{"admiral": c.admiral}, "admiral"); got.State != c.want || (got.Unread == 0) != (c.read == 3) {
 			t.Errorf("read up to %d, told %v ago, %+v: got %+v, want %s", c.read, c.ago, c.admiral, got, c.want)
 		}
@@ -226,7 +226,7 @@ func TestView(t *testing.T) {
 	// was told of does not, nor one whose file is gone.
 	file := filepath.Join(t.TempDir(), "003-implementor.md")
 	testkit.Write(t, file, "Done.")
-	m.Letters[2].Path = file
+	v.Letters[2].Path = file
 	for _, c := range []struct {
 		ago  time.Duration
 		told int
@@ -240,7 +240,7 @@ func TestView(t *testing.T) {
 		if err := os.Chtimes(file, filed, filed); err != nil {
 			t.Fatal(err)
 		}
-		m.Agents["admiral"] = Agent{SessionID: "admiral", Told: c.told}
+		v.Agents["admiral"] = Agent{SessionID: "admiral", Told: c.told}
 		if got := view(map[string]claude.Session{"admiral": between}, "admiral"); got.State != c.want || got.Unread != 1 {
 			t.Errorf("filed %v ago, told of %d: got %+v, want %s", c.ago, c.told, got, c.want)
 		}
@@ -249,9 +249,9 @@ func TestView(t *testing.T) {
 	// have been missed long ago.
 	newer := filepath.Join(filepath.Dir(file), "007-implementor.md")
 	testkit.Write(t, newer, "And the tests.")
-	one := m.Letters
-	m.Letters = append(slices.Clone(one), Letter{Number: 7, To: "admiral", From: "implementor", Path: newer})
-	m.Agents["admiral"] = Agent{SessionID: "admiral"}
+	one := v.Letters
+	v.Letters = append(slices.Clone(one), Letter{Number: 7, To: "admiral", From: "implementor", Path: newer})
+	v.Agents["admiral"] = Agent{SessionID: "admiral"}
 	for _, c := range []struct {
 		older, newer time.Duration
 		want         string
@@ -269,15 +269,15 @@ func TestView(t *testing.T) {
 			t.Errorf("filed %v and %v ago: got %+v, want %s", c.older, c.newer, got, c.want)
 		}
 	}
-	m.Letters = one
+	v.Letters = one
 
-	m.Letters[2].Path = file + ".gone"
+	v.Letters[2].Path = file + ".gone"
 	if got := view(map[string]claude.Session{"admiral": between}, "admiral"); got.State != Waiting {
 		t.Errorf("a letter whose file is gone: %+v", got)
 	}
 
 	// A role whose agent did not start has a letter and no session.
-	m.Agents["implementor"] = Agent{}
+	v.Agents["implementor"] = Agent{}
 	if got := view(nil, "implementor"); got.State != NotStarted || got.Unread != 3 {
 		t.Errorf("an agent that never started: %+v", got)
 	}
@@ -298,9 +298,10 @@ func TestStanding(t *testing.T) {
 	}
 }
 
-// An agent that got a letter in the last seconds may be about to take a turn
-// on it, whatever its session shows, unless it takes one already.
-func TestStarting(t *testing.T) {
+// A turn is under way in an agent that works or is on a prompt, and may be
+// about to start in one that got a letter in the last seconds, whatever its
+// session shows.
+func TestInTurn(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	between := claude.Session{Status: "idle", State: "done"}
 	blocked := claude.Session{Status: "idle", State: "blocked"}
@@ -335,11 +336,18 @@ func TestStarting(t *testing.T) {
 		if err := os.Chtimes(file, c.filed, c.filed); err != nil {
 			t.Fatal(err)
 		}
-		m := Voyage{Agents: map[string]Agent{c.to: c.agent}, Letters: []Letter{{Number: 1, To: c.to, From: "user", Path: file}}}
-		for _, a := range m.View(map[string]claude.Session{"s": c.session}).Agents {
-			if want := c.want && a.Role == c.to; a.Starting != want {
-				t.Errorf("%s: %+v", c.name, a)
-			}
+		v := Voyage{Agents: map[string]Agent{c.to: c.agent}, Letters: []Letter{{Number: 1, To: c.to, From: "user", Path: file}}}
+		want := []string{}
+		switch {
+		case c.want:
+			want = append(want, "the "+c.to+" is about to start on a letter")
+		case c.session == works:
+			want = append(want, "the "+c.to+" works")
+		case c.session == prompt:
+			want = append(want, "the "+c.to+" waits for the user in the middle of a turn")
+		}
+		if got := v.InTurn(map[string]claude.Session{"s": c.session}); !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", c.name, got, want)
 		}
 	}
 }
@@ -404,7 +412,7 @@ func TestSaveAndFind(t *testing.T) {
 		t.Fatal(err)
 	}
 	const id = "261215-104230"
-	m := Voyage{
+	v := Voyage{
 		ID:       id,
 		Name:     "api/rate-limit",
 		Branch:   "api/rate-limit",
@@ -414,22 +422,22 @@ func TestSaveAndFind(t *testing.T) {
 		Agents:   map[string]Agent{"admiral": {SessionID: "s1"}},
 		Folder:   FolderOf(root, id),
 	}
-	if err := m.Save(); err != nil {
+	if err := v.Save(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Post("admiral", "user", []byte("Hello.\n")); err != nil {
+	if _, err := v.Post("admiral", "user", []byte("Hello.\n")); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Change(func(m *Voyage) { m.MarkTold("admiral", 1, time.Now()) }); err != nil {
+	if err := v.Change(func(v *Voyage) { v.MarkTold("admiral", 1, time.Now()) }); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.MarkRead("admiral", 1); err != nil {
+	if err := v.MarkRead("admiral", 1); err != nil {
 		t.Fatal(err)
 	}
 
 	// The file holds what the voyage is called and has, with its worktree
 	// relative to the main checkout. Where the repo is, it does not say.
-	data, err := os.ReadFile(filepath.Join(m.Folder, "voyage.json"))
+	data, err := os.ReadFile(filepath.Join(v.Folder, "voyage.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -441,7 +449,7 @@ func TestSaveAndFind(t *testing.T) {
 	if strings.Contains(string(data), root) || strings.Contains(string(data), "closed") {
 		t.Errorf("voyage.json holds the repo's folder, or a closed that is not so: %s", data)
 	}
-	if info, err := os.Stat(filepath.Join(m.Folder, "letters")); err != nil || !info.IsDir() {
+	if info, err := os.Stat(filepath.Join(v.Folder, "letters")); err != nil || !info.IsDir() {
 		t.Errorf("the letters folder: %v", err)
 	}
 
@@ -450,16 +458,16 @@ func TestSaveAndFind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ID != id || got.Folder != m.Folder || got.Name != m.Name || got.Branch != m.Branch || got.Base != m.Base || got.Worktree != m.Worktree ||
-		got.PR != 128 || got.Closed || got.Active.IsZero() || got.Count != 1 || got.Agents["admiral"] != m.Agents["admiral"] || !slices.Equal(got.Letters, m.Letters) {
-		t.Errorf("found %+v, saved %+v", got, m)
+	if got.ID != id || got.Folder != v.Folder || got.Name != v.Name || got.Branch != v.Branch || got.Base != v.Base || got.Worktree != v.Worktree ||
+		got.PR != 128 || got.Closed || got.Active.IsZero() || got.Count != 1 || got.Agents["admiral"] != v.Agents["admiral"] || !slices.Equal(got.Letters, v.Letters) {
+		t.Errorf("found %+v, saved %+v", got, v)
 	}
 	if _, err := Find(root, id); err == nil || err.Error() != `no voyage "`+id+`"` {
 		t.Errorf("a named voyage found by its id: %v", err)
 	}
 
 	// And by its worktree, through a link to it too.
-	worktree := filepath.Join(root, m.Worktree)
+	worktree := filepath.Join(root, v.Worktree)
 	if err := os.MkdirAll(worktree, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -479,19 +487,19 @@ func TestSaveAndFind(t *testing.T) {
 	}
 
 	// Saving again replaces the file, and leaves nothing beside it.
-	m.Closed = true
-	if err := m.Save(); err != nil {
+	v.Closed = true
+	if err := v.Save(); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := Find(root, "api/rate-limit"); err != nil || !got.Closed {
 		t.Errorf("saved again: %+v, %v", got, err)
 	}
-	if left, _ := filepath.Glob(filepath.Join(m.Folder, "*.tmp")); len(left) != 0 {
+	if left, _ := filepath.Glob(filepath.Join(v.Folder, "*.tmp")); len(left) != 0 {
 		t.Errorf("left beside voyage.json: %v", left)
 	}
 
 	// A voyage whose folder cannot be made is not saved.
-	lost := Voyage{Folder: filepath.Join(m.Folder, "voyage.json", "inside")}
+	lost := Voyage{Folder: filepath.Join(v.Folder, "voyage.json", "inside")}
 	if err := lost.Save(); err == nil {
 		t.Error("want an error for a folder that cannot be made")
 	}
@@ -507,13 +515,13 @@ func TestSaveAndFind(t *testing.T) {
 // voyage.json is read by people and by later builds: what is zero is left
 // out, agents are sorted, and the time is in UTC, to the second.
 func TestFormat(t *testing.T) {
-	m := Voyage{ID: "x", Name: "x", Branch: "a<b>&c", Base: "main", Worktree: "w", Folder: filepath.Join(t.TempDir(), "x")}
+	v := Voyage{ID: "x", Name: "x", Branch: "a<b>&c", Base: "main", Worktree: "w", Folder: filepath.Join(t.TempDir(), "x")}
 	saved := func() string {
 		t.Helper()
-		if err := m.Save(); err != nil {
+		if err := v.Save(); err != nil {
 			t.Fatal(err)
 		}
-		return testkit.Read(t, filepath.Join(m.Folder, "voyage.json"))
+		return testkit.Read(t, filepath.Join(v.Folder, "voyage.json"))
 	}
 	if got, want := saved(), `{
   "name": "x",
@@ -526,10 +534,10 @@ func TestFormat(t *testing.T) {
 		t.Errorf("an empty voyage: %s, want %s", got, want)
 	}
 
-	m.PR, m.Closed, m.Forgotten = 7, true, true
-	m.Agents = map[string]Agent{"reviewer": {SessionID: "r"}, "admiral": {SessionID: "a"}, "governor": {Read: 1, CountAtRead: 2}}
-	m.Count = 3
-	m.MarkTold("reviewer", 3, time.Date(2026, 12, 15, 11, 42, 30, 500, time.FixedZone("east", 3600)))
+	v.PR, v.Closed, v.Forgotten = 7, true, true
+	v.Agents = map[string]Agent{"reviewer": {SessionID: "r"}, "admiral": {SessionID: "a"}, "governor": {Read: 1, CountAtRead: 2}}
+	v.Count = 3
+	v.MarkTold("reviewer", 3, time.Date(2026, 12, 15, 11, 42, 30, 500, time.FixedZone("east", 3600)))
 	want := `{
   "name": "x",
   "branch": "a<b>&c",
@@ -576,9 +584,9 @@ func TestLoadOlderFile(t *testing.T) {
   "tasks": null
 }
 `)
-	m, err := Find(root, "x")
-	if err != nil || m.Branch != "a<b>&c" || m.Base != "a<b" || m.Agents == nil || len(m.Agents) != 0 {
-		t.Errorf("got %+v, %v", m, err)
+	v, err := Find(root, "x")
+	if err != nil || v.Branch != "a<b>&c" || v.Base != "a<b" || v.Agents == nil || len(v.Agents) != 0 {
+		t.Errorf("got %+v, %v", v, err)
 	}
 }
 

@@ -14,13 +14,13 @@ import (
 func TestNews(t *testing.T) {
 	// What a new build did to the role files stands over the keys, with a
 	// session on offer, until the user has gone through it or put it away.
-	line, talk := "This build of Armada replaced admiral.md with its new default.", true
+	line := "This build of Armada replaced admiral.md with its new default."
 	var newsErr, discussErr, readErr error
 	var calls []string
 	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{
-		News: func() (string, bool, error) {
+		News: func() (string, error) {
 			calls = append(calls, "news")
-			return line, talk, newsErr
+			return line, newsErr
 		},
 		Discuss: func() (*exec.Cmd, error) {
 			calls = append(calls, "discuss")
@@ -72,7 +72,7 @@ func TestNews(t *testing.T) {
 	readErr = nil
 
 	// A session that cannot start is said too.
-	m.setNews(newsMsg{line: line, talk: true})
+	m.setNews(newsMsg{line: line})
 	discussErr = errors.New("nothing to go through")
 	m.Update(press(m, "u")())
 	if !strings.Contains(shown(m), "Error: nothing to go through") {
@@ -96,20 +96,15 @@ func TestNews(t *testing.T) {
 		t.Error("esc with nothing to take away does not quit")
 	}
 	// A read that fails when the news is put away is said.
-	m.setNews(newsMsg{line: line, talk: true})
+	m.setNews(newsMsg{line: line})
 	readErr = errors.New("disk full")
 	m.Update(press(m, "esc")())
 	if !strings.Contains(shown(m), "Error: disk full") {
 		t.Errorf("hiding with a read that failed: %s", shown(m))
 	}
 
-	// News with nothing to go through offers no session, and u does
-	// nothing. News that cannot be had is an error, and the tree goes on.
+	// News that cannot be had is an error, and the tree goes on.
 	m.said = ""
-	m.setNews(newsMsg{line: "This build of Armada marked admiral.md as a default.", talk: false})
-	if got := shown(m); !strings.Contains(got, "as a default.\n esc hides this\n\n ↑↓ move") || press(m, "u") != nil {
-		t.Errorf("news without a session: %s", got)
-	}
 	newsErr = errors.New("no record")
 	m.Update(m.first())
 	if got := shown(m); !strings.Contains(got, "Error: no record") || strings.Contains(got, "esc hides this") || !strings.Contains(got, "solo") {

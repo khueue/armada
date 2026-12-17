@@ -29,19 +29,19 @@ type Letter struct {
 var letterName = regexp.MustCompile(`^([0-9]+)-([a-z][a-z0-9-]*)\.md$`)
 
 // LettersDir is the folder with the voyage's inboxes.
-func (m Voyage) LettersDir() string {
-	return filepath.Join(m.Folder, "letters")
+func (v Voyage) LettersDir() string {
+	return filepath.Join(v.Folder, "letters")
 }
 
 // Inbox is the folder with the letters to the named agent.
-func (m Voyage) Inbox(name string) string {
-	return filepath.Join(m.LettersDir(), name)
+func (v Voyage) Inbox(name string) string {
+	return filepath.Join(v.LettersDir(), name)
 }
 
 // readLetters lists the voyage's letters, the oldest first. A file that is
 // not named as a letter is none.
-func (m Voyage) readLetters() ([]Letter, error) {
-	files, err := filepath.Glob(filepath.Join(m.LettersDir(), "*", "*.md"))
+func (v Voyage) readLetters() ([]Letter, error) {
+	files, err := filepath.Glob(filepath.Join(v.LettersDir(), "*", "*.md"))
 	if err != nil {
 		return nil, err
 	}
@@ -64,22 +64,22 @@ func (m Voyage) readLetters() ([]Letter, error) {
 // Post puts a letter in the inbox of the one it is to. It takes the next
 // number and puts the whole file in place while no other command changes
 // the voyage, so letters are numbered in the order they can be read in.
-func (m *Voyage) Post(to, from string, text []byte) (Letter, error) {
+func (v *Voyage) Post(to, from string, text []byte) (Letter, error) {
 	var letter Letter
-	err := m.update(func(m *Voyage) error {
-		number := m.Count + 1
-		if n := len(m.Letters); n > 0 {
-			number = max(number, m.Letters[n-1].Number+1)
+	err := v.TryChange(func(v *Voyage) error {
+		number := v.Count + 1
+		if n := len(v.Letters); n > 0 {
+			number = max(number, v.Letters[n-1].Number+1)
 		}
-		letter = Letter{Number: number, To: to, From: from, Path: filepath.Join(m.Inbox(to), fmt.Sprintf("%03d-%s.md", number, from))}
-		if err := os.MkdirAll(m.Inbox(to), 0o755); err != nil {
+		letter = Letter{Number: number, To: to, From: from, Path: filepath.Join(v.Inbox(to), fmt.Sprintf("%03d-%s.md", number, from))}
+		if err := os.MkdirAll(v.Inbox(to), 0o755); err != nil {
 			return err
 		}
 		if err := atomicfile.Write(letter.Path, text); err != nil {
 			return err
 		}
-		m.Count = number
-		m.Letters = append(m.Letters, letter)
+		v.Count = number
+		v.Letters = append(v.Letters, letter)
 		return nil
 	})
 	return letter, err
@@ -87,10 +87,10 @@ func (m *Voyage) Post(to, from string, text []byte) (Letter, error) {
 
 // Unread lists the letters to the named agent that it has not read, the
 // oldest first.
-func (m Voyage) Unread(name string) []Letter {
+func (v Voyage) Unread(name string) []Letter {
 	var unread []Letter
-	for _, l := range m.Letters {
-		if l.To == name && l.Number > m.Agents[name].Read {
+	for _, l := range v.Letters {
+		if l.To == name && l.Number > v.Agents[name].Read {
 			unread = append(unread, l)
 		}
 	}
@@ -99,47 +99,47 @@ func (m Voyage) Unread(name string) []Letter {
 
 // Untold says whether the named agent has an unread letter that it has not
 // been told of.
-func (m Voyage) Untold(name string) bool {
-	unread := m.Unread(name)
-	return len(unread) > 0 && unread[len(unread)-1].Number > m.Agents[name].Told
+func (v Voyage) Untold(name string) bool {
+	unread := v.Unread(name)
+	return len(unread) > 0 && unread[len(unread)-1].Number > v.Agents[name].Told
 }
 
 // Owes says whether the named agent owes a letter: it has unread letters, or
 // has sent none since it read its newest. One that never got a letter owes
 // nothing.
-func (m Voyage) Owes(name string) bool {
-	if len(m.Unread(name)) > 0 {
+func (v Voyage) Owes(name string) bool {
+	if len(v.Unread(name)) > 0 {
 		return true
 	}
-	a := m.Agents[name]
-	return a.Read > 0 && !slices.ContainsFunc(m.Letters, func(l Letter) bool {
+	a := v.Agents[name]
+	return a.Read > 0 && !slices.ContainsFunc(v.Letters, func(l Letter) bool {
 		return l.From == name && l.Number > a.CountAtRead
 	})
 }
 
 // MarkRead records that the named agent has read its letters up to the one
 // with the given number.
-func (m *Voyage) MarkRead(name string, number int) error {
-	return m.Change(func(m *Voyage) {
-		a := m.Agents[name]
+func (v *Voyage) MarkRead(name string, number int) error {
+	return v.Change(func(v *Voyage) {
+		a := v.Agents[name]
 		if number > a.Read {
-			a.Read, a.CountAtRead = number, m.Count
-			m.Agents[name] = a
+			a.Read, a.CountAtRead = number, v.Count
+			v.Agents[name] = a
 		}
 	})
 }
 
 // MarkTold records, in a Change, that the named agent has been told of its
 // letters up to now.
-func (m *Voyage) MarkTold(name string, number int, now time.Time) {
-	a := m.Agents[name]
+func (v *Voyage) MarkTold(name string, number int, now time.Time) {
+	a := v.Agents[name]
 	a.Told, a.ToldAt = max(a.Told, number), now.UTC().Truncate(time.Second)
-	m.Agents[name] = a
+	v.Agents[name] = a
 }
 
 // Newest is the number of the newest letter to the named agent, or 0.
-func (m Voyage) Newest(name string) int {
-	for _, l := range slices.Backward(m.Letters) {
+func (v Voyage) Newest(name string) int {
+	for _, l := range slices.Backward(v.Letters) {
 		if l.To == name {
 			return l.Number
 		}

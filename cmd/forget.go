@@ -52,14 +52,14 @@ var forgetCmd = &cobra.Command{
 // folder, its branch and its PR stay, and "armada forget --undo" brings it
 // back. It returns what it did, in a sentence.
 func forgetVoyage(root, name string) (string, error) {
-	m, err := closedVoyage(root, name)
+	v, err := closedVoyage(root, name)
 	if err != nil {
 		return "", err
 	}
-	if m.Forgotten {
+	if v.Forgotten {
 		return "", fmt.Errorf("voyage %s is forgotten already", name)
 	}
-	if err := m.Change(func(m *voyage.Voyage) { m.Forgotten = true }); err != nil {
+	if err := v.Change(func(v *voyage.Voyage) { v.Forgotten = true }); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("Voyage %s forgotten: `armada forget --undo %s` brings it back", name, name), nil
@@ -68,14 +68,14 @@ func forgetVoyage(root, name string) (string, error) {
 // unforgetVoyage brings a forgotten voyage back to the tree, among the
 // closed ones.
 func unforgetVoyage(root, name string) (string, error) {
-	m, err := voyage.Find(root, name)
+	v, err := voyage.Find(root, name)
 	if err != nil {
 		return "", err
 	}
-	if !m.Forgotten {
+	if !v.Forgotten {
 		return "", fmt.Errorf("voyage %s is not forgotten", name)
 	}
-	if err := m.Change(func(m *voyage.Voyage) { m.Forgotten = false }); err != nil {
+	if err := v.Change(func(v *voyage.Voyage) { v.Forgotten = false }); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("Voyage %s is back among the closed voyages", name), nil
@@ -89,13 +89,13 @@ func forgotten(root string) (string, error) {
 		return "", err
 	}
 	var b strings.Builder
-	for _, m := range voyages {
-		if !m.Forgotten {
+	for _, v := range voyages {
+		if !v.Forgotten {
 			continue
 		}
-		b.WriteString(m.Name)
-		if m.PR != 0 {
-			fmt.Fprintf(&b, "  PR #%d", m.PR)
+		b.WriteString(v.Name)
+		if v.PR != 0 {
+			fmt.Fprintf(&b, "  PR #%d", v.PR)
 		}
 		b.WriteString("\n")
 	}

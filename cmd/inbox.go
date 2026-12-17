@@ -23,7 +23,7 @@ var inboxCmd = &cobra.Command{
 		if err := voyage.NeedFleet(root); err != nil {
 			return err
 		}
-		name, m, err := asker(root)
+		name, v, err := asker(root)
 		if err != nil {
 			return err
 		}
@@ -39,14 +39,14 @@ var inboxCmd = &cobra.Command{
 			}
 			return governorInbox(out, root, false)
 		}
-		return readInbox(out, &m, name)
+		return readInbox(out, &v, name)
 	},
 }
 
 // readInbox prints the unread letters of an agent of the voyage, and then
 // marks those it printed as read.
-func readInbox(out io.Writer, m *voyage.Voyage, name string) error {
-	unread := m.Unread(name)
+func readInbox(out io.Writer, v *voyage.Voyage, name string) error {
+	unread := v.Unread(name)
 	if len(unread) == 0 {
 		fmt.Fprintln(out, "No unread letters.")
 		return nil
@@ -54,7 +54,7 @@ func readInbox(out io.Writer, m *voyage.Voyage, name string) error {
 	if err := printLetters(out, countLetters(len(unread)), "", unread); err != nil {
 		return err
 	}
-	return m.MarkRead(name, unread[len(unread)-1].Number)
+	return v.MarkRead(name, unread[len(unread)-1].Number)
 }
 
 // countLetters is what an inbox opens with, so that a reader whose output is
@@ -94,21 +94,21 @@ func governorInbox(out io.Writer, root string, mark bool) error {
 		return err
 	}
 	total := 0
-	for _, m := range voyages {
-		total += len(m.Unread(role.Governor))
+	for _, v := range voyages {
+		total += len(v.Unread(role.Governor))
 	}
 	opening := countLetters(total)
-	for _, m := range voyages {
-		unread := m.Unread(role.Governor)
+	for _, v := range voyages {
+		unread := v.Unread(role.Governor)
 		if len(unread) == 0 {
 			continue
 		}
-		if err := printLetters(out, opening, m.Name, unread); err != nil {
+		if err := printLetters(out, opening, v.Name, unread); err != nil {
 			return err
 		}
 		opening = ""
 		if mark {
-			if err := m.MarkRead(role.Governor, unread[len(unread)-1].Number); err != nil {
+			if err := v.MarkRead(role.Governor, unread[len(unread)-1].Number); err != nil {
 				return err
 			}
 		}

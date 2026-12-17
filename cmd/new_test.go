@@ -20,7 +20,7 @@ func TestUnnamedAndRename(t *testing.T) {
 	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
 
 	// Without a name a voyage goes by its id, on a placeholder branch, and
-	// what follows "--" is still the message.
+	// what follows "--" is still the letter.
 	must(t, dir, "new", "--base", "main", "--", "the", "ticket")
 	voyages, _ := voyage.Load(dir)
 	if len(voyages) != 1 {
@@ -81,6 +81,25 @@ func TestUnnamedAndRename(t *testing.T) {
 	// A name whose branch exists is refused.
 	testkit.Git(t, dir, "branch", "taken")
 	refused(t, "a branch taken exists", filepath.Join(dir, other.Worktree), "rename", "taken")
+}
+
+// One word before "--" is the name, and more are a mistake. So is a first
+// letter that says nothing. Neither makes a voyage.
+func TestNewRefuses(t *testing.T) {
+	dir := testkit.Repo(t)
+	must(t, dir, "init")
+	fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
+	for _, args := range []string{"fix the login", "two extra -- real text"} {
+		refused(t, "one name", dir, append([]string{"new", "--base", "main"}, strings.Fields(args)...)...)
+	}
+	for _, args := range [][]string{{"three", "--"}, {"three", "--", ""}, {"--", " ", "\n"}} {
+		refused(t, "the first letter is empty", dir, append([]string{"new", "--base", "main"}, args...)...)
+	}
+	if voyages, err := voyage.Load(dir); err != nil || len(voyages) != 0 {
+		t.Errorf("voyages: %+v, %v", voyages, err)
+	}
 }
 
 func TestDefaultBase(t *testing.T) {

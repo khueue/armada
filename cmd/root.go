@@ -88,14 +88,14 @@ func changed(path string) func() bool {
 func screenActions(root string, inRex bool) ui.Actions {
 	act := ui.Actions{
 		New: func() (string, string, error) {
-			m, err := createVoyage(root, "", "", "", "")
+			v, err := createVoyage(root, "", "", "", "")
 			if err == nil && inRex {
-				err = openVoyage(root, m.Name, role.Admiral)
+				err = openVoyage(root, v.Name, role.Admiral)
 			}
-			return m.Name, "Voyage " + m.Name + " started on branch " + m.Branch, err
+			return v.Name, "Voyage " + v.Name + " started on branch " + v.Branch, err
 		},
 		Close: func(name string) (string, error) {
-			return closeVoyage(root, name)
+			return closeVoyage(root, name, false)
 		},
 		Resume: func(name string) (string, error) {
 			said, err := resumeVoyage(root, name)
@@ -121,7 +121,7 @@ func screenActions(root string, inRex bool) ui.Actions {
 			_, err := setUp(root, true)
 			return "The fleet is ready in " + folder.Name + "/. n starts a voyage, and g opens the governor, who starts them on your word.", err
 		},
-		News:    func() (string, bool, error) { return news(root) },
+		News:    func() (string, error) { return news(root) },
 		Discuss: func() (*exec.Cmd, error) { return updateSession(root) },
 		Read:    func() error { return update.Read(root) },
 	}
@@ -170,8 +170,8 @@ func fleet(root string) (ui.Fleet, error) {
 	view := g.View(sessions, governorGuide(root))
 	// The governor's letters are in the voyages they are about, also in one
 	// that the tree does not show.
-	for _, m := range voyages {
-		view.Unread += len(m.Unread(role.Governor))
+	for _, v := range voyages {
+		view.Unread += len(v.Unread(role.Governor))
 	}
 	return ui.Fleet{Governor: &view, Voyages: viewsOf(voyages, sessions)}, nil
 }
@@ -180,11 +180,11 @@ func fleet(root string) (ui.Fleet, error) {
 // sessions. A forgotten voyage is not shown.
 func viewsOf(voyages []voyage.Voyage, sessions map[string]claude.Session) []voyage.View {
 	views := make([]voyage.View, 0, len(voyages))
-	for _, m := range voyages {
-		if m.Forgotten {
+	for _, v := range voyages {
+		if v.Forgotten {
 			continue
 		}
-		views = append(views, m.View(sessions))
+		views = append(views, v.View(sessions))
 	}
 	return views
 }

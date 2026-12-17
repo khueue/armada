@@ -48,14 +48,14 @@ func TestUpdate(t *testing.T) {
 	// A repo without a fleet has no news, and a fresh set-up is none.
 	dir := testkit.Repo(t)
 	act := screenActions(dir, false)
-	if line, talk, err := act.News(); err != nil || line != "" || talk || hasFleet(dir) {
-		t.Errorf("news without a fleet: %q, %v, %v", line, talk, err)
+	if line, err := act.News(); err != nil || line != "" || hasFleet(dir) {
+		t.Errorf("news without a fleet: %q, %v", line, err)
 	}
 	if out, err := armada(t, dir, "init"); err != nil || !strings.HasSuffix(out, "Roles written to .armada/roles: admiral, challenger, governor, implementor, reviewer\n") {
 		t.Fatalf("init: %q, %v", out, err)
 	}
-	if line, talk, err := act.News(); err != nil || line != "" || talk {
-		t.Errorf("news after a set-up: %q, %v, %v", line, talk, err)
+	if line, err := act.News(); err != nil || line != "" {
+		t.Errorf("news after a set-up: %q, %v", line, err)
 	}
 	if _, err := act.Discuss(); err == nil || !strings.Contains(err.Error(), "nothing to go through") {
 		t.Errorf("a session with nothing to go through: %v", err)
@@ -78,10 +78,10 @@ func TestUpdate(t *testing.T) {
 	}
 	// The screen updates the files when it starts, and says what it did
 	// and what waits, with a session on offer.
-	line, talk, err := act.News()
+	line, err := act.News()
 	want := "This build of Armada replaced admiral.md with its new default. reviewer.md has a new default that does not merge with your changes."
-	if err != nil || line != want || !talk {
-		t.Fatalf("news: %q, %v, %v", line, talk, err)
+	if err != nil || line != want {
+		t.Fatalf("news: %q, %v", line, err)
 	}
 	fresh, _ := role.Default("admiral")
 	if data := testkit.Read(t, role.File(dir, "admiral")); data != role.Mark(fresh) {
@@ -99,9 +99,10 @@ func TestUpdate(t *testing.T) {
 	}
 	old := role.Hash(strings.Replace(mustDefault(t, "reviewer"), "description: ", "description: An earlier wording. ", 1))
 	for _, part := range []string{
-		"What the build did: This build of Armada replaced admiral.md with its new default. The report is .armada/updates/" + rec.Unread.ID + "/report.md: read it first.",
-		"the files as they were are in .armada/updates/" + rec.Unread.ID + "/before.",
+		"What the build did: This build of Armada replaced admiral.md with its new default. The files as they were are in .armada/updates/" + rec.Unread.ID + "/before.\n\n" +
+			"- .armada/roles/admiral.md: its default is now .armada/defaults/" + role.Hash(fresh) + ".md. The one before it is .armada/defaults/" + rec.Unread.Entries[0].From + ".md.\n",
 		"- .armada/roles/reviewer.md has changes of mine where its default changed too. The default it started from is .armada/defaults/" + old + ".md, and the new default is .armada/defaults/" + role.Hash(mustDefault(t, "reviewer")) + ".md, with the mark " + role.Hash(mustDefault(t, "reviewer")) + ".",
+		"a role file that has such a section of its own gives its agent two",
 		"Change a role file only with my yes. Write nothing outside .armada/roles,",
 	} {
 		if !strings.Contains(session.Args[1], part) {
@@ -112,9 +113,9 @@ func TestUpdate(t *testing.T) {
 	if err := act.Read(); err != nil {
 		t.Fatal(err)
 	}
-	line, talk, err = act.News()
-	if err != nil || line != "reviewer.md has a new default that does not merge with your changes." || !talk {
-		t.Errorf("news after reading: %q, %v, %v", line, talk, err)
+	line, err = act.News()
+	if err != nil || line != "reviewer.md has a new default that does not merge with your changes." {
+		t.Errorf("news after reading: %q, %v", line, err)
 	}
 	if session, err := act.Discuss(); err != nil || strings.Contains(session.Args[1], "What the build did") || !strings.Contains(session.Args[1], "These files wait for us") {
 		t.Errorf("a session on what waits: %v", err)
@@ -131,13 +132,13 @@ func TestUpdate(t *testing.T) {
 	out, err := armada(t, dir, "init")
 	rec, _, _ = update.Load(dir)
 	if err != nil || rec.Unread == nil || !strings.HasSuffix(out, "This build of Armada replaced implementor.md with its new default. reviewer.md has a new default that does not merge with your changes. governor.md is marked with a default this repo has no copy of.\n"+
-		"The report and the files as they were are in .armada/updates/"+rec.Unread.ID+". In the screen, u goes through it with Claude.\n") {
+		"The files as they were are in .armada/updates/"+rec.Unread.ID+"/before.\nIn the screen, u goes through it with Claude.\n") {
 		t.Errorf("init as an update: %q, %v", out, err)
 	}
 	// It writes again a default the user deleted, which the screen's own
 	// update leaves deleted.
 	os.Remove(role.File(dir, "challenger"))
-	if _, _, err := act.News(); err != nil {
+	if _, err := act.News(); err != nil {
 		t.Fatal(err)
 	}
 	if testkit.Exists(role.File(dir, "challenger")) {
@@ -148,34 +149,16 @@ func TestUpdate(t *testing.T) {
 		t.Error("init did not bring the deleted role back")
 	}
 
-	// A repo from before the marks, with every file a default, has them
-	// marked. That is said once, with nothing to go through.
-	plain := testkit.Repo(t)
-	if err := os.MkdirAll(role.Dir(plain), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range role.Defaults() {
-		testkit.Write(t, role.File(plain, name), mustDefault(t, name))
-	}
-	act = screenActions(plain, false)
-	line, talk, err = act.News()
-	if err != nil || talk || line != "This build of Armada marked admiral.md, challenger.md, governor.md, implementor.md and reviewer.md as defaults." {
-		t.Errorf("news of marks: %q, %v, %v", line, talk, err)
-	}
-	if line, _, err := act.News(); err != nil || line != "" {
-		t.Errorf("news of marks, again: %q, %v", line, err)
-	}
-
 	// A folder that a newer build has changed is not for this one: every
 	// command says so, and the screen has no news of it but the error.
-	rec, _, _ = update.Load(plain)
+	rec, _, _ = update.Load(dir)
 	rec.Layout, rec.Version = update.Layout+1, "v9"
 	data, _ := json.Marshal(rec)
-	testkit.Write(t, filepath.Join(plain, ".armada", "armada.json"), string(data))
+	testkit.Write(t, filepath.Join(dir, ".armada", "armada.json"), string(data))
 	for _, args := range [][]string{{"status"}, {"init"}, {"new", "x"}, {"role", "ls"}} {
-		refused(t, "written by a newer Armada (v9, layout 2)", plain, args...)
+		refused(t, "written by a newer Armada (v9, layout 2)", dir, args...)
 	}
-	if _, _, err := act.News(); err == nil {
+	if _, err := act.News(); err == nil {
 		t.Error("news of a newer folder: no error")
 	}
 	if _, err := act.Discuss(); err == nil {
@@ -183,7 +166,7 @@ func TestUpdate(t *testing.T) {
 	}
 	// A record that does not read is an error to the news, too.
 	testkit.Write(t, filepath.Join(dir, ".armada", "armada.json"), "{")
-	if _, _, err := act.News(); err == nil {
+	if _, err := act.News(); err == nil {
 		t.Error("news with a broken record: no error")
 	}
 }

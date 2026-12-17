@@ -3,8 +3,10 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/khueue/armada/internal/claude"
@@ -190,8 +192,8 @@ func TestOnlyTheGovernorEditsInPlace(t *testing.T) {
 	none("an admiral that starts", 1)
 	write(t, worktree, "implementor")
 	none("a role that starts", 1)
-	stdin = "now"
-	must(t, worktree, "send", "implementor", "-", "--from", "admiral", "--interrupt")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+stopped)
+	write(t, worktree, "implementor")
 	none("a role that continues", 1)
 	fakeclaude.SetSessions(t)
 	must(t, dir, "resume", "one")
@@ -329,6 +331,49 @@ func TestGovernorGuide(t *testing.T) {
 	}
 	if got := noted(); got != second {
 		t.Errorf("noted in a record that cannot be written: %q", got)
+	}
+}
+
+// Two commands that open the governor at once start one session, or bring it
+// back once: the second waits, and finds the one that the first started.
+func TestOneGovernorAtATime(t *testing.T) {
+	dir := testkit.Repo(t)
+	must(t, dir, "init")
+	calls := fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "bbbbbbbb "+done)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	said := make(chan string)
+	for range 2 {
+		go func() {
+			_, did, err := ensureGovernor(dir)
+			if err != nil {
+				t.Error(err)
+			}
+			said <- did
+		}()
+	}
+	if did := []string{<-said, <-said}; !slices.Contains(did, "is started") || !slices.Contains(did, "runs") {
+		t.Errorf("two at once: %q", did)
+	}
+	if got := calls(); strings.Count(got, "--bg") != 1 {
+		t.Errorf("calls: %s", got)
+	}
+
+	// Ending it waits too, and ends the session that was being started.
+	unlock, err := governor.Lock(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		defer unlock()
+		time.Sleep(50 * time.Millisecond)
+		if err := (governor.Governor{SessionID: "cccccccc-full"}).Save(dir); err != nil {
+			t.Error(err)
+		}
+	}()
+	must(t, dir, "governor", "--end")
+	if got := calls(); !strings.Contains(got, "rm cccccccc\n") {
+		t.Errorf("calls: %s", got)
 	}
 }
 

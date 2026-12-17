@@ -23,15 +23,15 @@ func currentVoyage() (string, voyage.Voyage, error) {
 	if err != nil {
 		return "", voyage.Voyage{}, err
 	}
-	m, err := voyage.ForWorktree(root, worktree)
-	return root, m, err
+	v, err := voyage.ForWorktree(root, worktree)
+	return root, v, err
 }
 
 // closedVoyage finds a voyage for what only a closed one allows.
 func closedVoyage(root, name string) (voyage.Voyage, error) {
-	m, err := voyage.Find(root, name)
-	if err == nil && !m.Closed {
+	v, err := voyage.Find(root, name)
+	if err == nil && !v.Closed {
 		err = fmt.Errorf("voyage %s is open: close it first", name)
 	}
-	return m, err
+	return v, err
 }

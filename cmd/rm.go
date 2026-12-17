@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/khueue/armada/internal/claude"
@@ -48,28 +49,28 @@ var rmCmd = &cobra.Command{
 // removeQuestion asks whether to delete the voyage, naming what would be
 // lost. Only a closed voyage can be deleted.
 func removeQuestion(root, name string) (string, error) {
-	m, err := closedVoyage(root, name)
+	v, err := closedVoyage(root, name)
 	if err != nil {
 		return "", err
 	}
 	question := "Delete " + name + " for good?"
-	if lost := losses(root, m); len(lost) > 0 {
+	if lost := losses(root, v); len(lost) > 0 {
 		question += " Lost: " + strings.Join(lost, ", ") + "."
 	}
 	return question, nil
 }
 
 // losses lists what deleting the voyage destroys that exists nowhere else.
-func losses(root string, m voyage.Voyage) []string {
+func losses(root string, v voyage.Voyage) []string {
 	var lost []string
-	worktree := m.WorktreePath(root)
+	worktree := v.WorktreePath(root)
 	if _, err := os.Stat(worktree); err == nil {
 		if dirty, err := git.Dirty(worktree); err != nil || dirty {
 			lost = append(lost, "changes that are not committed")
 		}
 	}
-	if git.HasBranch(root, m.Branch) {
-		switch n, err := git.Unpushed(root, m.Branch); {
+	if git.HasBranch(root, v.Branch) {
+		switch n, err := git.Unpushed(root, v.Branch); {
 		case err != nil:
 			lost = append(lost, "commits that may not be pushed")
 		case n == 1:
@@ -78,30 +79,37 @@ func losses(root string, m voyage.Voyage) []string {
 			lost = append(lost, fmt.Sprintf("%d commits that are not pushed", n))
 		}
 	}
-	// What the admiral wrote in the voyage's folder, such as a plan or
-	// notes. voyage.json is Armada's own record of the voyage.
-	if files, err := os.ReadDir(m.Folder); err == nil {
+	// What the admiral keeps in the voyage's folder, such as a plan, notes or
+	// a folder of pictures. The rest is Armada's own, and the letters are
+	// counted below.
+	if files, err := os.ReadDir(v.Folder); err == nil {
 		for _, f := range files {
-			if !f.IsDir() && f.Name() != "voyage.json" && !strings.HasPrefix(f.Name(), ".") {
-				lost = append(lost, f.Name())
+			name := f.Name()
+			if strings.HasPrefix(name, ".") || slices.Contains([]string{"voyage.json", "letters", "locks"}, name) {
+				continue
 			}
+			if f.IsDir() {
+				name += "/"
+			}
+			lost = append(lost, name)
 		}
 	}
-	switch len(m.Letters) {
+	switch len(v.Letters) {
 	case 0:
 	case 1:
 		lost = append(lost, "1 letter")
 	default:
-		lost = append(lost, fmt.Sprintf("%d letters", len(m.Letters)))
+		lost = append(lost, fmt.Sprintf("%d letters", len(v.Letters)))
 	}
 	return lost
 }
 
-// removeVoyage deletes a closed voyage: any sessions and panes it still
-// has, its worktree with whatever is in it, its local branch and its folder.
-// The remote branch and the PR are left alone. It returns what it did, in a sentence.
+// removeVoyage deletes a closed voyage: any sessions and panes it still has,
+// its worktree with whatever is in it, its local branch and its folder. The
+// remote branch and the PR are left alone. It returns what it did, in a
+// sentence.
 func removeVoyage(root, name string) (string, error) {
-	m, err := closedVoyage(root, name)
+	v, err := closedVoyage(root, name)
 	if err != nil {
 		return "", err
 	}
@@ -109,23 +117,23 @@ func removeVoyage(root, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, agent := range m.Roles() {
-		if err := removeSession(sessions, m.Agents[agent].SessionID); err != nil {
+	for _, agent := range v.Roles() {
+		if err := removeSession(sessions, v.Agents[agent].SessionID); err != nil {
 			return "", err
 		}
 	}
 	if err := withRex(func() error { return closeVoyagePanes(name) }); err != nil {
 		return "", err
 	}
-	if err := git.DiscardWorktree(root, m.WorktreePath(root)); err != nil {
+	if err := git.DiscardWorktree(root, v.WorktreePath(root)); err != nil {
 		return "", err
 	}
-	if git.HasBranch(root, m.Branch) {
-		if err := git.DeleteBranch(root, m.Branch); err != nil {
+	if git.HasBranch(root, v.Branch) {
+		if err := git.DeleteBranch(root, v.Branch); err != nil {
 			return "", err
 		}
 	}
-	if err := os.RemoveAll(m.Folder); err != nil {
+	if err := os.RemoveAll(v.Folder); err != nil {
 		return "", err
 	}
 	return "Voyage " + name + " deleted", nil

@@ -14,7 +14,7 @@ var prCmd = &cobra.Command{
 	Short: "Record the voyage's pull request, looking it up when no number is given",
 	Args:  cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		root, m, err := currentVoyage()
+		root, v, err := currentVoyage()
 		if err != nil {
 			return err
 		}
@@ -25,19 +25,19 @@ var prCmd = &cobra.Command{
 				return fmt.Errorf("%q is not a pull request number", args[0])
 			}
 		} else {
-			pr, has, err := gh.ForBranch(root, m.Branch)
+			pr, has, err := gh.ForBranch(root, v.Branch)
 			if err != nil {
 				return err
 			}
 			if !has {
-				return fmt.Errorf("branch %s has no pull request", m.Branch)
+				return fmt.Errorf("branch %s has no pull request", v.Branch)
 			}
 			number = pr.Number
 		}
-		if err := m.Change(func(m *voyage.Voyage) { m.PR = number }); err != nil {
+		if err := v.Change(func(v *voyage.Voyage) { v.PR = number }); err != nil {
 			return err
 		}
-		fmt.Fprintf(cmd.OutOrStdout(), "Voyage %s: PR #%d\n", m.Name, m.PR)
+		fmt.Fprintf(cmd.OutOrStdout(), "Voyage %s: PR #%d\n", v.Name, v.PR)
 		return nil
 	},
 }

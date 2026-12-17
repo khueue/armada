@@ -16,7 +16,7 @@ var governorEnd bool
 
 var governorCmd = &cobra.Command{
 	Use:   "governor",
-	Short: "Open the governor, who starts voyages and makes small changes on your word, starting it when it does not run",
+	Short: "Open the governor, who starts, closes, resumes and forgets voyages, makes small changes and answers questions",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
@@ -58,7 +58,8 @@ func oldGuideNote(root string) string {
 // ensureGovernor makes sure the governor's session runs, and returns its
 // id and what it did, in a word or two. It starts the first session, and
 // brings back from its transcript one that no longer runs: that one comes
-// back idle, with its conversation.
+// back idle, with its conversation. Another command that does the same is
+// waited for, so that there is one session.
 func ensureGovernor(root string) (sessionID, said string, err error) {
 	if err := voyage.NeedFleet(root); err != nil {
 		return "", "", err
@@ -70,6 +71,11 @@ func ensureGovernor(root string) (sessionID, said string, err error) {
 	// The small changes it makes are edits in the main checkout.
 	o := options(settings)
 	o.InPlace = true
+	unlock, err := governor.Lock(root)
+	if err != nil {
+		return "", "", err
+	}
+	defer unlock()
 	g, err := governor.Load(root)
 	if err != nil {
 		return "", "", err
@@ -101,8 +107,17 @@ func ensureGovernor(root string) (sessionID, said string, err error) {
 
 // endGovernor ends the governor's session and forgets it, and closes its
 // panes: the next governor starts anew, with nothing of the old
-// conversation. It returns what it did, in a sentence.
+// conversation. A command that is starting it is waited for. It returns what
+// it did, in a sentence.
 func endGovernor(root string) (string, error) {
+	if err := voyage.NeedFleet(root); err != nil {
+		return "", err
+	}
+	unlock, err := governor.Lock(root)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
 	g, err := governor.Load(root)
 	if err != nil {
 		return "", err

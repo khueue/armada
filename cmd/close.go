@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/gh"
@@ -12,6 +13,10 @@ import (
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )
+
+// closeIdle leaves a voyage open where a turn would be cut off. A close by a
+// rule, as the governor's, is run with it.
+var closeIdle bool
 
 var closeCmd = &cobra.Command{
 	Use:   "close <name>",
@@ -22,7 +27,7 @@ var closeCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		said, err := closeVoyage(root, args[0])
+		said, err := closeVoyage(root, args[0], closeIdle)
 		if err != nil {
 			return err
 		}
@@ -32,28 +37,43 @@ var closeCmd = &cobra.Command{
 }
 
 // closeVoyage ends a voyage: it stops and removes the sessions of its
-// agents, closes its panes, and removes the worktree when nothing in it can be
-// lost. It returns what it did, in a sentence. A voyage whose agents cannot
-// be stopped stays open.
-func closeVoyage(root, name string) (string, error) {
-	m, err := voyage.Find(root, name)
+// agents, closes its panes, and removes the worktree when nothing in it can
+// be lost. It returns what it did, in a sentence. A voyage whose agents
+// cannot be stopped stays open, but for the admiral, which goes last. With
+// idle so does one with an agent whose turn is under way or about to start,
+// and the error says who.
+func closeVoyage(root, name string, idle bool) (string, error) {
+	v, err := voyage.Find(root, name)
 	if err != nil {
 		return "", err
 	}
 	// Nothing is done when Claude Code cannot say what runs.
-	if _, err := claude.Sessions(); err != nil {
+	sessions, err := claude.Sessions()
+	if err != nil {
 		return "", err
 	}
 	// It is closed from here on, so that no letter starts an agent that has
 	// been stopped. One that is being started now is waited for.
-	wasOpen := !m.Closed
-	if err := m.Change(func(m *voyage.Voyage) { m.Closed = true }); err != nil {
+	wasOpen := !v.Closed
+	err = v.TryChange(func(v *voyage.Voyage) error {
+		if at := v.InTurn(sessions); idle && len(at) > 0 {
+			stays := "stays open"
+			if v.Closed {
+				stays = "is closed already, and is left as it is"
+			}
+			return fmt.Errorf("voyage %s %s: %s", name, stays, strings.Join(at, ", "))
+		}
+		v.Closed = true
+		return nil
+	})
+	if err != nil {
 		return "", err
 	}
 	// The admiral goes last, after everything is recorded: when the admiral runs
-	// this itself, removing its session ends this command too.
-	for _, agent := range m.Roles()[1:] {
-		if err = removeAgent(&m, agent); err != nil {
+	// this itself, removing its session ends this command too. So the voyage
+	// stays closed when its session cannot be removed.
+	for _, agent := range v.Roles()[1:] {
+		if err = removeAgent(&v, agent); err != nil {
 			break
 		}
 	}
@@ -62,32 +82,34 @@ func closeVoyage(root, name string) (string, error) {
 	}
 	if err != nil {
 		if wasOpen {
-			err = errors.Join(err, m.Change(func(m *voyage.Voyage) { m.Closed = false }))
+			err = errors.Join(err, v.Change(func(v *voyage.Voyage) { v.Closed = false }))
 		}
 		return "", err
 	}
 
-	said := "worktree removed"
-	if reason := keepWorktree(root, &m); reason != "" {
-		said = "worktree kept: " + reason
-	} else if err := git.RemoveWorktree(root, m.WorktreePath(root)); err != nil {
-		said = "worktree kept: " + err.Error()
+	said := ", worktree removed"
+	if _, err := os.Stat(v.WorktreePath(root)); err != nil {
+		said = ": its worktree was gone already"
+	} else if reason := keepWorktree(root, &v); reason != "" {
+		said = ", worktree kept: " + reason
+	} else if err := git.RemoveWorktree(root, v.WorktreePath(root)); err != nil {
+		said = ", worktree kept: " + err.Error()
 	}
-	if pr := m.PR; pr != 0 { // as keepWorktree found it
-		if err := m.Change(func(m *voyage.Voyage) { m.PR = pr }); err != nil {
+	if pr := v.PR; pr != 0 { // as keepWorktree found it
+		if err := v.Change(func(v *voyage.Voyage) { v.PR = pr }); err != nil {
 			return "", err
 		}
 	}
-	if err := removeAgent(&m, role.Admiral); err != nil {
+	if err := removeAgent(&v, role.Admiral); err != nil {
 		return "", err
 	}
-	return "Voyage " + name + " closed, " + said, nil
+	return "Voyage " + name + " closed" + said, nil
 }
 
 // removeAgent stops the agent and takes its session off Claude Code's list.
 // It waits for a command that is starting or continuing the agent.
-func removeAgent(m *voyage.Voyage, name string) error {
-	unlock, err := m.LockAgent(name)
+func removeAgent(v *voyage.Voyage, name string) error {
+	unlock, err := v.LockAgent(name)
 	if err != nil {
 		return err
 	}
@@ -96,7 +118,7 @@ func removeAgent(m *voyage.Voyage, name string) error {
 	if err != nil {
 		return err
 	}
-	return removeSession(sessions, m.Agents[name].SessionID)
+	return removeSession(sessions, v.Agents[name].SessionID)
 }
 
 // removeSession takes a session off Claude Code's list, given the sessions
@@ -116,31 +138,28 @@ func removeSession(sessions map[string]claude.Session, sessionID string) error {
 // keepWorktree says why the voyage's worktree must stay, or "" when it can
 // go: its PR is merged or closed, it is clean, and nothing is unpushed. It
 // records the PR's number in the voyage.
-func keepWorktree(root string, m *voyage.Voyage) string {
-	worktree := m.WorktreePath(root)
-	if _, err := os.Stat(worktree); err != nil {
-		return "it is gone already"
-	}
-	pr, has, err := gh.ForBranch(root, m.Branch)
+func keepWorktree(root string, v *voyage.Voyage) string {
+	pr, has, err := gh.ForBranch(root, v.Branch)
 	switch {
 	case err != nil:
 		return "could not look up the PR (" + err.Error() + ")"
 	case !has:
 		return "the branch has no PR"
 	}
-	m.PR = pr.Number
+	v.PR = pr.Number
 	if pr.State == "OPEN" {
 		return fmt.Sprintf("PR #%d is open", pr.Number)
 	}
-	if dirty, err := git.Dirty(worktree); err != nil || dirty {
+	if dirty, err := git.Dirty(v.WorktreePath(root)); err != nil || dirty {
 		return "it has changes that are not committed"
 	}
-	if n, err := git.Unpushed(root, m.Branch); err != nil || n > 0 {
+	if n, err := git.Unpushed(root, v.Branch); err != nil || n > 0 {
 		return "the branch has commits that are not pushed"
 	}
 	return ""
 }
 
 func init() {
+	closeCmd.Flags().BoolVar(&closeIdle, "idle", false, "leave the voyage open, and say who, when an agent has a turn under way or about to start")
 	rootCmd.AddCommand(closeCmd)
 }

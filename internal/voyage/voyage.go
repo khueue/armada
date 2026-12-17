@@ -66,17 +66,17 @@ type Agent struct {
 // Roles lists the voyage's roles in the order the screen shows them: the
 // admiral, then the others as they got their first letter, then any agent
 // without one. The governor is no part of a voyage.
-func (m Voyage) Roles() []string {
+func (v Voyage) Roles() []string {
 	roles := []string{role.Admiral}
 	add := func(name string) {
 		if name != role.Governor && !slices.Contains(roles, name) {
 			roles = append(roles, name)
 		}
 	}
-	for _, l := range m.Letters {
+	for _, l := range v.Letters {
 		add(l.To)
 	}
-	for _, name := range slices.Sorted(maps.Keys(m.Agents)) {
+	for _, name := range slices.Sorted(maps.Keys(v.Agents)) {
 		add(name)
 	}
 	return roles

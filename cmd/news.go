@@ -3,10 +3,10 @@ package cmd
 import (
 	"fmt"
 	"os/exec"
-	"path/filepath"
 	"strings"
 
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/update"
 	"github.com/khueue/armada/internal/version"
@@ -16,49 +16,39 @@ import (
 // what the user has not gone through yet: the last update that changed
 // files, and the files that wait for them, which every run finds again. In
 // a repo without a fleet there is nothing to update.
-func pending(root string) (unread *update.Report, waiting, marked []update.Entry, err error) {
+func pending(root string) (unread *update.Report, waiting []update.Entry, err error) {
 	if !hasFleet(root) {
-		return nil, nil, nil, nil
+		return nil, nil, nil
 	}
 	report, err := update.Run(root, version.String(), false)
 	if err != nil || report.SetUp {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
 	rec, _, err := update.Load(root)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
-	if rec.Unread == nil {
-		// Marks on files that are otherwise as they were are said once,
-		// and are nothing to go through.
-		for _, e := range report.Entries {
-			if e.Action == update.Marked {
-				marked = append(marked, e)
-			}
-		}
-	}
-	return rec.Unread, report.Waiting(), marked, nil
+	return rec.Unread, report.Waiting(), nil
 }
 
-// news is the screen's line on what this build did to the role files, and
-// whether there is something in it to go through with Claude.
-func news(root string) (line string, talk bool, err error) {
-	unread, waiting, marked, err := pending(root)
+// news is the screen's line on what this build did to the role files and
+// what waits there for the user, or "" for nothing.
+func news(root string) (string, error) {
+	unread, waiting, err := pending(root)
 	if err != nil {
-		return "", false, err
+		return "", err
 	}
-	entries := append(marked, waiting...)
 	if unread != nil {
-		entries = append(unread.Entries, waiting...)
+		waiting = append(unread.Entries, waiting...)
 	}
-	return update.Line(entries), unread != nil || len(waiting) > 0, nil
+	return update.Line(waiting), nil
 }
 
 // updateSession returns the Claude Code session that goes through an
 // update with the user, in the main checkout: what is new in the defaults,
 // whether a merged file still reads well, and the files that wait.
 func updateSession(root string) (*exec.Cmd, error) {
-	unread, waiting, _, err := pending(root)
+	unread, waiting, err := pending(root)
 	if err != nil {
 		return nil, err
 	}
@@ -70,12 +60,7 @@ func updateSession(root string) (*exec.Cmd, error) {
 
 // updateBrief is what the session is told.
 func updateBrief(root string, unread *update.Report, waiting []update.Entry) string {
-	rel := func(path string) string {
-		if p, err := filepath.Rel(root, path); err == nil {
-			return p
-		}
-		return path
-	}
+	rel := func(path string) string { return folder.Rel(root, path) }
 	roles := role.Folder
 	var b strings.Builder
 	fmt.Fprintf(&b, `A new build of Armada has something for the role files of this repo, and I want to go through it with you.
@@ -83,9 +68,18 @@ func updateBrief(root string, unread *update.Report, waiting []update.Entry) str
 Armada runs a few Claude Code agents per change to a repo. A role is one file in %s: settings on top between two lines of "---", and below them the role's guide, which its agent reads when it starts. Armada comes with a default for some roles. A file that started as a default carries the line "default: <mark>" among its settings: the mark of the default it started from. Every default this repo has had is kept in %s, as <mark>.md. With a new build, a file that nobody changed is replaced by its new default, and one that I changed has the new default's changes merged into it.
 `, roles, rel(update.DefaultsDir(root)))
 	if unread != nil {
-		dir := update.Folder(root, unread.ID)
-		fmt.Fprintf(&b, "\nWhat the build did: %s The report is %s: read it first. It names every file, and the files as they were are in %s.\n",
-			update.Line(unread.Entries), rel(filepath.Join(dir, "report.md")), rel(filepath.Join(dir, "before")))
+		fmt.Fprintf(&b, "\nWhat the build did: %s", update.Line(unread.Entries))
+		if unread.ID != "" {
+			fmt.Fprintf(&b, " The files as they were are in %s.", rel(update.Before(root, unread.ID)))
+		}
+		b.WriteString("\n\n")
+		for _, e := range unread.Entries {
+			fmt.Fprintf(&b, "- %s: its default is now %s.", rel(role.File(root, e.Role)), rel(update.Original(root, e.To)))
+			if e.From != "" {
+				fmt.Fprintf(&b, " The one before it is %s.", rel(update.Original(root, e.From)))
+			}
+			b.WriteString("\n")
+		}
 	}
 	if len(waiting) > 0 {
 		b.WriteString("\nThese files wait for us, as the build left them alone:\n\n")
@@ -107,9 +101,9 @@ Do this, in order, and leave out what does not apply:
 1. Tell me what is new, role by role, in a few lines each: what an agent of that role now does differently. Compare each new default with the one before it. Do not paste diffs at me.
 2. For a file that was merged, read the result as a whole. Say where something of mine now contradicts or repeats what is new, and propose the fix.
 3. For a file that waits, bring the new default's changes into my file with me. Keep what I changed, and ask me where the two clash. When we are done with a file, set its "default:" line to the new default's mark.
-4. For a file without a mark that is not the default, show me how it differs from the build's default, and ask whether it should follow the defaults from now on. If so, bring it to what we agree on and give it the line "default: <the mark of the build's default>" as the last of its settings.
+4. Armada adds a section on reading and writing letters to the end of every guide but the admiral's and the governor's, so a role file that has such a section of its own gives its agent two: name those files, also the ones the build left alone, and propose to take the section out.
 5. Say whether the governor follows an old guide: "armada status" says "old guide" on its line when it does. It follows the new one once I tell it to run "armada guide governor" again, or once I end its session with c in the screen and open a new one with g. The agents of the voyages under way finish on the guides they started with: leave them be.
 
-Change a role file only with my yes. Write nothing outside %s, and nothing in the folders of the defaults and of the updates. Leave a "default:" line as it is, except where 3 and 4 say otherwise.`, roles)
+Change a role file only with my yes. Write nothing outside %s, and nothing in the folders of the defaults and of the updates. Leave a "default:" line as it is, except where 3 says otherwise.`, roles)
 	return b.String()
 }

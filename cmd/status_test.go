@@ -41,8 +41,8 @@ func TestStatusJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("%v in %s", err, out)
 	}
-	m := find(t, dir, "one")
-	if len(got) != 1 || got[0].ID != m.ID || got[0].Name != "one" || got[0].PR != 12 ||
+	v := find(t, dir, "one")
+	if len(got) != 1 || got[0].ID != v.ID || got[0].Name != "one" || got[0].PR != 12 ||
 		got[0].Closed || got[0].Active.IsZero() || len(got[0].Agents) != 2 {
 		t.Fatalf("status --json: %s", out)
 	}
@@ -54,20 +54,13 @@ func TestStatusJSON(t *testing.T) {
 		t.Errorf("reviewer: %+v", reviewer)
 	}
 	// A script tells an admiral on a permission prompt from one that waits
-	// between turns, as the governor does before it closes a voyage.
+	// between turns.
 	for session, onPrompt := range map[string]bool{done: false, waiting: true} {
 		fakeclaude.SetSessions(t, "aaaaaaaa "+session, "bbbbbbbb "+done)
 		waits, err := armada(t, dir, "status", "--json")
 		if err != nil || !strings.Contains(waits, `"state": "waiting for you"`) || strings.Contains(waits, `"onPrompt": true`) != onPrompt {
 			t.Errorf("an admiral that is %s: %v, %s", session, err, waits)
 		}
-	}
-	// An agent that was just told of a letter does not show as working yet.
-	voyage.Grace = time.Hour
-	t.Cleanup(func() { voyage.Grace = 0 })
-	fakeclaude.SetSessions(t, "aaaaaaaa "+asking, "bbbbbbbb "+done)
-	if soon, err := armada(t, dir, "status", "--json"); err != nil || strings.Count(soon, `"starting": true`) != 1 {
-		t.Errorf("a reviewer that was just told: %v, %s", err, soon)
 	}
 	// The names a script reads.
 	for _, key := range []string{"id", "name", "pr", "active", "agents", "role", "state", "sessionId", "since", "unread"} {
