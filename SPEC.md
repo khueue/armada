@@ -568,7 +568,8 @@ the admiral's pane focused; so is a resumed one. `c` asks first, and only
 `y` closes. `d` asks too, with the question `armada rm` puts, and says so
 when the voyage is not closed. `f` asks nothing, as forgetting loses
 nothing. One action runs at a time; the line under the tree says what is
-under way, and then how it went. Quitting closes the agents' panes beside
+under way, and then how it went, with `✓` in front when it went well and
+`✗` when it did not, and an empty line before the keys. Quitting closes the agents' panes beside
 the tree, the governor's too, as they belong to it, and stops no session.
 Panes that `armada open` made from a shell stay until the user closes them.
 

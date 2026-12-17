@@ -140,7 +140,7 @@ func TestStaleBuild(t *testing.T) {
 	stale = true
 	m.said = "Voyage one closed, worktree kept"
 	m.Update(m.refresh())
-	if got := shown(m); !strings.Contains(got, "\n A new build of Armada is installed. Quit with q and start it again.\n Voyage one closed, worktree kept\n ↑↓ move") {
+	if got := shown(m); !strings.Contains(got, "\n A new build of Armada is installed. Quit with q and start it again.\n ✓ Voyage one closed, worktree kept\n\n ↑↓ move") {
 		t.Errorf("a build that was replaced: %s", got)
 	}
 }

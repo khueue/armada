@@ -209,12 +209,15 @@ func (m *Model) footer() string {
 		lines = append(lines, dimStyle.Render(line))
 	}
 	wide := lipgloss.NewStyle().Width(m.room()) // wraps to the pane
+	// How the last action went has a mark in front, which tells without
+	// colour whether it went well, and a line of air before the keys.
 	if m.said != "" {
-		said := wide
+		mark, said := doneStyle.Render("✓ "), lipgloss.NewStyle()
 		if m.failed {
-			said = said.Inherit(needsStyle)
+			mark, said = needsStyle.Render("✗ "), needsStyle
 		}
-		lines = slices.Insert(lines, 0, said.Render(m.said))
+		text := said.Width(max(m.room()-2, 0)).Render(m.said)
+		lines = slices.Insert(lines, 0, lipgloss.JoinHorizontal(lipgloss.Top, mark, text), "")
 	}
 	// What a new build did to the role files stands over that, until the
 	// user has gone through it or put it away.

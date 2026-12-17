@@ -17,6 +17,7 @@ var (
 	dimStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("241"))
 	workingStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("117"))
 	needsStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("215")).Bold(true)
+	doneStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("114"))
 )
 
 // look is the styles a line is drawn with.

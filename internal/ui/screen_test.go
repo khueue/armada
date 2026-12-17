@@ -257,7 +257,7 @@ func TestNarrowPane(t *testing.T) {
 	}
 	m.Update(tea.WindowSizeMsg{Width: 21, Height: 40})
 	m.Update(doneMsg{said: "Voyage solo closed, worktree kept"})
-	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       ! …") || !strings.Contains(narrow, " Voyage solo closed, \n") {
+	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       ! …") || !strings.Contains(narrow, " ✓ Voyage solo") || !strings.Contains(narrow, "\n   closed, worktree") {
 		t.Errorf("a narrow pane cuts lines and wraps the message: %s", narrow)
 	}
 	if !strings.Contains(got, "/ filter\n n new · c close · r resume\n") || !strings.Contains(got, " f forget · d delete\n ? explain") || strings.Contains(got, "enter attach · / filter") {
@@ -525,13 +525,13 @@ func TestWelcome(t *testing.T) {
 		t.Errorf("while setting up: %s", got)
 	}
 	do(cmd)
-	if got := shown(m); !strings.Contains(got, "Error: no room\n enter set up") {
+	if got := shown(m); !strings.Contains(got, " ✗ Error: no room\n\n enter set up") {
 		t.Errorf("a set-up that failed: %s", got)
 	}
 	// One that works goes straight to the tree, with a line on what to do.
 	fail = nil
 	do(press(m, "enter"))
-	if got := shown(m); m.fresh || !strings.Contains(got, " / filter\n\n ── governor      ○ not started\n\n No voyages.\n\n The fleet is ready.\n") ||
+	if got := shown(m); m.fresh || !strings.Contains(got, " / filter\n\n ── governor      ○ not started\n\n No voyages.\n\n ✓ The fleet is ready.\n\n") ||
 		!strings.Contains(got, "g governor · ? explain") {
 		t.Errorf("after the set-up: %s", got)
 	}
