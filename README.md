@@ -4,7 +4,7 @@
 
 <p align="center">Tiny Rex-native TUI for Claude orchestration.</p>
 
-Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the fleet aligned. Beside the voyages sits a governor, who starts voyages and runs errands on your word.
+Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the voyage's agents aligned. Beside the voyages sits a governor, who starts voyages and makes small changes on your word.
 
 ## Needs
 
@@ -101,27 +101,26 @@ names the voyage and starts it, with your words as the admiral's first
 letter. You stay with the governor. The voyage shows in the tree, and gets
 a `!` when its admiral wants you.
 
-It also closes, resumes and forgets voyages when you ask: "close every
-voyage that is finished and pushed", "forget the closed ones whose PR is
-merged", or "bring them all back" after a restart. It
-checks each voyage first, and says which it closed and which it left, and
-why. Deleting a voyage stays yours, with `d`.
+It also closes, resumes and forgets voyages when you ask: "close every voyage
+that is finished and pushed", "forget the closed ones whose PR is merged", or
+"bring them all back" after a restart. It checks each voyage first, and says
+which it closed and which it left, and why. Deleting a voyage stays yours,
+with `d`.
 
-It runs errands too: small changes that need no voyage, made in your own
-checkout. "Fix that typo on a branch and commit it" is enough, as in any
-Claude session. It commits on your main branch only when you say so, and
-pushes or opens a PR only when you ask. When the branch you are on has
-nothing to do with the change, it says so first. An errand keeps it busy
-and fills its conversation, so end its session with `c` now and then.
+It also makes small changes that need no voyage, in your own checkout. "Fix
+that typo on a branch and commit it" is enough, as in any Claude session. It
+commits on your main branch only when you say so, and pushes or opens a PR
+only when you ask. When the branch you are on has nothing to do with the
+change, it says so first. Such a change keeps it busy and fills its
+conversation, so end its session with `c` now and then.
 
 And it answers questions about the fleet: which voyages wait for you, what
 a reviewer said.
 
 It can write to a voyage's admiral, and an admiral to it, but it commands no
-voyage. Your go on a plan still goes to the admiral, in the
-admiral's pane. Armada knows no ticket system: what the
-governor should know of your repo, such as how you name voyages, goes in
-`.armada/roles/governor.md`.
+voyage. Your go on a plan still goes to the admiral, in the admiral's pane.
+Armada knows no ticket system: what the governor should know of your repo,
+such as how you name voyages, goes in `.armada/roles/governor.md`.
 
 The governor stays for as long as you let it, and follows the guide it
 read when it started. When you change `governor.md`, or a new build does,

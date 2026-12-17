@@ -30,8 +30,8 @@ var closeCmd = &cobra.Command{
 	},
 }
 
-// closeVoyage ends a voyage: it stops and removes the fleet's sessions,
-// closes its panes, and removes the worktree when nothing in it can be
+// closeVoyage ends a voyage: it stops and removes the sessions of its
+// agents, closes its panes, and removes the worktree when nothing in it can be
 // lost. It returns what it did, in a sentence.
 func closeVoyage(root, name string) (string, error) {
 	m, err := voyage.Find(root, name)
