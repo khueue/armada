@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"bytes"
-	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -115,13 +114,6 @@ const (
 	stopped = fakeclaude.Stopped
 	ended   = fakeclaude.Ended
 )
-
-func exitCode(err error) int {
-	if exit, ok := errors.AsType[*ExitError](err); ok {
-		return exit.Code
-	}
-	return -1
-}
 
 // errOutput collects what the test's commands write to standard error.
 func errOutput(t *testing.T) *bytes.Buffer {

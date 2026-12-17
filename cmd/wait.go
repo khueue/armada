@@ -12,10 +12,14 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Exit codes of "armada wait".
+// Why "armada wait" returned: the first line it prints, the same each time, so
+// that the admiral can go by it. None of them is a failure, and all exit with
+// 0: Claude Code shows a background command that exits with anything else as
+// one that broke.
 const (
-	exitPrompt = 3 // an agent waits for the user in the middle of a turn
-	exitNobody = 4 // no agent is at work
+	whyLetter = "You have unread letters: `armada inbox` prints them and marks them read."
+	whyPrompt = "An agent waits for the user in the middle of a turn: tell the user which."
+	whyNobody = "Nobody is at work: write to those that owe a letter, or go on."
 )
 
 var waitCmd = &cobra.Command{
@@ -50,7 +54,8 @@ var waitCmd = &cobra.Command{
 			others := otherRoles(m, caller)
 			for _, name := range others {
 				if session := sessions[m.Agents[name].SessionID]; session.OnPrompt() {
-					return &ExitError{exitPrompt, name + ": waits on a " + session.WaitingFor}
+					fmt.Fprintf(cmd.OutOrStdout(), "%s\n%s: waits on a %s\n", whyPrompt, name, session.WaitingFor)
+					return nil
 				}
 			}
 			reached := false
@@ -76,7 +81,8 @@ var waitCmd = &cobra.Command{
 				}
 			}
 			if !anyAtWork(m, others, sessions) && len(m.Unread(caller)) == 0 {
-				return &ExitError{exitNobody, nobody(m, others)}
+				fmt.Fprintf(cmd.OutOrStdout(), "%s\n%s\n", whyNobody, owing(m, others))
+				return nil
 			}
 			time.Sleep(waitEvery)
 		}
@@ -124,6 +130,7 @@ func anyAtWork(m voyage.Voyage, names []string, sessions map[string]claude.Sessi
 // each writer among the voyage's other agents whether it is still at work.
 // It marks nothing as read.
 func printArrived(out io.Writer, m voyage.Voyage, caller string, letters []voyage.Letter, sessions map[string]claude.Session) {
+	fmt.Fprintln(out, whyLetter)
 	for _, l := range letters {
 		state := ""
 		if l.From != caller && m.Agents[l.From].SessionID != "" {
@@ -134,21 +141,20 @@ func printArrived(out io.Writer, m voyage.Voyage, caller string, letters []voyag
 		}
 		fmt.Fprintf(out, "%s%s: %s\n", l.From, state, l.Path)
 	}
-	fmt.Fprintln(out, "They are unread: `armada inbox` marks them read.")
 }
 
-// nobody says that no agent is at work, and which of them owe a letter.
-func nobody(m voyage.Voyage, names []string) string {
-	var owing []string
+// owing says which of the agents owe a letter.
+func owing(m voyage.Voyage, names []string) string {
+	var owe []string
 	for _, name := range names {
 		if voyage.Directs(name) && m.Owes(name) {
-			owing = append(owing, name)
+			owe = append(owe, name)
 		}
 	}
-	if len(owing) == 0 {
-		return "nobody is at work, and nobody owes a letter"
+	if len(owe) == 0 {
+		return "Nobody owes a letter."
 	}
-	return "nobody is at work, and these owe a letter: " + strings.Join(owing, ", ")
+	return "These owe a letter: " + strings.Join(owe, ", ")
 }
 
 func init() {

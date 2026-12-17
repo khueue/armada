@@ -93,11 +93,16 @@ may be a result, a question or a note along the way: judge which, and whether
 its writer is done.
 
 Run `armada wait` in the background while agents work, to hear of trouble.
-You are woken when it ends, and its exit code says why:
+You are woken when it ends. Read its output then: a line says why it ended,
+and the rest who it is about.
 
-- 0: you have unread letters.
-- 3: an agent waits on a permission prompt. Tell the user which.
-- 4: no agent is at work. It names those that owe you a letter.
+- You have unread letters.
+- An agent waits for the user in the middle of a turn, such as on a permission
+  prompt. Tell the user which.
+- Nobody is at work. It names those that owe a letter.
+
+A line before that one is something that went wrong along the way, such as a
+role that did not start. With none of the three it failed, and watches nobody.
 
 An agent that owes nothing is not thereby done: it may have written you a
 note along the way and died. Go by what its last letter says.

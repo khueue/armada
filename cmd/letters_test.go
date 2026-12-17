@@ -377,18 +377,18 @@ func TestWait(t *testing.T) {
 	dir, worktree := started(t, "one")
 	calls := fakeclaude.Install(t)
 	one := func() voyage.Voyage { return find(t, dir, "one") }
-	exits := func(code int, want string) {
+	// Whatever the reason it returns for, that is no error: the first line
+	// says which it is.
+	returns := func(why, want string) {
 		t.Helper()
-		if out, err := armada(t, worktree, "wait"); exitCode(err) != code || err.Error() != want || out != "" {
-			t.Errorf("wait: %q, %v, want %d, %q", out, err, code, want)
-		}
+		says(t, why+"\n"+want+"\n", worktree, "wait")
 	}
 
 	// Only an agent of a voyage has others to wait for.
 	refused(t, "only an agent of a voyage can wait", worktree, "wait")
 	by(t, "aaaaaaaa")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy)
-	exits(exitNobody, "nobody is at work, and nobody owes a letter")
+	returns(whyNobody, "Nobody owes a letter.")
 
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+busy)
@@ -398,11 +398,11 @@ func TestWait(t *testing.T) {
 	// nobody else is at work, and is named when it owes a letter. The one who
 	// waits is busy all the while, and does not count.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+waiting)
-	exits(exitPrompt, "reviewer: waits on a permission prompt")
+	returns(whyPrompt, "reviewer: waits on a permission prompt")
 	calls()
 	for _, state := range []string{done, asking, ended, stopped} {
 		fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+state)
-		exits(exitNobody, "nobody is at work, and these owe a letter: reviewer")
+		returns(whyNobody, "These owe a letter: reviewer")
 	}
 	// It has been told of its letter, so it is not told again.
 	if got := calls(); strings.Contains(got, "--resume") {
@@ -419,13 +419,12 @@ func TestWait(t *testing.T) {
 		}
 	}()
 	letter := filepath.Join(one().Inbox("admiral"), "002-reviewer.md")
-	const unread = "They are unread: `armada inbox` marks them read.\n"
-	says(t, "reviewer (still at work): "+letter+"\n"+unread, worktree, "wait")
+	returns(whyLetter, "reviewer (still at work): "+letter)
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+waiting)
-	says(t, "reviewer (not at work): "+letter+"\n"+unread, worktree, "wait")
+	returns(whyLetter, "reviewer (not at work): "+letter)
 	stdin = "Hurry."
 	must(t, worktree, "send", "admiral", "-", "--from", "user")
-	says(t, "reviewer (not at work): "+letter+"\nuser: "+filepath.Join(one().Inbox("admiral"), "003-user.md")+"\n"+unread, worktree, "wait")
+	returns(whyLetter, "reviewer (not at work): "+letter+"\nuser: "+filepath.Join(one().Inbox("admiral"), "003-user.md"))
 	must(t, worktree, "inbox")
 
 	// While it waits it tells an idle or gone role of a letter that it has
@@ -440,7 +439,7 @@ func TestWait(t *testing.T) {
 		}
 		fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+state)
 		calls()
-		exits(exitNobody, "nobody is at work, and these owe a letter: reviewer")
+		returns(whyNobody, "These owe a letter: reviewer")
 		if got := calls(); strings.Count(got, want) != 1 {
 			t.Errorf("calls for one that is %s: %s", state, got)
 		}
@@ -457,7 +456,7 @@ func TestWait(t *testing.T) {
 	t.Setenv(fakeclaude.IDEnv, "")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy)
 	stderr := errOutput(t)
-	exits(exitNobody, "nobody is at work, and these owe a letter: reviewer, challenger")
+	returns(whyNobody, "These owe a letter: reviewer, challenger")
 	if got := stderr.String(); strings.Count(got, "the challenger did not start") != 1 {
 		t.Errorf("said: %s", got)
 	}
@@ -471,7 +470,7 @@ func TestWait(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	if out := must(t, worktree, "wait"); !strings.HasPrefix(out, "reviewer (still at work): ") {
+	if out := must(t, worktree, "wait"); !strings.HasPrefix(out, whyLetter+"\nreviewer (still at work): ") {
 		t.Errorf("wait: %q", out)
 	}
 	if got := stderr.String(); strings.Count(got, "the challenger did not start") != 1 {
@@ -636,8 +635,8 @@ func TestSendAndRenameWhenRexFails(t *testing.T) {
 	}
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+stopped)
 	by(t, "aaaaaaaa")
-	if _, err := armada(t, worktree, "wait"); exitCode(err) != exitNobody {
-		t.Errorf("wait: %v", err)
+	if out := must(t, worktree, "wait"); !strings.HasPrefix(out, whyNobody+"\n") {
+		t.Errorf("wait: %q", out)
 	}
 	by(t, "")
 	if got := stderr.String(); !strings.HasPrefix(got, "the agent runs, but its pane did not open") {

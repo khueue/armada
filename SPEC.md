@@ -308,15 +308,23 @@ done: any letter it sends counts, so it may have written a note along the way
 and died. The admiral tells by what the letter says, and its next letter
 brings the agent back.
 
-**`armada wait`** is the admiral's watch for trouble, and a second way to
-hear of letters. It leaves its caller out and marks nothing read. It looks
-every 3 seconds, and returns with one of these exit codes:
+**`armada wait`** is the admiral's watch for trouble, and a second way to hear
+of letters. It leaves its caller out and marks nothing read. It looks every 3
+seconds, and returns for one of three reasons. The first line of its output
+says which, in the same words each time:
 
-- 0 when the caller has unread letters. It prints who each is from, where
-  it is, and whether its writer is still at work.
-- 3 when an agent waits on a permission prompt. Letters go before this.
-- 4 when no other agent of the voyage is at work. It names the roles that
-  owe a letter.
+- "You have unread letters: `armada inbox` prints them and marks them read."
+  Then who each is from, where it is, and whether its writer is still at work.
+- "An agent waits for the user in the middle of a turn: tell the user which."
+  Then who, and on what, such as a permission prompt. Letters go before this.
+- "Nobody is at work: write to those that owe a letter, or go on." No other
+  agent of the voyage is at work. Then the roles that owe a letter.
+
+It exits with 0 for all three, as Claude Code shows a background command that
+exits with anything else as one that failed. Only an error, such as a caller
+that is no agent of a voyage, exits with another code. What goes wrong while
+it waits, such as a role that does not start, it says on standard error, and
+waits on.
 
 While it waits, it tells a role that is idle or gone of a letter that the role
 has not been told of, as a send does. The admiral runs it as a background
