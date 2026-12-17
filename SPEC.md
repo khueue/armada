@@ -302,9 +302,9 @@ one may look idle or gone without being so. For 15 seconds after an agent was
 told of a letter Armada takes it to be about to start. The same goes for the 15
 seconds after a letter was filed that its reader was not told of, as the send
 may be at that. A role that was stopped is not about to start on what it was
-told before. To the tree and to `armada close --idle`, neither is an admiral
-that has read the letter or does not run. An older letter starts no turn by
-itself, as after a knock that failed.
+told before. An admiral that has read the letter, or does not run, is not about
+to start either, to the tree and to `armada close --idle`. An older letter
+starts no turn by itself, as after a knock that failed.
 
 **Owing a letter.** An agent owes a letter when it has unread letters, or has
 sent none since it read its newest one. One that owes nothing is not thereby
