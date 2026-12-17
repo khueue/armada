@@ -171,6 +171,13 @@ passes. The reviewer reads CI's results when there is a PR. What tests cannot
 show, such as a text an agent follows, the admiral tries for real. Merging,
 marking a PR ready, deploying and releasing happen on the user's word.
 
+**The summary.** When the course is done the admiral writes `summary.md` in
+the voyage's folder: what was asked for, what the user decided, what changed
+and where it is, what was tried and what was not, what is still open and what
+is left for the user. It tells the user the same, shorter. `notes.md` is for
+what it writes down along the way, and for what the roles say that a later
+reader needs.
+
 **Comments.** Armada does not look for PR comments. When the user says that
 some have come in, the admiral shows the user what it would fix, what it would
 answer and the replies. It posts them on the user's yes.
@@ -190,13 +197,13 @@ unpushed; otherwise it leaves the worktree and says why. It looks the PR up
 with `gh`, and when that fails the worktree stays. The branch and the voyage's
 folder stay, and the voyage shows as done.
 
-**Delete.** `armada rm`, and `d` in the tree, take a closed voyage away:
-any sessions and panes it still has, its worktree with whatever is in it,
-its local branch and its folder. The remote branch and the PR are left
-alone. An open voyage is refused: close it first. Before deleting, it
-names what exists nowhere else: changes that are not committed, commits
-that no remote has, the files in the voyage's folder by their names, such
-as `plan.md` and `notes.md`, and how many letters there are.
+**Delete.** `armada rm`, and `d` in the tree, take a closed voyage away: any
+sessions and panes it still has, its worktree with whatever is in it, its
+local branch and its folder. The remote branch and the PR are left alone. An
+open voyage is refused: close it first. Before deleting, it names what exists
+nowhere else: changes that are not committed, commits that no remote has, the
+files in the voyage's folder by their names, such as `plan.md`, `notes.md` and
+`summary.md`, and how many letters there are.
 
 **Forget.** `armada forget`, and `f` in the tree, take a closed voyage off
 the tree and out of `armada status`, and lose nothing: its folder, its
@@ -825,8 +832,9 @@ The governor, in the main checkout, runs `armada guide governor`,
   voyages/
     <id>/
       voyage.json     # the voyage: name, branch, base, worktree, agents
-      plan.md         # the admiral's own, such as the plan and what is
-      notes.md        # left to the user
+      plan.md         # the admiral's own: the plan,
+      notes.md        # what it writes down along the way,
+      summary.md      # and what came of it all, when the course is done
       letters/
         <to>/         # an agent's inbox, the governor's among them
           <number>-<from>.md   # a letter, put here by "armada send"

@@ -66,9 +66,9 @@ func countLetters(n int) string {
 	return fmt.Sprintf("%d unread letters:\n\n", n)
 }
 
-// printLetters prints the opening, and each letter whole under a line with its number, its
-// writer, the voyage when one is given, and its file. When one cannot be
-// read it prints none.
+// printLetters prints the opening, and each letter whole under a line with
+// its number, its writer, the voyage when one is given, and its file. When
+// one cannot be read it prints none.
 func printLetters(out io.Writer, opening, of string, letters []voyage.Letter) error {
 	if of != "" {
 		of = ", voyage " + of

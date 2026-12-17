@@ -140,6 +140,14 @@ func TestDefaults(t *testing.T) {
 		t.Error("the admiral's guide takes an agent that owes nothing for done")
 	}
 
+	// What a later reader needs is in the voyage's folder, and the governor
+	// knows where.
+	for _, text := range []string{"write `summary.md` in the voyage's folder: what was asked for, what the user decided,", "Tell the user the same, shorter.", "what the roles say that a later reader needs"} {
+		if !strings.Contains(strings.Join(strings.Fields(admiral.Guide), " "), text) {
+			t.Errorf("the admiral's guide lacks %q", text)
+		}
+	}
+
 	// The governor starts, closes and resumes voyages, makes small changes
 	// and answers questions. It names no stage, as it is no part of a voyage, and has
 	// every tool, the user's connectors among them: a ticket is read with
@@ -163,6 +171,9 @@ func TestDefaults(t *testing.T) {
 	// It writes to admirals from the main checkout, which names no voyage.
 	if !strings.Contains(governor.Guide, "\narmada send --voyage <name> admiral - <<'LETTER'\n") || !strings.Contains(governor.Guide, "\n- Write to a voyage's roles: only to its admiral.\n") {
 		t.Error("the governor's guide: letters")
+	}
+	if !strings.Contains(governor.Guide, "`summary.md`") {
+		t.Error("the governor's guide: a voyage's summary")
 	}
 	// Most of a resumed voyage's agents can stay stopped.
 	if !strings.Contains(strings.Join(strings.Fields(governor.Guide), " "), "The rest stay `stopped` until their next letter") {
