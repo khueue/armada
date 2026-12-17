@@ -80,8 +80,8 @@ letter between its steps. With `--interrupt` it is stopped and reads it now.
 You can send several letters before one is answered.
 
 Armada tells you when a letter comes for you. Run `armada inbox` then, and
-when a turn starts: it prints where your unread letters are and who wrote
-them, and marks them read. A letter may be a result, a question or a note
+when a turn starts: it prints your unread letters, each with its writer and
+its file, and marks them read. A letter may be a result, a question or a note
 along the way: judge which, and whether its writer is done.
 
 Run `armada wait` in the background while agents work, to hear of trouble.

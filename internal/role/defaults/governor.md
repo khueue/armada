@@ -79,8 +79,8 @@ LETTER
 ```
 
 Armada tells you when a letter comes. Run `armada inbox` here then: it prints
-the voyage, the writer and the file of each letter you have not read, and
-marks them read.
+the letters you have not read, each with its voyage, its writer and its file,
+and marks them read.
 
 **Closing, resuming, forgetting.**
 
