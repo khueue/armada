@@ -98,7 +98,7 @@ func TestExitCodes(t *testing.T) {
 	text := testkit.Read(t, record)
 	testkit.Write(t, record, regexp.MustCompile(`"toldAt": "[^"]*"`).ReplaceAllString(text, `"toldAt": "2026-12-14T09:00:00Z"`))
 	fakeclaude.SetSessions(t, admiral)
-	if code, out, said := armada(t, worktree, "wait"); code != 4 || said != "nobody is at work, and these owe a word: reviewer\n" || out != "" {
+	if code, out, said := armada(t, worktree, "wait"); code != 4 || said != "nobody is at work, and these owe a letter: reviewer\n" || out != "" {
 		t.Errorf("wait with the session gone: %d, %q, %q", code, out, said)
 	}
 	answer := filepath.Join(inbox, "admiral", "002-reviewer.md")

@@ -104,7 +104,7 @@ func (m Voyage) Untold(name string) bool {
 	return len(unread) > 0 && unread[len(unread)-1].Number > m.Agents[name].Told
 }
 
-// Owes says whether the named agent owes a word: it has unread letters, or
+// Owes says whether the named agent owes a letter: it has unread letters, or
 // has sent none since it read its newest. One that never got a letter owes
 // nothing.
 func (m Voyage) Owes(name string) bool {

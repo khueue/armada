@@ -388,21 +388,21 @@ func TestWait(t *testing.T) {
 	refused(t, "only an agent of a voyage can wait", worktree, "wait")
 	by(t, "aaaaaaaa")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy)
-	exits(exitNobody, "nobody is at work, and nobody owes a word")
+	exits(exitNobody, "nobody is at work, and nobody owes a letter")
 
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+busy)
 	write(t, worktree, "reviewer")
 
 	// One on a prompt ends the wait; one that is done or gone does when
-	// nobody else is at work, and is named when it owes a word. The one who
+	// nobody else is at work, and is named when it owes a letter. The one who
 	// waits is busy all the while, and does not count.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+waiting)
 	exits(exitPrompt, "reviewer: waits on a permission prompt")
 	calls()
 	for _, state := range []string{done, asking, ended, stopped} {
 		fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+state)
-		exits(exitNobody, "nobody is at work, and these owe a word: reviewer")
+		exits(exitNobody, "nobody is at work, and these owe a letter: reviewer")
 	}
 	// It has been told of its letter, so it is not told again.
 	if got := calls(); strings.Contains(got, "--resume") {
@@ -440,7 +440,7 @@ func TestWait(t *testing.T) {
 		}
 		fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+state)
 		calls()
-		exits(exitNobody, "nobody is at work, and these owe a word: reviewer")
+		exits(exitNobody, "nobody is at work, and these owe a letter: reviewer")
 		if got := calls(); strings.Count(got, want) != 1 {
 			t.Errorf("calls for one that is %s: %s", state, got)
 		}
@@ -457,7 +457,7 @@ func TestWait(t *testing.T) {
 	t.Setenv(fakeclaude.IDEnv, "")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy)
 	stderr := errOutput(t)
-	exits(exitNobody, "nobody is at work, and these owe a word: reviewer, challenger")
+	exits(exitNobody, "nobody is at work, and these owe a letter: reviewer, challenger")
 	if got := stderr.String(); strings.Count(got, "the challenger did not start") != 1 {
 		t.Errorf("said: %s", got)
 	}

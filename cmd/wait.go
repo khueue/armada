@@ -144,7 +144,7 @@ func printArrived(out io.Writer, m voyage.Voyage, caller string, letters []voyag
 	fmt.Fprintln(out, "They are unread: `armada inbox` marks them read.")
 }
 
-// nobody says that no agent is at work, and which of them owe a word.
+// nobody says that no agent is at work, and which of them owe a letter.
 func nobody(m voyage.Voyage, names []string) string {
 	var owing []string
 	for _, name := range names {
@@ -153,9 +153,9 @@ func nobody(m voyage.Voyage, names []string) string {
 		}
 	}
 	if len(owing) == 0 {
-		return "nobody is at work, and nobody owes a word"
+		return "nobody is at work, and nobody owes a letter"
 	}
-	return "nobody is at work, and these owe a word: " + strings.Join(owing, ", ")
+	return "nobody is at work, and these owe a letter: " + strings.Join(owing, ", ")
 }
 
 func init() {

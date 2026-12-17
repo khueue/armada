@@ -90,7 +90,7 @@ You are woken when it ends, and its exit code says why:
 
 - 0: you have unread letters.
 - 3: an agent waits on a permission prompt. Tell the user which.
-- 4: no agent is at work. It names those that owe you a word.
+- 4: no agent is at work. It names those that owe you a letter.
 
 An agent that owes nothing is not thereby done: it may have written you a
 note along the way and died. Go by what its last letter says.

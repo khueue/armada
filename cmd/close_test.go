@@ -40,7 +40,7 @@ func TestCloseAndResume(t *testing.T) {
 	// Resume: sessions that run are left alone.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy, "cccccccc "+done)
 	says(t, "Voyage one: nothing to restart\n", dir, "resume", "one")
-	// With none running, the admiral and the agent that owes a word restart;
+	// With none running, the admiral and the agent that owes a letter restart;
 	// the one that has answered waits for its next letter. One that is listed
 	// without a process does not run.
 	fakeclaude.SetSessions(t, "bbbbbbbb "+ended)

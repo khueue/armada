@@ -215,7 +215,7 @@ lists the worktrees until `git worktree prune`.
 **Resume.** After a restart of the machine or of Rex, `armada resume` finds
 the sessions of the voyage's agents by id and restarts, from their
 transcripts, the ones that no longer run: the admiral, and every agent that
-owes a word, see Letters. It tells them nothing. Each comes back idle, with
+owes a letter, see Letters. It tells them nothing. Each comes back idle, with
 its whole conversation, and takes no turn until someone talks to it: the user
 to the admiral, the admiral to an agent with a new letter. Work that was cut
 off stays so until the admiral writes, and its `armada wait` is gone: its
@@ -291,11 +291,11 @@ session is busy, also when that is only a background command, and in the
 first 15 seconds after it was told of a letter. It is idle when it runs, is
 not at work and waits on no permission prompt.
 
-**Owing a word.** An agent owes a word when it has unread letters, or has sent
-none since it read its newest one. One that owes nothing is not thereby done:
-any letter it sends counts, so it may have written a note along the way and
-died. The admiral tells by what the letter says, and its next letter brings
-the agent back.
+**Owing a letter.** An agent owes a letter when it has unread letters, or has
+sent none since it read its newest one. One that owes nothing is not thereby
+done: any letter it sends counts, so it may have written a note along the way
+and died. The admiral tells by what the letter says, and its next letter
+brings the agent back.
 
 **`armada wait`** is the admiral's watch for trouble, and a second way to
 hear of letters. It leaves its caller out and marks nothing read. It looks
@@ -305,7 +305,7 @@ every 3 seconds, and returns with one of these exit codes:
   it is, and whether its writer is still at work.
 - 3 when an agent waits on a permission prompt. Letters go before this.
 - 4 when no other agent of the voyage is at work. It names the roles that
-  owe a word.
+  owe a letter.
 
 While it waits, it tells a role that is idle or gone of a letter that the role
 has not been told of, as a send does. The admiral runs it as a background
