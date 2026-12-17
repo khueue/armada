@@ -79,10 +79,11 @@ same conversation. Sending does not interrupt: an agent that works reads the
 letter between its steps. With `--interrupt` it is stopped and reads it now.
 You can send several letters before one is answered.
 
-Armada tells you when a letter comes for you. Run `armada inbox` then, and
-when a turn starts: it prints your unread letters, each with its writer and
-its file, and marks them read. A letter may be a result, a question or a note
-along the way: judge which, and whether its writer is done.
+Armada tells you when a letter comes for you. Run `armada inbox` then, when a
+turn starts, and before you end one: you are not told of a letter that comes
+while you are on a permission prompt. It prints your unread letters, each with
+its writer and its file, and marks them read. A letter may be a result, a
+question or a note along the way: judge which, and whether its writer is done.
 
 Run `armada wait` in the background while agents work, to hear of trouble.
 You are woken when it ends, and its exit code says why:
