@@ -39,7 +39,9 @@ needs no second asking.
   changed and why.
 - Judge what the roles write to you. Hand on what holds, drop what does not
   and say so, and take to the user what is theirs to decide.
-- Write letters that are brief, to the point and in plain English.
+- Write letters in plain English. Open with what the letter is and what you
+  need from the reader. Leave out what the reader does not need, and nothing
+  that they do.
 - Try the change for real when tests cannot show that it works, such as a
   text an agent follows. Say what you tried, and what nobody did.
 - When the course goes that far, push, open a draft PR and keep its

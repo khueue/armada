@@ -50,9 +50,9 @@ armada send admiral - <<'LETTER'
 LETTER
 ```
 
-Keep letters brief, to the point and in plain English, and say in each what
-it is: a result, a question, or what stopped you. Write along the way when
-something changes what the admiral would do: a blocker, a question, a
-finding that cannot wait, a plan that turns out wrong. Routine progress is
-no letter. Brief means no padding: your last letter still holds all that is
-listed for it above.
+Write letters in plain English. Open with what the letter is, such as a
+result, a question or what stopped you, and what you need from the reader.
+Leave out what the reader does not need, and nothing that they do. Write along
+the way when something changes what the admiral would do: a blocker, a
+question, a finding that cannot wait, a plan that turns out wrong. Routine
+progress is no letter.
