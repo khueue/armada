@@ -973,8 +973,8 @@ few that belong together, and `internal/`:
 Tests exercise Armada against stand-ins for `claude`, `rex` and `gh` put on
 `PATH`, and against real git in temporary repos. Each stand-in is the test
 binary itself, linked under the tool's name. The Makefile has `check`,
-`test`, `cover`, `build`, `demo`, `install-user` (to `~/.local/bin`) and
-`upgrade` for the dependencies and tools. `make cover` runs the tests and
+`test`, `cover`, `build`, `demo`, `install-user` (to `~/.local/bin`),
+`upgrade` for the dependencies and tools, and `release`, see Versions. `make cover` runs the tests and
 fails when they cover less than 93% of the module's statements, the
 stand-ins left out. The Go version is marked `UPGRADE_POINT` in `go.mod` and
 is raised by hand.
@@ -998,6 +998,12 @@ Armada reads that stamp:
 `armada.json` keeps the full version of the build that last changed the
 folder, to name it in a message. No code compares versions: what a build can
 read is the layout's number, and what it brings is the defaults' marks.
+
+`make release v=v1.0.0` makes a version, and only the user runs it. It refuses
+unless the version has the form `vX.Y.Z`, the checkout is a clean `main` that
+is the same as origin's, and the tag is neither here nor on origin. It runs the
+tests, makes the tag and pushes it. When the push fails it takes the tag away
+again.
 
 Go takes a tag of `v2.0.0` or higher for this module only when the module's
 path in `go.mod` ends in `/v2`. Until then it passes over such a tag, and the

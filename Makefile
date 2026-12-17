@@ -1,7 +1,7 @@
 __default:
 	cat Makefile
 
-.PHONY: build install-user clean test cover fmt fix vet check nilaway demo tidy upgrade
+.PHONY: build install-user clean test cover fmt fix vet check nilaway demo tidy upgrade release
 
 BINARY_NAME=armada
 BUILD_DIR=bin
@@ -106,3 +106,29 @@ demo: build
 		sed "s/2026-12-14T22:00:00Z/$$told/" example/voyages/$(DEMO_REVIEW) > $(DEMO_VOYAGES)/$(DEMO_REVIEW)
 	@ touch -t 202612031600 $(DEMO_VOYAGES)/261203-141526/voyage.json
 	@ cd $(DEMO_DIR) && PATH="$(CURDIR)/example:$$PATH" $(CURDIR)/$(BUILD_DIR)/$(BINARY_NAME) $(args)
+
+# Makes a release: tags main with the version and pushes the tag, as in
+# "make release v=v1.0.0". A build takes its version from the tag, so there
+# is nothing else to change. It refuses unless the checkout is a clean main
+# that is the same as origin's, and the tag is new both here and there, and
+# runs the tests first. It is one script, and calls no other target: make
+# runs a line that names $(MAKE) even under "make -n".
+release:
+	@ set -e; \
+		fail() { echo "No release: $$1" >&2; exit 1; }; \
+		printf '%s\n' "$$v" | grep -Eqx 'v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}' \
+			|| fail "give the version as v=v1.0.0"; \
+		[ "$$(git symbolic-ref -q --short HEAD)" = main ] || fail "the checkout is not on main"; \
+		changes=$$(git status --porcelain) || fail "git status failed"; \
+		[ -z "$$changes" ] || fail "the checkout has changes that are not committed"; \
+		git fetch -q origin main || fail "could not fetch main from origin"; \
+		commit=$$(git rev-parse HEAD); \
+		[ "$$commit" = "$$(git rev-parse FETCH_HEAD)" ] || fail "main is not the same as origin's main"; \
+		! git rev-parse -q --verify "refs/tags/$$v" > /dev/null || fail "the tag $$v exists"; \
+		there=$$(git ls-remote origin "refs/tags/$$v") || fail "could not list origin's tags"; \
+		[ -z "$$there" ] || fail "the tag $$v exists on origin"; \
+		$(GOTEST) -race ./... || fail "the tests failed"; \
+		git tag -a -m "Armada $$v" "$$v" "$$commit"; \
+		git push -q origin "refs/tags/$$v" \
+			|| { git tag -d "$$v" > /dev/null; fail "could not push the tag, and removed it here"; }; \
+		echo "Released $$v"

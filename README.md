@@ -179,6 +179,17 @@ make demo    # the tree over example voyages, no real sessions
 make upgrade # dependencies and tools
 ```
 
+## Releasing
+
+A version is a git tag. On a clean `main` that is pushed:
+
+```sh
+make release v=v1.0.0   # test, tag, and push the tag
+```
+
+Builds take their version from the tag: `armada version` says `v1.0.0`, and
+`v1.0.0+8210879` for a build from a later commit.
+
 ## License
 
 [MIT](LICENSE).
