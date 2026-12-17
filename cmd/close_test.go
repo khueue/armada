@@ -114,7 +114,7 @@ func TestCloseAndResume(t *testing.T) {
 	if _, err := voyage.Find(dir, "one"); err != nil {
 		t.Errorf("the voyage's folder went: %v", err)
 	}
-	closing("it is gone already")
+	says(t, "Voyage one closed: its worktree was gone already\n", dir, "close", "one")
 	refused(t, "no worktree", dir, "resume", "one")
 	if _, err := armada(t, dir, "close", "missing"); err == nil {
 		t.Error("want an error for a voyage that does not exist")

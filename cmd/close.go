@@ -67,11 +67,13 @@ func closeVoyage(root, name string) (string, error) {
 		return "", err
 	}
 
-	said := "worktree removed"
-	if reason := keepWorktree(root, &m); reason != "" {
-		said = "worktree kept: " + reason
+	said := ", worktree removed"
+	if _, err := os.Stat(m.WorktreePath(root)); err != nil {
+		said = ": its worktree was gone already"
+	} else if reason := keepWorktree(root, &m); reason != "" {
+		said = ", worktree kept: " + reason
 	} else if err := git.RemoveWorktree(root, m.WorktreePath(root)); err != nil {
-		said = "worktree kept: " + err.Error()
+		said = ", worktree kept: " + err.Error()
 	}
 	if pr := m.PR; pr != 0 { // as keepWorktree found it
 		if err := m.Change(func(m *voyage.Voyage) { m.PR = pr }); err != nil {
@@ -81,7 +83,7 @@ func closeVoyage(root, name string) (string, error) {
 	if err := removeAgent(&m, role.Admiral); err != nil {
 		return "", err
 	}
-	return "Voyage " + name + " closed, " + said, nil
+	return "Voyage " + name + " closed" + said, nil
 }
 
 // removeAgent stops the agent and takes its session off Claude Code's list.
@@ -117,10 +119,6 @@ func removeSession(sessions map[string]claude.Session, sessionID string) error {
 // go: its PR is merged or closed, it is clean, and nothing is unpushed. It
 // records the PR's number in the voyage.
 func keepWorktree(root string, m *voyage.Voyage) string {
-	worktree := m.WorktreePath(root)
-	if _, err := os.Stat(worktree); err != nil {
-		return "it is gone already"
-	}
 	pr, has, err := gh.ForBranch(root, m.Branch)
 	switch {
 	case err != nil:
@@ -132,7 +130,7 @@ func keepWorktree(root string, m *voyage.Voyage) string {
 	if pr.State == "OPEN" {
 		return fmt.Sprintf("PR #%d is open", pr.Number)
 	}
-	if dirty, err := git.Dirty(worktree); err != nil || dirty {
+	if dirty, err := git.Dirty(m.WorktreePath(root)); err != nil || dirty {
 		return "it has changes that are not committed"
 	}
 	if n, err := git.Unpushed(root, m.Branch); err != nil || n > 0 {
