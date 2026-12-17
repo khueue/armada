@@ -292,10 +292,12 @@ first, with `armada stop`: the letter then brings it back.
 status, which it does as long as the session has a process. One that is listed
 without is gone, as a stopped one is. An agent is at work while its session is
 busy, also when that is only a background command, and in the first 15 seconds
-after it was told of a letter. It is idle when it runs, is not at work and
-waits on no permission prompt. This is what sending and `armada wait` go by.
-The tree shows what the session does, so a role that was told of a letter a
-moment ago may show as idle there, see The screen.
+after it was told of a letter. So is a role in the first 15 seconds after a
+letter was filed that it was not told of, as the send may be at that. It is
+idle when it runs, is not at work and waits on no permission prompt. This is
+what sending and `armada wait` go by. The tree shows what the session does, so
+a role that was told of a letter a moment ago may show as idle there, see The
+screen.
 
 **Owing a letter.** An agent owes a letter when it has unread letters, or has
 sent none since it read its newest one. One that owes nothing is not thereby

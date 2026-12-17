@@ -613,6 +613,25 @@ func TestSendAndRenameWhenRexFails(t *testing.T) {
 	}
 }
 
+// A letter that is filed, and whose reader is about to be told of it, keeps the
+// wait going: the send that filed it may be starting the reader right now.
+func TestWaitForALetterOnItsWay(t *testing.T) {
+	dir, worktree := started(t, "one")
+	voyage.Grace = time.Second
+	t.Cleanup(func() { voyage.Grace = 0 })
+	by(t, "aaaaaaaa")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+busy)
+	v := find(t, dir, "one")
+	if _, err := v.Post("reviewer", "admiral", []byte("Review it.")); err != nil {
+		t.Fatal(err)
+	}
+	begun := time.Now()
+	says(t, whyNobody+"\nThese owe a letter: reviewer\n", worktree, "wait")
+	if took := time.Since(begun); took < voyage.Grace/2 {
+		t.Errorf("the wait ended after %s", took)
+	}
+}
+
 // Stopping an agent leaves the record alone: another command may be
 // writing it.
 func TestStopWritesNothing(t *testing.T) {

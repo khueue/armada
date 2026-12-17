@@ -52,10 +52,11 @@ func (a Agent) Fresh(now time.Time) bool {
 }
 
 // AtWork says whether the named agent works, or was told of a letter so
-// recently that it is about to.
+// recently that it is about to. A role is about to as well when its letter was
+// filed as recently and it was not told of it: the send may be at that now.
 func (v Voyage) AtWork(name string, sessions map[string]claude.Session) bool {
-	agent := v.Agents[name]
-	return sessions[agent.SessionID].Busy() || agent.Fresh(time.Now())
+	agent, now := v.Agents[name], time.Now()
+	return sessions[agent.SessionID].Busy() || agent.Fresh(now) || Directs(name) && v.letterCame(name, now)
 }
 
 // letterCame says whether the named agent has an unread letter that it was
