@@ -41,8 +41,9 @@ work unless the admiral or the user says otherwise.
 ## Letters
 
 Run `armada inbox` when Armada says that you have a letter, between steps,
-and before you end. It prints your unread letters, and marks them read. Write
-to the admiral with:
+and before you end. It says how many unread letters you have, prints them,
+and marks them read. A long inbox may be cut: each letter's path is there, to
+read it whole. Write to the admiral with:
 
 ```
 armada send admiral - <<'LETTER'

@@ -65,7 +65,7 @@ func TestVoyageLife(t *testing.T) {
 		t.Errorf("status: %s", out)
 	}
 	by(t, "aaaaaaaa")
-	says(t, "--- Letter 1 from user: "+first+"\n\nthe ticket\n\n", worktree, "inbox")
+	says(t, "1 unread letter:\n\n--- Letter 1 from user: "+first+"\n\nthe ticket\n\n", worktree, "inbox")
 	says(t, "No unread letters.\n", worktree, "inbox")
 
 	// A letter to a role without an agent starts it, with the model and the
@@ -117,7 +117,7 @@ func TestVoyageLife(t *testing.T) {
 	if err := os.Chmod(fifth, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	says(t, inboxed(t, second, "")+
+	says(t, "4 unread letters:\n\n"+inboxed(t, second, "")+
 		inboxed(t, filepath.Join(m.Inbox("reviewer"), "003-admiral.md"), "")+
 		inboxed(t, filepath.Join(m.Inbox("reviewer"), "004-admiral.md"), "")+
 		"--- Letter 5 from admiral: "+fifth+"\n\n# Two things\n\n- one\n- two\n\n", worktree, "inbox")
@@ -329,7 +329,7 @@ func TestGovernorsLetters(t *testing.T) {
 	// The user in a shell can look, and marks nothing.
 	by(t, "")
 	list := "--- Letter 1 from admiral, voyage one: " + first + "\n\nWhich ticket?\n\n" + inboxed(t, filepath.Join(inbox, "002-admiral.md"), ", voyage one")
-	says(t, list+"These are the governor's, and stay unread until its own session runs this.\n", dir, "inbox")
+	says(t, "2 unread letters:\n\n"+list+"These are the governor's, and stay unread until its own session runs this.\n", dir, "inbox")
 	refused(t, "cannot tell who asks", worktree, "inbox")
 
 	// The governor reads those of every voyage, and they are read.
@@ -347,7 +347,7 @@ func TestGovernorsLetters(t *testing.T) {
 	if got := status(); !strings.HasPrefix(got, "── governor      ○ idle  ✉ 3\n") {
 		t.Errorf("status: %s", got)
 	}
-	says(t, list+inboxed(t, filepath.Join(two.Inbox("governor"), "002-admiral.md"), ", voyage two"), dir, "inbox")
+	says(t, "3 unread letters:\n\n"+list+inboxed(t, filepath.Join(two.Inbox("governor"), "002-admiral.md"), ", voyage two"), dir, "inbox")
 	says(t, "No unread letters.\n", dir, "inbox")
 	if got := status(); !strings.HasPrefix(got, "── governor      ○ idle\n") {
 		t.Errorf("status: %s", got)
@@ -361,7 +361,7 @@ func TestGovernorsLetters(t *testing.T) {
 
 	// An admiral reads its own inbox wherever it stands.
 	by(t, "aaaaaaaa")
-	says(t, inboxed(t, filepath.Join(find(t, dir, "one").Inbox("admiral"), "003-governor.md"), ""), dir, "inbox")
+	says(t, "1 unread letter:\n\n"+inboxed(t, filepath.Join(find(t, dir, "one").Inbox("admiral"), "003-governor.md"), ""), dir, "inbox")
 
 	// A governor's record that does not read is said.
 	testkit.Write(t, governor.File(dir), "not json")

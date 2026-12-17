@@ -93,7 +93,8 @@ func TestDefaults(t *testing.T) {
 	for _, r := range roles {
 		// Every one says how a letter is written.
 		if words := strings.Join(strings.Fields(r.Guide), " "); !strings.Contains(words, "Write letters in plain English. Open with what the letter is") ||
-			!strings.Contains(words, "what you need from the reader. Leave out what the reader does not need, and nothing that they do.") || !strings.Contains(words, "`armada inbox`") {
+			!strings.Contains(words, "what you need from the reader. Leave out what the reader does not need, and nothing that they do.") ||
+			!strings.Contains(words, "`armada inbox`") || !strings.Contains(words, "A long inbox may be cut: each letter's path is there, to read it whole.") {
 			t.Errorf("%s: its guide does not say how to write letters", r.Name)
 		}
 		// The guides share a shape: who the agent is, what it does and
