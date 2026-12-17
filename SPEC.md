@@ -90,9 +90,9 @@ The name is Armada in prose and `armada` as the command.
    runs when no `armada` command is running, except the agents themselves.
 8. **No course is built in.** Which roles a change gets, and in what order,
    is the user's to say. Armada's code knows the admiral, the governor,
-   `voyage.json` and `letters/`, and nothing else by name: the other roles,
-   the files an admiral writes, and the stages the tree shows are what the
-   role files say. Armada comes with the admiral, three roles for it to
+   `voyage.json`, `letters/` and `locks/`, and nothing else by name: the
+   other roles, the files an admiral writes, and the stages the tree shows
+   are what the role files say. Armada comes with the admiral, three roles for it to
    hand work to, the governor and a course it suggests, and all of them
    are files the user edits.
 9. **The governor acts on voyages as wholes, and commands none.** On the
@@ -840,6 +840,7 @@ The governor, in the main checkout, runs `armada guide governor`,
       letters/
         <to>/         # an agent's inbox, the governor's among them
           <number>-<from>.md   # a letter, put here by "armada send"
+      locks/          # Armada's own: the locks of the voyage and its agents
   worktrees/
     <id>/             # the voyage's git worktree, where its agents work
 ```
@@ -854,11 +855,11 @@ up, `init` does, and the other commands say to run `armada init`.
 When `voyage.json` was last written is when the voyage last changed.
 Commands write it at the same time, as two agents that send a letter do.
 So a command that changes it locks the voyage for a moment, with the file
-`.lock` in its folder, reads the record again, and writes only its own
-change. A command that starts or continues an agent, or knocks on it, holds
-a lock of that agent's for as long as it takes, the file `.lock-<role>`, and
-the voyage is free meanwhile. A lock goes with the process, so nothing is
-left locked.
+`locks/voyage` in its folder, reads the record again, and writes only its
+own change. A command that starts or continues an agent, or knocks on it,
+holds a lock of that agent's for as long as it takes, the file
+`locks/agent-<role>`, and the voyage is free meanwhile. A lock goes with the
+process, so nothing is left locked.
 
 `voyage.json` holds the voyage's name, branch, base, worktree, PR number
 and whether it is closed and forgotten; the number of its newest letter; and

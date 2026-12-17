@@ -3,6 +3,7 @@ package voyage
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -170,5 +171,23 @@ func TestLockAgent(t *testing.T) {
 	unlock()
 	if got := <-seen; got != 7 {
 		t.Errorf("the second saw PR %d", got)
+	}
+
+	// The locks are in a folder of their own, and nothing else is new.
+	entries, err := os.ReadDir(m.Folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	if got := strings.Join(names, " "); got != "letters locks voyage.json" {
+		t.Errorf("the voyage's folder holds %q", got)
+	}
+	for _, name := range []string{"voyage", "agent-reviewer"} {
+		if !testkit.Exists(filepath.Join(m.Folder, "locks", name)) {
+			t.Errorf("no lock %q", name)
+		}
 	}
 }

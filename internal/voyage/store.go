@@ -179,7 +179,7 @@ func (m *Voyage) Change(change func(*Voyage)) error {
 // update is Change for a change that can fail. The record is then left as
 // it was.
 func (m *Voyage) update(change func(*Voyage) error) error {
-	unlock, err := lock(filepath.Join(m.Folder, ".lock"))
+	unlock, err := lock(filepath.Join(m.Folder, "locks", "voyage"))
 	if err != nil {
 		return err
 	}
@@ -202,7 +202,7 @@ func (m *Voyage) update(change func(*Voyage) error) error {
 // the named agent until unlock is called, however long that takes. m is
 // then the voyage as recorded. Changes to the voyage do not wait for it.
 func (m *Voyage) LockAgent(name string) (unlock func(), err error) {
-	unlock, err = lock(filepath.Join(m.Folder, ".lock-"+name))
+	unlock, err = lock(filepath.Join(m.Folder, "locks", "agent-"+name))
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +224,12 @@ func (m *Voyage) Reload() error {
 }
 
 // lock takes the lock that the file stands for, waiting for whoever has it.
+// It makes the file's folder, but not the voyage's: a voyage that was deleted
+// does not come back.
 func lock(path string) (unlock func(), err error) {
+	if err := os.Mkdir(filepath.Dir(path), 0o755); err != nil && !errors.Is(err, os.ErrExist) {
+		return nil, err
+	}
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
 	if err != nil {
 		return nil, err
