@@ -265,18 +265,20 @@ reader hears of it. What it does follows from the reader's session:
 | Is an admiral or a governor that does not run | Does nothing: they are the user's sessions, which no letter stops, continues or starts. The letter waits, and the tree shows it |
 
 When a knock fails, an idle role is stopped and continued with the prompt. A
-role that works, the admiral and the governor are left alone. The letter is
-in the inbox whatever happens, and every guide says to look there, the
-roles' also between steps and before they end.
+role that works, the admiral and the governor are left alone. The letter is in
+the inbox whatever happens, and every guide says to look there: the roles'
+also between steps and before they end, the admiral's and the governor's also
+before they end a turn. Those two need it most: a letter that comes while one
+of them is on a prompt, or whose knock fails, is not announced again.
 
-Nobody is told twice of the same letter. One session is started or
-continued by one command at a time: the others wait, and then look again. So
-do the commands that stop or restart agents, `armada stop`, `armada close` and
+Nobody is told twice of the same letter. One session is started or continued
+by one command at a time: the others wait, and then look again. So do the
+commands that stop or restart agents, `armada stop`, `armada close` and
 `armada resume`. In a voyage that was closed meanwhile nobody is told but the
-governor, and no agent is started: the letter waits. A
-session that was told of a letter less than 15 seconds ago may look idle or
-gone without being so, as Claude Code takes a moment to list it as working:
-it is then knocked on, and not stopped, continued or started again.
+governor, and no agent is started: the letter waits. A session that was told
+of a letter less than 15 seconds ago may look idle or gone without being so,
+as Claude Code takes a moment to list it as working: it is then knocked on,
+and not stopped, continued or started again.
 
 With `--interrupt` a role is stopped in the middle of its work and told at
 once, whatever it has been told before. The admiral and the governor are
@@ -302,10 +304,12 @@ every 3 seconds, and returns with one of these exit codes:
 - 4 when no other agent of the voyage is at work. It names the roles that
   owe a word.
 
-While it waits, it tells a role that is idle or gone of a letter that the
-role has not been told of, as a send does. The admiral runs it as a
-background command, so Claude Code wakes the admiral when it returns. It
-need not: the knock wakes it too.
+While it waits, it tells a role that is idle or gone of a letter that the role
+has not been told of, as a send does. The admiral runs it as a background
+command, so Claude Code wakes the admiral when it returns. The knock wakes it
+too, but not for every letter: one that comes while the admiral is on a
+prompt, or whose knock fails, is announced by nothing but a running `armada
+wait`.
 
 ## The governor
 

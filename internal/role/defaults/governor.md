@@ -78,9 +78,10 @@ armada send --voyage <name> admiral - <<'LETTER'
 LETTER
 ```
 
-Armada tells you when a letter comes. Run `armada inbox` here then: it prints
-the letters you have not read, each with its voyage, its writer and its file,
-and marks them read.
+Armada tells you when a letter comes. Run `armada inbox` here then, and before
+you end a turn: you are not told of a letter that comes while you are on a
+permission prompt. It prints the letters you have not read, each with its
+voyage, its writer and its file, and marks them read.
 
 **Closing, resuming, forgetting.**
 
