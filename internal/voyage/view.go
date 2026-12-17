@@ -1,6 +1,7 @@
 package voyage
 
 import (
+	"os"
 	"slices"
 	"time"
 
@@ -66,6 +67,25 @@ func (m Voyage) AtWork(name string, sessions map[string]claude.Session) bool {
 	return sessions[agent.SessionID].Busy() || agent.Fresh(time.Now())
 }
 
+// letterCame says whether the named agent has an unread letter that it was
+// told of so recently, or that was filed so recently when it was not told of
+// it, that a turn on it may be about to start. After that nothing may be
+// coming: a knock can fail, and is not tried again.
+func (m Voyage) letterCame(name string, now time.Time) bool {
+	unread := m.Unread(name)
+	if len(unread) == 0 {
+		return false
+	}
+	if m.Agents[name].Fresh(now) {
+		return true
+	}
+	if !m.Untold(name) {
+		return false
+	}
+	file, err := os.Stat(unread[len(unread)-1].Path)
+	return err == nil && now.Sub(file.ModTime()) < Grace
+}
+
 // View combines the voyage with Claude Code's sessions.
 func (m Voyage) View(sessions map[string]claude.Session) View {
 	v := View{ID: m.ID, Name: m.Name, PR: m.PR, Closed: m.Closed, Active: m.Active}
@@ -73,16 +93,16 @@ func (m Voyage) View(sessions map[string]claude.Session) View {
 		v.Agents = append(v.Agents, m.agentView(name, sessions))
 	}
 	// An admiral between turns waits for its agents while one of them is at
-	// work, is about to take a turn when it has unread letters, and waits
+	// work, is about to take a turn when a letter has just come, and waits
 	// otherwise for the user. An agent on a prompt waits for the user itself,
-	// however lately it was told of a letter. Claude Code's summary of its last turn does
-	// not say which: a turn that ended with a question has been summed up as
-	// blocked, as working and as done.
+	// however lately it was told of a letter. Claude Code's summary of the
+	// admiral's last turn does not say which: a turn that ended with a
+	// question has been summed up as blocked, as working and as done.
 	atWork := func(a AgentView) bool {
 		return a.Role != role.Admiral && !a.OnPrompt && m.AtWork(a.Role, sessions)
 	}
 	for i, a := range v.Agents {
-		if a.Role == role.Admiral && a.State == Idle && a.Unread == 0 && !slices.ContainsFunc(v.Agents, atWork) {
+		if a.Role == role.Admiral && a.State == Idle && !m.letterCame(a.Role, time.Now()) && !slices.ContainsFunc(v.Agents, atWork) {
 			v.Agents[i].State = Waiting
 		}
 	}

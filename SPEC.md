@@ -229,12 +229,11 @@ to the admiral, the admiral to an agent with a new letter. Work that was cut
 off stays so until the admiral writes, and its `armada wait` is gone: its
 guide says to ask its agents where they stand. Until someone talks to them the
 admiral shows as waiting for you, as any admiral between turns with no agent
-at work. One with unread letters does so too, but only because Claude Code
-lists a session that waits for a prompt the same way as one that asked
-something. The other agents show as idle. An agent that owes nothing comes
-back with its next letter. An admiral that never started is started, with the
-first message that `armada new` would have given it. Resuming a closed voyage
-opens it again, as long as its worktree exists.
+at work, also when it has letters that it has not read. The other agents show
+as idle. An agent that owes nothing comes back with its next letter. An
+admiral that never started is started, with the first message that `armada
+new` would have given it. Resuming a closed voyage opens it again, as long as
+its worktree exists.
 
 ## Letters
 
@@ -435,8 +434,8 @@ repo: infra
 ── governor      ○ idle
 
 TODAY
-api/pagination
-├─ admiral       ○ idle  ✉ 1
+api/pagination               !
+├─ admiral       ! waiting for you  ✉ 1
 ├─ challenger    ■ stopped
 └─ implementor   ○ idle
 
@@ -506,19 +505,22 @@ filter says. `armada status` has no filter.
   it. Working (the admiral and the governor only while they take a turn;
   another agent also while a background command of its runs), idle (between
   turns), waiting for you (a permission prompt, or an admiral between turns
-  with no agent at work and no unread letter), stopped (the session is gone or
-  was stopped: the next letter or `armada resume` brings a role back). A
-  working role's line also says for how long: since it was last told of a
-  letter.
+  with no agent at work and no letter that came just now), stopped (the
+  session is gone or was stopped: the next letter or `armada resume` brings a
+  role back). A working role's line also says for how long: since it was last
+  told of a letter.
 - **An admiral between turns** waits for its agents or for the user. While an
   agent of the voyage is at work it is idle. At work is what it is to `armada
   wait`, so also in the first 15 seconds after the agent was told of a letter,
   see Letters. With an unread letter it is idle too, as it is about to take a
-  turn. Otherwise it waits for the user: for an answer, or for what comes next
-  when it has asked nothing. Whatever its agents and letters, it waits for the
-  user when Claude Code says that its last turn ended with a question. An
-  agent on a permission prompt is not at work here, so then both wait for the
-  user.
+  turn, but only in the first 15 seconds after it was told of it, or after the
+  letter was filed when it was never told. An older one starts no turn by
+  itself, as after a knock that failed: then the user's word gets the admiral
+  going, and its line has both the `!` and the `✉`. Otherwise it waits for the
+  user: for an answer, or for what comes next when it has asked nothing.
+  Whatever its agents and letters, it waits for the user when Claude Code says
+  that its last turn ended with a question. An agent on a permission prompt is
+  not at work here, so then both wait for the user.
 - **Unread letters:** `✉` and how many, last on the line of an agent that
   has any, and on the governor's.
 - The admiral comes first, then the other agents in the order they got their
@@ -898,7 +900,7 @@ Tried with Claude Code 2.1.347 and Rex on 2026-12-14:
 | Start a session | `claude --bg -n <name> --model <model> --tools <a,b> -- <prompt>` | Returns an id at once. Tried on 2026-12-15: the session ran on that model and listed only those tools. |
 | Keep the settings on resume | `claude --bg --resume <session id> --model <model> --tools <a,b>` | Without the flags the resumed session kept its model and had every tool again; with them it had only those tools. |
 | Edit in the main checkout | `--settings '{"worktree":{"bgIsolation":"none"}}'` with `claude --bg`, on start and on resume | Tried on 2026-12-16 with Claude Code 2.1.348, with the Edit tool: without it a session in the main checkout was refused edits, also of a file git ignores; with it the session edited in place. It did not survive `claude rm` and a resume: without the flag edits were refused again. A session started without it and resumed with it edited in place. |
-| List and state | `claude agents --json --all` | `working`, `done`, `waiting` with `waitingFor` on a permission prompt, and `idle` with state `blocked` after a turn that ended in a question. The state is Claude Code's summary of the last turn: on 2026-12-15 an admiral that had ended its turn with a question was listed as `idle` with state `working`, so the admiral is working only by its status, and by its tempo in the next row. Seen over two voyages the same day: an idle admiral had state `blocked` after each turn that ended with a question for the user, `working` while it waited for its agents, and `done` at the end. Seen on 2026-12-17 with Claude Code 2.1.351: an admiral whose turn ended on a question for the user was listed as `idle` with state `done`, and its `state.json` said state `done` and tempo `idle`. So a turn that ended on a question has been summed up as `blocked`, `working` and `done`. `blocked` is taken at its word, for the admiral and the governor; the others say nothing on whether the user is waited for, and an admiral between turns is then judged by its agents and its unread letters. A governor's question that is summed up as `working` or `done` shows as idle. |
+| List and state | `claude agents --json --all` | `working`, `done`, `waiting` with `waitingFor` on a permission prompt, and `idle` with state `blocked` after a turn that ended in a question. The state is Claude Code's summary of the last turn: on 2026-12-15 an admiral that had ended its turn with a question was listed as `idle` with state `working`, so the admiral is working only by its status, and by its tempo in the next row. Seen over two voyages the same day: an idle admiral had state `blocked` after each turn that ended with a question for the user, `working` while it waited for its agents, and `done` at the end. Seen on 2026-12-17 with Claude Code 2.1.351: an admiral whose turn ended on a question for the user was listed as `idle` with state `done`, and its `state.json` said state `done` and tempo `idle`. So a turn that ended on a question has been summed up as `blocked`, `working` and `done`. `blocked` is taken at its word, for the admiral and the governor; the others say nothing on whether the user is waited for, and an admiral between turns is then judged by its agents and by whether a letter just came. A governor's question that is summed up as `working` or `done` shows as idle. |
 | A turn, or between turns | `tempo` in `~/.claude/jobs/<id>/state.json`, or in `jobs/` under `CLAUDE_CONFIG_DIR` when that is set | The list calls a session `busy` in a turn, and also between turns while a background command of its runs, as `armada wait` does for the admiral. Tried on 2026-12-15 with a session that ran `sleep 60` in the background and ended its turn: the list said `busy` from start to end, and the record said `active` in each turn and `idle` between them. So a busy admiral whose tempo is `idle` is between turns. The record is Claude Code's own and not made for others to read: when it is missing or says no tempo, a busy admiral is shown as working, as before. |
 | The user's connectors | `claude --bg`, with and without `--tools` | Tried on 2026-12-16: both sessions listed the tools of the user's connectors, a ticket system's among them, a few seconds after they started. Not tried: calling one from a session with a `--tools` list, which lacks the built-in tool that loads them. |
 | The starter's `PATH` | `PATH=<folder>:$PATH claude --bg ...` | Tried on 2026-12-16: the session's shell had the folder on its `PATH`, so an agent runs the `armada` its starter found. |

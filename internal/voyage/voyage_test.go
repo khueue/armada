@@ -199,24 +199,55 @@ func TestView(t *testing.T) {
 		}
 	}
 
-	// The admiral's own letter does not count as an agent at work, but while
-	// it is unread the admiral is about to take a turn. What Claude Code says
-	// for sure still goes first.
+	// The admiral's own letter does not count as an agent at work, but when
+	// it has just been told of one that it has not read, it is about to take
+	// a turn. What Claude Code says for sure still goes first. Later only the
+	// user can get it going.
 	for _, c := range []struct {
 		read    int
+		ago     time.Duration
 		admiral claude.Session
 		want    string
 	}{
-		{3, between, Waiting},
-		{0, between, Idle},
-		{0, blocked, Waiting},
-		{0, prompt, Waiting},
-		{0, claude.Session{}, Stopped},
+		{3, 0, between, Waiting},
+		{0, Grace / 2, between, Idle},
+		{0, 2 * Grace, between, Waiting},
+		{0, 0, blocked, Waiting},
+		{0, 0, prompt, Waiting},
+		{0, 0, claude.Session{}, Stopped},
 	} {
-		m.Agents["admiral"] = Agent{SessionID: "admiral", Read: c.read, ToldAt: time.Now()}
+		m.Agents["admiral"] = Agent{SessionID: "admiral", Read: c.read, Told: 3, ToldAt: time.Now().Add(-c.ago)}
 		if got := view(map[string]claude.Session{"admiral": c.admiral}, "admiral"); got.State != c.want || (got.Unread == 0) != (c.read == 3) {
-			t.Errorf("read up to %d, %+v: got %+v, want %s", c.read, c.admiral, got, c.want)
+			t.Errorf("read up to %d, told %v ago, %+v: got %+v, want %s", c.read, c.ago, c.admiral, got, c.want)
 		}
+	}
+
+	// A letter it was never told of counts from when it was filed. One it
+	// was told of does not, nor one whose file is gone.
+	file := filepath.Join(t.TempDir(), "003-implementor.md")
+	testkit.Write(t, file, "Done.")
+	m.Letters[2].Path = file
+	for _, c := range []struct {
+		ago  time.Duration
+		told int
+		want string
+	}{
+		{Grace / 2, 0, Idle},
+		{Grace / 2, 3, Waiting},
+		{2 * Grace, 0, Waiting},
+	} {
+		filed := time.Now().Add(-c.ago)
+		if err := os.Chtimes(file, filed, filed); err != nil {
+			t.Fatal(err)
+		}
+		m.Agents["admiral"] = Agent{SessionID: "admiral", Told: c.told}
+		if got := view(map[string]claude.Session{"admiral": between}, "admiral"); got.State != c.want || got.Unread != 1 {
+			t.Errorf("filed %v ago, told of %d: got %+v, want %s", c.ago, c.told, got, c.want)
+		}
+	}
+	m.Letters[2].Path = file + ".gone"
+	if got := view(map[string]claude.Session{"admiral": between}, "admiral"); got.State != Waiting {
+		t.Errorf("a letter whose file is gone: %+v", got)
 	}
 
 	// A role whose agent did not start has a letter and no session.

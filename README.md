@@ -117,7 +117,7 @@ reads what you point at, with whatever your Claude Code can read it with,
 names the voyage and starts it, with your words as the admiral's first
 letter. You stay with the governor. The voyage shows in the tree, and gets
 a `!` when its admiral waits for you: between turns, with no agent at work
-and no letter to read.
+and no letter that came just now.
 
 It also closes, resumes and forgets voyages when you ask: "close every voyage
 that is finished and pushed", "forget the closed ones whose PR is merged", or
