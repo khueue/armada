@@ -107,7 +107,7 @@ You can write one too, from a shell in the voyage's worktree, or anywhere in
 the repo with `--voyage <name>`:
 
 ```sh
-echo "Leave the docs alone." | armada send implementor - --from user
+echo "Leave the docs alone." | armada send implementor -
 ```
 
 A role that works reads it between its steps. `armada stop implementor`, in the

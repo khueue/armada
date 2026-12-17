@@ -90,7 +90,7 @@ may be cut: each letter's path is there, to read it whole.
 
 ```
 armada close <name>
-armada resume <name> --no-open
+armada resume <name>
 armada forget <name>
 armada forget --undo <name>
 ```
@@ -99,13 +99,12 @@ armada forget --undo <name>
   branch and the voyage's folder stay. The worktree goes only when the PR is
   merged or closed and everything is committed and pushed.
 - Resuming brings back a voyage whose agents show as `stopped`, or a closed
-  one whose worktree is still there. Without `--no-open` it takes your place
-  beside the tree. Only the admiral comes back, and the agents that owe a
-  letter: those with an unread one, or that have sent none since they read
-  their last one. The rest stay `stopped` until their next letter, and nothing
-  is wrong with them. Those that come back have nothing under way: the admiral
-  shows as `waiting for you`, though it may have asked nothing, and the others
-  as `idle`.
+  one whose worktree is still there. Only the admiral comes back, and the
+  agents that owe a letter: those with an unread one, or that have sent none
+  since they read their last one. The rest stay `stopped` until their next
+  letter, and nothing is wrong with them. Those that come back have nothing
+  under way: the admiral shows as `waiting for you`, though it may have asked
+  nothing, and the others as `idle`.
 - Forgetting takes a closed voyage off the tree. `armada forget` alone lists
   the forgotten ones.
 

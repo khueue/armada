@@ -53,18 +53,18 @@ func asker(root string) (name string, m voyage.Voyage, err error) {
 // errNoAsker says that only an agent can run the command.
 var errNoAsker = errors.New("cannot tell who asks: only an agent of a voyage, or the governor, has an inbox")
 
-// writer says who a letter in the voyage is from: the one given, or else
-// the one who runs this command.
-func writer(root string, m voyage.Voyage, given string) (string, error) {
-	if given != "" {
-		return given, role.CheckName(given)
+// writer says who a letter in the voyage is from: the one who runs this
+// command. Where no Claude Code session does, that is the user.
+func writer(root string, m voyage.Voyage) (string, error) {
+	if os.Getenv(claude.SessionEnv) == "" {
+		return user, nil
 	}
 	name, of, err := asker(root)
 	if err != nil {
 		return "", err
 	}
 	if name == "" || name != role.Governor && of.ID != m.ID {
-		return "", fmt.Errorf("cannot tell who writes, as this is not the session of an agent of %s or of the governor: say it with --from <name>", m.Name)
+		return "", fmt.Errorf("cannot tell who writes: this is a Claude Code session, but not that of an agent of %s or of the governor", m.Name)
 	}
 	return name, nil
 }

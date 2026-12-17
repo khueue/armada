@@ -11,6 +11,7 @@ import (
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakegh"
 	"github.com/khueue/armada/internal/fakerex"
+	"github.com/khueue/armada/internal/governor"
 	"github.com/khueue/armada/internal/testkit"
 	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/voyage"
@@ -169,12 +170,17 @@ func TestCloseAndRemoveCloseThePanes(t *testing.T) {
 		t.Errorf("resume: %s", got)
 	}
 
-	// With --no-open it shows nothing: the governor resumes a voyage that
-	// way, as the voyage would take the governor's place beside the tree.
+	// The governor is shown nothing: the voyage would take its place beside
+	// the tree.
+	if err := (governor.Governor{SessionID: "99999999-full"}).Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	by(t, "99999999")
 	fakerex.SetTabs(t, beside())
-	says(t, "Voyage one: nothing to restart\n", dir, "resume", "one", "--no-open")
+	says(t, "Voyage one: nothing to restart\n", dir, "resume", "one")
+	by(t, "")
 	if got := calls(); got != "" {
-		t.Errorf("resume --no-open: %s", got)
+		t.Errorf("resume by the governor: %s", got)
 	}
 
 	// Leaving the screen from a pane that is in no tab closes nothing.

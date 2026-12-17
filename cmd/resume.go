@@ -13,10 +13,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// resumeNoOpen leaves the panes as they are. The governor resumes a voyage
-// this way: its pane is beside the tree, where the voyage would be shown.
-var resumeNoOpen bool
-
 var resumeCmd = &cobra.Command{
 	Use:   "resume <name>",
 	Short: "Bring a voyage back after a restart, or open a closed one again",
@@ -33,7 +29,9 @@ var resumeCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if rex.Self() != "" && !resumeNoOpen {
+		// The governor's pane is beside the tree, where the voyage would be
+		// shown: the user is talking to it, and it keeps its place.
+		if rex.Self() != "" && !isGovernor(root) {
 			return openVoyage(root, args[0], role.Admiral)
 		}
 		return nil
@@ -97,9 +95,9 @@ const (
 )
 
 // resumeAgent restarts the agent when resumeVoyage brings it back, or starts
-// the admiral when it never was, and says which it did. It looks at the session while no other command starts or
-// stops the agent: a letter may have brought it back a moment ago, and to
-// restart it then would cut it off.
+// the admiral when it never was, and says which it did. It looks at the
+// session while no other command starts or stops the agent: a letter may have
+// brought it back a moment ago, and to restart it then would cut it off.
 func resumeAgent(root string, m *voyage.Voyage, name string) (did int, err error) {
 	unlock, err := m.LockAgent(name)
 	if err != nil {
@@ -125,6 +123,5 @@ func resumeAgent(root string, m *voyage.Voyage, name string) (did int, err error
 }
 
 func init() {
-	resumeCmd.Flags().BoolVar(&resumeNoOpen, "no-open", false, "do not show the voyage in Rex: the panes stay as they are")
 	rootCmd.AddCommand(resumeCmd)
 }

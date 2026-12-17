@@ -229,7 +229,8 @@ func TestResumeStartsTheAdmiral(t *testing.T) {
 	// A role that the user wrote to meanwhile, and is gone, comes back too.
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	fakeclaude.SetSessions(t, "bbbbbbbb "+busy)
-	write(t, worktreeOf(t, dir, "one"), "implementor")
+	stdin = "Do it."
+	must(t, worktreeOf(t, dir, "one"), "send", "implementor", "-")
 	m := find(t, dir, "one")
 	if err := m.Change(func(m *voyage.Voyage) { delete(m.Agents, "admiral") }); err != nil {
 		t.Fatal(err)
@@ -312,7 +313,7 @@ func TestForget(t *testing.T) {
 
 	// Resuming a forgotten voyage brings it back open.
 	must(t, dir, "forget", "one")
-	must(t, dir, "resume", "one", "--no-open")
+	must(t, dir, "resume", "one")
 	if m, err := voyage.Find(dir, "one"); err != nil || m.Closed || m.Forgotten {
 		t.Errorf("resumed: %+v, %v", m, err)
 	}

@@ -12,10 +12,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var (
-	sendFrom   string
-	sendVoyage string
-)
+var sendVoyage string
 
 var sendCmd = &cobra.Command{
 	Use:   "send <to> <file>",
@@ -40,7 +37,7 @@ var sendCmd = &cobra.Command{
 				return err
 			}
 		}
-		from, err := writer(root, m, sendFrom)
+		from, err := writer(root, m)
 		if err != nil {
 			return err
 		}
@@ -101,7 +98,6 @@ func letterText(stdin io.Reader, file string) ([]byte, error) {
 }
 
 func init() {
-	sendCmd.Flags().StringVar(&sendFrom, "from", "", "who the letter is from (default: the agent that runs this)")
 	sendCmd.Flags().StringVar(&sendVoyage, "voyage", "", "the voyage the letter is about (default: the one whose worktree this runs in)")
 	rootCmd.AddCommand(sendCmd)
 }

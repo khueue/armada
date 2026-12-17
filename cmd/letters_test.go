@@ -183,7 +183,7 @@ func TestVoyageLife(t *testing.T) {
 	// tree shows that it waits.
 	t.Setenv(fakeclaude.IDEnv, "")
 	stdin = "Challenge it."
-	refused(t, "the letter is in the inbox, but the challenger did not start: claude --bg", worktree, "send", "challenger", "-", "--from", "admiral")
+	refused(t, "the letter is in the inbox, but the challenger did not start: claude --bg", worktree, "send", "challenger", "-")
 	if m = one(); m.Agents["challenger"].SessionID != "" || m.Agents["challenger"].Told != 0 || len(m.Unread("challenger")) != 1 {
 		t.Errorf("voyage: %+v", m)
 	}
@@ -204,28 +204,26 @@ func TestSendRefuses(t *testing.T) {
 		stdin = "Hello."
 		refused(t, want, dir, append([]string{"send"}, args...)...)
 	}
-	send("name the voyage with --voyage", dir, "reviewer", "-", "--from", "user")
-	send(`no voyage "nine"`, dir, "reviewer", "-", "--from", "user", "--voyage", "nine")
-	send(`no role "captain"`, worktree, "captain", "-", "--from", "user")
-	send("invalid role name", worktree, "../reviewer", "-", "--from", "user")
-	send("invalid role name", worktree, "reviewer", "-", "--from", "../x")
-	send("say it with --from <name>", worktree, "reviewer", "-")
-	send("the letter: open missing.md", worktree, "reviewer", "missing.md", "--from", "user")
+	send("name the voyage with --voyage", dir, "reviewer", "-")
+	send(`no voyage "nine"`, dir, "reviewer", "-", "--voyage", "nine")
+	send(`no role "captain"`, worktree, "captain", "-")
+	send("invalid role name", worktree, "../reviewer", "-")
+	send("the letter: open missing.md", worktree, "reviewer", "missing.md")
 	stdin = " \n"
-	refused(t, "the letter is empty", worktree, "send", "reviewer", "-", "--from", "user")
+	refused(t, "the letter is empty", worktree, "send", "reviewer", "-")
 	// An agent of another voyage is nobody here, and nobody Armada knows
 	// is nobody anywhere.
 	must(t, dir, "new", "two", "--base", "main")
 	for _, id := range []string{"bbbbbbbb", "cccccccc"} {
 		by(t, id)
-		send("say it with --from <name>", worktree, "reviewer", "-")
+		send("cannot tell who writes", worktree, "reviewer", "-")
 	}
 	if m := find(t, dir, "one"); len(m.Letters) != 0 {
 		t.Errorf("letters: %+v", m.Letters)
 	}
 	// Nothing is sent in a voyage that is closed.
 	must(t, dir, "close", "one")
-	send("voyage one is closed: `armada resume one` opens it again", dir, "admiral", "-", "--from", "user", "--voyage", "one")
+	send("voyage one is closed: `armada resume one` opens it again", dir, "admiral", "-", "--voyage", "one")
 }
 
 // When Claude Code does not take the prompt, an idle role is stopped and
@@ -370,7 +368,7 @@ func TestGovernorsLetters(t *testing.T) {
 	stdin = "x"
 	refused(t, "governor.json", worktree, "send", "admiral", "-")
 	stdin = "x"
-	refused(t, "governor.json", worktree, "send", "governor", "-", "--from", "admiral")
+	refused(t, "governor.json", worktree, "send", "governor", "-")
 }
 
 func TestWait(t *testing.T) {
@@ -423,7 +421,9 @@ func TestWait(t *testing.T) {
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+waiting)
 	returns(whyLetter, "reviewer (not at work): "+letter)
 	stdin = "Hurry."
-	must(t, worktree, "send", "admiral", "-", "--from", "user")
+	by(t, "")
+	must(t, worktree, "send", "admiral", "-")
+	by(t, "aaaaaaaa")
 	returns(whyLetter, "reviewer (not at work): "+letter+"\nuser: "+filepath.Join(one().Inbox("admiral"), "003-user.md"))
 	must(t, worktree, "inbox")
 
