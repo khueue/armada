@@ -16,7 +16,8 @@ type AgentView struct {
 	SessionID string `json:"sessionId,omitempty"`
 	// OnPrompt is set for an agent that waits for the user in the middle of
 	// a turn, on a permission prompt or a question. An admiral that waits
-	// between turns is not on one, and closing its voyage cuts nothing off.
+	// between turns is not on one: closing its voyage cuts off no turn,
+	// though it ends a command that the admiral runs in the background.
 	OnPrompt bool `json:"onPrompt,omitzero"`
 	// Starting is set for an agent of a voyage that got a letter so lately
 	// that its turn on it may be about to start, and does not show yet.
@@ -100,9 +101,10 @@ func (m Voyage) View(sessions map[string]claude.Session) View {
 		v.Agents = append(v.Agents, m.agentView(name, sessions))
 	}
 	// An admiral between turns is idle while a role is at work, or when a
-	// letter has just come and its turn is about to start. Otherwise nothing
-	// in the voyage moves until the user does something. A role on a prompt
-	// is not at work, however lately it was told of a letter.
+	// letter has just come and its turn is about to start. Otherwise no
+	// agent of the voyage is in a turn or at work, and it is the user's move.
+	// A role on a prompt is not at work, however lately it was told of a
+	// letter.
 	atWork := func(a AgentView) bool {
 		return a.Role != role.Admiral && !a.OnPrompt && m.AtWork(a.Role, sessions)
 	}
@@ -114,11 +116,11 @@ func (m Voyage) View(sessions map[string]claude.Session) View {
 	return v
 }
 
-// Standing is the view of an agent that talks to the user:
-// a voyage's admiral, or the repo's governor. It works only while it takes
-// a turn. Between turns it is idle here: when it then waits for the user is
-// for View to say, and for the governor's own. A session busy between turns has a background
-// command running, as the admiral's "armada wait" is.
+// Standing is the view of an agent that talks to the user: a voyage's
+// admiral, or the repo's governor. It works only while it takes a turn.
+// Between turns it is idle here: when it then waits for the user is for View
+// to say, and for the governor's own. A session busy between turns has a
+// background command running, as the admiral's "armada wait" is.
 func Standing(role, sessionID string, sessions map[string]claude.Session) AgentView {
 	a := AgentView{Role: role, SessionID: sessionID, State: Idle}
 	session := sessions[sessionID]

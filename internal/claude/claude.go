@@ -27,7 +27,8 @@ type Session struct {
 
 	// Tempo is not on the list: it is read from Claude Code's own record
 	// of a busy session, and is "active" in a turn. Between turns it is
-	// "idle", or "blocked" after a question. Empty when the record does not say.
+	// "idle", or "blocked" after a question. Empty when the record does not
+	// say.
 	Tempo string `json:"-"`
 }
 

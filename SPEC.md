@@ -345,12 +345,14 @@ no work, see A voyage's life, but it cuts off a turn under way: a voyage with
 an agent that works, or that waits on a permission prompt, stays open, unless
 the user named it. So does one with an agent whose turn is about to start, as
 it got a letter in the last 15 seconds. An admiral that waits between turns
-keeps no voyage open. The governor goes by `armada status --json`, as the tree
-does not tell a prompt from an admiral between turns, nor an agent about to
-start from an idle one: there the first has `"onPrompt": true` and the other
-`"starting": true`. It resumes with `--no-open`, as the voyage would otherwise
-be shown in its place. It deletes no voyage: what `armada rm` takes may exist
-nowhere else, so that stays the user's, with `d`.
+keeps no voyage open, so a close by a rule may end a command that it runs in
+the background, such as one that watches CI. The governor goes by `armada
+status --json`, as the tree does not tell a prompt from an admiral between
+turns, nor an agent about to start from an idle one: there the first has
+`"onPrompt": true` and the other `"starting": true`. It resumes with
+`--no-open`, as the voyage would otherwise be shown in its place. It deletes
+no voyage: what `armada rm` takes may exist nowhere else, so that stays the
+user's, with `d`.
 
 It acts on voyages as wholes and commands nothing inside one. It writes to
 no role, stops and renames nothing, changes nothing in a voyage's folder or
@@ -535,9 +537,10 @@ prompt, shows one of three states:
 | A role of the voyage is at work | `○ idle` |
 | Otherwise | `! waiting for you` |
 
-So its `!` says that nothing in the voyage moves until the user does something:
-answers, says what comes next, or closes a voyage that is done. A command that
-the admiral itself runs in the background does not count as work.
+So its `!` says that no agent of the voyage is in a turn or at work, and that
+it is the user's move: to answer, to say what comes next, or to close a voyage
+that is done. A command that the admiral itself runs in the background does
+not count as work, though the admiral takes a turn when it ends.
 
 At work is what it is to `armada wait`, so also in the first 15 seconds after
 a role was told of a letter, see Letters. In the same way an admiral is idle

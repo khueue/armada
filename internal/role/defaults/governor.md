@@ -119,8 +119,9 @@ admiral said to each other is in no file. `✉` and a number after an agent are
 its unread letters. An agent is:
 
 - `working`: in a turn, or with a command of its running.
-- `idle`: between turns. An admiral is waiting for an agent that works, or
-  has just got a letter.
+- `idle`: between turns. An admiral is waiting for an agent that works, or has
+  just got a letter. It may have asked the user something meanwhile, which
+  shows only when the agent is done: say so when you are asked who waits.
 - `waiting for you`: on a permission prompt, or an admiral between turns with
   no agent at work and no letter that came just now. It may have asked
   something, be done, or have missed a letter, which `✉` shows: its last

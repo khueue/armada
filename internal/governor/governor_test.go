@@ -104,6 +104,16 @@ func TestView(t *testing.T) {
 	if got := g.View(asked, "").State; got != voyage.Waiting {
 		t.Errorf("after a question, with a background command: %s", got)
 	}
+	// The question is the last turn's: in a new turn it works, and without a
+	// process it is stopped.
+	for want, session := range map[string]claude.Session{
+		voyage.Working: {Status: "busy", State: "blocked", Tempo: "active"},
+		voyage.Stopped: {State: "blocked"},
+	} {
+		if got := g.View(map[string]claude.Session{"g-full": session}, "").State; got != want {
+			t.Errorf("listed as blocked, %+v: got %s, want %s", session, got, want)
+		}
+	}
 	prompt := map[string]claude.Session{"g-full": {Status: "waiting", WaitingFor: "permission prompt"}}
 	if got := g.View(prompt, "").State; got != voyage.Waiting {
 		t.Errorf("on a permission prompt: %s", got)
