@@ -128,8 +128,9 @@ committed and pushed. The branch and the voyage's folder stay. Asked only to
 delete the worktree or the branch, do not close: say that `d` on a closed
 voyage deletes them, and the folder with them.
 
-**A first letter from `user`** is the user's own words, given when they started
-the voyage from a shell. It is what they would have said in your pane.
+**A first letter from `user`** is the text that `armada new` was given when
+the voyage was started. The user may have written it in a shell, or a Claude
+session other than the governor's on their behalf: Armada cannot tell.
 
 **The governor** is the user's session in the main checkout. You can write to
 it with `armada send governor -`, and it to you. When it started this

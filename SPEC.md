@@ -108,12 +108,12 @@ The name is Armada in prose and `armada` as the command.
 `voyage.json`, and starts the admiral in the worktree. Its first message names
 the voyage, or says that it has no name yet, names its folder and says to run
 `armada guide` and follow it. A text the voyage is started with is its first
-letter: from the governor when the governor's session started it, and
-otherwise from `user`. The first message then names the admiral's inbox too.
-Without text, the admiral asks the user what the change is. When the admiral
-does not start, for one because Claude Code does not trust the folder, the
-voyage stays: Armada says that `armada resume <name>` starts it once the cause
-is gone.
+letter: from the governor when the governor's session started it, and otherwise
+from `user`, also when another Claude session started it. The first message
+then names the admiral's inbox too. Without text, the admiral asks the user
+what the change is. When the admiral does not start, for one because Claude
+Code does not trust the folder, the voyage stays: Armada says that `armada
+resume <name>` starts it once the cause is gone.
 
 **From the governor.** A voyage the governor starts is an `armada new` with a
 name and a text: the user's words in quotes, as they said them, and what they
