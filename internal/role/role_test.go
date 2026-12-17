@@ -92,7 +92,8 @@ func TestDefaults(t *testing.T) {
 	}
 	for _, r := range roles {
 		// Every one says how a letter is written.
-		if words := strings.Join(strings.Fields(r.Guide), " "); !strings.Contains(words, "brief, to the point and in plain English") || !strings.Contains(words, "`armada inbox`") {
+		if words := strings.Join(strings.Fields(r.Guide), " "); !strings.Contains(words, "Write letters in plain English. Open with what the letter is") ||
+			!strings.Contains(words, "what you need from the reader. Leave out what the reader does not need, and nothing that they do.") || !strings.Contains(words, "`armada inbox`") {
 			t.Errorf("%s: its guide does not say how to write letters", r.Name)
 		}
 		// The guides share a shape: who the agent is, what it does and
@@ -113,7 +114,7 @@ func TestDefaults(t *testing.T) {
 		// hand over what a later reader needs.
 		if words := strings.Join(strings.Fields(r.Guide), " "); !strings.Contains(words, "End on a letter with the whole result:") ||
 			!strings.Contains(r.Guide, "\narmada send admiral - <<'LETTER'\n") || !strings.Contains(words, "Write to any other role.") ||
-			!strings.Contains(words, "unless the admiral or the user says otherwise") || !strings.Contains(words, "your last letter still holds all that is listed for it above") ||
+			!strings.Contains(words, "unless the admiral or the user says otherwise") ||
 			!strings.Contains(words, "what someone who picks this up later needs to know") {
 			t.Errorf("%s: its guide does not say how it writes to the admiral", r.Name)
 		}

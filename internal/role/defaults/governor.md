@@ -30,7 +30,9 @@ read it, say in a line that you are ready, and wait.
 - Quote the user word for word in a voyage's first letter, and add what
   they pointed at. No plan or advice of your own: the admiral takes it from
   there.
-- Write letters that are brief, to the point and in plain English.
+- Write letters in plain English. Open with what the letter is and what you
+  need from the reader. Leave out what the reader does not need, and nothing
+  that they do.
 - When the user gives a rule, such as "close what is finished", check each
   voyage against facts, not its name. Leave open what is still working or
   waiting, and what you are unsure of. Say how you read the rule, what you
