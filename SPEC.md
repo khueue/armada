@@ -420,10 +420,12 @@ opening it again shows the whole conversation. Only panes Armada labelled
 are closed: the user's own panes in the tab are left alone. On a voyage's
 line Enter focuses the admiral.
 
-Keys: up and down (or `k` and `j`) move, Enter as above, `/` filters, `g`
-opens the governor, `n` starts a voyage, `c` closes the selected one, `r`
-resumes it, `d` deletes it, `f` forgets it, `?` explains the keys, `q` or
-Esc quits. While the screen has news of an update, `u` goes through it with
+Keys: up and down (or `k` and `j`) move, Enter as above, `/` filters, `n`
+starts a voyage, `c` closes the selected one, `r` resumes it, `f` forgets
+it, `d` deletes it, `g` opens the governor, `?` explains the keys, `q` or
+Esc quits. Under the tree they stand in three groups, a line each: getting
+around, the voyages in the order of their lives with deleting last, and the
+rest. A group that is too long for the pane wraps within itself. While the screen has news of an update, `u` goes through it with
 Claude and Esc puts it away, see Updates. `n` starts a voyage at once, from
 the default base, without a name and with no message for the admiral: it
 asks for nothing, as the admiral names the voyage when the user has said
@@ -437,12 +439,12 @@ under way, and then how it went. Quitting closes the agents' panes beside
 the tree, the governor's too, as they belong to it, and stops no session.
 Panes that `armada open` made from a shell stay until the user closes them.
 
-`?` explains the keys: the line of keys under the tree becomes a list, a
+`?` explains the keys: the lines of keys under the tree become a list, a
 line or a few per key, of what it does, whether it asks first and what is
 kept. Enter and `c` are explained for the selected line, as they do other
 things on the governor and on the heading of closed voyages. `?` or Esc
 folds the list again. In a pane too low for all of it the tree keeps its
-selected line and the list is cut. The screen starts with the short line.
+selected line and the list is cut. The screen starts with the short lines.
 
 The tree refreshes from `claude agents --json` and the voyages' files every
 3 seconds, and keeps the selection on the same agent. For a session that the

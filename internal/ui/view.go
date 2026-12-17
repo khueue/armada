@@ -178,23 +178,36 @@ func (m *Model) footer() string {
 	if !m.fresh && (m.filter != "" || m.news != "") {
 		quit = "q quit"
 	}
-	items := []string{"↑↓ move", "enter " + enter, "/ filter", "n new", "c close", "r resume", "d delete", "f forget", "? explain", quit}
-	if m.governor != nil {
-		items = slices.Insert(items, 3, "g governor")
+	// The keys stand in groups, a line each: getting around, the voyages
+	// in the order of their lives, and the rest.
+	around := []string{"↑↓ move", "enter " + enter, "/ filter"}
+	if m.filter != "" {
+		around = append(around, "esc clear")
 	}
+	rest := []string{"? explain", quit}
+	if m.governor != nil {
+		rest = slices.Insert(rest, 0, "g governor")
+	}
+	groups := [][]string{around, {"n new", "c close", "r resume", "f forget", "d delete"}, rest}
 	switch {
 	case m.fresh:
-		items = []string{"enter set up", quit}
+		groups = [][]string{{"enter set up", quit}}
 	case m.mode == modeFilter:
-		items = []string{"↑↓ move", "enter keep", "esc clear"}
-	case m.filter != "":
-		items = slices.Insert(items, 3, "esc clear")
+		groups = [][]string{{"↑↓ move", "enter keep", "esc clear"}}
 	}
-	legend := wrap(items, m.room())
+	var legends []string
+	for _, group := range groups {
+		legends = append(legends, wrap(group, m.room()))
+	}
+	legend := strings.Join(legends, "\n")
 	if m.explain && !m.fresh && m.mode == modeTree {
 		legend = explained(m.keys(), m.room())
 	}
-	lines := []string{dimStyle.Render(legend)}
+	// A line at a time, or the short ones are filled out to the longest.
+	var lines []string
+	for line := range strings.SplitSeq(legend, "\n") {
+		lines = append(lines, dimStyle.Render(line))
+	}
 	wide := lipgloss.NewStyle().Width(m.room()) // wraps to the pane
 	if m.said != "" {
 		said := wide
@@ -250,16 +263,16 @@ func (m *Model) keys() []keyHelp {
 		{"↑↓", "move, as k and j do"},
 		{"enter", enter},
 		{"/", "show only the voyages that match what you type"},
+		{"n", "start a voyage: a branch, a worktree and an admiral to talk to"},
+		{"c", closes},
+		{"r", "resume a voyage after a restart, or open a closed one again"},
+		{"f", "forget a closed voyage: it leaves the tree and nothing is deleted. armada forget --undo brings it back"},
+		{"d", "delete a closed voyage for good: its folder, worktree and local branch. Says what would be lost and asks first"},
 	}
 	if m.governor != nil {
 		keys = append(keys, keyHelp{"g", "open the governor, who starts, closes and resumes voyages and runs errands on your word"})
 	}
 	return append(keys,
-		keyHelp{"n", "start a voyage: a branch, a worktree and an admiral to talk to"},
-		keyHelp{"c", closes},
-		keyHelp{"r", "resume a voyage after a restart, or open a closed one again"},
-		keyHelp{"d", "delete a closed voyage for good: its folder, worktree and local branch. Says what would be lost and asks first"},
-		keyHelp{"f", "forget a closed voyage: it leaves the tree and nothing is deleted. armada forget --undo brings it back"},
 		keyHelp{"?", "fold these keys again"},
 		keyHelp{"q", quit},
 		keyHelp{"esc", "step back: fold these keys, clear the filter, hide the news of a build, and with none of those left quit"},

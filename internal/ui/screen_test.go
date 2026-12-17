@@ -94,7 +94,7 @@ func TestModel(t *testing.T) {
 
 	// A small window scrolls to the selection, and one too small for the
 	// tree still shows the selected line.
-	m.Update(tea.WindowSizeMsg{Width: 80, Height: 12})
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 14})
 	if got := ansi.Strip(m.View().Content); strings.Contains(got, "solo") || !strings.Contains(got, "two") {
 		t.Errorf("small window: %s", got)
 	}
@@ -260,7 +260,7 @@ func TestNarrowPane(t *testing.T) {
 	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       ! …") || !strings.Contains(narrow, " Voyage solo closed, \n") {
 		t.Errorf("a narrow pane cuts lines and wraps the message: %s", narrow)
 	}
-	if !strings.Contains(got, "/ filter · n new · c close") || !strings.Contains(got, "r resume · d delete · f forget\n") || strings.Contains(got, "enter attach · / filter") {
+	if !strings.Contains(got, "/ filter\n n new · c close · r resume\n") || !strings.Contains(got, " f forget · d delete\n ? explain") || strings.Contains(got, "enter attach · / filter") {
 		t.Errorf("narrow screen: %s", got)
 	}
 }
@@ -346,7 +346,7 @@ func TestGovernor(t *testing.T) {
 	if name, _ := selection(m); name != "solo" || m.on(governorRow) {
 		t.Fatalf("first selection: %q, on the governor: %v", name, m.on(governorRow))
 	}
-	if got := ansi.Strip(m.View().Content); !strings.Contains(got, " / filter\n\n ── governor      ○ idle\n\n OLDER\n solo") || !strings.Contains(got, "/ filter · g governor · n new") {
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, " / filter\n\n ── governor      ○ idle\n\n OLDER\n solo") || !strings.Contains(got, "f forget · d delete\n g governor · ? explain") {
 		t.Errorf("view: %s", got)
 	}
 	press(m, "k")
@@ -532,7 +532,7 @@ func TestWelcome(t *testing.T) {
 	fail = nil
 	do(press(m, "enter"))
 	if got := shown(m); m.fresh || !strings.Contains(got, " / filter\n\n ── governor      ○ not started\n\n No voyages.\n\n The fleet is ready.\n") ||
-		!strings.Contains(got, "g governor · n new") {
+		!strings.Contains(got, "g governor · ? explain") {
 		t.Errorf("after the set-up: %s", got)
 	}
 }
