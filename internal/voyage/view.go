@@ -1,6 +1,7 @@
 package voyage
 
 import (
+	"slices"
 	"time"
 
 	"github.com/khueue/armada/internal/claude"
@@ -12,6 +13,10 @@ type AgentView struct {
 	Role      string `json:"role"`
 	State     string `json:"state"`
 	SessionID string `json:"sessionId,omitempty"`
+	// OnPrompt is set for an agent that waits for the user in the middle of
+	// a turn, on a permission prompt or a question. An admiral that waits
+	// between turns is not on one, and closing its voyage cuts nothing off.
+	OnPrompt bool `json:"onPrompt,omitzero"`
 	// Since is when the agent was last told of a letter, set while it
 	// works.
 	Since time.Time `json:"since,omitzero"`
@@ -49,14 +54,24 @@ func (m Voyage) View(sessions map[string]claude.Session) View {
 	for _, name := range m.Roles() {
 		v.Agents = append(v.Agents, m.agentView(name, sessions))
 	}
+	// An admiral between turns waits for its agents while one of them works,
+	// and otherwise for the user. Claude Code's summary of its last turn does
+	// not say which: a turn that ended with a question has been summed up as
+	// blocked, as working and as done.
+	working := func(a AgentView) bool { return a.State == Working }
+	for i, a := range v.Agents {
+		if a.Role == role.Admiral && a.State == Idle && !slices.ContainsFunc(v.Agents, working) {
+			v.Agents[i].State = Waiting
+		}
+	}
 	return v
 }
 
 // Standing is the view of an agent that talks to the user:
 // a voyage's admiral, or the repo's governor. It works only while it takes
-// a turn. Between turns it waits: for the user when its turn ended with a
-// question, which Claude Code sums up as blocked, and otherwise for its
-// agents, or for nothing. A session busy between turns has a background
+// a turn. Between turns it waits for the user when Claude Code sums up its
+// last turn as blocked, and is otherwise idle: View says when an idle admiral
+// waits for the user too. A session busy between turns has a background
 // command running, as the admiral's "armada wait" is.
 func Standing(role, sessionID string, sessions map[string]claude.Session) AgentView {
 	a := AgentView{Role: role, SessionID: sessionID, State: Idle}
@@ -67,7 +82,7 @@ func Standing(role, sessionID string, sessions map[string]claude.Session) AgentV
 	case !session.Runs():
 		a.State = Stopped
 	case session.OnPrompt():
-		a.State = Waiting
+		a.State, a.OnPrompt = Waiting, true
 	case session.InTurn():
 		a.State = Working
 	case session.State == "blocked":
@@ -88,7 +103,7 @@ func (m Voyage) agentView(name string, sessions map[string]claude.Session) Agent
 	case !session.Runs():
 		a.State = Stopped
 	case session.OnPrompt():
-		a.State = Waiting
+		a.State, a.OnPrompt = Waiting, true
 	// A role works while its session is busy, also when that is a
 	// background command it waits for. Where its last turn ended with a
 	// question it is idle: what it asks its admiral, it asks in a letter.

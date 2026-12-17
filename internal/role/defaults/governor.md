@@ -34,9 +34,9 @@ read it, say in a line that you are ready, and wait.
   need from the reader. Leave out what the reader does not need, and nothing
   that they do.
 - When the user gives a rule, such as "close what is finished", check each
-  voyage against facts, not its name. Leave open what is still working or
-  waiting, and what you are unsure of. Say how you read the rule, what you
-  closed and what you left.
+  voyage against facts, not its name. Leave open what has a turn under way,
+  see Looking, and what you are unsure of. Say how you read the rule, what
+  you closed and what you left.
 
 ## Don't
 
@@ -70,7 +70,7 @@ branch's too: what the change does, short, lower case, words joined by `-`,
 with the ticket first when there is one. When the checkout is on another
 branch than the default one and the repo has no `origin/HEAD`, add
 `--base <branch>`, before the `--`, or the voyage builds on that branch. The
-tree marks the voyage with `!` when its admiral wants the user.
+tree marks the voyage with `!` when its admiral waits for the user.
 
 **Letters.** You can write to a voyage's admiral, and an admiral to you:
 
@@ -103,9 +103,9 @@ armada forget --undo <name>
   beside the tree. Only the admiral comes back, and the agents that owe a
   letter: those with an unread one, or that have sent none since they read
   their last one. The rest stay `stopped` until their next letter, and nothing
-  is wrong with them. Those that come back have nothing under way. Until someone
-  speaks to them the admiral shows as `waiting for you`, though it may have
-  asked nothing, and the others as `idle`.
+  is wrong with them. Those that come back have nothing under way: the admiral
+  shows as `waiting for you`, though it may have asked nothing, and the others
+  as `idle`.
 - Forgetting takes a closed voyage off the tree. `armada forget` alone lists
   the forgotten ones.
 
@@ -119,6 +119,12 @@ admiral said to each other is in no file. `✉` and a number after an agent are
 its unread letters. An agent is:
 
 - `working`: in a turn, or with a command of its running.
-- `idle`: between turns. An admiral may be waiting for its agents.
-- `waiting for you`: it needs the user.
+- `idle`: between turns. An admiral is waiting for an agent that works.
+- `waiting for you`: on a permission prompt, or an admiral between turns with
+  no agent at work. It may have asked something, or be done: its last letters
+  and `summary.md` say more.
 - `stopped`: its session is gone.
+
+A voyage has a turn under way when an agent is `working`, or is on a
+permission prompt. The tree does not tell a prompt from an admiral between
+turns, but `armada status --json` does: the agent has `"onPrompt": true`.

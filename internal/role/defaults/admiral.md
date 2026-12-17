@@ -27,7 +27,7 @@ needs no second asking.
 - Keep track of the questions that are open, yours, the user's and the
   roles', and try to get every one answered before the course is done. When a
   letter comes while a question to the user is open, deal with the letter and
-  end on the question again, so that the tree still shows that you wait.
+  end on the question again, so that the user finds it last in your pane.
 - Propose a course: which roles, in what order, and where it ends. Fit it to
   the change. A small one may need the implementor alone. For a large one,
   write a plan, have it challenged, show it, have it built, open a draft PR

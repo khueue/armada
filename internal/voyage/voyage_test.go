@@ -107,7 +107,7 @@ func TestView(t *testing.T) {
 		{claude.Session{}, Stopped},
 	} {
 		got := view(map[string]claude.Session{"implementor": c.session}, "implementor")
-		if got.State != c.want || got.Unread != 2 {
+		if got.State != c.want || got.Unread != 2 || got.OnPrompt != (c.want == Waiting) {
 			t.Errorf("%+v: got %+v, want %s", c.session, got, c.want)
 		}
 		// It has worked since it was last told of a letter.
@@ -121,18 +121,19 @@ func TestView(t *testing.T) {
 
 	// The admiral works only while it takes a turn. A session is busy
 	// between turns too, while a background command of its runs, as
-	// "armada wait" does: the tempo tells the two apart. When its turn
-	// ended with a question it waits for the user.
+	// "armada wait" does: the tempo tells the two apart. Between turns it
+	// waits for the user, as no agent works here, however Claude Code sums
+	// up its last turn.
 	for _, c := range []struct {
 		session claude.Session
 		want    string
 	}{
 		{claude.Session{Status: "busy", State: "working"}, Working},
 		{claude.Session{Status: "busy", State: "working", Tempo: "active"}, Working},
-		{claude.Session{Status: "busy", State: "working", Tempo: "idle"}, Idle},
+		{claude.Session{Status: "busy", State: "working", Tempo: "idle"}, Waiting},
 		{claude.Session{Status: "busy", State: "blocked", Tempo: "idle"}, Waiting},
-		{claude.Session{Status: "idle", State: "working"}, Idle},
-		{claude.Session{Status: "idle", State: "done"}, Idle},
+		{claude.Session{Status: "idle", State: "working"}, Waiting},
+		{claude.Session{Status: "idle", State: "done"}, Waiting},
 		{claude.Session{Status: "idle", State: "blocked"}, Waiting},
 		{claude.Session{Status: "waiting", State: "blocked"}, Waiting},
 		{claude.Session{State: "done"}, Stopped},
@@ -143,6 +144,37 @@ func TestView(t *testing.T) {
 		}
 		if got := m.View(sessions).NeedsUser(); got != (c.want == Waiting) {
 			t.Errorf("admiral, %+v: needs the user: %v", c.session, got)
+		}
+		if got := view(sessions, "admiral").OnPrompt; got != (c.session.Status == "waiting") {
+			t.Errorf("admiral, %+v: on a prompt: %v", c.session, got)
+		}
+	}
+
+	// While an agent works an admiral between turns is idle, unless Claude
+	// Code says that it asked something. An agent in any other state, on a
+	// permission prompt too, is not at work.
+	between := claude.Session{Status: "idle", State: "done"}
+	blocked := claude.Session{Status: "idle", State: "blocked"}
+	works := claude.Session{Status: "busy", State: "working"}
+	prompt := claude.Session{Status: "waiting", State: "blocked"}
+	for _, c := range []struct {
+		admiral, implementor claude.Session
+		want                 string
+	}{
+		{between, works, Idle},
+		{claude.Session{Status: "busy", State: "working", Tempo: "idle"}, works, Idle},
+		{blocked, works, Waiting},
+		{prompt, works, Waiting},
+		{works, works, Working},
+		{claude.Session{}, works, Stopped},
+		{between, between, Waiting},
+		{between, prompt, Waiting},
+		{between, claude.Session{}, Waiting},
+		{works, between, Working},
+	} {
+		sessions := map[string]claude.Session{"admiral": c.admiral, "implementor": c.implementor}
+		if got := view(sessions, "admiral").State; got != c.want {
+			t.Errorf("admiral %+v, implementor %+v: got %s, want %s", c.admiral, c.implementor, got, c.want)
 		}
 	}
 
@@ -160,7 +192,7 @@ func TestStanding(t *testing.T) {
 		t.Errorf("without a session: %+v", got)
 	}
 	sessions := map[string]claude.Session{"g": {Status: "waiting", WaitingFor: "permission prompt"}}
-	if got := Standing("governor", "g", sessions); got.State != Waiting || got.SessionID != "g" {
+	if got := Standing("governor", "g", sessions); got.State != Waiting || !got.OnPrompt || got.SessionID != "g" {
 		t.Errorf("on a permission prompt: %+v", got)
 	}
 	if got := Standing("governor", "gone", sessions); got.State != Stopped {

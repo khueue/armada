@@ -80,7 +80,8 @@ func TestRecord(t *testing.T) {
 }
 
 // The governor talks to the user, like an admiral: it works only while it takes
-// a turn, and waits for the user after a question.
+// a turn. Unlike an admiral it is idle between turns, and waits for the user
+// only when Claude Code says that it asked something.
 func TestView(t *testing.T) {
 	g := Governor{SessionID: "g-full"}
 	for want, sessions := range map[string]map[string]claude.Session{
