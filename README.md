@@ -6,6 +6,22 @@
 
 Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the voyage's agents aligned. Beside the voyages sits a governor, who starts voyages and makes small changes on your word.
 
+## Why?
+
+I had just started testing Rex while I was reading Steve Yegge's posts about his massive and particular agent orchestration, and I wanted to try to codify my way of working into something similar, albeit simpler.
+
+So Armada became a small tool to standardise my workflow, while helping me keep track of all the work being done, see what the agents are doing, and easily switch between everything. My workflow is basically: create a plan, then challenge, implement and review it. This works great for most of my work, so this is the default workflow out-of-the-box.
+
+It doesn't fit your needs? That's cool! Armada relies only on the "governor" (which you don't have to use), and that each voyage has an "admiral". Other than that, you should be able to customize any roles to your liking. They communicate by sending (file-based) letters to each other like this, where there is a sole governor and one admiral per voyage:
+
+```
+governor <-> admiral <-> any other roles
+```
+
+You create a voyage when you want something bigger, and simply talk to the governor for the smaller stuff.
+
+But hasn't this been done a million times over? Probably, and I don't really care. I wanted to explore Rex's beautiful API-based terminal handling, while putting hats on my agents. They are like pets now.
+
 ## Needs
 
 Required:
