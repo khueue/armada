@@ -175,6 +175,69 @@ func TestStoppedAgentsAreRemoved(t *testing.T) {
 	}
 }
 
+// A voyage whose admiral did not start gets it from a resume, with the
+// prompt it would have had.
+func TestResumeStartsTheAdmiral(t *testing.T) {
+	dir := testkit.Repo(t)
+	must(t, dir, "init")
+	calls := fakeclaude.Install(t)
+	start := func() string {
+		_, line, _ := strings.Cut(calls(), "--bg ")
+		line, _, _ = strings.Cut(line, "\n")
+		return line
+	}
+	for _, c := range []struct{ args, want string }{
+		{"one -- the ticket", "run `armada inbox`."},
+		{"two", "Run `armada guide` and follow it."},
+		{"-- the ticket", "has no name yet"},
+	} {
+		// Without an id to answer with, the fake refuses the folder.
+		t.Setenv(fakeclaude.IDEnv, "")
+		fakeclaude.SetSessions(t)
+		_, err := armada(t, dir, append([]string{"new", "--base", "main"}, strings.Fields(c.args)...)...)
+		name, _, _ := strings.Cut(c.args, " ")
+		if name == "--" {
+			voyages, _ := voyage.Load(dir)
+			for _, v := range voyages {
+				if v.Unnamed() {
+					name = v.Name
+				}
+			}
+		}
+		if err == nil || !strings.Contains(err.Error(), "its admiral did not start: `armada resume "+name+"` starts it once the cause is gone: ") || !strings.Contains(err.Error(), "not trusted") {
+			t.Errorf("new %s: %v", c.args, err)
+		}
+		first := start()
+		// While the cause is there a resume fails for it too.
+		refused(t, "admiral: ", dir, "resume", name)
+		start()
+
+		t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
+		fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+		says(t, "Voyage "+name+": started admiral\n", dir, "resume", name)
+		if got := start(); got != first || !strings.Contains(got, c.want) {
+			t.Errorf("resume %s starts it with %q, want %q", name, got, first)
+		}
+		m := find(t, dir, name)
+		if a := m.Agents["admiral"]; a.SessionID != "aaaaaaaa-full" || a.Told != len(m.Letters) {
+			t.Errorf("the admiral: %+v", a)
+		}
+		says(t, "Voyage "+name+": nothing to restart\n", dir, "resume", name)
+	}
+
+	// A role that the user wrote to meanwhile, and is gone, comes back too.
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	fakeclaude.SetSessions(t, "bbbbbbbb "+busy)
+	write(t, worktreeOf(t, dir, "one"), "implementor")
+	m := find(t, dir, "one")
+	if err := m.Change(func(m *voyage.Voyage) { delete(m.Agents, "admiral") }); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+	says(t, "Voyage one: started admiral, restarted implementor\n", dir, "resume", "one")
+}
+
 // Resuming a voyage that is not there says so, and nothing else.
 func TestResumeNoVoyage(t *testing.T) {
 	dir, _ := started(t, "one")

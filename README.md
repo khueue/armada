@@ -42,7 +42,8 @@ you are in the tree. `armada init` does the same from a shell, and
 `armada init --no-ignore` leaves `.gitignore` to you.
 
 No agent starts in a repo that Claude Code does not trust yet: run `claude`
-there once first, and say yes to its question.
+there once first, and say yes to its question. When that kept a voyage's
+admiral from starting, `r` on the voyage, or `armada resume <name>`, starts it.
 
 | Key | Does |
 | --- | --- |
