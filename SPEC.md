@@ -128,8 +128,8 @@ writer. The admiral takes the quoted words as the user's own, and the rest as
 something to read: never a go and never a decision. When the user's words
 already set the course, the admiral follows it. Otherwise it ends its first
 turn on what it needs from the user, a course to say yes to or one question:
-the user is not in its pane yet, and the tree marks the voyage. The governor
-does not open the voyage and does not follow it.
+the user is not in its pane yet, and the admiral's line in the tree says that
+it waits. The governor does not open the voyage and does not follow it.
 
 **The course.** The user sets it: "just have this reviewed", "implement
 it, no review". When the user has not said, the admiral proposes a course
@@ -360,7 +360,7 @@ Letters. What it writes and what it does with an admiral's letter is its own
 judgment. Once a voyage is started the user talks to its admiral, and the go
 on a plan is given there. So no second layer stands between the user and what
 changes the repo. After starting a voyage the governor stays where it is: the
-voyage shows in the tree, and gets its `!` when the admiral waits for the
+voyage shows in the tree, and its admiral's line says when it waits for the
 user, so several voyages can be started in one breath.
 
 **Small changes.** For a change too small for a voyage the user asks the
@@ -434,7 +434,7 @@ repo: infra
 ── governor      ○ idle
 
 TODAY
-api/pagination               !
+api/pagination
 ├─ admiral       ! waiting for you  ✉ 1
 ├─ challenger    ■ stopped
 └─ implementor   ○ idle
@@ -445,7 +445,7 @@ api/rate-limit      PR #128
 ├─ implementor   ○ idle
 └─ reviewer      ● working  12m
 
-docs-install-guide           !
+docs-install-guide
 └─ admiral       ! waiting for you
 
 CLOSED
@@ -528,8 +528,8 @@ filter says. `armada status` has no filter.
   letter waits for it: then it shows as not started.
 - Each state has a mark before it, so the states are told apart without their
   colours: `●` working, `○` idle, `!` waiting for you, `■` stopped. An agent
-  that waits for the user stands out by colour too, and a voyage with an agent
-  waiting for the user has a `!` on its line.
+  that waits for the user stands out by colour too. The voyage's own line has
+  no mark for it.
 - The agents hang off their voyage by dim lines, and an empty line parts
   two voyages, unless both are closed. The screen keeps one column of
   margin, and the selected line is a grey bar from one edge of the pane to

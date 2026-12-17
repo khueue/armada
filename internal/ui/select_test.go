@@ -276,8 +276,8 @@ func TestFilter(t *testing.T) {
 	}
 
 	// Letters out of their order find no name, and a pull request is
-	// not found by scattered letters.
-	for _, filter := range []string{"eno", "p1", "gpn 13"} {
+	// not found by scattered letters, nor where there is none.
+	for _, filter := range []string{"eno", "p1", "gpn 13", "#0"} {
 		press(m, "/")
 		typeIn(filter)
 		if m.shown != 0 {

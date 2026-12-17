@@ -142,9 +142,6 @@ func TestView(t *testing.T) {
 		if got := view(sessions, "admiral").State; got != c.want {
 			t.Errorf("admiral, %+v: got %s, want %s", c.session, got, c.want)
 		}
-		if got := m.View(sessions).NeedsUser(); got != (c.want == Waiting) {
-			t.Errorf("admiral, %+v: needs the user: %v", c.session, got)
-		}
 		if got := view(sessions, "admiral").OnPrompt; got != (c.session.Status == "waiting") {
 			t.Errorf("admiral, %+v: on a prompt: %v", c.session, got)
 		}

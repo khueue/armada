@@ -303,7 +303,7 @@ func TestGovernor(t *testing.T) {
 	fleet := Fleet{Governor: &governor, Voyages: sample()}
 
 	// Its state stands in the agents' column.
-	if got := ansi.Strip(Plain(fleet, now)); !strings.HasPrefix(got, "── governor      ○ idle\n\nTODAY\nsolo               !\n└─ admiral       ! waiting for you\n") {
+	if got := ansi.Strip(Plain(fleet, now)); !strings.HasPrefix(got, "── governor      ○ idle\n\nTODAY\nsolo\n└─ admiral       ! waiting for you\n") {
 		t.Errorf("plain: %s", got)
 	}
 	if got := ansi.Strip(Plain(Fleet{Governor: &governor}, now)); got != "── governor      ○ idle\n\nNo voyages.\n" {

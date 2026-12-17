@@ -70,7 +70,7 @@ branch's too: what the change does, short, lower case, words joined by `-`,
 with the ticket first when there is one. When the checkout is on another
 branch than the default one and the repo has no `origin/HEAD`, add
 `--base <branch>`, before the `--`, or the voyage builds on that branch. The
-tree marks the voyage with `!` when its admiral waits for the user.
+admiral's line in the tree has a `!` when it waits for the user.
 
 **Letters.** You can write to a voyage's admiral, and an admiral to you:
 

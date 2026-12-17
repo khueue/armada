@@ -52,7 +52,7 @@ func drawn(views []voyage.View, fold folding) string {
 func TestPlain(t *testing.T) {
 	want := strings.Join([]string{
 		"TODAY",
-		"solo               !",
+		"solo",
 		"└─ admiral       ! waiting for you",
 		"",
 		"group/one  PR #12",
@@ -82,10 +82,11 @@ func TestAge(t *testing.T) {
 	}
 }
 
-// Without a pull request in the tree there is no column for one.
+// Without a pull request in the tree there is no column for one. A voyage
+// whose admiral waits has no mark on its own line: the admiral's says it.
 func TestNoPullRequest(t *testing.T) {
 	views := []voyage.View{{ID: "bare", Name: "bare", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Waiting, SessionID: "s"}}}}
-	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != "OLDER\nbare  !\n└─ admiral       ! waiting for you\n" {
+	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != "OLDER\nbare\n└─ admiral       ! waiting for you\n" {
 		t.Errorf("got %q", got)
 	}
 }

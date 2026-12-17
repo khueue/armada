@@ -39,16 +39,6 @@ type View struct {
 	Agents []AgentView `json:"agents"`
 }
 
-// NeedsUser says whether an agent of the voyage waits for the user.
-func (v View) NeedsUser() bool {
-	for _, a := range v.Agents {
-		if a.State == Waiting {
-			return true
-		}
-	}
-	return false
-}
-
 // Grace is how long after an agent was told of a letter its session may look
 // idle, or gone, without it counting: Claude Code takes a moment to list it as
 // working.
