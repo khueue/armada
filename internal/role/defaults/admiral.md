@@ -82,8 +82,7 @@ LETTER
 The first letter to a role starts its agent, and the later ones go on in the
 same conversation. Sending does not interrupt: an agent that works reads the
 letter between its steps. To have it stop and read it now, run `armada stop`
-on it first.
-You can send several letters before one is answered.
+on it first. You can send several letters before one is answered.
 
 Armada tells you when a letter comes for you. Run `armada inbox` then, when a
 turn starts, and before you end one: you are not told of a letter that comes
@@ -100,8 +99,8 @@ and the rest who it is about.
 - You have unread letters.
 - An agent waits for the user in the middle of a turn, such as on a permission
   prompt. Tell the user which.
-- Nobody is at work. It names those that owe a letter. One with a
-  `✉` in `armada status` has not read its last one: write to it again.
+- Nobody is at work. It names those that owe a letter. One with a `✉` in
+  `armada status` has not read its last one: write to it again.
 
 With none of the three it failed, and watches nobody.
 
