@@ -323,6 +323,52 @@ func TestStanding(t *testing.T) {
 	}
 }
 
+// An agent that got a letter in the last seconds may be about to take a turn
+// on it, whatever its session shows, unless it takes one already.
+func TestStarting(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	between := claude.Session{Status: "idle", State: "done"}
+	blocked := claude.Session{Status: "idle", State: "blocked"}
+	works := claude.Session{Status: "busy", State: "working"}
+	prompt := claude.Session{Status: "waiting", State: "blocked"}
+	lately, long := time.Now().Add(-Grace/2), time.Now().Add(-2*Grace)
+	for _, c := range []struct {
+		name    string
+		to      string
+		agent   Agent
+		filed   time.Time
+		session claude.Session
+		want    bool
+	}{
+		{"a role just told", "implementor", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, between, true},
+		{"a role that has read it already", "implementor", Agent{SessionID: "s", Read: 1, Told: 1, ToldAt: lately}, long, between, true},
+		{"a role that is brought back", "implementor", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, claude.Session{}, true},
+		{"a role about to be told", "implementor", Agent{SessionID: "s"}, lately, between, true},
+		{"a role about to be started", "implementor", Agent{}, lately, claude.Session{}, true},
+		{"a role told long ago", "implementor", Agent{SessionID: "s", Told: 1, ToldAt: long}, long, between, false},
+		{"a role at work", "implementor", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, works, false},
+		{"a role on a prompt", "implementor", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, prompt, false},
+		{"an admiral just told", "admiral", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, between, true},
+		{"an admiral that asked", "admiral", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, blocked, true},
+		{"an admiral that has read it", "admiral", Agent{SessionID: "s", Read: 1, Told: 1, ToldAt: lately}, long, between, false},
+		{"an admiral told long ago", "admiral", Agent{SessionID: "s", Told: 1, ToldAt: long}, long, between, false},
+		{"an admiral at work", "admiral", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, works, false},
+		{"an admiral that does not run", "admiral", Agent{SessionID: "s"}, lately, claude.Session{}, false},
+	} {
+		file := filepath.Join(t.TempDir(), "001-user.md")
+		testkit.Write(t, file, "Go on.")
+		if err := os.Chtimes(file, c.filed, c.filed); err != nil {
+			t.Fatal(err)
+		}
+		m := Voyage{Agents: map[string]Agent{c.to: c.agent}, Letters: []Letter{{Number: 1, To: c.to, From: "user", Path: file}}}
+		for _, a := range m.View(map[string]claude.Session{"s": c.session}).Agents {
+			if want := c.want && a.Role == c.to; a.Starting != want {
+				t.Errorf("%s: %+v", c.name, a)
+			}
+		}
+	}
+}
+
 func TestCheckName(t *testing.T) {
 	for _, name := range []string{"one", "A", "api/rate-limit", "a/b/c", "v1.2_x-y", "261215-104230"} {
 		if err := CheckName(name); err != nil {

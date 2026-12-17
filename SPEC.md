@@ -345,13 +345,14 @@ closed and which it left, and why. What a word of the rule means, such as
 "finished", it judges itself, and it says how it read the rule. A close loses
 no work, see A voyage's life, but it cuts off a turn under way: a voyage with
 an agent that works, or that waits on a permission prompt, stays open, unless
-the user named it. So does one whose admiral is idle: an agent is then at
-work, or a letter came so lately that the turn on it may not show yet. An
-admiral that waits between turns keeps no voyage open. The tree shows both
-kinds of waiting the same, and `armada status --json` tells them apart: an
-agent on a prompt has `"onPrompt": true`. It resumes with `--no-open`, as the
-voyage would otherwise be shown in its place. It deletes no voyage: what
-`armada rm` takes may exist nowhere else, so that stays the user's, with `d`.
+the user named it. So does one with an agent whose turn is about to start, as
+it got a letter in the last 15 seconds. An admiral that waits between turns
+keeps no voyage open. The governor goes by `armada status --json`, as the tree
+does not tell a prompt from an admiral between turns, nor an agent about to
+start from an idle one: there the first has `"onPrompt": true` and the other
+`"starting": true`. It resumes with `--no-open`, as the voyage would otherwise
+be shown in its place. It deletes no voyage: what `armada rm` takes may exist
+nowhere else, so that stays the user's, with `d`.
 
 It acts on voyages as wholes and commands nothing inside one. It writes to
 no role, stops and renames nothing, changes nothing in a voyage's folder or
@@ -806,7 +807,7 @@ For the user:
 | `armada resume <name>` | Brings a voyage back after a restart, or opens a closed one again, see A voyage's life, and says which agents it restarted. It starts an admiral that never started. In Rex it then shows the voyage, as `armada open` does; `--no-open` leaves the panes as they are. |
 | `armada rm <name>` | Deletes a closed voyage for good, see A voyage's life. It says what would be lost and asks; `--yes`, or `-y`, skips the question. |
 | `armada forget [name]` | Takes a closed voyage off the tree, see A voyage's life. Without a name it lists the forgotten voyages. `--undo <name>` brings one back. |
-| `armada status` | Prints the tree, with the governor's line first once the governor has a session or an unread letter, then each worktree of Armada's that no voyage has. `--json` for scripts: the voyages but the forgotten ones, without the governor and those worktrees. There an agent on a permission prompt, or on another question in the middle of a turn, has `"onPrompt": true`. |
+| `armada status` | Prints the tree, with the governor's line first once the governor has a session or an unread letter, then each worktree of Armada's that no voyage has. `--json` for scripts: the voyages but the forgotten ones, without the governor and those worktrees. There an agent on a permission prompt, or on another question in the middle of a turn, has `"onPrompt": true`. One that was told of a letter less than 15 seconds ago, or has one filed as lately that it was not told of, and takes no turn yet, has `"starting": true`: not an admiral that has read it or does not run. |
 
 For the agents. Inside a voyage's worktree the worktree names the voyage:
 

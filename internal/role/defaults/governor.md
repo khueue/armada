@@ -128,8 +128,8 @@ its unread letters. An agent is:
   more.
 - `stopped`: its session is gone.
 
-A voyage has a turn under way, or about to start, when an agent is `working`
-or on a permission prompt, or when its admiral is `idle`: an agent that has
-just got a letter may not show as `working` yet. The tree does not tell a
-prompt from an admiral between turns, but `armada status --json` does: the
-agent has `"onPrompt": true`.
+Before you close by a rule, read `armada status --json`. A voyage has a turn
+under way or about to start when one of its agents has the state `working`,
+`"onPrompt": true` or `"starting": true`. The tree does not show the last two:
+a permission prompt looks like an admiral between turns, and an agent that has
+just got a letter may not show as `working` yet.

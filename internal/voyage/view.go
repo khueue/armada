@@ -18,6 +18,9 @@ type AgentView struct {
 	// a turn, on a permission prompt or a question. An admiral that waits
 	// between turns is not on one, and closing its voyage cuts nothing off.
 	OnPrompt bool `json:"onPrompt,omitzero"`
+	// Starting is set for an agent of a voyage that got a letter so lately
+	// that its turn on it may be about to start, and does not show yet.
+	Starting bool `json:"starting,omitzero"`
 	// Since is when the agent was last told of a letter, set while it
 	// works.
 	Since time.Time `json:"since,omitzero"`
@@ -74,6 +77,20 @@ func (m Voyage) letterCame(name string, now time.Time) bool {
 	}
 	file, err := os.Stat(unread[len(unread)-1].Path)
 	return err == nil && now.Sub(file.ModTime()) < Grace
+}
+
+// starting says whether a turn of the agent may be about to start. A letter
+// also brings back a role that does not run, but not an admiral.
+func (m Voyage) starting(a AgentView) bool {
+	switch {
+	case a.State == Working || a.OnPrompt:
+		return false
+	case a.Role == role.Admiral && (a.State == NotStarted || a.State == Stopped):
+		return false
+	case a.Role != role.Admiral && m.Agents[a.Role].Fresh(time.Now()):
+		return true
+	}
+	return m.letterCame(a.Role, time.Now())
 }
 
 // View combines the voyage with Claude Code's sessions.
@@ -148,5 +165,6 @@ func (m Voyage) agentView(name string, sessions map[string]claude.Session) Agent
 		a.State, a.Since = Working, agent.ToldAt
 	}
 	a.Unread = len(m.Unread(name))
+	a.Starting = m.starting(a)
 	return a
 }
