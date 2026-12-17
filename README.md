@@ -65,10 +65,9 @@ or it stays.
 Open the admiral and tell it the change, and how you want it done: "just
 have this reviewed", "implement it, no review". No course is fixed. When
 you do not say, the admiral proposes one that fits the change and waits for
-your yes: for a whole change that is a plan, a challenge of it, your go,
+your yes: for a large change that is a plan, a challenge of it, your go,
 the implementation, a draft PR and a review. The admiral edits the repo
-itself only when you tell it to. Merging stays with you, and so does
-closing the voyage: the admiral never does.
+itself, merges or closes the voyage only when you tell it to.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first message>]`,
 `armada status`, `armada open|close|resume|forget|rm <name>`. A name you give

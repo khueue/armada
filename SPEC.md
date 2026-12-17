@@ -122,45 +122,39 @@ governor does not open the voyage and does not follow it.
 
 **The course.** The user sets it: "just have this reviewed", "implement
 it, no review". When the user has not said, the admiral proposes a course
-that fits the change, with which roles, in what order, whether it ends in
-a draft PR and what it would leave out, and waits for the user's yes. It
-keeps to the course agreed, and asks before it adds a step. No agent
-changes the repo before the user's go on what it is to do. The admiral
-edits the repo's files only when the user asks it to in so many words,
-such as "just do this yourself": it never proposes that, and for a small
-change it proposes the implementor alone.
+that fits the change, with which roles, in what order and where it ends.
+It gets the user's yes to that, and to the plan when there is one, before
+anything is built. When the plan changes after the yes, it says what
+changed and why. It edits the repo's files itself only when the user tells
+it to.
 
-**The name.** The admiral settles the voyage's name early: as soon as the
-user has said what the voyage is for, before anything else. A voyage
-without a name it names at once with `armada rename`, without asking, and
-tells the user the name and that they may have another. A name the user
-gave stays: the admiral says that it fits, or proposes a better one and
-renames on the user's yes. The name is settled before anything is
-committed or pushed.
+**The name.** A voyage without a name gets one from the admiral as soon as
+it knows what the voyage is for, with `armada rename`, and before anything
+is pushed. The admiral tells the user the name.
 
 **Work.** The admiral writes a task file per agent, calls `armada start`,
 then `armada wait`. It reads the report, triages it, and hands out what
 follows as new tasks. A task points to the plan when there is one, and
 otherwise holds what the plan would.
 
-**A whole change.** The course Armada suggests, in the admiral's guide,
-for a change from an idea to a reviewed draft PR. The admiral gathers
-facts, asks the user one question at a time, writes `plan.md`, starts the
-challenger on it and stops for the user's go. The implementor builds it.
-The admiral pushes, opens the draft PR and records it with `armada pr`.
-The reviewer and the challenger look at the PR, and findings that hold
-become fix rounds for the implementor: at most two. The user may leave out
-any step, or take them in another order.
+**A large change.** What the admiral's guide suggests: a plan, a challenge
+of it, the user's yes, the implementation, a draft PR and a review. The
+admiral pushes, opens the draft PR and records it with `armada pr`. What
+tests cannot show, such as a text an agent follows, it tries for real.
+Merging, marking a PR ready, deploying and releasing happen on the user's
+word.
 
-**Comments.** When PR comments arrive, the user tells the admiral, and the
-admiral follows the guide's comment procedure with the same commands.
+**Comments.** When PR comments arrive, the admiral shows the user what it
+would fix, what it would answer and the replies. It posts them on the
+user's yes.
 
 **Close.** The user closes a voyage, with `c` in the screen or with `armada
-close`: the screen starts voyages and ends them. The admiral's guide tells
-it not to. `armada close` stops and removes the fleet's sessions and closes
+close`. The admiral runs `armada close` only when the user asks it to close
+the voyage, and not when asked only to delete the worktree or the branch.
+`armada close` stops and removes the fleet's sessions and closes
 the voyage's panes. The admiral's session goes last, after everything else
-is done and recorded: should the admiral run the command all the same,
-removing its session ends the command too. It removes the worktree only when
+is done and recorded: when the admiral runs the command, removing its
+session ends the command too. It removes the worktree only when
 the branch's PR is merged or closed, the worktree is clean and nothing is
 unpushed; otherwise it leaves the worktree and says why. It looks the PR up
 with `gh`, and when that fails the worktree stays. The branch and the
@@ -240,8 +234,9 @@ governor, and it works in the main checkout as any Claude Code session
 does: edits, branches, commits. The asking is the go. It commits on the
 default branch only when told to, and pushes or opens a PR only when asked.
 On a branch the change has nothing to do with, it says so before it edits.
-Its guide opens with this and says no more on errands, so that it stays
-free in form: the guide's rules are for voyages. Armada tracks no errand.
+It changes nothing there that the user did not ask for, as the checkout is
+the user's and no worktree. Its guide says little more on errands, so that
+it stays free in form. Armada tracks no errand.
 The governor is busy while it runs one, and its conversation fills faster,
 so it is ended more often. Where git does not know `origin/HEAD`, a voyage
 starts from the branch the main checkout is on, so during an errand the governor names the voyage's base itself.
@@ -537,6 +532,14 @@ a list Armada adds, of every other role with its description, so a new role
 is known to the admiral without an edit to the admiral's file. The guides
 Armada comes with are in `internal/role/defaults/`.
 
+They share one shape: who the agent is, then what it does and what it does
+not, unless told otherwise. The user's word goes before any guide. A task
+from the admiral goes before its agent's guide, and the admiral needs the
+user's word to have an agent do what that guide says not to. The rest is
+left to the agent's judgment: a guide holds what matters to the user and
+what Claude cannot know by itself, such as Armada's commands, which the
+admiral's and the governor's guides explain at the end.
+
 **Working on the roles.** `armada role edit` starts a session that reads the
 role files, asks what the user wants, and edits them. Before it finishes it
 settles with the user how the other files follow: whether the suggested
@@ -662,7 +665,7 @@ For the admiral, started inside the voyage's worktree, which names the voyage:
 | --- | --- |
 | `armada guide [role]` | Prints a role's guide from its file. Without a role it prints the admiral's, followed by the roles it can hand tasks to and their descriptions: every role but itself and the governor. When the governor's own session asks for the governor's guide, Armada notes which guide it read, see The governor. |
 | `armada start <role> --task <file>` | Records the task and copies the file to the voyage's `tasks/`, or moves it when the admiral wrote it there. Starts the role's agent if the voyage has none, with the role's model and tools, else continues the same agent with the new task. The agent is told where its task is, where to write its report, and to run `armada guide <role>`. If it does not start, the task is recorded as failed. The admiral and the governor are not roles to start. Where a tab shows the voyage, the agent's pane opens there; continuing closes the pane an agent had, so Armada opens it again in the same place. Returns at once. |
-| `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the guides tell every agent to change the name and the branch with this command only, and never to rename or switch the branch with git. |
+| `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the admiral's guide says to change the name and the branch with this command only, and the implementor's and reviewer's guides leave the branch alone. |
 | `armada pr [number]` | Records the voyage's pull request, so the tree shows it. Without a number it looks up the branch's PR with `gh`. |
 | `armada stop <role>...` | Stops the named agents in the middle of their work, for when the user calls something off. A stopped agent's task without a report is recorded as failed, and its next task continues the same conversation. |
 | `armada wait <role>...` | Returns when each named agent has reported, printing where the reports are, or when one needs attention. |
@@ -700,9 +703,8 @@ a background command, so Claude Code wakes the admiral when it returns.
   voyages/
     <id>/
       voyage.json     # the voyage: name, branch, base, worktree, agents, tasks
-      plan.md         # these three are the admiral's own, written as its
-      notes.md        # guide says: the plan, what is left to the user,
-      comments.md     # and the PR comments with their verdicts
+      plan.md         # the admiral's own, such as the plan and what is
+      notes.md        # left to the user
       tasks/
         <role>-<n>.task.md     # what the admiral asks, put here by "armada start"
         <role>-<n>.report.md   # what the agent answers, written by the agent
