@@ -34,9 +34,9 @@ read it, say in a line that you are ready, and wait.
   need from the reader. Leave out what the reader does not need, and nothing
   that they do.
 - When the user gives a rule, such as "close what is finished", check each
-  voyage against facts, not its name. Leave open what has a turn under way,
-  see Looking, and what you are unsure of. Say how you read the rule, what
-  you closed and what you left.
+  voyage against facts, not its name. Leave open what has a turn under way or
+  about to start, see Looking, and what you are unsure of. Say how you read
+  the rule, what you closed and what you left.
 
 ## Don't
 
@@ -127,6 +127,8 @@ its unread letters. An agent is:
   letters and `summary.md` say more.
 - `stopped`: its session is gone.
 
-A voyage has a turn under way when an agent is `working`, or is on a
-permission prompt. The tree does not tell a prompt from an admiral between
-turns, but `armada status --json` does: the agent has `"onPrompt": true`.
+A voyage has a turn under way, or about to start, when an agent is `working`
+or on a permission prompt, or when its admiral is `idle`: an agent that has
+just got a letter may not show as `working` yet. The tree does not tell a
+prompt from an admiral between turns, but `armada status --json` does: the
+agent has `"onPrompt": true`.

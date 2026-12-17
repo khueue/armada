@@ -343,12 +343,13 @@ closed and which it left, and why. What a word of the rule means, such as
 "finished", it judges itself, and it says how it read the rule. A close loses
 no work, see A voyage's life, but it cuts off a turn under way: a voyage with
 an agent that works, or that waits on a permission prompt, stays open, unless
-the user named it. An admiral that waits between turns keeps no voyage open.
-The tree shows both kinds of waiting the same, and `armada status --json`
-tells them apart: an agent on a prompt has `"onPrompt": true`. It resumes with
-`--no-open`, as the voyage would otherwise be shown in its place. It deletes
-no voyage: what `armada rm` takes may exist nowhere else, so that stays the
-user's, with `d`.
+the user named it. So does one whose admiral is idle: an agent is then at
+work, or a letter came so lately that the turn on it may not show yet. An
+admiral that waits between turns keeps no voyage open. The tree shows both
+kinds of waiting the same, and `armada status --json` tells them apart: an
+agent on a prompt has `"onPrompt": true`. It resumes with `--no-open`, as the
+voyage would otherwise be shown in its place. It deletes no voyage: what
+`armada rm` takes may exist nowhere else, so that stays the user's, with `d`.
 
 It acts on voyages as wholes and commands nothing inside one. It writes to
 no role, stops and renames nothing, changes nothing in a voyage's folder or

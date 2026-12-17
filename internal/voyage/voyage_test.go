@@ -242,6 +242,32 @@ func TestView(t *testing.T) {
 			t.Errorf("filed %v ago, told of %d: got %+v, want %s", c.ago, c.told, got, c.want)
 		}
 	}
+	// Of more than one it is the newest that counts, as an older one may
+	// have been missed long ago.
+	newer := filepath.Join(filepath.Dir(file), "007-implementor.md")
+	testkit.Write(t, newer, "And the tests.")
+	one := m.Letters
+	m.Letters = append(slices.Clone(one), Letter{Number: 7, To: "admiral", From: "implementor", Path: newer})
+	m.Agents["admiral"] = Agent{SessionID: "admiral"}
+	for _, c := range []struct {
+		older, newer time.Duration
+		want         string
+	}{
+		{2 * Grace, Grace / 2, Idle},
+		{Grace / 2, 2 * Grace, Waiting},
+	} {
+		for path, ago := range map[string]time.Duration{file: c.older, newer: c.newer} {
+			filed := time.Now().Add(-ago)
+			if err := os.Chtimes(path, filed, filed); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := view(map[string]claude.Session{"admiral": between}, "admiral"); got.State != c.want || got.Unread != 2 {
+			t.Errorf("filed %v and %v ago: got %+v, want %s", c.older, c.newer, got, c.want)
+		}
+	}
+	m.Letters = one
+
 	m.Letters[2].Path = file + ".gone"
 	if got := view(map[string]claude.Session{"admiral": between}, "admiral"); got.State != Waiting {
 		t.Errorf("a letter whose file is gone: %+v", got)
