@@ -3,6 +3,8 @@ package cmd
 import (
 	"fmt"
 	"io"
+	"os"
+	"strings"
 
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
@@ -11,7 +13,7 @@ import (
 
 var inboxCmd = &cobra.Command{
 	Use:   "inbox",
-	Short: "Print where the caller's unread letters are and who wrote them, and mark them read",
+	Short: "Print the caller's unread letters, and mark them read",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
@@ -49,12 +51,29 @@ func readInbox(out io.Writer, m *voyage.Voyage, name string) error {
 		fmt.Fprintln(out, "No unread letters.")
 		return nil
 	}
-	for _, l := range unread {
-		if _, err := fmt.Fprintf(out, "%s: %s\n", l.From, l.Path); err != nil {
-			return err
-		}
+	if err := printLetters(out, "", unread); err != nil {
+		return err
 	}
 	return m.MarkRead(name, unread[len(unread)-1].Number)
+}
+
+// printLetters prints each letter whole, under a line with its number, its
+// writer, the voyage when one is given, and its file. When one cannot be
+// read it prints none.
+func printLetters(out io.Writer, of string, letters []voyage.Letter) error {
+	if of != "" {
+		of = ", voyage " + of
+	}
+	var all strings.Builder
+	for _, l := range letters {
+		text, err := os.ReadFile(l.Path)
+		if err != nil {
+			return fmt.Errorf("letter %d: %w", l.Number, err)
+		}
+		fmt.Fprintf(&all, "--- Letter %d from %s%s: %s\n\n%s\n\n", l.Number, l.From, of, l.Path, strings.TrimSpace(string(text)))
+	}
+	_, err := io.WriteString(out, all.String())
+	return err
 }
 
 // governorInbox prints the governor's unread letters, of every voyage, and
@@ -71,10 +90,8 @@ func governorInbox(out io.Writer, root string, mark bool) error {
 			continue
 		}
 		found = true
-		for _, l := range unread {
-			if _, err := fmt.Fprintf(out, "%s, %s: %s\n", m.Name, l.From, l.Path); err != nil {
-				return err
-			}
+		if err := printLetters(out, m.Name, unread); err != nil {
+			return err
 		}
 		if mark {
 			if err := m.MarkRead(role.Governor, unread[len(unread)-1].Number); err != nil {

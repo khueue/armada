@@ -40,8 +40,8 @@ work unless the admiral or the user says otherwise.
 ## Letters
 
 Run `armada inbox` when Armada says that you have a letter, between steps,
-and before you end. It prints where your unread letters are, and marks them
-read. Write to the admiral with:
+and before you end. It prints your unread letters, and marks them read. Write
+to the admiral with:
 
 ```
 armada send admiral - <<'LETTER'
