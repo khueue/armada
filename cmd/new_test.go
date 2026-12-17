@@ -31,9 +31,11 @@ func TestUnnamedAndRename(t *testing.T) {
 		v.Folder != filepath.Join(dir, ".armada", "voyages", v.ID) {
 		t.Errorf("unnamed voyage: %+v", v)
 	}
-	if got := calls(); !strings.Contains(got, "a voyage that has no name yet. Its folder is "+v.Folder) ||
-		!strings.Contains(got, "the ticket") {
+	if got := calls(); !strings.Contains(got, "voyage that has no name yet. Its folder is "+v.Folder) {
 		t.Errorf("calls: %s", got)
+	}
+	if got := testkit.Read(t, filepath.Join(v.Inbox("admiral"), "001-user.md")); got != "the ticket\n" {
+		t.Errorf("the first letter: %q", got)
 	}
 	// A second one at the same moment gets another id.
 	must(t, dir, "new", "--base", "main")

@@ -3,12 +3,10 @@ package cmd
 import (
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/role"
-	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )
 
@@ -29,10 +27,9 @@ var stopCmd = &cobra.Command{
 			return err
 		}
 		var errs []error
-		var failed []string // the tasks cut off
 		for _, agent := range args {
-			session, listed := sessions[m.Agents[agent].SessionID]
-			if !listed {
+			session := sessions[m.Agents[agent].SessionID]
+			if !session.Runs() {
 				fmt.Fprintf(cmd.OutOrStdout(), "%s: not running\n", agent)
 				continue
 			}
@@ -40,20 +37,7 @@ var stopCmd = &cobra.Command{
 				errs = append(errs, err)
 				continue
 			}
-			// A task without a report failed; one with a report stands.
-			if task, has := m.LastTask(agent); has {
-				if _, err := os.Stat(m.ReportFile(task.ID)); err != nil {
-					failed = append(failed, task.ID)
-				}
-			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%s: stopped\n", agent)
-		}
-		if len(failed) > 0 {
-			errs = append(errs, m.Change(func(m *voyage.Voyage) {
-				for _, id := range failed {
-					m.SetStatus(id, voyage.TaskFailed)
-				}
-			}))
 		}
 		return errors.Join(errs...)
 	},

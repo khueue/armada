@@ -58,10 +58,10 @@ func TestScreenActions(t *testing.T) {
 	m := find(t, dir, "one")
 	// What the admiral wrote in the folder is named file by file, whatever
 	// it is called; a hidden file is not.
-	for _, file := range []string{"plan.md", "notes.md", ".DS_Store", "tasks/reviewer-1.report.md", "tasks/reviewer-2.report.md"} {
+	for _, file := range []string{"plan.md", "notes.md", ".DS_Store", "letters/reviewer/001-admiral.md", "letters/admiral/002-reviewer.md"} {
 		testkit.Write(t, filepath.Join(m.Folder, file), "x")
 	}
-	if question, err := act.Ask("one"); err != nil || question != "Delete one for good? Lost: notes.md, plan.md, 2 reports." {
+	if question, err := act.Ask("one"); err != nil || question != "Delete one for good? Lost: notes.md, plan.md, 2 letters." {
 		t.Errorf("ask: %q, %v", question, err)
 	}
 

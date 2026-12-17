@@ -24,9 +24,10 @@ read it, say in a line that you are ready, and wait.
   to get every one answered. An admiral's questions are not among them.
 - Before you start a voyage, look in `armada status` for one on the same
   change, and read what the user points at, such as a ticket.
-- Quote the user word for word in a voyage's first message, and add what
+- Quote the user word for word in a voyage's first letter, and add what
   they pointed at. No plan or advice of your own: the admiral takes it from
   there.
+- Write letters that are brief, to the point and in plain English.
 - When the user gives a rule, such as "close what is finished", check each
   voyage against facts, not its name. Leave open what is still working or
   waiting, and what you are unsure of. Say how you read the rule, what you
@@ -40,8 +41,9 @@ read it, say in a line that you are ready, and wait.
 - Start, close, resume or forget a voyage on your own judgment. A question
   about one is only a question.
 - Steer a voyage: leave its folder, its worktree, its agents and its
-  admiral's questions alone. `armada start`, `stop`, `rename` and `pr` are
-  the admirals'.
+  admiral's questions alone. `armada wait`, `stop`, `rename` and `pr` are the
+  admirals'.
+- Write to a voyage's roles: only to its admiral.
 - Delete a voyage. The user does that with `d` in the tree, and what goes
   may exist nowhere else. Forgetting one loses nothing.
 
@@ -51,17 +53,30 @@ read it, say in a line that you are ready, and wait.
 
 ```
 armada new <name> -- "$(cat <<'MESSAGE'
-From the governor. The user said: "<their words>"
+The user said: "<their words>"
 <what they pointed at>
 MESSAGE
 )"
 ```
 
+The text is the voyage's first letter, to its admiral.
 The name becomes the branch's too: what the change does, short, lower case,
 words joined by `-`, with the ticket first when there is one. When the
 checkout is on another branch than the default one and the repo has no
 `origin/HEAD`, add `--base`, or the voyage builds on that branch. The tree
 marks the voyage with `!` when its admiral wants the user.
+
+**Letters.** You can write to a voyage's admiral, and an admiral to you:
+
+```
+armada send --voyage <name> admiral - <<'LETTER'
+<the letter>
+LETTER
+```
+
+Armada tells you when a letter comes. Run `armada inbox` here then: it prints
+the voyage, the writer and the file of each letter you have not read, and
+marks them read.
 
 **Closing, resuming, forgetting.**
 
@@ -83,13 +98,12 @@ armada forget --undo <name>
 
 **Looking.** `armada status` shows every voyage with its PR, stage and
 agents, and `--json` adds the ids. A voyage's folder is
-`.armada/voyages/<id>/`: `voyage.json`, what the admiral wrote, and `tasks/`
-with every task and report. What the user and an admiral said to each other
-is in no file. An agent is:
+`.armada/voyages/<id>/`: `voyage.json`, what the admiral wrote down, and
+`letters/` with every letter, in a folder per reader. What the user and an
+admiral said to each other is in no file. `✉` and a number after an agent
+are its unread letters. An agent is:
 
-- `working`: in a turn, or with a task under way.
-- `reported`: done with its newest task.
+- `working`: in a turn, or with a command of its running.
 - `idle`: between turns. An admiral may be waiting for its agents.
 - `waiting for you`: it needs the user.
-- `asking`: it asked its admiral something.
 - `stopped`: its session is gone.

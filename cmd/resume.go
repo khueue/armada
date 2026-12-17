@@ -40,11 +40,11 @@ var resumeCmd = &cobra.Command{
 	},
 }
 
-// resumeVoyage brings a voyage back: the admiral, and every agent whose task
-// has no report, are restarted from their transcripts when Claude Code no
-// longer lists them. They are told nothing: each comes back idle, with its
-// conversation, and waits for the user or the admiral. The others come back
-// with their next task. It returns what it did, in a sentence: when some came
+// resumeVoyage brings a voyage back: the admiral, and every agent that owes
+// a word, are restarted from their transcripts when they no longer run.
+// They are told nothing: each comes back idle, with its conversation, and
+// waits for the user or the admiral. The others come back with their next
+// letter. It returns what it did, in a sentence: when some came
 // back and others did not, with an error.
 func resumeVoyage(root, name string) (string, error) {
 	m, err := voyage.Find(root, name)
@@ -63,10 +63,7 @@ func resumeVoyage(root, name string) (string, error) {
 	var errs []error
 	for _, agent := range m.Roles() {
 		sessionID := m.Agents[agent].SessionID
-		if _, listed := sessions[sessionID]; listed || sessionID == "" {
-			continue
-		}
-		if task, has := m.LastTask(agent); agent != role.Admiral && (!has || task.Status != voyage.TaskWorking) {
+		if sessionID == "" || sessions[sessionID].Runs() || agent != role.Admiral && !m.Owes(agent) {
 			continue
 		}
 		r, err := role.Find(root, agent)

@@ -18,20 +18,23 @@ var (
 	newBranch string
 )
 
+// user is who a letter is from when no agent wrote it.
+const user = "user"
+
 var newCmd = &cobra.Command{
-	Use:   "new [name] [-- <first message to the admiral>]",
+	Use:   "new [name] [-- <first letter to the admiral>]",
 	Short: "Create a voyage: its worktree, its folder and its admiral",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
 		if err != nil {
 			return err
 		}
-		// What follows "--" is the message; one word before it is the name.
-		given, message := "", args
+		// What follows "--" is the letter; one word before it is the name.
+		given, letter := "", args
 		if dash := cmd.ArgsLenAtDash(); len(args) > 0 && dash != 0 {
-			given, message = args[0], args[1:]
+			given, letter = args[0], args[1:]
 		}
-		m, err := createVoyage(root, given, newBase, newBranch, strings.Join(message, " "))
+		m, err := createVoyage(root, given, newBase, newBranch, strings.Join(letter, " "))
 		if err != nil {
 			return err
 		}
@@ -42,8 +45,9 @@ var newCmd = &cobra.Command{
 }
 
 // createVoyage makes a voyage: its worktree, its folder and its admiral.
-// message, if any, follows the admiral's instruction to read the guide.
-func createVoyage(root, name, base, branch, message string) (voyage.Voyage, error) {
+// letter, if any, is the voyage's first, to the admiral: from the governor
+// when its session runs this, and otherwise from the user.
+func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error) {
 	if err := nameFree(root, name); err != nil {
 		return voyage.Voyage{}, err
 	}
@@ -58,7 +62,6 @@ func createVoyage(root, name, base, branch, message string) (voyage.Voyage, erro
 		Base:     base,
 		Worktree: voyage.WorktreeOf(id),
 		Agents:   map[string]voyage.Agent{},
-		Tasks:    []voyage.Task{},
 		Folder:   voyage.FolderOf(root, id),
 	}
 	// A voyage without a name goes by its id until the admiral names it.
@@ -93,15 +96,29 @@ func createVoyage(root, name, base, branch, message string) (voyage.Voyage, erro
 		prompt = "You are the admiral of an Armada voyage that has no name yet. Its folder is " + m.Folder +
 			". Run `armada guide` and follow it."
 	}
-	if message != "" {
-		prompt += "\n\n" + message
+	if letter != "" {
+		from := user
+		if isGovernor(root) {
+			from = role.Governor
+		}
+		if _, err := m.Post(role.Admiral, from, []byte(letter+"\n")); err != nil {
+			return m, err
+		}
+		prompt += " You have a letter in your inbox, " + m.Inbox(role.Admiral) + ": run `armada inbox`."
 	}
 	sessionID, err := claude.Start(worktree, m.Name, options(admiral), prompt)
 	if err != nil {
 		return m, fmt.Errorf("the voyage is created, but its admiral did not start: %w", err)
 	}
 	// The admiral runs by now, and may have named the voyage already.
-	err = m.Change(func(m *voyage.Voyage) { m.Agents[role.Admiral] = voyage.Agent{SessionID: sessionID} })
+	err = m.Change(func(m *voyage.Voyage) {
+		a := m.Agents[role.Admiral]
+		a.SessionID = sessionID
+		m.Agents[role.Admiral] = a
+		if newest := m.Newest(role.Admiral); newest > 0 {
+			m.MarkTold(role.Admiral, newest, time.Now())
+		}
+	})
 	return m, err
 }
 

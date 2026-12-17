@@ -1,0 +1,70 @@
+package cmd
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/governor"
+	"github.com/khueue/armada/internal/role"
+	"github.com/khueue/armada/internal/voyage"
+)
+
+// askerWait is how long a session in a voyage's worktree that Armada does
+// not know is looked for again: an agent that has just started can be
+// quicker with its first command than Armada is with recording it.
+var askerWait = 5 * time.Second
+
+// asker says who runs this command, by the session that Claude Code names
+// to the commands it runs: the governor, or an agent and its voyage. Anyone
+// else, the user in a shell among them, is "".
+func asker(root string) (name string, m voyage.Voyage, err error) {
+	session := os.Getenv(claude.SessionEnv)
+	if session == "" {
+		return "", m, nil
+	}
+	for start := time.Now(); ; time.Sleep(askerWait / 10) {
+		g, err := governor.Load(root)
+		if err != nil {
+			return "", m, err
+		}
+		if g.SessionID == session {
+			return role.Governor, m, nil
+		}
+		voyages, err := voyage.Load(root)
+		if err != nil {
+			return "", m, err
+		}
+		for _, v := range voyages {
+			for name, agent := range v.Agents {
+				if agent.SessionID == session {
+					return name, v, nil
+				}
+			}
+		}
+		if _, _, err := currentVoyage(); err != nil || time.Since(start) >= askerWait {
+			return "", m, nil
+		}
+	}
+}
+
+// errNoAsker says that only an agent can run the command.
+var errNoAsker = errors.New("cannot tell who asks: only an agent of a voyage, or the governor, has an inbox")
+
+// writer says who a letter in the voyage is from: the one given, or else
+// the one who runs this command.
+func writer(root string, m voyage.Voyage, given string) (string, error) {
+	if given != "" {
+		return given, role.CheckName(given)
+	}
+	name, of, err := asker(root)
+	if err != nil {
+		return "", err
+	}
+	if name == "" || name != role.Governor && of.ID != m.ID {
+		return "", fmt.Errorf("cannot tell who writes, as this is not the session of an agent of %s or of the governor: say it with --from <name>", m.Name)
+	}
+	return name, nil
+}

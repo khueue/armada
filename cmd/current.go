@@ -24,9 +24,6 @@ func currentVoyage() (string, voyage.Voyage, error) {
 		return "", voyage.Voyage{}, err
 	}
 	m, err := voyage.ForWorktree(root, worktree)
-	if m.Agents == nil {
-		m.Agents = map[string]voyage.Agent{}
-	}
 	return root, m, err
 }
 

@@ -79,7 +79,7 @@ func TestRecord(t *testing.T) {
 	}
 }
 
-// The governor has no tasks, like an admiral: it works only while it takes
+// The governor talks to the user, like an admiral: it works only while it takes
 // a turn, and waits for the user after a question.
 func TestView(t *testing.T) {
 	g := Governor{SessionID: "g-full"}

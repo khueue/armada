@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/fake"
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakegh"
@@ -24,7 +24,9 @@ func TestMain(m *testing.M) {
 	fakerex.RunIfInvoked()
 	fakegh.RunIfInvoked()
 	os.Unsetenv("REX_BLOCK") // tests are outside Rex unless they install the fake
-	waitEvery, waitGrace = time.Millisecond, 0
+	// The tests may be run by an agent, whose session is none of theirs.
+	os.Unsetenv(claude.SessionEnv)
+	waitEvery, waitGrace, askerWait = time.Millisecond, 0, 0
 	remove := fake.Shadow("claude", "rex", "gh")
 	code := m.Run()
 	remove()
@@ -111,6 +113,7 @@ const (
 	asking  = fakeclaude.Asking
 	waiting = fakeclaude.Waiting
 	stopped = fakeclaude.Stopped
+	ended   = fakeclaude.Ended
 )
 
 func exitCode(err error) int {
@@ -142,12 +145,24 @@ func started(t *testing.T, name string) (dir, worktree string) {
 	return dir, worktreeOf(t, dir, name)
 }
 
-// taskFile writes a task outside any voyage's folder.
-func taskFile(t *testing.T) string {
+// write has the admiral send a role of the worktree's voyage a letter, and
+// returns what Armada did with the one it is to.
+func write(t *testing.T, worktree, to string) string {
 	t.Helper()
-	file := filepath.Join(t.TempDir(), "task.md")
-	testkit.Write(t, file, "do it")
-	return file
+	stdin = "do it\n"
+	out := must(t, worktree, "send", to, "-", "--from", "admiral")
+	_, did, _ := strings.Cut(out, "\n")
+	return did
+}
+
+// by makes the next commands run by the session with the given short id, or
+// by nobody's for "".
+func by(t *testing.T, id string) {
+	t.Helper()
+	if id != "" {
+		id += "-full"
+	}
+	t.Setenv(claude.SessionEnv, id)
 }
 
 // beside is the tab that holds the pane Armada runs in and the given panes,

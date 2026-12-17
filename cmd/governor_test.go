@@ -16,11 +16,11 @@ import (
 )
 
 // The governor is one session per repo, in the main checkout: started the
-// first time it is opened, brought back when Claude Code no longer lists
+// first time it is opened, brought back when Claude Code no longer runs
 // it, shown beside the tree in place of a voyage, and ended on the user's
 // word.
 func TestGovernor(t *testing.T) {
-	dir, worktree := started(t, "one")
+	dir, _ := started(t, "one")
 	pane := "governor · " + filepath.Base(dir)
 	claudeCalls := fakeclaude.Install(t)
 	record := func() string {
@@ -37,7 +37,6 @@ func TestGovernor(t *testing.T) {
 	if out, err := armada(t, dir, "status"); err != nil || strings.Contains(out, "governor") {
 		t.Errorf("status before the governor: %q, %v", out, err)
 	}
-	refused(t, "the governor is not a role to start", worktree, "start", "governor", "--task", taskFile(t))
 	if _, _, ok := paneParts(pane); ok {
 		t.Error("the governor's pane is taken for a voyage's")
 	}
@@ -189,9 +188,10 @@ func TestOnlyTheGovernorEditsInPlace(t *testing.T) {
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	must(t, dir, "new", "two", "--base", "main")
 	none("an admiral that starts", 1)
-	must(t, worktree, "start", "implementor", "--task", taskFile(t))
+	write(t, worktree, "implementor")
 	none("a role that starts", 1)
-	must(t, worktree, "start", "implementor", "--task", taskFile(t))
+	stdin = "now"
+	must(t, worktree, "send", "implementor", "-", "--from", "admiral", "--interrupt")
 	none("a role that continues", 1)
 	fakeclaude.SetSessions(t)
 	must(t, dir, "resume", "one")

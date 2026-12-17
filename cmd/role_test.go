@@ -28,7 +28,7 @@ func TestGuideAndRoles(t *testing.T) {
 		t.Errorf("second init: %q, %v", out, err)
 	}
 	says(t, "You read plans.\n", dir, "guide", "reviewer")
-	// The admiral's guide ends with the roles it can hand tasks to. The
+	// The admiral's guide ends with the roles it can write to. The
 	// governor is not one: it is no part of a voyage.
 	out, err := armada(t, dir, "guide")
 	if err != nil || !strings.Contains(out, "# Armada: the admiral") || strings.Contains(out, "description:") ||

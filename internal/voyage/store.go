@@ -118,10 +118,14 @@ func read(file string) (Voyage, error) {
 	if v.Name == "" {
 		v.Name = v.ID
 	}
+	if v.Agents == nil {
+		v.Agents = map[string]Agent{}
+	}
 	if info, err := os.Stat(file); err == nil {
 		v.Active = info.ModTime()
 	}
-	return v, nil
+	v.Letters, err = v.readLetters()
+	return v, err
 }
 
 // Find loads the voyage with the given name.
@@ -166,25 +170,27 @@ func resolve(path string) string {
 // recorded. The change is made under the lock, so it must be quick: find out
 // first what to write.
 func (m *Voyage) Change(change func(*Voyage)) error {
-	lock, err := os.OpenFile(filepath.Join(m.Folder, ".lock"), os.O_CREATE|os.O_RDWR, 0o644)
+	return m.update(func(m *Voyage) error {
+		change(m)
+		return nil
+	})
+}
+
+// update is Change for a change that can fail. The record is then left as
+// it was.
+func (m *Voyage) update(change func(*Voyage) error) error {
+	unlock, err := lock(filepath.Join(m.Folder, ".lock"))
 	if err != nil {
 		return err
 	}
-	defer lock.Close() // lets go of the lock, as the end of the process does
-	for {
-		err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX)
-		if err == nil {
-			break
-		}
-		if !errors.Is(err, syscall.EINTR) {
-			return fmt.Errorf("%s: %w", lock.Name(), err)
-		}
-	}
+	defer unlock()
 	now, err := read(filepath.Join(m.Folder, "voyage.json"))
 	if err != nil {
 		return err
 	}
-	change(&now)
+	if err := change(&now); err != nil {
+		return err
+	}
 	if err := now.Save(); err != nil {
 		return err
 	}
@@ -192,10 +198,54 @@ func (m *Voyage) Change(change func(*Voyage)) error {
 	return nil
 }
 
+// LockAgent keeps every other command from starting, stopping or telling
+// the named agent until unlock is called, however long that takes. m is
+// then the voyage as recorded. Changes to the voyage do not wait for it.
+func (m *Voyage) LockAgent(name string) (unlock func(), err error) {
+	unlock, err = lock(filepath.Join(m.Folder, ".lock-"+name))
+	if err != nil {
+		return nil, err
+	}
+	if err := m.Reload(); err != nil {
+		unlock()
+		return nil, err
+	}
+	return unlock, nil
+}
+
+// Reload reads the voyage again.
+func (m *Voyage) Reload() error {
+	now, err := read(filepath.Join(m.Folder, "voyage.json"))
+	if err != nil {
+		return err
+	}
+	*m = now
+	return nil
+}
+
+// lock takes the lock that the file stands for, waiting for whoever has it.
+func lock(path string) (unlock func(), err error) {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return nil, err
+	}
+	for {
+		err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX)
+		if err == nil {
+			// Closing lets go of the lock, as the end of the process does.
+			return func() { file.Close() }, nil
+		}
+		if !errors.Is(err, syscall.EINTR) {
+			file.Close()
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+	}
+}
+
 // Save writes voyage.json whole, replacing it in one step. It is for a new
 // voyage: one that is there already is changed with Change.
 func (m Voyage) Save() error {
-	if err := os.MkdirAll(filepath.Join(m.Folder, "tasks"), 0o755); err != nil {
+	if err := os.MkdirAll(m.LettersDir(), 0o755); err != nil {
 		return err
 	}
 	data, err := jsonfmt.Marshal(m)
@@ -203,46 +253,4 @@ func (m Voyage) Save() error {
 		return err
 	}
 	return atomicfile.Write(filepath.Join(m.Folder, "voyage.json"), data)
-}
-
-// AddTask records a new task for the role and returns it.
-func (m *Voyage) AddTask(role string, now time.Time) Task {
-	n := 1
-	for _, t := range m.Tasks {
-		if t.Role == role {
-			n++
-		}
-	}
-	task := Task{ID: fmt.Sprintf("%s-%d", role, n), Role: role, Status: TaskWorking, StartedAt: now.UTC().Truncate(time.Second)}
-	m.Tasks = append(m.Tasks, task)
-	return task
-}
-
-// SetStatus sets the status of the task with the given id.
-func (m *Voyage) SetStatus(id, status string) {
-	for i := range m.Tasks {
-		if m.Tasks[i].ID == id {
-			m.Tasks[i].Status = status
-		}
-	}
-}
-
-// LastTask returns the role's newest task.
-func (m Voyage) LastTask(role string) (Task, bool) {
-	for _, v := range slices.Backward(m.Tasks) {
-		if v.Role == role {
-			return v, true
-		}
-	}
-	return Task{}, false
-}
-
-// TaskFile is where a task's text is.
-func (m Voyage) TaskFile(id string) string {
-	return filepath.Join(m.Folder, "tasks", id+".task.md")
-}
-
-// ReportFile is where the agent writes a task's report.
-func (m Voyage) ReportFile(id string) string {
-	return filepath.Join(m.Folder, "tasks", id+".report.md")
 }

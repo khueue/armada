@@ -21,7 +21,8 @@ const Admiral = "admiral"
 
 // Governor is the role of the one agent that is no part of a voyage: it
 // stays in the main checkout, and starts voyages and runs errands on the
-// user's word. It gets no tasks, so it is not among the roles an admiral picks from.
+// user's word. It gets no work from an admiral, so it is not among the roles one
+// picks from.
 const Governor = "governor"
 
 //go:embed defaults/*.md
@@ -35,7 +36,7 @@ type Role struct {
 	Description string   // what the admiral reads to decide when to use the role
 	Model       string   // empty for Claude Code's default
 	Tools       []string // empty for every tool
-	Stage       string   // what the tree says of a voyage whose newest task is the role's
+	Stage       string   // what the tree says of a voyage whose newest letter is to the role
 	Default     string   // the mark of the default the file started from, if it has one
 	Guide       string
 }

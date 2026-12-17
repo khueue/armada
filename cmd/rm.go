@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/khueue/armada/internal/claude"
@@ -88,12 +87,12 @@ func losses(root string, m voyage.Voyage) []string {
 			}
 		}
 	}
-	switch reports, _ := filepath.Glob(filepath.Join(m.Folder, "tasks", "*.report.md")); len(reports) {
+	switch len(m.Letters) {
 	case 0:
 	case 1:
-		lost = append(lost, "1 report")
+		lost = append(lost, "1 letter")
 	default:
-		lost = append(lost, fmt.Sprintf("%d reports", len(reports)))
+		lost = append(lost, fmt.Sprintf("%d letters", len(m.Letters)))
 	}
 	return lost
 }

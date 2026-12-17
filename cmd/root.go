@@ -165,6 +165,11 @@ func fleet(root string) (ui.Fleet, error) {
 		return ui.Fleet{}, err
 	}
 	view := g.View(sessions, governorGuide(root))
+	// The governor's letters are in the voyages they are about, also in one
+	// that the tree does not show.
+	for _, m := range voyages {
+		view.Unread += len(m.Unread(role.Governor))
+	}
 	return ui.Fleet{Governor: &view, Voyages: viewsOf(voyages, sessions, role.Stages(root))}, nil
 }
 

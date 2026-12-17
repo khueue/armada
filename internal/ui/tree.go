@@ -13,21 +13,20 @@ import (
 )
 
 var (
-	voyageStyle   = lipgloss.NewStyle().Bold(true)
-	dimStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("241"))
-	workingStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("117"))
-	reportedStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("156"))
-	needsStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("215")).Bold(true)
+	voyageStyle  = lipgloss.NewStyle().Bold(true)
+	dimStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("241"))
+	workingStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("117"))
+	needsStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("215")).Bold(true)
 )
 
 // look is the styles a line is drawn with.
 type look struct {
-	plain, voyage, dim, working, reported, needs lipgloss.Style
+	plain, voyage, dim, working, needs lipgloss.Style
 }
 
 var (
 	// treeLook draws the lines of the tree.
-	treeLook = look{lipgloss.NewStyle(), voyageStyle, dimStyle, workingStyle, reportedStyle, needsStyle}
+	treeLook = look{lipgloss.NewStyle(), voyageStyle, dimStyle, workingStyle, needsStyle}
 	// barLook draws the selected line: every piece of it carries the
 	// bar's background, and the dim ones are lighter, to be read on it.
 	barLook = treeLook.on(lipgloss.Color("238"))
@@ -36,12 +35,11 @@ var (
 // on returns the look over a background.
 func (l look) on(bg color.Color) look {
 	return look{
-		plain:    l.plain.Foreground(lipgloss.Color("255")).Background(bg),
-		voyage:   l.voyage.Foreground(lipgloss.Color("255")).Background(bg),
-		dim:      l.dim.Foreground(lipgloss.Color("247")).Background(bg),
-		working:  l.working.Background(bg),
-		reported: l.reported.Background(bg),
-		needs:    l.needs.Background(bg),
+		plain:   l.plain.Foreground(lipgloss.Color("255")).Background(bg),
+		voyage:  l.voyage.Foreground(lipgloss.Color("255")).Background(bg),
+		dim:     l.dim.Foreground(lipgloss.Color("247")).Background(bg),
+		working: l.working.Background(bg),
+		needs:   l.needs.Background(bg),
 	}
 }
 
@@ -50,9 +48,7 @@ func (l look) state(state string) lipgloss.Style {
 	switch state {
 	case voyage.Working:
 		return l.working
-	case voyage.Reported:
-		return l.reported
-	case voyage.Waiting, voyage.Asking:
+	case voyage.Waiting:
 		return l.needs
 	case voyage.NotStarted, voyage.Stopped:
 		return l.dim
@@ -66,12 +62,8 @@ func mark(state string) string {
 	switch state {
 	case voyage.Working:
 		return "●"
-	case voyage.Reported:
-		return "✓"
 	case voyage.Waiting:
 		return "!"
-	case voyage.Asking:
-		return "?"
 	case voyage.Stopped:
 		return "■"
 	}
@@ -162,7 +154,16 @@ func governorLine(g voyage.AgentView, l look) string {
 	if g.OldGuide {
 		text += l.plain.Render("  " + oldGuide)
 	}
-	return text
+	return text + unread(g, l)
+}
+
+// unread is the mark for an agent's unread letters and how many they are,
+// or nothing when it has none.
+func unread(a voyage.AgentView, l look) string {
+	if a.Unread == 0 {
+		return ""
+	}
+	return l.plain.Render(fmt.Sprintf("  ✉ %d", a.Unread))
 }
 
 // layout lays the fleet out as a tree: the governor's line when there is
@@ -241,7 +242,7 @@ func sameDay(a, b time.Time) bool {
 }
 
 // voyageRows are a voyage's line and, unless it is closed, the lines of its
-// agents that have started, which hang off it.
+// agents that have started, or that a letter waits for, which hang off it.
 func voyageRows(v voyage.View, nameWidth, prWidth int, now time.Time) []row {
 	rows := []row{{
 		kind: voyageRow, id: v.ID,
@@ -254,7 +255,7 @@ func voyageRows(v voyage.View, nameWidth, prWidth int, now time.Time) []row {
 	}
 	var agents []voyage.AgentView
 	for _, a := range v.Agents {
-		if a.State != voyage.NotStarted {
+		if a.State != voyage.NotStarted || a.Unread > 0 {
 			agents = append(agents, a)
 		}
 	}
@@ -303,7 +304,7 @@ func branchLine(a voyage.AgentView, branch string, now time.Time, l look) string
 	if !a.Since.IsZero() {
 		text += l.dim.Render("  " + age(now.Sub(a.Since)))
 	}
-	return text
+	return text + unread(a, l)
 }
 
 // Plain renders the tree without a selection, for "armada status".
