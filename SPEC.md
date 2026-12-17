@@ -311,8 +311,8 @@ While it waits, it tells a role that is idle or gone of a letter that the role
 has not been told of, as a send does. The admiral runs it as a background
 command, so Claude Code wakes the admiral when it returns. The knock wakes it
 too, but not for every letter: one that comes while the admiral is on a
-prompt, or whose knock fails, is announced by nothing but a running `armada
-wait`.
+prompt, or whose knock fails, is announced by nothing but a running
+`armada wait`.
 
 ## The governor
 
@@ -889,7 +889,7 @@ Tried with Claude Code 2.1.347 and Rex on 2026-12-14:
 | Continue a session | `claude rm <id>`, then `claude --bg --resume <session id> -- <prompt>` | Same id, same conversation. Without `rm` it starts a copy. |
 | Continue with a pane attached | The same, then `claude attach <id>` in a new pane | `claude rm` closed the pane, and the tab when it was the only pane. The new pane showed the whole conversation. |
 | Merge a new default into a changed role file | `git merge-file -p <ours> <original> <theirs>` | Exits with the number of conflicts, and prints the merged text. Changes on lines next to each other count as a conflict. |
-| Hand a running session a prompt | `claude --resume <session id> <prompt>` in a pseudo-terminal | Tried on 2026-12-17 with Claude Code 2.1.351, on a background session of the same folder: it printed "Sent your prompt" after about 3 seconds. A session in the middle of a command read the prompt when the command was done, and went on with its work. An idle one took a turn. In a trial of the letters the same day an agent said otherwise of a command under way: the knock moved its `sleep 20`, run in the foreground, to the background and reached it during the command, which went on to its end. That is the agent's account. Hanging up then ended the command and left the session as it was. Armada takes those words as the sign that it worked, and anything else within 20 seconds as a failure. Not tried: a session attached in a Rex pane, one on a permission prompt, and one whose process Claude Code ended by itself. |
+| Hand a running session a prompt | `claude --resume <session id> <prompt>` in a pseudo-terminal | Tried on 2026-12-17 with Claude Code 2.1.351, on a background session of the same folder: it printed "Sent your prompt" after about 3 seconds. A session in the middle of a command read the prompt when the command was done, and went on with its work. An idle one took a turn. Hanging up then ended the command and left the session as it was. Armada takes those words as the sign that it worked, and anything else within 20 seconds as a failure. In a trial of the letters the same day an agent said otherwise of a command under way: the knock moved its `sleep 20`, run in the foreground, to the background and reached it during the command, which went on to its end. That is the agent's account. Not tried: a session attached in a Rex pane, one on a permission prompt, and one whose process Claude Code ended by itself. |
 | Stop a session | `claude stop <id>` | Listed only with `--all`, with state `stopped`. A new prompt after `claude rm` continued the conversation. |
 | Restart a session | `claude rm <id>`, then `claude --bg --resume <session id>`, with no prompt | Listed again as idle, with its conversation and no new turn. |
 | A branch's PR | `gh pr list --head <branch> --state all --json number,state` | An empty list for a branch without one. |
