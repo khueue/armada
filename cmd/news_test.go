@@ -102,6 +102,7 @@ func TestUpdate(t *testing.T) {
 		"What the build did: This build of Armada replaced admiral.md with its new default. The files as they were are in .armada/updates/" + rec.Unread.ID + "/before.\n\n" +
 			"- .armada/roles/admiral.md: its default is now .armada/defaults/" + role.Hash(fresh) + ".md. The one before it is .armada/defaults/" + rec.Unread.Entries[0].From + ".md.\n",
 		"- .armada/roles/reviewer.md has changes of mine where its default changed too. The default it started from is .armada/defaults/" + old + ".md, and the new default is .armada/defaults/" + role.Hash(mustDefault(t, "reviewer")) + ".md, with the mark " + role.Hash(mustDefault(t, "reviewer")) + ".",
+		"a role file that has such a section of its own gives its agent two",
 		"Change a role file only with my yes. Write nothing outside .armada/roles,",
 	} {
 		if !strings.Contains(session.Args[1], part) {

@@ -762,19 +762,19 @@ a role's file, see Roles.
 `.armada/updates/<id>/before/`. `<id>` is the time, as a voyage's. What it
 did to each file, with the marks of the defaults, is in `armada.json`.
 
-**The news.** `armada.json` holds the last update that changed files until
-the user has read it. While it does, and while a file waits, the screen
-says in a line over its keys what the build did, such as "This build of
-Armada replaced admiral.md with its new default and merged a new default
-into reviewer.md." `u` opens Claude Code in the screen's terminal, in the
-main checkout, to go through it: what is new in each default, whether a
-merged file still reads well, the files that wait, which it merges with
-the user, and whether the governor follows an old guide. It changes a role
-file only with the user's yes. When it ends the news is read, and the
-screen says only what still waits. Esc puts the news away without the
-session, and reads it too. The session is on offer after every update that
-changed a guide, also one that went without a hitch: it is how the user
-learns what changed. From a shell, `armada init` says the same line and
+**The news.** `armada.json` holds the last update that changed files until the
+user has read it. While it does, and while a file waits, the screen says in a
+line over its keys what the build did, such as "This build of Armada replaced
+admiral.md with its new default and merged a new default into reviewer.md." `u`
+opens Claude Code in the screen's terminal, in the main checkout, to go through
+it: what is new in each default, whether a merged file still reads well, the
+files that wait, which it merges with the user, which files have a section on
+letters besides the one Armada adds, and whether the governor follows an old
+guide. It changes a role file only with the user's yes. When it ends the news
+is read, and the screen says only what still waits. Esc puts the news away
+without the session, and reads it too. The session is on offer after every
+update that changed a guide, also one that went without a hitch: it is how the
+user learns what changed. From a shell, `armada init` says the same line and
 where the old files are.
 
 **A first set-up is no update.** A repo that gets its role files for the first
