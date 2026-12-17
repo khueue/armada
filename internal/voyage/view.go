@@ -19,9 +19,6 @@ type AgentView struct {
 	// between turns is not on one: closing its voyage cuts off no turn,
 	// though it ends a command that the admiral runs in the background.
 	OnPrompt bool `json:"onPrompt,omitzero"`
-	// Starting is set for an agent of a voyage that got a letter so lately
-	// that its turn on it may be about to start, and does not show yet.
-	Starting bool `json:"starting,omitzero"`
 	// Since is when the agent was last told of a letter, set while it
 	// works.
 	Since time.Time `json:"since,omitzero"`
@@ -80,18 +77,36 @@ func (m Voyage) letterCame(name string, now time.Time) bool {
 	return err == nil && now.Sub(file.ModTime()) < Grace
 }
 
-// starting says whether a turn of the agent may be about to start. A letter
-// also brings back a role that does not run, but not an admiral.
+// starting says whether a turn of the agent, which has none under way, may be
+// about to start. A letter also brings back a role that does not run, but not
+// an admiral.
 func (m Voyage) starting(a AgentView) bool {
 	switch {
-	case a.State == Working || a.OnPrompt:
-		return false
 	case a.Role == role.Admiral && (a.State == NotStarted || a.State == Stopped):
 		return false
 	case a.Role != role.Admiral && m.Agents[a.Role].Fresh(time.Now()):
 		return true
 	}
 	return m.letterCame(a.Role, time.Now())
+}
+
+// InTurn says which of the voyage's agents have a turn under way or about to
+// start, each in a few words: to close the voyage now would cut it off. An
+// admiral between turns is not one of them, though it may have a command
+// running in the background.
+func (m Voyage) InTurn(sessions map[string]claude.Session) []string {
+	var at []string
+	for _, a := range m.View(sessions).Agents {
+		switch {
+		case a.OnPrompt:
+			at = append(at, "the "+a.Role+" waits for the user in the middle of a turn")
+		case a.State == Working:
+			at = append(at, "the "+a.Role+" works")
+		case m.starting(a):
+			at = append(at, "the "+a.Role+" is about to start on a letter")
+		}
+	}
+	return at
 }
 
 // View combines the voyage with Claude Code's sessions.
@@ -157,6 +172,5 @@ func (m Voyage) agentView(name string, sessions map[string]claude.Session) Agent
 		a.State, a.Since = Working, agent.ToldAt
 	}
 	a.Unread = len(m.Unread(name))
-	a.Starting = m.starting(a)
 	return a
 }

@@ -34,9 +34,9 @@ read it, say in a line that you are ready, and wait.
   need from the reader. Leave out what the reader does not need, and nothing
   that they do.
 - When the user gives a rule, such as "close what is finished", check each
-  voyage against facts, not its name. Leave open what has a turn under way or
-  about to start, see Looking, and what you are unsure of. Say how you read
-  the rule, what you closed and what you left.
+  voyage against facts, not its name, and close with `armada close --idle`.
+  Leave open what it refuses to close, and what you are unsure of. Say how you
+  read the rule, what you closed and what you left.
 
 ## Don't
 
@@ -89,15 +89,17 @@ may be cut: each letter's path is there, to read it whole.
 **Closing, resuming, forgetting.**
 
 ```
-armada close <name>
+armada close [--idle] <name>
 armada resume <name>
 armada forget <name>
 armada forget --undo <name>
 ```
 
-- Closing stops the agents, and whatever they are in the middle of. The
-  branch and the voyage's folder stay. The worktree goes only when the PR is
-  merged or closed and everything is committed and pushed.
+- Closing stops the agents, and whatever they are in the middle of. With
+  `--idle` a voyage stays open, and you are told who, when an agent has a turn
+  under way or about to start, which the tree does not always show. The branch
+  and the voyage's folder stay. The worktree goes only when the PR is merged
+  or closed and everything is committed and pushed.
 - Resuming brings back a voyage whose agents show as `stopped`, or a closed
   one whose worktree is still there. Only the admiral comes back, and the
   agents that owe a letter: those with an unread one, or that have sent none
@@ -126,9 +128,3 @@ its unread letters. An agent is:
   something, be done, or have missed a letter, which `✉` shows: its last
   letters and `summary.md` say more.
 - `stopped`: its session is gone.
-
-Before you close by a rule, read `armada status --json`. A voyage has a turn
-under way or about to start when one of its agents has the state `working`,
-`"onPrompt": true` or `"starting": true`. The tree does not show the last two:
-a permission prompt looks like an admiral between turns, and an agent that has
-just got a letter may not show as `working` yet.

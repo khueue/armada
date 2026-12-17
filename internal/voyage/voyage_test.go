@@ -298,9 +298,10 @@ func TestStanding(t *testing.T) {
 	}
 }
 
-// An agent that got a letter in the last seconds may be about to take a turn
-// on it, whatever its session shows, unless it takes one already.
-func TestStarting(t *testing.T) {
+// A turn is under way in an agent that works or is on a prompt, and may be
+// about to start in one that got a letter in the last seconds, whatever its
+// session shows.
+func TestInTurn(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	between := claude.Session{Status: "idle", State: "done"}
 	blocked := claude.Session{Status: "idle", State: "blocked"}
@@ -336,10 +337,17 @@ func TestStarting(t *testing.T) {
 			t.Fatal(err)
 		}
 		m := Voyage{Agents: map[string]Agent{c.to: c.agent}, Letters: []Letter{{Number: 1, To: c.to, From: "user", Path: file}}}
-		for _, a := range m.View(map[string]claude.Session{"s": c.session}).Agents {
-			if want := c.want && a.Role == c.to; a.Starting != want {
-				t.Errorf("%s: %+v", c.name, a)
-			}
+		want := []string{}
+		switch {
+		case c.want:
+			want = append(want, "the "+c.to+" is about to start on a letter")
+		case c.session == works:
+			want = append(want, "the "+c.to+" works")
+		case c.session == prompt:
+			want = append(want, "the "+c.to+" waits for the user in the middle of a turn")
+		}
+		if got := m.InTurn(map[string]claude.Session{"s": c.session}); !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", c.name, got, want)
 		}
 	}
 }

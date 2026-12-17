@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/gh"
@@ -12,6 +13,10 @@ import (
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )
+
+// closeIdle leaves a voyage open where a turn would be cut off. A close by a
+// rule, as the governor's, is run with it.
+var closeIdle bool
 
 var closeCmd = &cobra.Command{
 	Use:   "close <name>",
@@ -22,7 +27,7 @@ var closeCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		said, err := closeVoyage(root, args[0])
+		said, err := closeVoyage(root, args[0], closeIdle)
 		if err != nil {
 			return err
 		}
@@ -34,20 +39,29 @@ var closeCmd = &cobra.Command{
 // closeVoyage ends a voyage: it stops and removes the sessions of its
 // agents, closes its panes, and removes the worktree when nothing in it can be
 // lost. It returns what it did, in a sentence. A voyage whose agents cannot
-// be stopped stays open.
-func closeVoyage(root, name string) (string, error) {
+// be stopped stays open. With idle so does one with an agent whose turn is
+// under way or about to start, and the error says who.
+func closeVoyage(root, name string, idle bool) (string, error) {
 	m, err := voyage.Find(root, name)
 	if err != nil {
 		return "", err
 	}
 	// Nothing is done when Claude Code cannot say what runs.
-	if _, err := claude.Sessions(); err != nil {
+	sessions, err := claude.Sessions()
+	if err != nil {
 		return "", err
 	}
 	// It is closed from here on, so that no letter starts an agent that has
 	// been stopped. One that is being started now is waited for.
 	wasOpen := !m.Closed
-	if err := m.Change(func(m *voyage.Voyage) { m.Closed = true }); err != nil {
+	err = m.TryChange(func(m *voyage.Voyage) error {
+		if at := m.InTurn(sessions); idle && len(at) > 0 {
+			return fmt.Errorf("voyage %s stays open: %s", name, strings.Join(at, ", "))
+		}
+		m.Closed = true
+		return nil
+	})
+	if err != nil {
 		return "", err
 	}
 	// The admiral goes last, after everything is recorded: when the admiral runs
@@ -140,5 +154,6 @@ func keepWorktree(root string, m *voyage.Voyage) string {
 }
 
 func init() {
+	closeCmd.Flags().BoolVar(&closeIdle, "idle", false, "leave the voyage open, and say who, when an agent has a turn under way or about to start")
 	rootCmd.AddCommand(closeCmd)
 }

@@ -158,6 +158,40 @@ func TestPRAndClosed(t *testing.T) {
 	}
 }
 
+// With --idle a voyage stays open, untouched, while one of its agents has a
+// turn under way or about to start, and the agents are named.
+func TestCloseIdle(t *testing.T) {
+	dir, worktree := started(t, "one")
+	fakegh.Install(t, "[]")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	write(t, worktree, "reviewer")
+	calls := fakeclaude.Install(t)
+	file := filepath.Join(find(t, dir, "one").Folder, "voyage.json")
+	old := time.Now().Add(-48 * time.Hour)
+	if err := os.Chtimes(file, old, old); err != nil {
+		t.Fatal(err)
+	}
+	open := func(want string) {
+		t.Helper()
+		refused(t, "voyage one stays open: "+want, dir, "close", "--idle", "one")
+		if v := find(t, dir, "one"); v.Closed || time.Since(v.Active) < 47*time.Hour || strings.Contains(calls(), "rm ") {
+			t.Errorf("%s: it was touched: %+v", want, v)
+		}
+	}
+	fakeclaude.SetSessions(t, "aaaaaaaa "+waiting, "bbbbbbbb "+busy)
+	open("the admiral waits for the user in the middle of a turn, the reviewer works")
+	voyage.Grace = time.Hour
+	t.Cleanup(func() { voyage.Grace = 0 })
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
+	open("the reviewer is about to start on a letter")
+	voyage.Grace = 0
+	if out := must(t, dir, "close", "--idle", "one"); !strings.HasPrefix(out, "Voyage one closed") || !find(t, dir, "one").Closed {
+		t.Errorf("close: %q", out)
+	}
+	refused(t, `no voyage "nine"`, dir, "close", "--idle", "nine")
+}
+
 // An agent stopped before its voyage is closed or deleted is still on
 // Claude Code's list, and is taken off it too.
 func TestStoppedAgentsAreRemoved(t *testing.T) {

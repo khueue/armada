@@ -162,15 +162,15 @@ func resolve(path string) string {
 // recorded. The change is made under the lock, so it must be quick: find out
 // first what to write.
 func (m *Voyage) Change(change func(*Voyage)) error {
-	return m.update(func(m *Voyage) error {
+	return m.TryChange(func(m *Voyage) error {
 		change(m)
 		return nil
 	})
 }
 
-// update is Change for a change that can fail. The record is then left as
+// TryChange is Change for a change that can fail. The record is then left as
 // it was.
-func (m *Voyage) update(change func(*Voyage) error) error {
+func (m *Voyage) TryChange(change func(*Voyage) error) error {
 	unlock, err := lock.Take(filepath.Join(m.Folder, "locks", "voyage"))
 	if err != nil {
 		return err

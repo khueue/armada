@@ -66,7 +66,7 @@ func (m Voyage) readLetters() ([]Letter, error) {
 // the voyage, so letters are numbered in the order they can be read in.
 func (m *Voyage) Post(to, from string, text []byte) (Letter, error) {
 	var letter Letter
-	err := m.update(func(m *Voyage) error {
+	err := m.TryChange(func(m *Voyage) error {
 		number := m.Count + 1
 		if n := len(m.Letters); n > 0 {
 			number = max(number, m.Letters[n-1].Number+1)
