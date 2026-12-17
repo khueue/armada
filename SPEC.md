@@ -286,7 +286,8 @@ takes a moment to list it as working: it is then knocked on, and not stopped,
 continued or started again.
 
 Sending interrupts nobody. A role that should read a letter at once is stopped
-first, with `armada stop`: the letter then brings it back.
+first, with `armada stop`: the letter then brings it back, at once, as a role
+that was stopped is not about to start on what it was told before.
 
 **Running, idle and gone.** A session runs when Claude Code lists it with a
 status, which it does as long as the session has a process. One that is listed

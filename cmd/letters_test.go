@@ -632,8 +632,29 @@ func TestWaitForALetterOnItsWay(t *testing.T) {
 	}
 }
 
-// Stopping an agent leaves the record alone: another command may be
-// writing it.
+// A role that was stopped is brought back at once, however lately it was told
+// of a letter: it is not about to start on that one any more.
+func TestSendAfterStop(t *testing.T) {
+	_, worktree := started(t, "one")
+	voyage.Grace = 5 * time.Second
+	t.Cleanup(func() { voyage.Grace = 0 })
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	write(t, worktree, "reviewer")
+	says(t, "reviewer: stopped\n", worktree, "stop", "reviewer")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+stopped)
+	begun := time.Now()
+	stdin = "Read this now."
+	if out := must(t, worktree, "send", "reviewer", "-"); !strings.Contains(out, "is brought back and told") {
+		t.Errorf("send: %q", out)
+	}
+	if took := time.Since(begun); took > voyage.Grace/2 {
+		t.Errorf("the send took %s", took)
+	}
+}
+
+// Stopping an agent writes one thing: that it was told of a letter a moment
+// ago is forgotten. Otherwise it leaves the record alone.
 func TestStopWritesNothing(t *testing.T) {
 	dir, worktree := started(t, "one")
 	v := find(t, dir, "one")

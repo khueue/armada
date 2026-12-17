@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/role"
@@ -61,7 +62,9 @@ func stoppable(v voyage.Voyage, name string) error {
 }
 
 // stopAgent stops the agent when its session runs, and says whether it did.
-// It waits for a command that is starting or continuing the agent.
+// It waits for a command that is starting or continuing the agent. One that
+// was told of a letter a moment ago is not about to start on it any more, so
+// when that was is forgotten: the next letter brings it back at once.
 func stopAgent(v *voyage.Voyage, name string) (ran bool, err error) {
 	unlock, err := v.LockAgent(name)
 	if err != nil {
@@ -72,7 +75,17 @@ func stopAgent(v *voyage.Voyage, name string) (ran bool, err error) {
 	if err != nil || !session.Runs() {
 		return false, err
 	}
-	return true, claude.Stop(session.ID)
+	if err := claude.Stop(session.ID); err != nil {
+		return true, err
+	}
+	if !v.Agents[name].Fresh(time.Now()) {
+		return true, nil
+	}
+	return true, v.Change(func(v *voyage.Voyage) {
+		a := v.Agents[name]
+		a.ToldAt = time.Time{}
+		v.Agents[name] = a
+	})
 }
 
 func init() {
