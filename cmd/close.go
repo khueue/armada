@@ -57,7 +57,11 @@ func closeVoyage(root, name string, idle bool) (string, error) {
 	wasOpen := !v.Closed
 	err = v.TryChange(func(v *voyage.Voyage) error {
 		if at := v.InTurn(sessions); idle && len(at) > 0 {
-			return fmt.Errorf("voyage %s stays open: %s", name, strings.Join(at, ", "))
+			stays := "stays open"
+			if v.Closed {
+				stays = "is closed already, and is left as it is"
+			}
+			return fmt.Errorf("voyage %s %s: %s", name, stays, strings.Join(at, ", "))
 		}
 		v.Closed = true
 		return nil

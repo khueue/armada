@@ -189,6 +189,9 @@ func TestCloseIdle(t *testing.T) {
 	if out := must(t, dir, "close", "--idle", "one"); !strings.HasPrefix(out, "Voyage one closed") || !find(t, dir, "one").Closed {
 		t.Errorf("close: %q", out)
 	}
+	// A session that still works in a closed voyage is left alone too.
+	fakeclaude.SetSessions(t, "aaaaaaaa "+busy)
+	refused(t, "voyage one is closed already, and is left as it is: the admiral works", dir, "close", "--idle", "one")
 	refused(t, `no voyage "nine"`, dir, "close", "--idle", "nine")
 }
 
