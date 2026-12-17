@@ -133,6 +133,40 @@ type Fleet struct {
 
 	Governor *voyage.AgentView
 	Voyages  []voyage.View
+
+	Beside Beside
+}
+
+// Beside is what has panes beside the tree.
+type Beside struct {
+	Governor bool
+	Voyages  []string // by id
+}
+
+// gutterWidth is how far the screen sets the governor, the voyages and the
+// agents in from the headings. The mark of what is shown beside the tree
+// stands there.
+const gutterWidth = 2
+
+// gutter is what the screen draws before a line: the mark, in the colour of
+// the name it stands before, or the room for it. A heading has neither.
+func (b Beside) gutter(r row, l look) string {
+	style, shown := l.plain, false
+	switch r.kind {
+	case plainRow, foldRow:
+		return ""
+	case governorRow:
+		shown = b.Governor
+	case voyageRow:
+		style, shown = l.voyage, slices.Contains(b.Voyages, r.id)
+		if r.voyage.Closed {
+			style = l.dim
+		}
+	}
+	if shown {
+		return style.Render("▸ ")
+	}
+	return l.plain.Render(strings.Repeat(" ", gutterWidth))
 }
 
 // governorTitle is what the governor's line reads, in lower case as the
@@ -302,7 +336,8 @@ func branchLine(a voyage.AgentView, branch string, now time.Time, l look) string
 	return text + unread(a, l)
 }
 
-// Plain renders the tree without a selection, for "armada status".
+// Plain renders the tree for "armada status": without a selection, and without
+// the gutter, as nothing is shown beside it.
 func Plain(f Fleet, now time.Time) string {
 	var b strings.Builder
 	for _, r := range layout(f.Governor, f.Voyages, now, foldNever) {

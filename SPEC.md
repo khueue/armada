@@ -443,28 +443,40 @@ repo: infra
 
 / filter
 
-── governor      ○ idle
+  ── governor      ○ idle
 
 TODAY
-api/pagination
-├─ admiral       ! waiting for you  ✉ 1
-├─ challenger    ■ stopped
-└─ implementor   ○ idle
+  api/pagination
+  ├─ admiral       ! waiting for you  ✉ 1
+  ├─ challenger    ■ stopped
+  └─ implementor   ○ idle
 
-api/rate-limit      PR #128
-├─ admiral       ○ idle
-├─ challenger    ○ idle
-├─ implementor   ○ idle
-└─ reviewer      ● working  12m
+▸ api/rate-limit      PR #128
+  ├─ admiral       ○ idle
+  ├─ challenger    ○ idle
+  ├─ implementor   ○ idle
+  └─ reviewer      ● working  12m
 
-docs-install-guide
-└─ admiral       ! waiting for you
+  docs-install-guide
+  └─ admiral       ! waiting for you
 
 CLOSED
-fix-login-redirect  PR #117
+  fix-login-redirect  PR #117
 ```
 
-`make demo` shows this tree, over the voyages in `example/`.
+`make demo` shows this tree, over the voyages in `example/`, with the `▸` once
+Enter has shown that voyage.
+
+**What is shown beside the tree** has a `▸` before its name, in the name's own
+colour: a voyage, or the governor when it is shown in a voyage's place. The
+governor, the voyages and the agents stand two columns in from the headings,
+to leave room for it, also when nothing is shown and outside Rex. Shown is
+what Rex says: what has a pane with Armada's label in the tree's own tab,
+whoever opened it. So a voyage opened there with `armada open` has the mark,
+and one whose panes the user closed has not. The screen asks Rex at each
+refresh and after each action. When Rex does not answer nothing has the mark,
+and the tree is drawn all the same. `armada status` has neither the mark nor
+the two columns.
 
 The tree has three sections. **TODAY** holds the open voyages that changed
 today, and **OLDER** the other open ones. A voyage changes when it is
@@ -568,7 +580,7 @@ focuses the selected agent's pane:
 ┌─────────────┬────────────────────┬──────────────┐
 │ armada tree │ admiral            │ challenger   │
 │             │                    ├──────────────┤
-│ > voyage a  │                    │ reviewer     │
+│ ▸ voyage a  │                    │ reviewer     │
 │   voyage b  │                    │              │
 └─────────────┴────────────────────┴──────────────┘
 ```
@@ -613,11 +625,11 @@ things on the governor and on the heading of closed voyages. `?` or Esc
 folds the list again. In a pane too low for all of it the tree keeps its
 selected line and the list is cut. The screen starts with the short lines.
 
-The tree refreshes from `claude agents --json` and the voyages' files every
-3 seconds, and keeps the selection on the same agent. For a session that the
-list calls busy it also reads Claude Code's record of the session, which says
-whether the session takes a turn or sits between turns with a background
-command running.
+The tree refreshes from `claude agents --json` and the voyages' files every 3
+seconds, in Rex also from its list of panes, and keeps the selection on the
+same agent. For a session that the list calls busy it also reads Claude Code's
+record of the session, which says whether the session takes a turn or sits
+between turns with a background command running.
 
 **A first run.** In a repo without `.armada/` the screen shows no tree. It
 lists what setting up does: it makes the folder, writes a file for each
@@ -941,7 +953,7 @@ Tried with Claude Code 2.1.347 and Rex on 2026-12-14:
 | After a reboot | `claude agents --json --all`, `claude attach <id>` | Tried on 2026-12-16: sessions that had ended their turn were still listed as `done`, with no status and no process, and attaching showed the whole conversation. One that had been removed came back from its transcript with the restart above. |
 | Shared worktree | Sessions started inside one worktree | Both wrote there; `claude rm` left the worktree. |
 | Panes | `rex split -b <block> --split=right --ratio <n> --label <label> ... -- claude attach <id>` | Claude Code's own interface in each pane. |
-| Find panes | `rex window ls --json`, with `-s <session>` for each session of `rex ls --json` | Tabs and panes with their labels. |
+| Find panes | `rex window ls --json`, with `-s <session>` for each session of `rex ls --json` | Tabs and panes with their labels. One call took 0.02 s on 2026-12-17, so the screen makes one at each refresh. |
 | Close panes | `rex block close <block>...` | The sessions kept running. |
 | Relabel a pane | `rex block rename <block> <label>` | The pane listed under its new label. Tried on 2026-12-15. |
 | Show a pane | `rex focus <block>` | Switched to the pane's tab and focused it. |

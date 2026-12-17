@@ -127,7 +127,7 @@ func TestFirstRun(t *testing.T) {
 	// The screen in a repo without a fleet shows what setting one up
 	// writes, and loads no fleet.
 	dir := testkit.Repo(t)
-	load := screenLoader(dir, func() bool { return true })
+	load := screenLoader(dir, false, func() bool { return true })
 	fresh, err := load()
 	want := "This repo has no fleet yet. Enter sets one up:\n\n" +
 		"- Makes the folder .armada/ here.\n" +

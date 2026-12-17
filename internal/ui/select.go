@@ -15,7 +15,7 @@ func (m *Model) setFleet(fleet Fleet, err error) {
 	if err != nil {
 		return
 	}
-	m.governor, m.all = fleet.Governor, fleet.Voyages
+	m.governor, m.all, m.beside = fleet.Governor, fleet.Voyages, fleet.Beside
 	m.fresh, m.welcome, m.stale = fleet.Fresh, fleet.Welcome, fleet.Stale
 	m.show()
 }

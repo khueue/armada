@@ -12,6 +12,7 @@ import (
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/rex"
 	"github.com/khueue/armada/internal/role"
+	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -257,6 +258,32 @@ func openVoyage(root, name, agent string) error {
 		pane = anyPane(shown)
 	}
 	return rex.Focus(pane)
+}
+
+// besideTree says what has panes in the tab Armada runs in, whoever opened
+// them. When Rex does not answer that is nothing: the tree is still worth
+// drawing.
+func besideTree(root string, views []voyage.View) ui.Beside {
+	tab, err := tabWith(rex.Self())
+	if err != nil {
+		return ui.Beside{}
+	}
+	var beside ui.Beside
+	names := map[string]bool{}
+	for _, p := range tab.Panes {
+		if p.Label == governorPane(root) {
+			beside.Governor = true
+		}
+		if name, _, ok := paneParts(p.Label); ok {
+			names[name] = true
+		}
+	}
+	for _, v := range views {
+		if names[v.Name] {
+			beside.Voyages = append(beside.Voyages, v.ID)
+		}
+	}
+	return beside
 }
 
 // closePanes closes the agents' panes in the tab Armada runs in, the

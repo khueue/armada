@@ -30,7 +30,7 @@ var rootCmd = &cobra.Command{
 			return err
 		}
 		inRex := rex.Self() != ""
-		err = ui.Run(filepath.Base(root), version.Short(), screenLoader(root, replaced()), screenActions(root, inRex))
+		err = ui.Run(filepath.Base(root), version.Short(), screenLoader(root, inRex, replaced()), screenActions(root, inRex))
 		// A repo the user left at the welcome has no panes to close.
 		if !inRex || !hasFleet(root) {
 			return err
@@ -42,14 +42,17 @@ var rootCmd = &cobra.Command{
 
 // screenLoader is what the screen shows: a welcome in a repo without a
 // fleet, and otherwise the fleet, with a word on whether the build that
-// draws it is still the one installed.
-func screenLoader(root string, stale func() bool) ui.Loader {
+// draws it is still the one installed and, in Rex, on what is shown beside it.
+func screenLoader(root string, inRex bool, stale func() bool) ui.Loader {
 	return func() (ui.Fleet, error) {
 		if !hasFleet(root) {
 			return ui.Fleet{Fresh: true, Welcome: welcome(root)}, nil
 		}
 		f, err := fleet(root)
 		f.Stale = stale()
+		if err == nil && inRex {
+			f.Beside = besideTree(root, f.Voyages)
+		}
 		return f, err
 	}
 }

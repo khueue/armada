@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"fmt"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -9,6 +11,7 @@ import (
 	"github.com/khueue/armada/internal/fakegh"
 	"github.com/khueue/armada/internal/fakerex"
 	"github.com/khueue/armada/internal/testkit"
+	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -232,5 +235,57 @@ func TestPlace(t *testing.T) {
 	}
 	if got := anyPane(nil); got != "" {
 		t.Errorf("any pane of none: %q", got)
+	}
+}
+
+// The screen marks what has panes in its own tab, as Rex lists them.
+func TestBesideTheTree(t *testing.T) {
+	dir := testkit.Repo(t)
+	must(t, dir, "init")
+	fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
+	must(t, dir, "new", "one", "--base", "main")
+	must(t, dir, "new", "two", "--base", "main")
+	calls := fakerex.Install(t)
+	one, governs := []string{find(t, dir, "one").ID}, "g=governor · "+filepath.Base(dir)
+	load := func(inRex bool) ui.Beside {
+		t.Helper()
+		f, err := screenLoader(dir, inRex, func() bool { return false })()
+		if err != nil || len(f.Voyages) != 2 {
+			t.Fatalf("load: %+v, %v", f, err)
+		}
+		return f.Beside
+	}
+	other := fakerex.Tab("other", "x=admiral · two", governs)
+	for _, c := range []struct {
+		panes []string
+		want  ui.Beside
+	}{
+		{nil, ui.Beside{}},
+		{[]string{"n=my notes", "z=admiral · of-another-repo", "y=governor · of-another-repo"}, ui.Beside{}},
+		{[]string{"l=admiral · one", "r=reviewer · one"}, ui.Beside{Voyages: one}},
+		// The user closed the admiral's pane: the voyage is still shown.
+		{[]string{"r=reviewer · one"}, ui.Beside{Voyages: one}},
+		{[]string{governs}, ui.Beside{Governor: true}},
+	} {
+		fakerex.SetTabs(t, other, beside(c.panes...))
+		if got := load(true); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%v: %+v, want %+v", c.panes, got, c.want)
+		}
+	}
+	// One question to Rex a load, and none outside Rex.
+	calls()
+	load(true)
+	if got := calls(); got != "window ls --json\n" {
+		t.Errorf("calls: %s", got)
+	}
+	if got := load(false); !reflect.DeepEqual(got, ui.Beside{}) || calls() != "" {
+		t.Errorf("outside Rex: %+v", got)
+	}
+	// Without an answer the tree is drawn, with nothing marked.
+	fakerex.SetWindows(t, "")
+	if got := load(true); !reflect.DeepEqual(got, ui.Beside{}) {
+		t.Errorf("with Rex failing: %+v", got)
 	}
 }
