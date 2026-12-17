@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -29,12 +30,11 @@ var newCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		// What follows "--" is the letter; one word before it is the name.
-		given, letter := "", args
-		if dash := cmd.ArgsLenAtDash(); len(args) > 0 && dash != 0 {
-			given, letter = args[0], args[1:]
+		given, letter, err := nameAndLetter(args, cmd.ArgsLenAtDash())
+		if err != nil {
+			return err
 		}
-		m, err := createVoyage(root, given, newBase, newBranch, strings.Join(letter, " "))
+		m, err := createVoyage(root, given, newBase, newBranch, letter)
 		if err != nil {
 			return err
 		}
@@ -42,6 +42,23 @@ var newCmd = &cobra.Command{
 		fmt.Fprintf(cmd.OutOrStdout(), "Voyage %s: branch %s, worktree %s\n", name, m.Branch, m.Worktree)
 		return nil
 	},
+}
+
+// nameAndLetter splits what "armada new" is given. What follows "--" is the
+// first letter, and one word before it the name: dash is how many words come
+// before it, or -1 without one.
+func nameAndLetter(args []string, dash int) (name, letter string, err error) {
+	before := args
+	if dash >= 0 {
+		before, letter = args[:dash], strings.Join(args[dash:], " ")
+		if strings.TrimSpace(letter) == "" {
+			return "", "", errors.New("the first letter is empty: leave out the -- to start without one")
+		}
+	}
+	if len(before) > 1 {
+		return "", "", fmt.Errorf("a voyage takes one name, not %d words: the first letter to its admiral comes after --", len(before))
+	}
+	return strings.Join(before, ""), letter, nil
 }
 
 // createVoyage makes a voyage: its worktree, its folder and its admiral.
