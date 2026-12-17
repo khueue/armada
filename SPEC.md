@@ -851,7 +851,7 @@ For the agents. Inside a voyage's worktree the worktree names the voyage:
 | `armada inbox` | Prints how many unread letters the caller has, and then the letters, each with its number, its writer and where it is, and marks them read, see Letters. With none it says so. |
 | `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the admiral's guide says to change the name and the branch with this command only, and the implementor's and reviewer's guides leave the branch alone. |
 | `armada pr [number]` | Records the voyage's pull request, so the tree shows it. Without a number it looks up the branch's PR with `gh`. |
-| `armada stop <role>...` | Stops the named agents in the middle of their work, for when the user calls something off. The next letter to one continues the same conversation. |
+| `armada stop <role>...` | Stops the named agents in the middle of their work, for when the user calls something off. The next letter to one continues the same conversation. A name that is no agent of the voyage is refused, and so are the admiral and the governor: none of those named is stopped then. |
 | `armada wait` | Returns when the caller has unread letters, when an agent waits on a permission prompt, or when nobody else is at work, see Letters. |
 
 The governor, in the main checkout, runs `armada guide governor`,

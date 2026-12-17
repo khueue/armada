@@ -1,9 +1,11 @@
 package cmd
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/role"
@@ -16,12 +18,14 @@ var stopCmd = &cobra.Command{
 	Short: "Stop agents in the middle of their work",
 	Args:  cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if slices.Contains(args, role.Admiral) {
-			return fmt.Errorf("the admiral is not a role to stop")
-		}
 		_, m, err := currentVoyage()
 		if err != nil {
 			return err
+		}
+		for _, name := range args {
+			if err := stoppable(m, name); err != nil {
+				return err
+			}
 		}
 		var errs []error
 		for _, agent := range args {
@@ -37,6 +41,23 @@ var stopCmd = &cobra.Command{
 		}
 		return errors.Join(errs...)
 	},
+}
+
+// stoppable says why the named one cannot be stopped, if so. An agent of the
+// voyage can, also when its role's file is gone.
+func stoppable(m voyage.Voyage, name string) error {
+	others := m.Roles()[1:] // the admiral is the first
+	switch {
+	case name == role.Admiral:
+		return fmt.Errorf("the admiral is the user's session, and is not stopped: `armada close` ends the voyage")
+	case name == role.Governor:
+		return fmt.Errorf("the governor is no agent of a voyage: `armada governor --end` ends its session")
+	case slices.Contains(others, name):
+		return nil
+	case len(others) == 0:
+		return cmp.Or(role.CheckName(name), fmt.Errorf("voyage %s has no agent %q: it has only its admiral", m.Name, name))
+	}
+	return cmp.Or(role.CheckName(name), fmt.Errorf("voyage %s has no agent %q: it has %s", m.Name, name, strings.Join(others, ", ")))
 }
 
 // stopAgent stops the agent when its session runs, and says whether it did.

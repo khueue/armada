@@ -165,15 +165,29 @@ func TestVoyageLife(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls()
-	says(t, "reviewer: stopped\nimplementor: not running\ntester: not running\nchallenger: not running\n", worktree, "stop", "reviewer", "implementor", "tester", "challenger")
+	says(t, "reviewer: stopped\nimplementor: not running\ntester: not running\n", worktree, "stop", "reviewer", "implementor", "tester")
 	if got := calls(); !strings.Contains(got, "stop bbbbbbbb\n") || strings.Count(got, "stop ") != 1 {
 		t.Errorf("calls: %s", got)
 	}
 	if out, _ := armada(t, dir, "status"); !strings.Contains(out, "implementor   ■ stopped") {
 		t.Errorf("status: %s", out)
 	}
-	if _, err := armada(t, worktree, "stop", "admiral"); err == nil {
-		t.Error("want an error for the admiral")
+	// A name that is no agent of the voyage stops nobody, and nor do the others
+	// beside it.
+	for name, want := range map[string]string{
+		"admiral":    "the admiral is the user's session",
+		"governor":   "the governor is no agent of a voyage: `armada governor --end` ends its session",
+		"nosuch":     `voyage group/one has no agent "nosuch": it has reviewer, implementor, tester`,
+		"challenger": `voyage group/one has no agent "challenger"`,
+		"../../evil": "invalid role name",
+	} {
+		refused(t, want, worktree, "stop", "reviewer", name)
+	}
+	if got := calls(); strings.Contains(got, "stop ") {
+		t.Errorf("calls: %s", got)
+	}
+	if testkit.Exists(filepath.Join(m.Folder, "locks", "agent-nosuch")) {
+		t.Error("a lock for nobody")
 	}
 
 	// A session that does not start leaves the letter in the inbox, and the
@@ -666,6 +680,9 @@ func TestSendAndRenameWhenRexFails(t *testing.T) {
 func TestStopWritesNothing(t *testing.T) {
 	dir, worktree := started(t, "one")
 	m := find(t, dir, "one")
+	if err := m.Change(func(m *voyage.Voyage) { m.Agents["reviewer"] = voyage.Agent{SessionID: "bbbbbbbb-full"} }); err != nil {
+		t.Fatal(err)
+	}
 	old := time.Now().Add(-48 * time.Hour)
 	if err := os.Chtimes(filepath.Join(m.Folder, "voyage.json"), old, old); err != nil {
 		t.Fatal(err)
@@ -688,6 +705,10 @@ func TestWhenClaudeFails(t *testing.T) {
 
 	// A stop that fails is an error; the other roles are still seen to.
 	t.Setenv(fakeclaude.FailEnv, "stop")
+	m := one()
+	if err := m.Change(func(m *voyage.Voyage) { m.Agents["implementor"] = voyage.Agent{SessionID: "dddddddd-full"} }); err != nil {
+		t.Fatal(err)
+	}
 	out, err := armada(t, worktree, "stop", "reviewer", "implementor")
 	if err == nil || !strings.Contains(err.Error(), "claude stop bbbbbbbb: fake claude: stop failed") || out != "implementor: not running\n" {
 		t.Errorf("stop: %q, %v", out, err)
