@@ -269,7 +269,7 @@ func (m *Model) keys() []keyHelp {
 		{"d", "delete a closed voyage for good: its folder, worktree and local branch. Says what would be lost and asks first"},
 	}
 	if m.governor != nil {
-		keys = append(keys, keyHelp{"g", "open the governor, who starts, closes and resumes voyages and makes small changes on your word"})
+		keys = append(keys, keyHelp{"g", "open the governor, who starts, closes, resumes and forgets voyages, makes small changes and answers questions"})
 	}
 	return append(keys,
 		keyHelp{"?", "fold these keys again"},

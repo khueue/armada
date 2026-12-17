@@ -16,7 +16,7 @@ var governorEnd bool
 
 var governorCmd = &cobra.Command{
 	Use:   "governor",
-	Short: "Open the governor, who starts voyages and makes small changes on your word, starting it when it does not run",
+	Short: "Open the governor, who starts, closes, resumes and forgets voyages, makes small changes and answers questions",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()

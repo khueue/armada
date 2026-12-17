@@ -1,5 +1,5 @@
 ---
-description: The user's Claude session in the main checkout, for small changes there and for starting, closing, resuming and forgetting voyages.
+description: The user's Claude session in the main checkout, for starting, closing, resuming and forgetting voyages, small changes there and questions.
 # model: sonnet
 ---
 
