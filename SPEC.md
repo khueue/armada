@@ -80,10 +80,11 @@ The name is Armada in prose and `armada` as the command.
    git worktree, which Armada creates and removes. One implementor per
    voyage: work that splits is two voyages.
 6. **Only documented interfaces**, with one exception. Armada reads Claude
-   Code's and Rex's command output. The exception is one field of the
-   record Claude Code keeps of a session, which tells a turn from the time
-   between turns: see What Armada relies on. Where the record does not
-   say, Armada goes by the command output alone.
+   Code's and Rex's command output, and the variable in which each says where a
+   command runs. The exception is one field of the record Claude Code keeps of
+   a session, which tells a turn from the time between turns: see What Armada
+   relies on. Where the record does not say, Armada goes by the command output
+   alone.
 7. **Small.** Standard library first, and one binary with no daemon. Nothing
    runs when no `armada` command is running, except the agents themselves.
 8. **No course is built in.** Which roles a change gets, and in what order,
@@ -183,20 +184,20 @@ some have come in, the admiral shows the user what it would fix, what it would
 answer and the replies. It posts them on the user's yes.
 
 **Close.** The user closes a voyage, with `c` in the screen or with `armada
-close`. The admiral runs `armada close` only when the user asks it to close
-the voyage, and not when asked only to delete the worktree or the branch.
-`armada close` stops and removes the sessions of the voyage's agents and
-closes the voyage's panes. The admiral's session goes last, after everything
-else is done and recorded: when the admiral runs the command, removing its
-session ends the command too. The voyage is marked closed before the first
-agent is stopped, so that no letter starts one again, and it is open again
-when an agent cannot be stopped. When Claude Code cannot list its sessions,
-the close does nothing. `armada close` removes the worktree only when the
-branch's PR is merged or closed, the worktree is clean and nothing is
+close`. The admiral runs `armada close` only when the user asks it to close the
+voyage, and not when asked only to delete the worktree or the branch. `armada
+close` stops and removes the sessions of the voyage's agents and closes the
+voyage's panes. The admiral's session goes last, after everything else is done
+and recorded: when the admiral runs the command, removing its session ends the
+command too. The voyage is marked closed before the first agent is stopped, so
+that no letter starts one again, and it is open again when an agent cannot be
+stopped, but for the admiral: by then the rest is done, so the voyage stays
+closed, and the command says what went wrong. When Claude Code cannot list its
+sessions, the close does nothing. `armada close` removes the worktree only when
+the branch's PR is merged or closed, the worktree is clean and nothing is
 unpushed; otherwise it leaves the worktree and says why, or says that it was
-gone already. It looks the PR up
-with `gh`, and when that fails the worktree stays. The branch and the voyage's
-folder stay, and the voyage shows as done.
+gone already. It looks the PR up with `gh`, and when that fails the worktree
+stays. The branch and the voyage's folder stay, and the voyage shows as done.
 
 **Delete.** `armada rm`, and `d` in the tree, take a closed voyage away: any
 sessions and panes it still has, its worktree with whatever is in it, its
@@ -297,11 +298,13 @@ Sending interrupts nobody. A role that should read a letter at once is stopped
 first, with `armada stop`: the letter then brings it back.
 
 **Running, idle and gone.** A session runs when Claude Code lists it with a
-status, which it does as long as the session has a process. One that is
-listed without is gone, as a stopped one is. An agent is at work while its
-session is busy, also when that is only a background command, and in the
-first 15 seconds after it was told of a letter. It is idle when it runs, is
-not at work and waits on no permission prompt.
+status, which it does as long as the session has a process. One that is listed
+without is gone, as a stopped one is. An agent is at work while its session is
+busy, also when that is only a background command, and in the first 15 seconds
+after it was told of a letter. It is idle when it runs, is not at work and
+waits on no permission prompt. This is what sending and `armada wait` go by.
+The tree shows what the session does, so a role that was told of a letter a
+moment ago may show as idle there, see The screen.
 
 **Owing a letter.** An agent owes a letter when it has unread letters, or has
 sent none since it read its newest one. One that owes nothing is not thereby
@@ -393,16 +396,13 @@ that repo's `governor.md`.
 
 Its session's id is in `.armada/governor.json`. The session starts the first
 time the governor is opened, and is told to run `armada guide governor`. One
-that Claude Code no longer lists, as after a restart, shows as stopped, and
-opening the governor brings it back from its transcript, idle and with its
-conversation. So does one that is listed and has no process. It shows as
-waiting for you until it is spoken to, since Claude Code lists a session that
-waits for a prompt the same way as one that asked something. Ending it, with
-`c` on its line or `armada governor --end`, removes the session, closes its
-pane and removes the record: the next governor is a new session that knows
-only its guide. That is how a conversation grown long is left behind. One
-command at a time starts the session, brings it back or ends it: the others
-wait, and then look again.
+that has no process, as after a restart, shows as stopped, whether Claude Code
+still lists it or not, and opening the governor brings it back from its
+transcript, idle and with its conversation. Ending it, with `c` on its line or
+`armada governor --end`, removes the session, closes its pane and removes the
+record: the next governor is a new session that knows only its guide. That is
+how a conversation grown long is left behind. One command at a time starts the
+session, brings it back or ends it: the others wait, and then look again.
 
 **An old guide.** The governor outlives new builds and edits of its role
 file, and follows the guide it has read. `governor.json` holds the mark of
@@ -540,9 +540,9 @@ filter says. `armada status` has no filter.
   first letter. A role without an agent in the voyage has no line, unless a
   letter waits for it: then it shows as not started.
 - Each state has a mark before it, so the states are told apart without their
-  colours: `●` working, `○` idle, `!` waiting for you, `■` stopped. An agent
-  that waits for the user stands out by colour too. The voyage's own line has
-  no mark for it.
+  colours: `●` working, `○` idle or not started, `!` waiting for you, `■`
+  stopped. An agent that waits for the user stands out by colour too. The
+  voyage's own line has no mark for it.
 - The agents hang off their voyage by dim lines, and an empty line parts
   two voyages, unless both are closed. The screen keeps one column of
   margin, and the selected line is a grey bar from one edge of the pane to
@@ -954,6 +954,8 @@ Tried with Claude Code 2.1.347 and Rex on 2026-12-14:
 | Find panes | `rex window ls --json`, with `-s <session>` for each session of `rex ls --json` | Tabs and panes with their labels. One call took 0.02 s on 2026-12-17, so the screen makes one at each refresh. |
 | Close panes | `rex block close <block>...` | The sessions kept running. |
 | Relabel a pane | `rex block rename <block> <label>` | The pane listed under its new label. Tried on 2026-12-15. |
+| Who runs a command | `CLAUDE_CODE_SESSION_ID` in the environment | Claude Code sets it to the session's id for the commands a session runs. Who writes a letter, whose inbox is read and which guide the governor has read rest on it. In Claude Code's changelog. |
+| Whether Armada is in Rex, and in which pane | `REX_BLOCK` in the environment | Rex sets it to the pane's id in a terminal it opens. In `rex skill show`. |
 | Show a pane | `rex focus <block>` | Switched to the pane's tab and focused it. |
 
 A background session started outside a worktree refuses file edits until it
