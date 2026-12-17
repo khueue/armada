@@ -99,6 +99,11 @@ func TestView(t *testing.T) {
 	if got := g.View(between, "").State; got != voyage.Idle {
 		t.Errorf("between turns: %s", got)
 	}
+	// After a question the tempo is blocked, and it waits for the user.
+	asked := map[string]claude.Session{"g-full": {Status: "busy", State: "blocked", Tempo: "blocked"}}
+	if got := g.View(asked, "").State; got != voyage.Waiting {
+		t.Errorf("after a question, with a background command: %s", got)
+	}
 	prompt := map[string]claude.Session{"g-full": {Status: "waiting", WaitingFor: "permission prompt"}}
 	if got := g.View(prompt, "").State; got != voyage.Waiting {
 		t.Errorf("on a permission prompt: %s", got)

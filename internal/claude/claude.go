@@ -26,18 +26,19 @@ type Session struct {
 	WaitingFor string `json:"waitingFor"`
 
 	// Tempo is not on the list: it is read from Claude Code's own record
-	// of a busy session, and is "active" in a turn and "idle" between
-	// turns. Empty when the record does not say.
+	// of a busy session, and is "active" in a turn. Between turns it is
+	// "idle", or "blocked" after a question. Empty when the record does not say.
 	Tempo string `json:"-"`
 }
 
 // InTurn says whether the session takes a turn now. Busy alone does not
 // say: the list also calls a session busy between turns, while a
 // background command of its runs. An admiral that waits for its agents
-// with a background command is busy all along. Without a tempo, busy is all
+// with a background command is busy all along. Only "active" is a turn: the
+// tempo has more than one value between turns. Without a tempo, busy is all
 // there is to go by.
 func (s Session) InTurn() bool {
-	return s.Busy() && s.Tempo != "idle"
+	return s.Busy() && (s.Tempo == "active" || s.Tempo == "")
 }
 
 // Runs says whether the session has a process. Claude Code also lists
