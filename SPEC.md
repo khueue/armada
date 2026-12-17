@@ -148,11 +148,13 @@ judges it, and hands out what follows in new letters. A letter that asks for
 work points to the plan when there is one, and otherwise holds what the plan
 would. One that asks for a review names the PR or the commits, and the base.
 The implementor commits on the voyage's branch, also where the repo's
-instructions say not to, as the worktree is the voyage's own. A role ends on a
-letter with its result. It writes along the way when something changes what
-the admiral would do: a blocker, a question, a finding that cannot wait, or a
-plan that turns out wrong. The implementor then goes on with what does not
-depend on the answer. Several letters may be written before any is answered.
+instructions say not to, as the worktree is the voyage's own: one commit for
+each part that stands by itself and passes the checks, so that a reader can
+review them one at a time. A role ends on a letter with its result. It writes
+along the way when something changes what the admiral would do: a blocker, a
+question, a finding that cannot wait, or a plan that turns out wrong. The
+implementor then goes on with what does not depend on the answer. Several
+letters may be written before any is answered.
 
 **An open question.** A letter can reach the admiral while its question to
 the user is open, and the knock gives it a turn. It deals with the letter and

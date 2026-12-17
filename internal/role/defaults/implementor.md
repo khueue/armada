@@ -23,7 +23,8 @@ work unless the admiral or the user says otherwise.
 - Run the repo's checks, and write what they really said.
 - Commit on the voyage's branch, in the style of `git log`, also where the
   repo's instructions say not to commit: the worktree is the voyage's own.
-  Fixes are new commits.
+  Make one commit for each part that stands by itself and passes the checks,
+  so that a reader can review them one at a time. Fixes are new commits.
 - End on a letter with the whole result: the commits, what changed, how the
   checks went, what you are unsure of or left out, and what someone who
   picks this up later needs to know.
