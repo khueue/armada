@@ -110,11 +110,11 @@ demo: build
 # Makes a release: tags main with the version and pushes the tag, as in
 # "make release v=v1.0.0". A build takes its version from the tag, so there
 # is nothing else to change. It refuses unless the checkout is a clean main
-# that is the same as origin's, and the tag is new both here and there, and
-# runs the tests first. It also refuses a tag that Go would pass over: from v2
-# on, the module's path in go.mod must end in the major version. It is one
-# script, and calls no other target: make
-# runs a line that names $(MAKE) even under "make -n".
+# that is the same as origin's, and the version is higher than every version
+# tag both here and there, and runs the tests first. It also refuses a tag
+# that Go would pass over: from v2 on, the module's path in go.mod must end in
+# the major version. It is one script, and calls no other target: make runs a
+# line that names $(MAKE) even under "make -n".
 release:
 	@ set -e; \
 		fail() { echo "No release: $$1" >&2; exit 1; }; \
@@ -132,8 +132,19 @@ release:
 		commit=$$(git rev-parse HEAD); \
 		[ "$$commit" = "$$(git rev-parse FETCH_HEAD)" ] || fail "main is not the same as origin's main"; \
 		! git rev-parse -q --verify "refs/tags/$$v" > /dev/null || fail "the tag $$v exists"; \
-		there=$$(git ls-remote origin "refs/tags/$$v") || fail "could not list origin's tags"; \
-		[ -z "$$there" ] || fail "the tag $$v exists on origin"; \
+		there=$$(git ls-remote --tags --refs origin) || fail "could not list origin's tags"; \
+		there=$$(printf '%s\n' "$$there" | sed 's|.*refs/tags/||'); \
+		! printf '%s\n' "$$there" | grep -Fqx "$$v" || fail "the tag $$v exists on origin"; \
+		here=$$(git tag) || fail "could not list the tags"; \
+		higher=$$(printf '%s\n' "$$here" "$$there" | awk -v top="$$v" ' \
+			function above(a, b,  x, y, i) { \
+				split(substr(a, 2), x, /[.-]/); split(substr(b, 2), y, /[.-]/); \
+				for (i = 1; i <= 3; i++) if (x[i] + 0 != y[i] + 0) return x[i] + 0 > y[i] + 0; \
+				return 0; \
+			} \
+			/^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$$/ && above($$0, top) { top = found = $$0 } \
+			END { print found }'); \
+		[ -z "$$higher" ] || fail "$$v is lower than $$higher, and later builds would pass over it"; \
 		$(GOTEST) -race ./... || fail "the tests failed"; \
 		git tag -a -m "Armada $$v" "$$v" "$$commit"; \
 		git push -q origin "refs/tags/$$v" \

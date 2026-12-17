@@ -415,12 +415,12 @@ Several voyages are usually under way at once, and the tree is how the user
 gets to the one they want. Over the tree stands Armada's name in three lines
 of box-drawing characters, the FIGlet font Tmplr, in the sea's blues, lighter
 at the top. In its top left, before the stem of the d, is the build's version,
-in short: the last tag, such as `v1.0.0`, with a `+` when the build has more
-than the tag, be it later commits or changes that were not committed. With no
-tag behind it, it is the commit's short hash, with a `+` for such changes. See
-Versions. The room there is nine characters, and a longer one is cut. Under the
-logo stands the repo's name, in the text's own colour after a dim `repo: `, and
-then the filter's line over the tree:
+in short: the highest version tag behind the commit, such as `v1.0.0`, with a
+`+` when the build has more than the tag, be it later commits or changes that
+were not committed. With no tag behind it, it is the commit's short hash, with
+a `+` for such changes. See Versions. The room there is nine characters, and a
+longer one is cut. Under the logo stands the repo's name, in the text's own
+colour after a dim `repo: `, and then the filter's line over the tree:
 
 ```text
 v1.0.0+   ┓
@@ -974,17 +974,19 @@ Tests exercise Armada against stand-ins for `claude`, `rex` and `gh` put on
 `PATH`, and against real git in temporary repos. Each stand-in is the test
 binary itself, linked under the tool's name. The Makefile has `check`,
 `test`, `cover`, `build`, `demo`, `install-user` (to `~/.local/bin`),
-`upgrade` for the dependencies and tools, and `release`, see Versions. `make cover` runs the tests and
-fails when they cover less than 93% of the module's statements, the
-stand-ins left out. The Go version is marked `UPGRADE_POINT` in `go.mod` and
-is raised by hand.
+`upgrade` for the dependencies and tools, and `release`, see Versions.
+`make cover` runs the tests and fails when they cover less than 93% of the
+module's statements, the stand-ins left out. The Go version is marked
+`UPGRADE_POINT` in `go.mod` and is raised by hand.
 
 ## Versions
 
 A version is a git tag on `main`, such as `v1.0.0`, and nothing else: no file
 holds it and no build flag sets it. Go stamps every build made in a checkout
-with a version it works out from the tags, so a plain `go build` is enough.
-Armada reads that stamp:
+with a version it works out from the tags, so a plain `go build` is enough. For
+a commit without a tag it goes by the highest version tag behind the commit.
+That is the last one as long as versions only go up, which `make release` sees
+to. Armada reads that stamp:
 
 | The build | Go's stamp | `armada version` | The screen |
 | --- | --- | --- | --- |
@@ -1001,14 +1003,14 @@ read is the layout's number, and what it brings is the defaults' marks.
 
 `make release v=v1.0.0` makes a version, and only the user runs it. It refuses
 unless the version has the form `vX.Y.Z` and Go would take it, see below, the
-checkout is a clean `main` that is the same as origin's, and the tag is neither
-here nor on origin. It runs the tests, makes the tag and pushes it. When the
-push fails it takes the tag away again.
+checkout is a clean `main` that is the same as origin's, and the version is
+higher than every version tag here and on origin. It runs the tests, makes the
+tag and pushes it. When the push fails it takes the tag away again.
 
 Go takes a tag of `v2.0.0` or higher for this module only when the module's
 path in `go.mod` ends in `/v2`, or whatever the major version is. Until then it
-passes over such a tag, and the build shows the last `v1`. So `make release`
-refuses it, and says what `go.mod` needs.
+passes over such a tag, and the build shows the highest `v1`. So
+`make release` refuses it, and says what `go.mod` needs.
 
 ## Not in version one
 

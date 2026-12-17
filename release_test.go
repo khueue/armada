@@ -103,4 +103,16 @@ func TestRelease(t *testing.T) {
 	refuses("the tag v1.0.0 exists\n", "v=v1.0.0")
 	testkit.Git(t, dir, "tag", "-d", "v1.0.0")
 	refuses("the tag v1.0.0 exists on origin", "v=v1.0.0")
+	// Versions only go up from the highest one, be it on origin alone, as
+	// here, or in the checkout alone. They are compared as numbers, and a tag
+	// that is no version does not count.
+	refuses("v0.9.0 is lower than v1.0.0,", "v=v0.9.0")
+	for _, tag := range []string{"v1.9.0", "v1.10.0-rc.1", "v9", "other-v9.0.0"} {
+		testkit.Git(t, dir, "tag", tag)
+	}
+	refuses("v1.9.1 is lower than v1.10.0-rc.1,", "v=v1.9.1")
+	// A pre-release comes before its version.
+	if out, err := release("v=v1.10.0"); err != nil || !strings.Contains(out, "Released v1.10.0") {
+		t.Errorf("release after a pre-release: %v, %s", err, out)
+	}
 }

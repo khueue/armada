@@ -16,10 +16,10 @@ const Unknown = "unknown"
 const dirtyMark = "+dirty"
 
 // String returns the build's version in full: the tag, for a build from a
-// tagged commit, and for one from a later commit the last tag, a + and the
-// commit's short hash. A build with no tag behind it has the commit's time
-// and hash, as Go stamped it. +dirty follows when the checkout had changes
-// that were not committed.
+// tagged commit, and for one from a later commit the highest version tag
+// behind it, a + and the commit's short hash. A build with no tag behind it
+// has the commit's time and hash, as Go stamped it. +dirty follows when the
+// checkout had changes that were not committed.
 func String() string {
 	return read(debug.ReadBuildInfo()).full()
 }
@@ -37,7 +37,8 @@ type build struct {
 	// stamp is the version as Go stamped it, without its +dirty, and ""
 	// for a build that carries none.
 	stamp string
-	// tag is the last tag, and "" when there is none.
+	// tag is the commit's own version tag, or else the highest one behind
+	// it, and "" when there is none.
 	tag string
 	// commit is the commit's short hash, and "" for a tagged commit.
 	commit string
@@ -50,9 +51,10 @@ func read(info *debug.BuildInfo, ok bool) build {
 	}
 	stamp, dirty := strings.CutSuffix(info.Main.Version, dirtyMark)
 	b := build{stamp: stamp, tag: stamp, dirty: dirty}
-	// For a commit without a tag Go makes a version up from the tag before
-	// it: v1.0.1-0.<time>-<hash> after v1.0.0, v1.0.0-rc.1.0.<time>-<hash>
-	// after v1.0.0-rc.1, and v0.0.0-<time>-<hash> after none.
+	// For a commit without a tag Go makes a version up from the highest
+	// version tag behind it: v1.0.1-0.<time>-<hash> after v1.0.0,
+	// v1.0.0-rc.1.0.<time>-<hash> after v1.0.0-rc.1, and
+	// v0.0.0-<time>-<hash> after none.
 	if !module.IsPseudoVersion(stamp) {
 		return b
 	}
