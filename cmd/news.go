@@ -80,7 +80,7 @@ func updateBrief(root string, unread *update.Report, waiting []update.Entry) str
 	var b strings.Builder
 	fmt.Fprintf(&b, `A new build of Armada has something for the role files of this repo, and I want to go through it with you.
 
-Armada runs a small fleet of Claude Code agents per change to a repo. A role is one file in %s: settings on top between two lines of "---", and below them the role's guide, which its agent reads when it starts. Armada comes with a default for some roles. A file that started as a default carries the line "default: <mark>" among its settings: the mark of the default it started from. Every default this repo has had is kept in %s, as <mark>.md. With a new build, a file that nobody changed is replaced by its new default, and one that I changed has the new default's changes merged into it.
+Armada runs a few Claude Code agents per change to a repo. A role is one file in %s: settings on top between two lines of "---", and below them the role's guide, which its agent reads when it starts. Armada comes with a default for some roles. A file that started as a default carries the line "default: <mark>" among its settings: the mark of the default it started from. Every default this repo has had is kept in %s, as <mark>.md. With a new build, a file that nobody changed is replaced by its new default, and one that I changed has the new default's changes merged into it.
 `, roles, rel(update.DefaultsDir(root)))
 	if unread != nil {
 		dir := update.Folder(root, unread.ID)

@@ -113,6 +113,7 @@ func TestDefaults(t *testing.T) {
 		// hand over what a later reader needs.
 		if words := strings.Join(strings.Fields(r.Guide), " "); !strings.Contains(words, "End on a letter with the whole result:") ||
 			!strings.Contains(r.Guide, "\narmada send admiral - <<'LETTER'\n") || !strings.Contains(words, "Write to any other role.") ||
+			!strings.Contains(words, "unless the admiral or the user says otherwise") || !strings.Contains(words, "your last letter still holds all that is listed for it above") ||
 			!strings.Contains(words, "what someone who picks this up later needs to know") {
 			t.Errorf("%s: its guide does not say how it writes to the admiral", r.Name)
 		}
@@ -127,19 +128,29 @@ func TestDefaults(t *testing.T) {
 	// commands, what "armada wait" answers, and a first letter from the
 	// governor.
 	admiral, _ := Find(root, Admiral)
-	for _, text := range []string{"\narmada send <role> - <<'LETTER'\n", "`armada inbox`", "`--interrupt`", "`armada wait`", "\n- 0: ", "\n- 3: ", "\n- 4: ", "`armada stop <role>...`", "`armada rename <name>`", "`armada pr`", "`armada close <name>`", "`armada send governor -`"} {
+	for _, text := range []string{"\narmada send <role> - <<'LETTER'\n", "`armada inbox`", "`--interrupt`", "`armada wait`", "\n- 0: ", "\n- 3: ", "\n- 4: ", "`armada stop <role>...`", "`armada rename <name>`", "`armada pr`", "`armada close <name>`", "`armada send governor -`", "`armada guide <role>`"} {
 		if !strings.Contains(admiral.Guide, text) {
 			t.Errorf("the admiral's guide lacks %q", text)
 		}
 	}
 
-	// The governor starts, closes and resumes voyages, runs errands and
-	// answers questions. It names no stage, as it is no part of a voyage, and has
+	// The governor starts, closes and resumes voyages, makes small changes
+	// and answers questions. It names no stage, as it is no part of a voyage, and has
 	// every tool, the user's connectors among them: a ticket is read with
 	// whatever reads it.
 	governor, _ := Find(root, Governor)
-	if governor.Stage != "" || len(governor.Tools) != 0 || !strings.Contains(governor.Guide, "armada new <name> -- ") || !strings.Contains(governor.Guide, "armada forget <name>\n") {
+	if governor.Stage != "" || len(governor.Tools) != 0 || !strings.Contains(governor.Guide, "armada new <name> [--base <branch>] -- ") || !strings.Contains(governor.Guide, "armada forget <name>\n") {
 		t.Errorf("the governor: stage %q, tools %v", governor.Stage, governor.Tools)
+	}
+	// The two that talk to the user keep an open question in sight, and know
+	// what the tree is.
+	for _, r := range []Role{admiral, governor} {
+		words := strings.Join(strings.Fields(r.Guide), " ")
+		for _, text := range []string{"end on the question again", "The tree is Armada's screen, where the user sees every voyage."} {
+			if !strings.Contains(words, text) {
+				t.Errorf("%s: its guide lacks %q", r.Name, text)
+			}
+		}
 	}
 	// It writes to admirals from the main checkout, which names no voyage.
 	if !strings.Contains(governor.Guide, "\narmada send --voyage <name> admiral - <<'LETTER'\n") || !strings.Contains(governor.Guide, "\n- Write to a voyage's roles: only to its admiral.\n") {

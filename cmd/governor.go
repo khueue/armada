@@ -16,7 +16,7 @@ var governorEnd bool
 
 var governorCmd = &cobra.Command{
 	Use:   "governor",
-	Short: "Open the governor, who starts voyages and runs errands on your word, starting it when it does not run",
+	Short: "Open the governor, who starts voyages and makes small changes on your word, starting it when it does not run",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
@@ -67,7 +67,7 @@ func ensureGovernor(root string) (sessionID, said string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	// Its errands are edits in the main checkout.
+	// The small changes it makes are edits in the main checkout.
 	o := options(settings)
 	o.InPlace = true
 	g, err := governor.Load(root)

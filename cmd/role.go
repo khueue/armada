@@ -115,7 +115,7 @@ var roleEditCmd = &cobra.Command{
 func roleBrief() string {
 	return fmt.Sprintf(`Help me work on the Armada roles of this repo.
 
-Armada runs a small fleet of Claude Code agents per change to a repo. An admiral talks to the user and hands the work to the other roles, in letters. A role is one file in %s: optional settings on top between two lines of "---" (description, model, tools, stage), and below them the guide the role's agent reads before its first letter.
+Armada runs a few Claude Code agents per change to a repo. An admiral talks to the user and hands the work to the other roles, in letters. A role is one file in %s: optional settings on top between two lines of "---" (description, model, tools, stage), and below them the guide the role's agent reads before its first letter.
 
 - "description" is one line saying what the role is for. The admiral and I choose a role by it.
 - "model" is a Claude Code model name or alias; without it the agent runs on my default.

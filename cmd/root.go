@@ -22,7 +22,7 @@ import (
 
 var rootCmd = &cobra.Command{
 	Use:   "armada",
-	Short: "armada - a small fleet of Claude Code agents per change to a repo",
+	Short: "armada - a few Claude Code agents per change to a repo",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
