@@ -364,6 +364,8 @@ func TestRemove(t *testing.T) {
 	// It says what is lost, and anything but y removes nothing.
 	for file, text := range map[string]string{
 		filepath.Join(folder, "plan.md"):                               "plan",
+		filepath.Join(folder, "shots", "a.txt"):                        "a picture",
+		filepath.Join(folder, "locks", "voyage"):                       "",
 		filepath.Join(folder, "letters", "admiral", "001-reviewer.md"): "fine",
 		filepath.Join(worktree, "new.txt"):                             "x",
 	} {
@@ -372,7 +374,7 @@ func TestRemove(t *testing.T) {
 	// The repo has no remote, so the first commit counts as not pushed too.
 	testkit.Git(t, worktree, "commit", "-q", "--allow-empty", "-m", "work")
 	out, err := armada(t, dir, "rm", "group/one")
-	want := "Delete group/one for good? Lost: changes that are not committed, 2 commits that are not pushed, plan.md, 1 letter. [y/N] Nothing deleted.\n"
+	want := "Delete group/one for good? Lost: changes that are not committed, 2 commits that are not pushed, plan.md, shots/, 1 letter. [y/N] Nothing deleted.\n"
 	if err != nil || out != want {
 		t.Errorf("rm without a yes: %q, %v", out, err)
 	}

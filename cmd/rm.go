@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/khueue/armada/internal/claude"
@@ -78,13 +79,19 @@ func losses(root string, m voyage.Voyage) []string {
 			lost = append(lost, fmt.Sprintf("%d commits that are not pushed", n))
 		}
 	}
-	// What the admiral wrote in the voyage's folder, such as a plan or
-	// notes. voyage.json is Armada's own record of the voyage.
+	// What the admiral keeps in the voyage's folder, such as a plan, notes or
+	// a folder of pictures. The rest is Armada's own, and the letters are
+	// counted below.
 	if files, err := os.ReadDir(m.Folder); err == nil {
 		for _, f := range files {
-			if !f.IsDir() && f.Name() != "voyage.json" && !strings.HasPrefix(f.Name(), ".") {
-				lost = append(lost, f.Name())
+			name := f.Name()
+			if strings.HasPrefix(name, ".") || slices.Contains([]string{"voyage.json", "letters", "locks"}, name) {
+				continue
 			}
+			if f.IsDir() {
+				name += "/"
+			}
+			lost = append(lost, name)
 		}
 	}
 	switch len(m.Letters) {

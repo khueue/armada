@@ -202,8 +202,8 @@ sessions and panes it still has, its worktree with whatever is in it, its
 local branch and its folder. The remote branch and the PR are left alone. An
 open voyage is refused: close it first. Before deleting, it names what exists
 nowhere else: changes that are not committed, commits that no remote has, the
-files in the voyage's folder by their names, such as `plan.md`, `notes.md` and
-`summary.md`, and how many letters there are.
+files and folders in the voyage's folder by their names, such as `plan.md`,
+`notes.md` and `summary.md`, and how many letters there are.
 
 **Forget.** `armada forget`, and `f` in the tree, take a closed voyage off
 the tree and out of `armada status`, and lose nothing: its folder, its
