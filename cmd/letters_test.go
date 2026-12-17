@@ -745,6 +745,24 @@ func TestWhenClaudeFails(t *testing.T) {
 	says(t, "Voyage one deleted\n", dir, "rm", "one", "--yes")
 }
 
+// A voyage with only an admiral has no other agent whose end would fail
+// first: it stays open, and keeps its worktree, all the same.
+func TestCloseWhenSessionsCannotBeListed(t *testing.T) {
+	dir, worktree := started(t, "one")
+	fakegh.Install(t, "[]")
+	fakerex.Install(t)
+	t.Setenv(fakeclaude.FailEnv, "agents")
+	refused(t, "claude agents", dir, "close", "one")
+	if find(t, dir, "one").Closed || !testkit.Exists(worktree) {
+		t.Error("the voyage is closed, or its worktree is gone")
+	}
+	t.Setenv(fakeclaude.FailEnv, "")
+	must(t, dir, "close", "one")
+	if !find(t, dir, "one").Closed {
+		t.Error("the voyage is still open")
+	}
+}
+
 // What another command records while an agent starts stays: here a letter it
 // was sent meanwhile, and the pull request.
 func TestReachKeepsWhatOthersWrite(t *testing.T) {
