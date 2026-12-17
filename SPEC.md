@@ -760,7 +760,8 @@ a role's file, see Roles.
 
 **What is kept.** An update keeps the files it changes, as they were, in
 `.armada/updates/<id>/before/`. `<id>` is the time, as a voyage's. What it
-did to each file, with the marks of the defaults, is in `armada.json`.
+did to each file, with the marks of the defaults, is in `armada.json` until the
+user has read the news.
 
 **The news.** `armada.json` holds the last update that changed files until the
 user has read it. While it does, and while a file waits, the screen says in a
