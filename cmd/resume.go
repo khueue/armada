@@ -51,30 +51,22 @@ func resumeVoyage(root, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	worktree := m.WorktreePath(root)
-	if _, err := os.Stat(worktree); err != nil {
+	if _, err := os.Stat(m.WorktreePath(root)); err != nil {
 		return "", fmt.Errorf("voyage %s has no worktree any more", name)
 	}
-	sessions, err := claude.Sessions()
-	if err != nil {
+	// Nothing is done when Claude Code cannot say what runs.
+	if _, err := claude.Sessions(); err != nil {
 		return "", err
 	}
 	var restarted []string
 	var errs []error
 	for _, agent := range m.Roles() {
-		sessionID := m.Agents[agent].SessionID
-		if sessionID == "" || sessions[sessionID].Runs() || agent != role.Admiral && !m.Owes(agent) {
-			continue
-		}
-		r, err := role.Find(root, agent)
-		if err == nil {
-			err = claude.Resume(worktree, sessionID, options(r), "")
-		}
+		did, err := resumeAgent(root, &m, agent)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", agent, err))
-			continue
+		} else if did {
+			restarted = append(restarted, agent)
 		}
-		restarted = append(restarted, agent)
 	}
 	// An open voyage is in the tree, whether it was forgotten or not.
 	if m.Closed || m.Forgotten {
@@ -88,6 +80,31 @@ func resumeVoyage(root, name string) (string, error) {
 		return "", err
 	}
 	return "Voyage " + name + ": nothing to restart", nil
+}
+
+// resumeAgent restarts the agent when resumeVoyage brings it back, and says
+// whether it did. It looks at the session while no other command starts or
+// stops the agent: a letter may have brought it back a moment ago, and to
+// restart it then would cut it off.
+func resumeAgent(root string, m *voyage.Voyage, name string) (bool, error) {
+	unlock, err := m.LockAgent(name)
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+	agent := m.Agents[name]
+	if agent.SessionID == "" || name != role.Admiral && !m.Owes(name) {
+		return false, nil
+	}
+	session, err := settled(agent)
+	if err != nil || session.Runs() {
+		return false, err
+	}
+	r, err := role.Find(root, name)
+	if err != nil {
+		return false, err
+	}
+	return true, claude.Resume(m.WorktreePath(root), agent.SessionID, options(r), "")
 }
 
 func init() {

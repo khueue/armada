@@ -143,12 +143,30 @@ const (
 // the short one with "-full" after it.
 func SetSessions(t *testing.T, sessions ...string) {
 	t.Helper()
+	SetAgents(t, list(sessions))
+}
+
+// ChangeSessions is SetSessions while a command runs: the next time it asks
+// it sees these.
+func ChangeSessions(t *testing.T, sessions ...string) {
+	file := os.Getenv(agentsEnv)
+	err := os.WriteFile(file+".new", []byte(list(sessions)), 0o644)
+	if err == nil {
+		err = os.Rename(file+".new", file)
+	}
+	if err != nil {
+		t.Error(err)
+	}
+}
+
+// list is what "claude agents" prints for the sessions.
+func list(sessions []string) string {
 	entries := []string{}
 	for _, s := range sessions {
 		id, rest, _ := strings.Cut(s, " ")
 		entries = append(entries, `{"id":"`+id+`","sessionId":"`+id+`-full",`+rest+`}`)
 	}
-	SetAgents(t, "["+strings.Join(entries, ",")+"]")
+	return "[" + strings.Join(entries, ",") + "]"
 }
 
 // SetAgents sets what "claude agents" prints. Empty makes it fail.
