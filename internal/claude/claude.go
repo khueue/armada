@@ -34,15 +34,35 @@ type Session struct {
 // InTurn says whether the session takes a turn now. Busy alone does not
 // say: the list also calls a session busy between turns, while a
 // background command of its runs. An admiral that waits for its agents
-// with "armada wait" is busy all along. Without a tempo, busy is all
+// with a background command is busy all along. Without a tempo, busy is all
 // there is to go by.
 func (s Session) InTurn() bool {
-	return s.Status == "busy" && s.Tempo != "idle"
+	return s.Busy() && s.Tempo != "idle"
 }
 
-// Sessions lists Claude Code's sessions that run, keyed by session id. One
-// that was stopped is still on Claude Code's list, and is left out here: to
-// Armada it is gone, and comes back as any session that is gone does.
+// Runs says whether the session has a process. Claude Code also lists
+// sessions without one, as done and with no status: after a restart of the
+// machine, or when it ended the process of one that was idle for long. To
+// Armada such a session is gone, though it can be attached to.
+func (s Session) Runs() bool {
+	return s.Status != ""
+}
+
+// Busy says whether the session is at work: in a turn, or between turns
+// with a background command of its running.
+func (s Session) Busy() bool {
+	return s.Status == "busy"
+}
+
+// OnPrompt says whether the session waits for the user in the middle of a
+// turn, on a permission prompt or a question.
+func (s Session) OnPrompt() bool {
+	return s.Status == "waiting"
+}
+
+// Sessions lists Claude Code's sessions, keyed by session id. One that was
+// stopped is still on Claude Code's list, and is left out here: to Armada
+// it is gone, and comes back as any session that is gone does.
 func Sessions() (map[string]Session, error) {
 	out, err := run("agents", "--json", "--all")
 	if err != nil {
@@ -57,7 +77,7 @@ func Sessions() (map[string]Session, error) {
 		if s.State == "stopped" {
 			continue
 		}
-		if s.Status == "busy" {
+		if s.Busy() {
 			s.Tempo = tempo(s.ID)
 		}
 		sessions[s.SessionID] = s
@@ -163,9 +183,10 @@ func Start(dir, name string, o Options, prompt string) (string, error) {
 	return "", fmt.Errorf("claude started session %s but does not list it", id)
 }
 
-// Continue sends a finished session a new prompt, in the same conversation.
-// A session that is still listed has to be removed first, or Claude Code
-// starts a copy.
+// Continue stops a session, in the middle of its work if need be, and gives
+// it a new prompt in the same conversation. A session that is still listed
+// has to be removed first, or Claude Code starts a copy. Knock reaches a
+// session that runs without stopping it.
 func Continue(dir, sessionID string, o Options, prompt string) error {
 	sessions, err := Sessions()
 	if err != nil {

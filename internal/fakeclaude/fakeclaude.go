@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/khueue/armada/internal/fake"
 )
@@ -25,6 +26,12 @@ const IDEnv = "FAKE_CLAUDE_ID"
 
 // FailEnv names a subcommand that fails, such as "stop" or "rm".
 const FailEnv = "FAKE_CLAUDE_FAIL"
+
+// KnockEnv says how a prompt handed to a session that runs goes. Unset, it
+// is sent, and the fake then shows the session until its terminal hangs
+// up. "refused" ends the fake without sending it, and "silent" shows the
+// session and never says that it was sent.
+const KnockEnv = "FAKE_CLAUDE_KNOCK"
 
 // EditEnv names a file that every call appends a line to, as a session
 // that edits a role does.
@@ -79,7 +86,30 @@ func run(args []string) int {
 			return 1
 		}
 		fmt.Printf("backgrounded · %s · a name\n", id)
+	case "--resume":
+		return knock()
 	}
+	return 0
+}
+
+// knock is "claude --resume <session id> <prompt>" for a session that runs.
+func knock() int {
+	// Without a terminal Claude Code refuses.
+	if info, err := os.Stdout.Stat(); err != nil || info.Mode()&os.ModeCharDevice == 0 {
+		fmt.Fprintln(os.Stderr, "That session is running in the background")
+		return 1
+	}
+	switch os.Getenv(KnockEnv) {
+	case "refused":
+		fmt.Println("No conversation found")
+		return 1
+	case "silent":
+		fmt.Println("Attached")
+	default:
+		// A screen moves the cursor where a line has spaces, and has colours.
+		fmt.Print("\x1b[1mSent your\x1b[1Cprompt\x1b[0m to the background session\r\n")
+	}
+	time.Sleep(time.Minute) // until the terminal hangs up
 	return 0
 }
 
@@ -104,6 +134,8 @@ const (
 	Asking  = `"status":"idle","state":"blocked"`
 	Waiting = `"status":"waiting","waitingFor":"permission prompt","state":"blocked"`
 	Stopped = `"status":null,"state":"stopped"`
+	// Ended is a session without a process that Claude Code still lists.
+	Ended = `"state":"done"`
 )
 
 // SetSessions sets the sessions "claude agents" lists, each written as its
