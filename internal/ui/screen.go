@@ -45,9 +45,8 @@ type Actions struct {
 	// saying what to do next.
 	SetUp func() (string, error)
 	// News brings the repo's role files up to this build's and returns a
-	// line on what the user has not gone through yet, "" for nothing, and
-	// whether there is something in it to go through with Claude.
-	News func() (line string, talk bool, err error)
+	// line on what the user has not gone through yet, "" for nothing.
+	News func() (string, error)
 	// Discuss returns the Claude Code session that goes through the news
 	// with the user, to run in this terminal.
 	Discuss func() (*exec.Cmd, error)
@@ -108,7 +107,6 @@ type Model struct {
 	welcome  string            // what setting one up writes
 	stale    bool              // a new build is installed over the one running
 	news     string            // what a new build did to the role files, until read
-	talk     bool              // the news is worth a session with Claude
 	governor *voyage.AgentView // the governor, when the loader has one
 	all      []voyage.View     // every voyage
 	beside   Beside            // what is shown beside the tree

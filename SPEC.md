@@ -812,12 +812,6 @@ where the report is.
 first time has no news and no report, and the screen offers no session:
 the user is in the tree after one key.
 
-**A repo from before the marks** has no `armada.json`. Its first update
-marks every file that is the build's default, writes the ones that are
-missing, and leaves alone a file that differs: nobody can tell an older
-default from the user's changes. It says so once, and the session can
-compare such a file with the build's default and give it a mark.
-
 **The layout.** `armada.json` also holds the layout of `.armada/`, a
 number that goes up when a build must change what is there. Every command
 checks it, and stops in a folder with a higher number than it knows,
@@ -1067,7 +1061,7 @@ tests only:
 - `armada governor` from a shell, outside Rex.
 - A session on an update that leaves a file waiting, and one in a repo
   with running agents.
-- A repo from before the marks, and a role file from another repo.
+- A role file from another repo.
 
 Undecided:
 

@@ -121,7 +121,7 @@ func screenActions(root string, inRex bool) ui.Actions {
 			_, err := setUp(root, true)
 			return "The fleet is ready in " + folder.Name + "/. n starts a voyage, and g opens the governor, who starts them on your word.", err
 		},
-		News:    func() (string, bool, error) { return news(root) },
+		News:    func() (string, error) { return news(root) },
 		Discuss: func() (*exec.Cmd, error) { return updateSession(root) },
 		Read:    func() error { return update.Read(root) },
 	}

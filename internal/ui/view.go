@@ -222,11 +222,7 @@ func (m *Model) footer() string {
 	// What a new build did to the role files stands over that, until the
 	// user has gone through it or put it away.
 	if m.news != "" && !m.fresh {
-		keys := "esc hides this"
-		if m.talk {
-			keys = "u goes through it with Claude · " + keys
-		}
-		lines = slices.Insert(lines, 0, wide.Render(m.news), dimStyle.Render(keys), "")
+		lines = slices.Insert(lines, 0, wide.Render(m.news), dimStyle.Render("u goes through it with Claude · esc hides this"), "")
 	}
 	// The screen keeps running the build it was started from.
 	if m.stale {

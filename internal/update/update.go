@@ -31,12 +31,10 @@ const Layout = 1
 // What an update did to a role file, or found it could not do.
 const (
 	Written  = "written"  // the repo did not have the file: a role new to it, or one asked for again
-	Marked   = "marked"   // a default from before the marks, now marked
 	Replaced = "replaced" // never changed by the user: the new default took its place
 	Merged   = "merged"   // changed by the user: the new default's changes were merged in
 	Conflict = "conflict" // changed by the user where the default changed too: left as it is
 	Unknown  = "unknown"  // marked with a default the repo has no copy of: left as it is
-	Unmarked = "unmarked" // from before the marks and not the default: left as it is
 )
 
 // Entry is what an update did to one role file.
@@ -105,8 +103,7 @@ func recordFile(root string) string {
 	return filepath.Join(root, folder.Name, "armada.json")
 }
 
-// Load reads the folder's record, and says whether it has one. A folder
-// from before the record has the first layout.
+// Load reads the folder's record, and says whether it has one.
 func Load(root string) (Record, bool, error) {
 	rec := Record{Layout: Layout, Defaults: map[string][]string{}}
 	data, err := os.ReadFile(recordFile(root))
@@ -211,9 +208,8 @@ func Run(root, build string, restore bool) (Report, error) {
 		switch {
 		case os.IsNotExist(err):
 			// A default the repo was offered and no longer has is one the
-			// user deleted. Without a record nobody can tell, and the
-			// file is written, as it always was.
-			if len(offered) > 0 && had && !restore {
+			// user deleted.
+			if len(offered) > 0 && !restore {
 				continue
 			}
 			entry.Action, text = Written, role.Mark(fresh)
@@ -223,12 +219,6 @@ func Run(root, build string, restore bool) (Report, error) {
 			rest, mark := role.Unmark(string(data))
 			entry.From = mark
 			switch {
-			case mark == "" && rest == fresh:
-				entry.Action, text = Marked, role.Mark(fresh)
-			case mark == "" && !had:
-				// From before the marks: an older default, or the
-				// user's changes. It is said once, and left to them.
-				entry.Action = Unmarked
 			case mark == "" || mark == to:
 				continue // the user's own, or up to date
 			case role.Unchanged(string(data)):
@@ -274,9 +264,7 @@ func Run(root, build string, restore bool) (Report, error) {
 				unread.Entries = append(unread.Entries, e)
 			}
 		}
-		if unread.Talk() {
-			rec.Unread = &unread
-		}
+		rec.Unread = &unread
 	} else {
 		report.ID = ""
 	}
@@ -303,12 +291,6 @@ func (e Entry) Changes() bool {
 	return e.Action != Conflict && e.Action != Unknown
 }
 
-// Talk says whether the report holds anything worth going through with the
-// user: more than marks on files that are as they were.
-func (r Report) Talk() bool {
-	return slices.ContainsFunc(r.Entries, func(e Entry) bool { return e.Action != Marked })
-}
-
 // Waiting returns the entries of files that wait for the user.
 func (r Report) Waiting() []Entry {
 	var waiting []Entry
@@ -332,7 +314,6 @@ func Line(entries []Entry) string {
 		{Written, "wrote %s", "wrote %s"},
 		{Replaced, "replaced %s with its new default", "replaced %s with their new defaults"},
 		{Merged, "merged a new default into %s", "merged new defaults into %s"},
-		{Marked, "marked %s as a default", "marked %s as defaults"},
 	} {
 		if files := by[part.action]; len(files) > 0 {
 			did = append(did, fmt.Sprintf(pick(len(files), part.one, part.many), list(files)))
@@ -345,7 +326,6 @@ func Line(entries []Entry) string {
 	for _, part := range []struct{ action, one, many string }{
 		{Conflict, "%s has a new default that does not merge with your changes.", "%s have new defaults that do not merge with your changes."},
 		{Unknown, "%s is marked with a default this repo has no copy of.", "%s are marked with defaults this repo has no copy of."},
-		{Unmarked, "%s is not the default and has no mark, so updates leave it alone.", "%s are not the defaults and have no mark, so updates leave them alone."},
 	} {
 		if files := by[part.action]; len(files) > 0 {
 			said = append(said, fmt.Sprintf(pick(len(files), part.one, part.many), list(files)))
@@ -399,12 +379,10 @@ func (r Report) Text(root, build string) string {
 		fmt.Fprintf(&b, "\n## %s.md: %s\n\n", e.Role, e.Action)
 		fmt.Fprintf(&b, "%s\n\n", map[string]string{
 			Written:  "The repo did not have this file: the role is new with this build, or was asked for again. It was written.",
-			Marked:   "The file was the default already. It got its mark, and is otherwise as it was.",
 			Replaced: "The file was a default that nobody had changed. The new default took its place.",
 			Merged:   "The file had changes of the user's. The new default's changes were merged into it, and the user's are kept.",
 			Conflict: "The file has changes of the user's where the default changed too. It was left as it is, and still follows the old default.",
 			Unknown:  "The file is marked with a default that this repo has no copy of, as a file from another repo is. It was left as it is.",
-			Unmarked: "The file is from before the marks and is not the default: an older default, or the user's changes. It was left as it is, and without a mark updates leave it alone.",
 		}[e.Action])
 		fmt.Fprintf(&b, "- The file: %s\n", rel(role.File(root, e.Role)))
 		if e.Action == Replaced || e.Action == Merged {

@@ -9,7 +9,6 @@ import (
 // newsMsg is what a new build did to the repo's role files.
 type newsMsg struct {
 	line string
-	talk bool
 	err  error
 }
 
@@ -24,14 +23,14 @@ func (m *Model) readNews() newsMsg {
 	if m.act.News == nil {
 		return newsMsg{}
 	}
-	line, talk, err := m.act.News()
-	return newsMsg{line: line, talk: talk, err: err}
+	line, err := m.act.News()
+	return newsMsg{line: line, err: err}
 }
 
 // setNews takes the news in. News that cannot be had is an error like any
 // other, and the tree goes on without.
 func (m *Model) setNews(msg newsMsg) {
-	m.news, m.talk = msg.line, msg.talk
+	m.news = msg.line
 	if msg.err != nil {
 		m.news = ""
 		m.fail(msg.err)
