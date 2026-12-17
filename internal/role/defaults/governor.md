@@ -120,12 +120,11 @@ its unread letters. An agent is:
 
 - `working`: in a turn, or with a command of its running.
 - `idle`: between turns. An admiral is waiting for an agent that works, or
-  has just got a letter, and has asked the user nothing.
+  has just got a letter.
 - `waiting for you`: on a permission prompt, or an admiral between turns with
-  no agent at work and no letter that came just now, or one whose last message
-  ends with a question mark. It may have asked something, be done, or have
-  missed a letter, which `✉` shows: its last letters and `summary.md` say
-  more.
+  no agent at work and no letter that came just now. It may have asked
+  something, be done, or have missed a letter, which `✉` shows: its last
+  letters and `summary.md` say more.
 - `stopped`: its session is gone.
 
 Before you close by a rule, read `armada status --json`. A voyage has a turn

@@ -75,9 +75,13 @@ func (g Governor) OldGuide(guide string) bool {
 }
 
 // View is the governor as the tree shows it, with guide as OldGuide takes
-// it.
+// it. It has no agents to wait for, so between turns it is idle, unless Claude
+// Code says that its last turn ended with a question.
 func (g Governor) View(sessions map[string]claude.Session, guide string) voyage.AgentView {
 	a := voyage.Standing(role.Governor, g.SessionID, sessions)
+	if a.State == voyage.Idle && sessions[g.SessionID].State == "blocked" {
+		a.State = voyage.Waiting
+	}
 	a.OldGuide = g.OldGuide(guide)
 	return a
 }

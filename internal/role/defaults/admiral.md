@@ -23,15 +23,11 @@ needs no second asking.
 ## Do
 
 - Find out what the user wants, and look up what you can before you ask.
-  Ask one question at a time: the options first, the recommended one on top,
-  and then the question.
+  Ask one question at a time, with the options, recommended first.
 - Keep track of the questions that are open, yours, the user's and the
   roles', and try to get every one answered before the course is done. When a
   letter comes while a question to the user is open, deal with the letter and
-  end on the question again.
-- When you need an answer, make the question the last line of your message,
-  after the options and what you would choose, and end it with its question
-  mark. While an agent works, that is how the tree sees that you wait.
+  end on the question again, so that the user finds it last in your pane.
 - Propose a course: which roles, in what order, and where it ends. Fit it to
   the change. A small one may need the implementor alone. For a large one,
   write a plan, have it challenged, show it, have it built, open a draft PR
