@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -32,24 +33,33 @@ var closeCmd = &cobra.Command{
 
 // closeVoyage ends a voyage: it stops and removes the sessions of its
 // agents, closes its panes, and removes the worktree when nothing in it can be
-// lost. It returns what it did, in a sentence.
+// lost. It returns what it did, in a sentence. A voyage whose agents cannot
+// be stopped stays open.
 func closeVoyage(root, name string) (string, error) {
 	m, err := voyage.Find(root, name)
 	if err != nil {
 		return "", err
 	}
-	sessions, err := claude.Sessions()
-	if err != nil {
+	// It is closed from here on, so that no letter starts an agent that has
+	// been stopped. One that is being started now is waited for.
+	wasOpen := !m.Closed
+	if err := m.Change(func(m *voyage.Voyage) { m.Closed = true }); err != nil {
 		return "", err
 	}
 	// The admiral goes last, after everything is recorded: when the admiral runs
 	// this itself, removing its session ends this command too.
 	for _, agent := range m.Roles()[1:] {
-		if err := removeSession(sessions, m.Agents[agent].SessionID); err != nil {
-			return "", err
+		if err = removeAgent(&m, agent); err != nil {
+			break
 		}
 	}
-	if err := withRex(func() error { return closeVoyagePanes(name) }); err != nil {
+	if err == nil {
+		err = withRex(func() error { return closeVoyagePanes(name) })
+	}
+	if err != nil {
+		if wasOpen {
+			err = errors.Join(err, m.Change(func(m *voyage.Voyage) { m.Closed = false }))
+		}
 		return "", err
 	}
 
@@ -59,20 +69,30 @@ func closeVoyage(root, name string) (string, error) {
 	} else if err := git.RemoveWorktree(root, m.WorktreePath(root)); err != nil {
 		said = "worktree kept: " + err.Error()
 	}
-	pr := m.PR // as keepWorktree found it
-	err = m.Change(func(m *voyage.Voyage) {
-		m.Closed = true
-		if pr != 0 {
-			m.PR = pr
+	if pr := m.PR; pr != 0 { // as keepWorktree found it
+		if err := m.Change(func(m *voyage.Voyage) { m.PR = pr }); err != nil {
+			return "", err
 		}
-	})
-	if err != nil {
-		return "", err
 	}
-	if err := removeSession(sessions, m.Agents[role.Admiral].SessionID); err != nil {
+	if err := removeAgent(&m, role.Admiral); err != nil {
 		return "", err
 	}
 	return "Voyage " + name + " closed, " + said, nil
+}
+
+// removeAgent stops the agent and takes its session off Claude Code's list.
+// It waits for a command that is starting or continuing the agent.
+func removeAgent(m *voyage.Voyage, name string) error {
+	unlock, err := m.LockAgent(name)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	sessions, err := claude.Sessions()
+	if err != nil {
+		return err
+	}
+	return removeSession(sessions, m.Agents[name].SessionID)
 }
 
 // removeSession takes a session off Claude Code's list, given the sessions

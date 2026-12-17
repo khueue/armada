@@ -49,6 +49,9 @@ type outcome struct {
 // for the user. Nobody is told twice of the same letter.
 //
 // With interrupt a role is stopped in the middle of its work and told now.
+//
+// In a voyage that has been closed meanwhile nobody is told but the
+// governor, who is no part of it.
 func reach(root string, m *voyage.Voyage, to string, interrupt bool) (outcome, error) {
 	// Held to the end: two commands that start or continue one session at
 	// the same time give a copy of it, or end each other's turn.
@@ -57,6 +60,9 @@ func reach(root string, m *voyage.Voyage, to string, interrupt bool) (outcome, e
 		return outcome{}, err
 	}
 	defer unlock()
+	if m.Closed && to != role.Governor {
+		return outcome{said: "is not told, as the voyage is closed: the letter waits"}, nil
+	}
 	if !interrupt && !m.Untold(to) {
 		return outcome{said: "knows of it already"}, nil
 	}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/role"
+	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )
 
@@ -22,25 +23,35 @@ var stopCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		sessions, err := claude.Sessions()
-		if err != nil {
-			return err
-		}
 		var errs []error
 		for _, agent := range args {
-			session := sessions[m.Agents[agent].SessionID]
-			if !session.Runs() {
-				fmt.Fprintf(cmd.OutOrStdout(), "%s: not running\n", agent)
-				continue
-			}
-			if err := claude.Stop(session.ID); err != nil {
+			ran, err := stopAgent(&m, agent)
+			switch {
+			case err != nil:
 				errs = append(errs, err)
-				continue
+			case ran:
+				fmt.Fprintf(cmd.OutOrStdout(), "%s: stopped\n", agent)
+			default:
+				fmt.Fprintf(cmd.OutOrStdout(), "%s: not running\n", agent)
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "%s: stopped\n", agent)
 		}
 		return errors.Join(errs...)
 	},
+}
+
+// stopAgent stops the agent when its session runs, and says whether it did.
+// It waits for a command that is starting or continuing the agent.
+func stopAgent(m *voyage.Voyage, name string) (ran bool, err error) {
+	unlock, err := m.LockAgent(name)
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+	session, err := settled(m.Agents[name])
+	if err != nil || !session.Runs() {
+		return false, err
+	}
+	return true, claude.Stop(session.ID)
 }
 
 func init() {

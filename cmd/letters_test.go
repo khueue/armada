@@ -147,7 +147,7 @@ func TestVoyageLife(t *testing.T) {
 	}
 	calls()
 	says(t, "reviewer: stopped\nimplementor: not running\ntester: not running\nchallenger: not running\n", worktree, "stop", "reviewer", "implementor", "tester", "challenger")
-	if got := calls(); !strings.HasSuffix(got, "stop bbbbbbbb\n") {
+	if got := calls(); !strings.Contains(got, "stop bbbbbbbb\n") || strings.Count(got, "stop ") != 1 {
 		t.Errorf("calls: %s", got)
 	}
 	if out, _ := armada(t, dir, "status"); !strings.Contains(out, "implementor   ■ stopped") {
@@ -481,19 +481,95 @@ func TestGrace(t *testing.T) {
 
 	// One that is coming back is waited for, and not brought back twice.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
-	agents := os.Getenv("FAKE_CLAUDE_AGENTS")
 	go func() {
 		time.Sleep(100 * time.Millisecond)
-		text := `[{"id":"bbbbbbbb","sessionId":"bbbbbbbb-full",` + busy + `}]`
-		if err := os.WriteFile(agents+".new", []byte(text), 0o644); err != nil {
-			t.Error(err)
-		}
-		if err := os.Rename(agents+".new", agents); err != nil {
-			t.Error(err)
-		}
+		fakeclaude.ChangeSessions(t, "bbbbbbbb "+busy)
 	}()
 	if got := write(t, worktree, "reviewer"); got != "The reviewer is told.\n" {
 		t.Errorf("one that is coming back: %q", got)
+	}
+}
+
+// A command that stops or restarts an agent waits for one that is bringing
+// it back, and then goes by what the agent is by then.
+func TestOneCommandAtATime(t *testing.T) {
+	dir, worktree := started(t, "one")
+	fakegh.Install(t, "[]")
+	calls := fakeclaude.Install(t)
+	m := find(t, dir, "one")
+	if _, err := m.Post("reviewer", "admiral", []byte("Review it.")); err != nil {
+		t.Fatal(err)
+	}
+	// meanwhile has another command hold the reviewer, which is not listed
+	// yet, and then starts its session and lets go.
+	meanwhile := func() {
+		t.Helper()
+		fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+		calls()
+		other := find(t, dir, "one")
+		unlock, err := other.LockAgent("reviewer")
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			defer unlock()
+			time.Sleep(100 * time.Millisecond)
+			fakeclaude.ChangeSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
+			if err := other.Change(func(m *voyage.Voyage) { m.Agents["reviewer"] = voyage.Agent{SessionID: "bbbbbbbb-full"} }); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	meanwhile()
+	says(t, "reviewer: stopped\n", worktree, "stop", "reviewer")
+	meanwhile()
+	says(t, "Voyage one: nothing to restart\n", dir, "resume", "one")
+	if got := calls(); strings.Contains(got, "rm ") || strings.Contains(got, "--resume") {
+		t.Errorf("resume calls: %s", got)
+	}
+	// One that is started for the first time while its voyage closes goes too.
+	if err := m.Change(func(m *voyage.Voyage) { delete(m.Agents, "reviewer") }); err != nil {
+		t.Fatal(err)
+	}
+	meanwhile()
+	must(t, dir, "close", "one")
+	if got := calls(); !strings.Contains(got, "rm bbbbbbbb\n") {
+		t.Errorf("close calls: %s", got)
+	}
+}
+
+// A letter that was filed just before its voyage was closed starts and
+// tells nobody in it.
+func TestReachInClosedVoyage(t *testing.T) {
+	dir, _ := started(t, "one")
+	if err := (governor.Governor{SessionID: "99999999-full"}).Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "99999999 "+done)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	stale := find(t, dir, "one")
+	for _, to := range []string{"reviewer", "admiral", "governor"} {
+		if _, err := stale.Post(to, "user", []byte("Hello.")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	other := stale
+	if err := other.Change(func(m *voyage.Voyage) { m.Closed = true }); err != nil {
+		t.Fatal(err)
+	}
+	calls := fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "99999999 "+done)
+	for _, to := range []string{"reviewer", "admiral"} {
+		before := stale
+		if did, err := reach(dir, &before, to, false); err != nil || did.anew || did.said != "is not told, as the voyage is closed: the letter waits" {
+			t.Errorf("the %s: %+v, %v", to, did, err)
+		}
+	}
+	if got := calls(); got != "" {
+		t.Errorf("calls: %s", got)
+	}
+	if did, err := reach(dir, &stale, "governor", false); err != nil || did.said != "is told" {
+		t.Errorf("the governor: %+v, %v", did, err)
 	}
 }
 

@@ -178,7 +178,9 @@ the voyage, and not when asked only to delete the worktree or the branch.
 `armada close` stops and removes the sessions of the voyage's agents and
 closes the voyage's panes. The admiral's session goes last, after everything
 else is done and recorded: when the admiral runs the command, removing its
-session ends the command too. It removes the worktree only when the branch's
+session ends the command too. The voyage is marked closed before the first
+agent is stopped, so that no letter starts one again, and it is open again
+when an agent cannot be stopped. `armada close` removes the worktree only when the branch's
 PR is merged or closed, the worktree is clean and nothing is unpushed;
 otherwise it leaves the worktree and says why. It looks the PR up with `gh`,
 and when that fails the worktree stays. The branch and the voyage's folder
@@ -261,7 +263,10 @@ in the inbox whatever happens, and every guide says to look there, the
 roles' also between steps and before they end.
 
 Nobody is told twice of the same letter. One session is started or
-continued by one command at a time: the others wait, and then look again. A
+continued by one command at a time: the others wait, and then look again. So
+do the commands that stop or restart agents, `armada stop`, `armada close` and
+`armada resume`. In a voyage that was closed meanwhile nobody is told but the
+governor, and no agent is started: the letter waits. A
 session that was told of a letter less than 15 seconds ago may look idle or
 gone without being so, as Claude Code takes a moment to list it as working:
 it is then knocked on, and not stopped, continued or started again.
