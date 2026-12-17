@@ -73,9 +73,18 @@ func updateBrief(root string, unread *update.Report, waiting []update.Entry) str
 Armada runs a few Claude Code agents per change to a repo. A role is one file in %s: settings on top between two lines of "---", and below them the role's guide, which its agent reads when it starts. Armada comes with a default for some roles. A file that started as a default carries the line "default: <mark>" among its settings: the mark of the default it started from. Every default this repo has had is kept in %s, as <mark>.md. With a new build, a file that nobody changed is replaced by its new default, and one that I changed has the new default's changes merged into it.
 `, roles, rel(update.DefaultsDir(root)))
 	if unread != nil {
-		dir := update.Folder(root, unread.ID)
-		fmt.Fprintf(&b, "\nWhat the build did: %s The report is %s: read it first. It names every file, and the files as they were are in %s.\n",
-			update.Line(unread.Entries), rel(filepath.Join(dir, "report.md")), rel(filepath.Join(dir, "before")))
+		fmt.Fprintf(&b, "\nWhat the build did: %s", update.Line(unread.Entries))
+		if unread.ID != "" {
+			fmt.Fprintf(&b, " The files as they were are in %s.", rel(update.Before(root, unread.ID)))
+		}
+		b.WriteString("\n\n")
+		for _, e := range unread.Entries {
+			fmt.Fprintf(&b, "- %s: its default is now %s.", rel(role.File(root, e.Role)), rel(update.Original(root, e.To)))
+			if e.From != "" {
+				fmt.Fprintf(&b, " The one before it is %s.", rel(update.Original(root, e.From)))
+			}
+			b.WriteString("\n")
+		}
 	}
 	if len(waiting) > 0 {
 		b.WriteString("\nThese files wait for us, as the build left them alone:\n\n")

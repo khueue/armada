@@ -34,7 +34,7 @@ var initCmd = &cobra.Command{
 		out := cmd.OutOrStdout()
 		fmt.Fprintf(out, "%s is ready in %s\n", folder.Name, root)
 		// A first set-up says which roles it wrote. An update says what it
-		// did to the files that were there, and where that is kept.
+		// did to the files that were there, and where they are kept.
 		if report.SetUp {
 			var written []string
 			for _, e := range report.Entries {
@@ -45,10 +45,11 @@ var initCmd = &cobra.Command{
 		}
 		if line := update.Line(report.Entries); line != "" {
 			fmt.Fprintln(out, line)
-		}
-		if report.ID != "" {
-			rel, _ := filepath.Rel(root, update.Folder(root, report.ID))
-			fmt.Fprintf(out, "The report and the files as they were are in %s. In the screen, u goes through it with Claude.\n", rel)
+			if report.ID != "" {
+				rel, _ := filepath.Rel(root, update.Before(root, report.ID))
+				fmt.Fprintf(out, "The files as they were are in %s.\n", rel)
+			}
+			fmt.Fprintln(out, "In the screen, u goes through it with Claude.")
 		}
 		return nil
 	},

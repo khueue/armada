@@ -788,10 +788,9 @@ starts, so an update counts for the agents started after it. The voyages
 under way finish on the guides they have. The governor stays, and its line
 says when it follows an old guide, see The governor.
 
-**What is kept.** An update that changes a file writes
-`.armada/updates/<id>/report.md`, which names every file with what was
-done to it and where its texts are, and under `before/` the files it
-changed, as they were. `<id>` is the time, as a voyage's.
+**What is kept.** An update keeps the files it changes, as they were, in
+`.armada/updates/<id>/before/`. `<id>` is the time, as a voyage's. What it
+did to each file, with the marks of the defaults, is in `armada.json`.
 
 **The news.** `armada.json` holds the last update that changed files until
 the user has read it. While it does, and while a file waits, the screen
@@ -806,10 +805,10 @@ screen says only what still waits. Esc puts the news away without the
 session, and reads it too. The session is on offer after every update that
 changed a guide, also one that went without a hitch: it is how the user
 learns what changed. From a shell, `armada init` says the same line and
-where the report is.
+where the old files are.
 
 **A first set-up is no update.** A repo that gets its role files for the
-first time has no news and no report, and the screen offers no session:
+first time has no news, and the screen offers no session:
 the user is in the tree after one key.
 
 **The layout.** `armada.json` also holds the layout of `.armada/`, a
@@ -869,8 +868,7 @@ The governor, in the main checkout, runs `armada guide governor`,
     <role>.md         # a role: settings on top, its guide below
   updates/
     <id>/
-      report.md       # what an update did to each role file
-      before/         # the role files it changed, as they were
+      before/         # the role files an update changed, as they were
   voyages/
     <id>/
       voyage.json     # the voyage: name, branch, base, worktree, agents

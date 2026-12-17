@@ -136,27 +136,14 @@ func TestUpdate(t *testing.T) {
 	if _, err := os.Stat(role.File(root, "challenger")); err == nil {
 		t.Error("a deleted role came back")
 	}
-	// The files as they were are kept with the report, and the report
-	// says where everything is.
-	dir := Folder(root, report.ID)
-	if testkit.Read(t, filepath.Join(dir, "before", "admiral.md")) != role.Mark(older(t, "admiral")) ||
-		testkit.Read(t, filepath.Join(dir, "before", "reviewer.md")) != reviewer+"\nAlso read the changelog.\n" {
+	// The files as they were are kept, and nothing else with them.
+	dir := Before(root, report.ID)
+	if testkit.Read(t, filepath.Join(dir, "admiral.md")) != role.Mark(older(t, "admiral")) ||
+		testkit.Read(t, filepath.Join(dir, "reviewer.md")) != reviewer+"\nAlso read the changelog.\n" {
 		t.Error("the files as they were")
 	}
-	if _, err := os.Stat(filepath.Join(dir, "before", "implementor.md")); err == nil {
+	if _, err := os.Stat(filepath.Join(dir, "implementor.md")); err == nil {
 		t.Error("a file that did not change was kept as it was")
-	}
-	text := testkit.Read(t, filepath.Join(dir, "report.md"))
-	for _, part := range []string{
-		"# Armada update " + report.ID + "\n\nBuild: v2\n\nThis build of Armada replaced admiral.md with its new default and merged a new default into reviewer.md.",
-		"## admiral.md: replaced\n",
-		"- The file: .armada/roles/admiral.md\n- As it was: .armada/updates/" + report.ID + "/before/admiral.md\n- The default it started from: .armada/defaults/" + role.Hash(older(t, "admiral")) + ".md\n- The build's default: .armada/defaults/" + role.Hash(fresh("admiral")) + ".md\n",
-		"## implementor.md: conflict\n",
-		"## governor.md: unknown\n",
-	} {
-		if !strings.Contains(text, part) {
-			t.Errorf("the report lacks %q:\n%s", part, text)
-		}
 	}
 	// What was done waits to be read. What waits for the user does not:
 	// it is found again at every run.
@@ -175,14 +162,14 @@ func TestUpdate(t *testing.T) {
 	if rec, _, _ := Load(root); rec.Unread == nil || rec.Unread.ID != report.ID {
 		t.Error("a run with nothing new took the unread update away")
 	}
-	// Read, it is gone from the record, and the report stays on disk.
+	// Read, it is gone from the record, and the files stay.
 	if err := Read(root); err != nil {
 		t.Fatal(err)
 	}
 	if rec, _, _ := Load(root); rec.Unread != nil {
 		t.Error("the update is still unread")
 	}
-	if err := Read(root); err != nil || testkit.Read(t, filepath.Join(dir, "report.md")) != text {
+	if err := Read(root); err != nil || !testkit.Exists(filepath.Join(dir, "admiral.md")) {
 		t.Errorf("read twice: %v", err)
 	}
 
@@ -330,7 +317,7 @@ func TestLine(t *testing.T) {
 func TestNewID(t *testing.T) {
 	root, now := t.TempDir(), time.Now()
 	first := newID(root, now)
-	if err := os.MkdirAll(Folder(root, first), 0o755); err != nil {
+	if err := os.MkdirAll(Before(root, first), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if second := newID(root, now); second != first+"a" {

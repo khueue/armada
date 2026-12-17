@@ -99,8 +99,8 @@ func TestUpdate(t *testing.T) {
 	}
 	old := role.Hash(strings.Replace(mustDefault(t, "reviewer"), "description: ", "description: An earlier wording. ", 1))
 	for _, part := range []string{
-		"What the build did: This build of Armada replaced admiral.md with its new default. The report is .armada/updates/" + rec.Unread.ID + "/report.md: read it first.",
-		"the files as they were are in .armada/updates/" + rec.Unread.ID + "/before.",
+		"What the build did: This build of Armada replaced admiral.md with its new default. The files as they were are in .armada/updates/" + rec.Unread.ID + "/before.\n\n" +
+			"- .armada/roles/admiral.md: its default is now .armada/defaults/" + role.Hash(fresh) + ".md. The one before it is .armada/defaults/" + rec.Unread.Entries[0].From + ".md.\n",
 		"- .armada/roles/reviewer.md has changes of mine where its default changed too. The default it started from is .armada/defaults/" + old + ".md, and the new default is .armada/defaults/" + role.Hash(mustDefault(t, "reviewer")) + ".md, with the mark " + role.Hash(mustDefault(t, "reviewer")) + ".",
 		"Change a role file only with my yes. Write nothing outside .armada/roles,",
 	} {
@@ -131,7 +131,7 @@ func TestUpdate(t *testing.T) {
 	out, err := armada(t, dir, "init")
 	rec, _, _ = update.Load(dir)
 	if err != nil || rec.Unread == nil || !strings.HasSuffix(out, "This build of Armada replaced implementor.md with its new default. reviewer.md has a new default that does not merge with your changes. governor.md is marked with a default this repo has no copy of.\n"+
-		"The report and the files as they were are in .armada/updates/"+rec.Unread.ID+". In the screen, u goes through it with Claude.\n") {
+		"The files as they were are in .armada/updates/"+rec.Unread.ID+"/before.\nIn the screen, u goes through it with Claude.\n") {
 		t.Errorf("init as an update: %q, %v", out, err)
 	}
 	// It writes again a default the user deleted, which the screen's own

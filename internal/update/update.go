@@ -47,8 +47,8 @@ type Entry struct {
 
 // Report is what one update did.
 type Report struct {
-	// ID names the folder under .armada/updates that holds the report and
-	// the files as they were. It is empty when nothing was kept.
+	// ID names the folder under .armada/updates that holds the files as
+	// they were. It is empty when none changed.
 	ID      string  `json:"id,omitempty"`
 	Entries []Entry `json:"entries,omitempty"`
 	// SetUp is set when the folder had no role files: the entries are
@@ -81,10 +81,10 @@ func Original(root, mark string) string {
 	return filepath.Join(DefaultsDir(root), mark+".md")
 }
 
-// Folder returns where the folder keeps what belongs to an update: the
-// report, and under "before" the role files as they were.
-func Folder(root, id string) string {
-	return filepath.Join(root, folder.Name, "updates", id)
+// Before returns where the folder keeps the role files that an update
+// changed, as they were.
+func Before(root, id string) string {
+	return filepath.Join(root, folder.Name, "updates", id, "before")
 }
 
 // newID returns an id for an update at the given time: the date and time to
@@ -92,7 +92,7 @@ func Folder(root, id string) string {
 func newID(root string, now time.Time) string {
 	id := now.Format("060102-150405")
 	for {
-		if _, err := os.Stat(Folder(root, id)); err != nil {
+		if _, err := os.Stat(filepath.Dir(Before(root, id))); err != nil {
 			return id
 		}
 		id += "a"
@@ -162,9 +162,8 @@ func Read(root string) error {
 // itself.
 //
 // A folder with no role files gets them all, and that is a set-up, not an
-// update: it is no news, and nothing of it is kept. Otherwise the report
-// and the files as they were go to a folder under .armada/updates, and the
-// record holds the report until the user has read it.
+// update: it is no news. Otherwise the files that change are kept as they
+// were, and the record holds what was done until the user has read it.
 func Run(root, build string, restore bool) (Report, error) {
 	rec, had, err := Load(root)
 	if err != nil {
@@ -182,8 +181,8 @@ func Run(root, build string, restore bool) (Report, error) {
 		}
 	}
 
-	before := map[string]string{} // the files as they were, of those that changed
-	changed := false              // the record has something new to hold
+	kept := false    // a file is kept as it was
+	changed := false // the record has something new to hold
 	for _, name := range role.Defaults() {
 		fresh, _ := role.Default(name)
 		to := role.Hash(fresh)
@@ -242,7 +241,11 @@ func Run(root, build string, restore bool) (Report, error) {
 		}
 		if text != "" {
 			if data != nil {
-				before[name] = string(data)
+				before := Before(root, report.ID)
+				if err := errors.Join(os.MkdirAll(before, 0o755), os.WriteFile(filepath.Join(before, name+".md"), data, 0o644)); err != nil {
+					return report, err
+				}
+				kept = true
 			}
 			if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
 				return report, err
@@ -251,11 +254,11 @@ func Run(root, build string, restore bool) (Report, error) {
 		report.Entries = append(report.Entries, entry)
 	}
 
+	if !kept {
+		report.ID = ""
+	}
 	news := !report.SetUp && slices.ContainsFunc(report.Entries, func(e Entry) bool { return e.Changes() })
 	if news {
-		if err := report.write(root, build, before); err != nil {
-			return report, err
-		}
 		// What waits for the user is found again at every run, so only
 		// what was done is held for them to read.
 		unread := Report{ID: report.ID}
@@ -265,8 +268,6 @@ func Run(root, build string, restore bool) (Report, error) {
 			}
 		}
 		rec.Unread = &unread
-	} else {
-		report.ID = ""
 	}
 	if !had || changed || news {
 		rec.Layout, rec.Version = Layout, build
@@ -347,51 +348,4 @@ func list(items []string) string {
 		return strings.Join(items, "")
 	}
 	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
-}
-
-// write keeps the report where a person or a session can read it, with the
-// files as they were.
-func (r Report) write(root, build string, before map[string]string) error {
-	dir := Folder(root, r.ID)
-	if err := os.MkdirAll(filepath.Join(dir, "before"), 0o755); err != nil {
-		return err
-	}
-	var errs []error
-	for name, text := range before {
-		errs = append(errs, os.WriteFile(filepath.Join(dir, "before", name+".md"), []byte(text), 0o644))
-	}
-	errs = append(errs, os.WriteFile(filepath.Join(dir, "report.md"), []byte(r.Text(root, build)), 0o644))
-	return errors.Join(errs...)
-}
-
-// Text is the report as a file: what was done to each role file, and where
-// the texts are that show it.
-func (r Report) Text(root, build string) string {
-	rel := func(path string) string {
-		if p, err := filepath.Rel(root, path); err == nil {
-			return p
-		}
-		return path
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "# Armada update %s\n\nBuild: %s\n\n%s\n", r.ID, build, Line(r.Entries))
-	for _, e := range r.Entries {
-		fmt.Fprintf(&b, "\n## %s.md: %s\n\n", e.Role, e.Action)
-		fmt.Fprintf(&b, "%s\n\n", map[string]string{
-			Written:  "The repo did not have this file: the role is new with this build, or was asked for again. It was written.",
-			Replaced: "The file was a default that nobody had changed. The new default took its place.",
-			Merged:   "The file had changes of the user's. The new default's changes were merged into it, and the user's are kept.",
-			Conflict: "The file has changes of the user's where the default changed too. It was left as it is, and still follows the old default.",
-			Unknown:  "The file is marked with a default that this repo has no copy of, as a file from another repo is. It was left as it is.",
-		}[e.Action])
-		fmt.Fprintf(&b, "- The file: %s\n", rel(role.File(root, e.Role)))
-		if e.Action == Replaced || e.Action == Merged {
-			fmt.Fprintf(&b, "- As it was: %s\n", rel(filepath.Join(Folder(root, r.ID), "before", e.Role+".md")))
-		}
-		if e.From != "" && e.From != e.To {
-			fmt.Fprintf(&b, "- The default it started from: %s\n", rel(Original(root, e.From)))
-		}
-		fmt.Fprintf(&b, "- The build's default: %s\n", rel(Original(root, e.To)))
-	}
-	return b.String()
 }
