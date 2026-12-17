@@ -7,6 +7,6 @@
   "closed": true,
   "letters": 6,
   "agents": {
-    "admiral": { "sessionId": "44444444-0000-0000-0000-000000000001", "read": 6, "countAtRead": 6, "told": 6, "toldAt": "2026-12-03T15:40:00Z" }
+    "admiral": { "sessionId": "55555555-0000-0000-0000-000000000001", "read": 6, "countAtRead": 6, "told": 6, "toldAt": "2026-12-03T15:40:00Z" }
   }
 }
