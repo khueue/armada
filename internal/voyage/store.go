@@ -2,7 +2,6 @@ package voyage
 
 import (
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,12 +9,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/khueue/armada/internal/atomicfile"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/jsonfmt"
+	"github.com/khueue/armada/internal/lock"
 )
 
 var validName = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
@@ -179,7 +178,7 @@ func (m *Voyage) Change(change func(*Voyage)) error {
 // update is Change for a change that can fail. The record is then left as
 // it was.
 func (m *Voyage) update(change func(*Voyage) error) error {
-	unlock, err := lock(filepath.Join(m.Folder, "locks", "voyage"))
+	unlock, err := lock.Take(filepath.Join(m.Folder, "locks", "voyage"))
 	if err != nil {
 		return err
 	}
@@ -202,7 +201,7 @@ func (m *Voyage) update(change func(*Voyage) error) error {
 // the named agent until unlock is called, however long that takes. m is
 // then the voyage as recorded. Changes to the voyage do not wait for it.
 func (m *Voyage) LockAgent(name string) (unlock func(), err error) {
-	unlock, err = lock(filepath.Join(m.Folder, "locks", "agent-"+name))
+	unlock, err = lock.Take(filepath.Join(m.Folder, "locks", "agent-"+name))
 	if err != nil {
 		return nil, err
 	}
@@ -221,30 +220,6 @@ func (m *Voyage) Reload() error {
 	}
 	*m = now
 	return nil
-}
-
-// lock takes the lock that the file stands for, waiting for whoever has it.
-// It makes the file's folder, but not the voyage's: a voyage that was deleted
-// does not come back.
-func lock(path string) (unlock func(), err error) {
-	if err := os.Mkdir(filepath.Dir(path), 0o755); err != nil && !errors.Is(err, os.ErrExist) {
-		return nil, err
-	}
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
-	if err != nil {
-		return nil, err
-	}
-	for {
-		err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX)
-		if err == nil {
-			// Closing lets go of the lock, as the end of the process does.
-			return func() { file.Close() }, nil
-		}
-		if !errors.Is(err, syscall.EINTR) {
-			file.Close()
-			return nil, fmt.Errorf("%s: %w", path, err)
-		}
-	}
 }
 
 // Save writes voyage.json whole, replacing it in one step. It is for a new

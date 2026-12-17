@@ -14,6 +14,7 @@ import (
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/jsonfmt"
+	"github.com/khueue/armada/internal/lock"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
 )
@@ -56,6 +57,12 @@ func (g Governor) Save(root string) error {
 		return err
 	}
 	return atomicfile.Write(File(root), data)
+}
+
+// Lock keeps every other command from starting, bringing back or ending the
+// governor's session until unlock is called.
+func Lock(root string) (unlock func(), err error) {
+	return lock.Take(filepath.Join(root, folder.Name, "locks", "governor"))
 }
 
 // Forget removes the record, so that the next governor starts a session of

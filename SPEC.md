@@ -403,7 +403,9 @@ waiting for you until it is spoken to, since Claude Code lists a session that
 waits for a prompt the same way as one that asked something. Ending it, with
 `c` on its line or `armada governor --end`, removes the session, closes its
 pane and removes the record: the next governor is a new session that knows
-only its guide. That is how a conversation grown long is left behind.
+only its guide. That is how a conversation grown long is left behind. One
+command at a time starts the session, brings it back or ends it: the others
+wait, and then look again.
 
 **An old guide.** The governor outlives new builds and edits of its role
 file, and follows the guide it has read. `governor.json` holds the mark of
@@ -865,6 +867,7 @@ The governor, in the main checkout, runs `armada guide governor`,
 .armada/
   armada.json         # the layout, the defaults offered, and the update not read yet
   governor.json       # the governor's session id and the guide it has read
+  locks/              # Armada's own: the governor's lock
   defaults/
     <mark>.md         # every default the repo has been offered, as Armada had it
   roles/
@@ -900,8 +903,9 @@ So a command that changes it locks the voyage for a moment, with the file
 `locks/voyage` in its folder, reads the record again, and writes only its
 own change. A command that starts or continues an agent, or knocks on it,
 holds a lock of that agent's for as long as it takes, the file
-`locks/agent-<role>`, and the voyage is free meanwhile. A lock goes with the
-process, so nothing is left locked.
+`locks/agent-<role>`, and the voyage is free meanwhile. The governor's session
+has such a lock too, `.armada/locks/governor`. A lock goes with the process,
+so nothing is left locked.
 
 `voyage.json` holds the voyage's name, branch, base, worktree, PR number
 and whether it is closed and forgotten; the number of its newest letter; and
@@ -1003,6 +1007,7 @@ few that belong together, and `internal/`:
   and the folder's record, `armada.json`.
 - `internal/folder`: the name of the folder a repo keeps its fleet in.
 - `internal/atomicfile`: replacing a file in one step.
+- `internal/lock`: the locks that have commands take turns.
 - `internal/jsonfmt`: the format of the JSON that Armada writes, and the
   lenient reading of what other tools write.
 - `internal/fakeclaude`, `internal/fakerex`, `internal/fakegh`: stand-ins

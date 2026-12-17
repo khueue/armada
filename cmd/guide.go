@@ -83,8 +83,14 @@ func noteGuide(root, text string) error {
 	if !isGovernor(root) {
 		return nil
 	}
+	unlock, err := governor.Lock(root)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	g, err := governor.Load(root)
-	if err != nil || g.Guide == role.Hash(text) {
+	// Its session may have been ended meanwhile, and the record is gone then.
+	if err != nil || g.SessionID == "" || g.Guide == role.Hash(text) {
 		return err
 	}
 	g.Guide = role.Hash(text)
