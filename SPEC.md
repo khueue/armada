@@ -183,8 +183,9 @@ closes the voyage's panes. The admiral's session goes last, after everything
 else is done and recorded: when the admiral runs the command, removing its
 session ends the command too. The voyage is marked closed before the first
 agent is stopped, so that no letter starts one again, and it is open again
-when an agent cannot be stopped. `armada close` removes the worktree only when
-the branch's PR is merged or closed, the worktree is clean and nothing is
+when an agent cannot be stopped. When Claude Code cannot list its sessions,
+the close does nothing. `armada close` removes the worktree only when the
+branch's PR is merged or closed, the worktree is clean and nothing is
 unpushed; otherwise it leaves the worktree and says why. It looks the PR up
 with `gh`, and when that fails the worktree stays. The branch and the voyage's
 folder stay, and the voyage shows as done.

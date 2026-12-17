@@ -40,6 +40,10 @@ func closeVoyage(root, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Nothing is done when Claude Code cannot say what runs.
+	if _, err := claude.Sessions(); err != nil {
+		return "", err
+	}
 	// It is closed from here on, so that no letter starts an agent that has
 	// been stopped. One that is being started now is waited for.
 	wasOpen := !m.Closed
