@@ -34,7 +34,7 @@ var waitCmd = &cobra.Command{
 		if err := voyage.NeedFleet(root); err != nil {
 			return err
 		}
-		caller, m, err := asker(root)
+		caller, v, err := asker(root)
 		if err != nil {
 			return err
 		}
@@ -42,26 +42,26 @@ var waitCmd = &cobra.Command{
 			return fmt.Errorf("only an agent of a voyage can wait for the others")
 		}
 		for {
-			if err := m.Reload(); err != nil {
+			if err := v.Reload(); err != nil {
 				return err
 			}
 			sessions, err := claude.Sessions()
 			if err != nil {
 				return err
 			}
-			if unread := m.Unread(caller); len(unread) > 0 {
-				printArrived(cmd.OutOrStdout(), m, caller, unread, sessions)
+			if unread := v.Unread(caller); len(unread) > 0 {
+				printArrived(cmd.OutOrStdout(), v, caller, unread, sessions)
 				return nil
 			}
-			others := otherRoles(m, caller)
+			others := otherRoles(v, caller)
 			for _, name := range others {
-				if session := sessions[m.Agents[name].SessionID]; session.OnPrompt() {
+				if session := sessions[v.Agents[name].SessionID]; session.OnPrompt() {
 					fmt.Fprintf(cmd.OutOrStdout(), "%s\n%s: waits on a %s\n", whyPrompt, name, session.WaitingFor)
 					return nil
 				}
 			}
-			if !anyAtWork(m, others, sessions) {
-				fmt.Fprintf(cmd.OutOrStdout(), "%s\n%s\n", whyNobody, owing(m, others))
+			if !anyAtWork(v, others, sessions) {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s\n%s\n", whyNobody, owing(v, others))
 				return nil
 			}
 			time.Sleep(waitEvery)
@@ -70,9 +70,9 @@ var waitCmd = &cobra.Command{
 }
 
 // otherRoles lists the voyage's roles but the one that asks.
-func otherRoles(m voyage.Voyage, caller string) []string {
+func otherRoles(v voyage.Voyage, caller string) []string {
 	var others []string
-	for _, name := range m.Roles() {
+	for _, name := range v.Roles() {
 		if name != caller {
 			others = append(others, name)
 		}
@@ -80,9 +80,9 @@ func otherRoles(m voyage.Voyage, caller string) []string {
 	return others
 }
 
-func anyAtWork(m voyage.Voyage, names []string, sessions map[string]claude.Session) bool {
+func anyAtWork(v voyage.Voyage, names []string, sessions map[string]claude.Session) bool {
 	for _, name := range names {
-		if m.AtWork(name, sessions) {
+		if v.AtWork(name, sessions) {
 			return true
 		}
 	}
@@ -92,13 +92,13 @@ func anyAtWork(m voyage.Voyage, names []string, sessions map[string]claude.Sessi
 // printArrived prints who wrote the letters and where they are, and for
 // each writer among the voyage's other agents whether it is still at work.
 // It marks nothing as read.
-func printArrived(out io.Writer, m voyage.Voyage, caller string, letters []voyage.Letter, sessions map[string]claude.Session) {
+func printArrived(out io.Writer, v voyage.Voyage, caller string, letters []voyage.Letter, sessions map[string]claude.Session) {
 	fmt.Fprintln(out, whyLetter)
 	for _, l := range letters {
 		state := ""
-		if l.From != caller && m.Agents[l.From].SessionID != "" {
+		if l.From != caller && v.Agents[l.From].SessionID != "" {
 			state = " (not at work)"
-			if m.AtWork(l.From, sessions) {
+			if v.AtWork(l.From, sessions) {
 				state = " (still at work)"
 			}
 		}
@@ -107,10 +107,10 @@ func printArrived(out io.Writer, m voyage.Voyage, caller string, letters []voyag
 }
 
 // owing says which of the agents owe a letter.
-func owing(m voyage.Voyage, names []string) string {
+func owing(v voyage.Voyage, names []string) string {
 	var owe []string
 	for _, name := range names {
-		if voyage.Directs(name) && m.Owes(name) {
+		if voyage.Directs(name) && v.Owes(name) {
 			owe = append(owe, name)
 		}
 	}

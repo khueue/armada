@@ -12,13 +12,13 @@ import (
 
 func TestLetters(t *testing.T) {
 	root := t.TempDir()
-	m := Voyage{Name: "one", Folder: FolderOf(root, "1"), Agents: map[string]Agent{}}
-	if err := m.Save(); err != nil {
+	v := Voyage{Name: "one", Folder: FolderOf(root, "1"), Agents: map[string]Agent{}}
+	if err := v.Save(); err != nil {
 		t.Fatal(err)
 	}
 	post := func(to, from string) Letter {
 		t.Helper()
-		l, err := m.Post(to, from, []byte("From "+from+".\n"))
+		l, err := v.Post(to, from, []byte("From "+from+".\n"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -29,36 +29,36 @@ func TestLetters(t *testing.T) {
 	// per letter in the inbox of the one it is to.
 	first := post("implementor", "admiral")
 	second := post("admiral", "implementor")
-	if want := filepath.Join(m.Folder, "letters", "implementor", "001-admiral.md"); first.Number != 1 || first.Path != want || testkit.Read(t, want) != "From admiral.\n" {
+	if want := filepath.Join(v.Folder, "letters", "implementor", "001-admiral.md"); first.Number != 1 || first.Path != want || testkit.Read(t, want) != "From admiral.\n" {
 		t.Errorf("the first letter: %+v", first)
 	}
-	if want := filepath.Join(m.Folder, "letters", "admiral", "002-implementor.md"); second.Number != 2 || second.Path != want {
+	if want := filepath.Join(v.Folder, "letters", "admiral", "002-implementor.md"); second.Number != 2 || second.Path != want {
 		t.Errorf("the second letter: %+v", second)
 	}
 
 	// Files that are not named as letters are none, and a letter that the
 	// record does not know of keeps its number.
 	for _, name := range []string{"notes.md", "007-Admiral.md", "008-admiral.md.tmp", "99999999999999999999-admiral.md"} {
-		testkit.Write(t, filepath.Join(m.Inbox("implementor"), name), "x")
+		testkit.Write(t, filepath.Join(v.Inbox("implementor"), name), "x")
 	}
-	testkit.Write(t, filepath.Join(m.Inbox("implementor"), "009-user.md"), "x")
-	if err := m.Reload(); err != nil || len(m.Letters) != 3 || m.Letters[2].From != "user" {
-		t.Fatalf("letters: %+v, %v", m.Letters, err)
+	testkit.Write(t, filepath.Join(v.Inbox("implementor"), "009-user.md"), "x")
+	if err := v.Reload(); err != nil || len(v.Letters) != 3 || v.Letters[2].From != "user" {
+		t.Fatalf("letters: %+v, %v", v.Letters, err)
 	}
-	if got := post("reviewer", "admiral"); got.Number != 10 || m.Newest("reviewer") != 10 || m.Newest("implementor") != 9 || m.Newest("governor") != 0 {
+	if got := post("reviewer", "admiral"); got.Number != 10 || v.Newest("reviewer") != 10 || v.Newest("implementor") != 9 || v.Newest("governor") != 0 {
 		t.Errorf("after one put there by hand: %+v", got)
 	}
 
 	// A folder that cannot be written takes no letter, and no number goes.
-	if err := os.Chmod(m.Inbox("reviewer"), 0o555); err != nil {
+	if err := os.Chmod(v.Inbox("reviewer"), 0o555); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.Chmod(m.Inbox("reviewer"), 0o755) })
-	if _, err := m.Post("reviewer", "admiral", []byte("x")); err == nil {
+	t.Cleanup(func() { os.Chmod(v.Inbox("reviewer"), 0o755) })
+	if _, err := v.Post("reviewer", "admiral", []byte("x")); err == nil {
 		t.Error("a letter in a folder that cannot be written")
 	}
-	testkit.Write(t, filepath.Join(m.LettersDir(), "tester"), "a file where the inbox should be")
-	if _, err := m.Post("tester", "admiral", []byte("x")); err == nil {
+	testkit.Write(t, filepath.Join(v.LettersDir(), "tester"), "a file where the inbox should be")
+	if _, err := v.Post("tester", "admiral", []byte("x")); err == nil {
 		t.Error("a letter in an inbox that cannot be made")
 	}
 	if got := post("implementor", "admiral"); got.Number != 11 {
@@ -82,33 +82,33 @@ func TestLetters(t *testing.T) {
 
 // What an agent has read, has been told of and owes.
 func TestReadToldAndOwes(t *testing.T) {
-	m := Voyage{Name: "one", Folder: FolderOf(t.TempDir(), "1"), Agents: map[string]Agent{}}
-	if err := m.Save(); err != nil {
+	v := Voyage{Name: "one", Folder: FolderOf(t.TempDir(), "1"), Agents: map[string]Agent{}}
+	if err := v.Save(); err != nil {
 		t.Fatal(err)
 	}
 	post := func(to, from string) {
 		t.Helper()
-		if _, err := m.Post(to, from, []byte("x")); err != nil {
+		if _, err := v.Post(to, from, []byte("x")); err != nil {
 			t.Fatal(err)
 		}
 	}
 	read := func(number int) {
 		t.Helper()
-		if err := m.MarkRead("implementor", number); err != nil {
+		if err := v.MarkRead("implementor", number); err != nil {
 			t.Fatal(err)
 		}
 	}
 	is := func(when string, unread int, untold, owes bool) {
 		t.Helper()
-		if got := m.Unread("implementor"); len(got) != unread || m.Untold("implementor") != untold || m.Owes("implementor") != owes {
-			t.Errorf("%s: %d unread, untold %v, owes %v", when, len(got), m.Untold("implementor"), m.Owes("implementor"))
+		if got := v.Unread("implementor"); len(got) != unread || v.Untold("implementor") != untold || v.Owes("implementor") != owes {
+			t.Errorf("%s: %d unread, untold %v, owes %v", when, len(got), v.Untold("implementor"), v.Owes("implementor"))
 		}
 	}
 	is("before any letter", 0, false, false)
 	post("implementor", "admiral") // 1
 	is("with a letter", 1, true, true)
-	m.MarkTold("implementor", 1, time.Now())
-	if err := m.Change(func(v *Voyage) { v.MarkTold("implementor", 1, time.Now()) }); err != nil {
+	v.MarkTold("implementor", 1, time.Now())
+	if err := v.Change(func(v *Voyage) { v.MarkTold("implementor", 1, time.Now()) }); err != nil {
 		t.Fatal(err)
 	}
 	is("told of it", 1, false, true)
@@ -139,12 +139,12 @@ func TestReadToldAndOwes(t *testing.T) {
 // While one command sees to an agent another waits, and then sees what the
 // first one recorded.
 func TestLockAgent(t *testing.T) {
-	m := Voyage{Name: "one", Folder: FolderOf(t.TempDir(), "1"), Agents: map[string]Agent{}}
-	if err := m.Save(); err != nil {
+	v := Voyage{Name: "one", Folder: FolderOf(t.TempDir(), "1"), Agents: map[string]Agent{}}
+	if err := v.Save(); err != nil {
 		t.Fatal(err)
 	}
-	other := m
-	unlock, err := m.LockAgent("reviewer")
+	other := v
+	unlock, err := v.LockAgent("reviewer")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestLockAgent(t *testing.T) {
 		seen <- other.PR
 	}()
 	// The voyage itself is not locked by it.
-	if err := m.Change(func(m *Voyage) { m.PR = 7 }); err != nil {
+	if err := v.Change(func(v *Voyage) { v.PR = 7 }); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -174,7 +174,7 @@ func TestLockAgent(t *testing.T) {
 	}
 
 	// The locks are in a folder of their own, and nothing else is new.
-	entries, err := os.ReadDir(m.Folder)
+	entries, err := os.ReadDir(v.Folder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestLockAgent(t *testing.T) {
 		t.Errorf("the voyage's folder holds %q", got)
 	}
 	for _, name := range []string{"voyage", "agent-reviewer"} {
-		if !testkit.Exists(filepath.Join(m.Folder, "locks", name)) {
+		if !testkit.Exists(filepath.Join(v.Folder, "locks", name)) {
 			t.Errorf("no lock %q", name)
 		}
 	}

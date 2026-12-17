@@ -53,8 +53,8 @@ func (a Agent) Fresh(now time.Time) bool {
 
 // AtWork says whether the named agent works, or was told of a letter so
 // recently that it is about to.
-func (m Voyage) AtWork(name string, sessions map[string]claude.Session) bool {
-	agent := m.Agents[name]
+func (v Voyage) AtWork(name string, sessions map[string]claude.Session) bool {
+	agent := v.Agents[name]
 	return sessions[agent.SessionID].Busy() || agent.Fresh(time.Now())
 }
 
@@ -62,15 +62,15 @@ func (m Voyage) AtWork(name string, sessions map[string]claude.Session) bool {
 // told of so recently, or that was filed so recently when it was not told of
 // it, that a turn on it may be about to start. After that nothing may be
 // coming: a knock can fail, and is not tried again.
-func (m Voyage) letterCame(name string, now time.Time) bool {
-	unread := m.Unread(name)
+func (v Voyage) letterCame(name string, now time.Time) bool {
+	unread := v.Unread(name)
 	if len(unread) == 0 {
 		return false
 	}
-	if m.Agents[name].Fresh(now) {
+	if v.Agents[name].Fresh(now) {
 		return true
 	}
-	if !m.Untold(name) {
+	if !v.Untold(name) {
 		return false
 	}
 	file, err := os.Stat(unread[len(unread)-1].Path)
@@ -80,29 +80,29 @@ func (m Voyage) letterCame(name string, now time.Time) bool {
 // starting says whether a turn of the agent, which has none under way, may be
 // about to start. A letter also brings back a role that does not run, but not
 // an admiral.
-func (m Voyage) starting(a AgentView) bool {
+func (v Voyage) starting(a AgentView) bool {
 	switch {
 	case a.Role == role.Admiral && (a.State == NotStarted || a.State == Stopped):
 		return false
-	case a.Role != role.Admiral && m.Agents[a.Role].Fresh(time.Now()):
+	case a.Role != role.Admiral && v.Agents[a.Role].Fresh(time.Now()):
 		return true
 	}
-	return m.letterCame(a.Role, time.Now())
+	return v.letterCame(a.Role, time.Now())
 }
 
 // InTurn says which of the voyage's agents have a turn under way or about to
 // start, each in a few words: to close the voyage now would cut it off. An
 // admiral between turns is not one of them, though it may have a command
 // running in the background.
-func (m Voyage) InTurn(sessions map[string]claude.Session) []string {
+func (v Voyage) InTurn(sessions map[string]claude.Session) []string {
 	var at []string
-	for _, a := range m.View(sessions).Agents {
+	for _, a := range v.View(sessions).Agents {
 		switch {
 		case a.OnPrompt:
 			at = append(at, "the "+a.Role+" waits for the user in the middle of a turn")
 		case a.State == Working:
 			at = append(at, "the "+a.Role+" works")
-		case m.starting(a):
+		case v.starting(a):
 			at = append(at, "the "+a.Role+" is about to start on a letter")
 		}
 	}
@@ -110,10 +110,10 @@ func (m Voyage) InTurn(sessions map[string]claude.Session) []string {
 }
 
 // View combines the voyage with Claude Code's sessions.
-func (m Voyage) View(sessions map[string]claude.Session) View {
-	v := View{ID: m.ID, Name: m.Name, PR: m.PR, Closed: m.Closed, Active: m.Active}
-	for _, name := range m.Roles() {
-		v.Agents = append(v.Agents, m.agentView(name, sessions))
+func (v Voyage) View(sessions map[string]claude.Session) View {
+	view := View{ID: v.ID, Name: v.Name, PR: v.PR, Closed: v.Closed, Active: v.Active}
+	for _, name := range v.Roles() {
+		view.Agents = append(view.Agents, v.agentView(name, sessions))
 	}
 	// An admiral between turns is idle while a role is at work, or when a
 	// letter has just come and its turn is about to start. Otherwise no
@@ -121,14 +121,14 @@ func (m Voyage) View(sessions map[string]claude.Session) View {
 	// A role on a prompt is not at work, however lately it was told of a
 	// letter.
 	atWork := func(a AgentView) bool {
-		return a.Role != role.Admiral && !a.OnPrompt && m.AtWork(a.Role, sessions)
+		return a.Role != role.Admiral && !a.OnPrompt && v.AtWork(a.Role, sessions)
 	}
-	for i, a := range v.Agents {
-		if a.Role == role.Admiral && a.State == Idle && !m.letterCame(a.Role, time.Now()) && !slices.ContainsFunc(v.Agents, atWork) {
-			v.Agents[i].State = Waiting
+	for i, a := range view.Agents {
+		if a.Role == role.Admiral && a.State == Idle && !v.letterCame(a.Role, time.Now()) && !slices.ContainsFunc(view.Agents, atWork) {
+			view.Agents[i].State = Waiting
 		}
 	}
-	return v
+	return view
 }
 
 // Standing is the view of an agent that talks to the user: a voyage's
@@ -152,8 +152,8 @@ func Standing(role, sessionID string, sessions map[string]claude.Session) AgentV
 	return a
 }
 
-func (m Voyage) agentView(name string, sessions map[string]claude.Session) AgentView {
-	agent := m.Agents[name]
+func (v Voyage) agentView(name string, sessions map[string]claude.Session) AgentView {
+	agent := v.Agents[name]
 	a := AgentView{Role: name, SessionID: agent.SessionID, State: Idle}
 	session := sessions[agent.SessionID]
 	switch {
@@ -171,6 +171,6 @@ func (m Voyage) agentView(name string, sessions map[string]claude.Session) Agent
 	case session.Busy():
 		a.State, a.Since = Working, agent.ToldAt
 	}
-	a.Unread = len(m.Unread(name))
+	a.Unread = len(v.Unread(name))
 	return a
 }

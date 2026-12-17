@@ -34,12 +34,12 @@ var newCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		m, err := createVoyage(root, given, newBase, newBranch, letter)
+		v, err := createVoyage(root, given, newBase, newBranch, letter)
 		if err != nil {
 			return err
 		}
-		name := m.Name
-		fmt.Fprintf(cmd.OutOrStdout(), "Voyage %s: branch %s, worktree %s\n", name, m.Branch, m.Worktree)
+		name := v.Name
+		fmt.Fprintf(cmd.OutOrStdout(), "Voyage %s: branch %s, worktree %s\n", name, v.Branch, v.Worktree)
 		return nil
 	},
 }
@@ -72,7 +72,7 @@ func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error
 		base = git.DefaultBase(root)
 	}
 	id := voyage.NewID(root, time.Now())
-	m := voyage.Voyage{
+	v := voyage.Voyage{
 		ID:       id,
 		Name:     name,
 		Branch:   branch,
@@ -83,28 +83,28 @@ func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error
 	}
 	// A voyage without a name goes by its id until the admiral names it.
 	if name == "" {
-		m.Name = id
+		v.Name = id
 	}
-	if m.Branch == "" {
-		m.Branch = name
+	if v.Branch == "" {
+		v.Branch = name
 	}
-	if m.Branch == "" {
-		m.Branch = voyage.PlaceholderBranch(id)
+	if v.Branch == "" {
+		v.Branch = voyage.PlaceholderBranch(id)
 	}
 
 	// Nothing is made when there is no role to start.
 	if _, err := role.Find(root, role.Admiral); err != nil {
-		return m, err
+		return v, err
 	}
-	if err := git.Fetch(root, m.Base); err != nil {
-		return m, err
+	if err := git.Fetch(root, v.Base); err != nil {
+		return v, err
 	}
-	worktree := m.WorktreePath(root)
-	if err := git.AddWorktree(root, worktree, m.Branch, m.Base); err != nil {
-		return m, err
+	worktree := v.WorktreePath(root)
+	if err := git.AddWorktree(root, worktree, v.Branch, v.Base); err != nil {
+		return v, err
 	}
-	if err := m.Save(); err != nil {
-		return m, err
+	if err := v.Save(); err != nil {
+		return v, err
 	}
 
 	if letter != "" {
@@ -112,49 +112,49 @@ func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error
 		if isGovernor(root) {
 			from = role.Governor
 		}
-		if _, err := m.Post(role.Admiral, from, []byte(letter+"\n")); err != nil {
-			return m, err
+		if _, err := v.Post(role.Admiral, from, []byte(letter+"\n")); err != nil {
+			return v, err
 		}
 	}
-	unlock, err := m.LockAgent(role.Admiral)
+	unlock, err := v.LockAgent(role.Admiral)
 	if err != nil {
-		return m, err
+		return v, err
 	}
 	defer unlock()
-	if err := startAdmiral(root, &m); err != nil {
-		return m, fmt.Errorf("voyage %s is created, but its admiral did not start: `armada resume %s` starts it once the cause is gone: %w", m.Name, m.Name, err)
+	if err := startAdmiral(root, &v); err != nil {
+		return v, fmt.Errorf("voyage %s is created, but its admiral did not start: `armada resume %s` starts it once the cause is gone: %w", v.Name, v.Name, err)
 	}
-	return m, nil
+	return v, nil
 }
 
 // startAdmiral starts the voyage's admiral with its first prompt, which
 // tells it of the letters it has. The caller holds the admiral's lock.
-func startAdmiral(root string, m *voyage.Voyage) error {
+func startAdmiral(root string, v *voyage.Voyage) error {
 	admiral, err := role.Find(root, role.Admiral)
 	if err != nil {
 		return err
 	}
-	prompt := "You are the admiral of the Armada voyage \"" + m.Name + "\". Its folder is " + m.Folder +
+	prompt := "You are the admiral of the Armada voyage \"" + v.Name + "\". Its folder is " + v.Folder +
 		". Run `armada guide` and follow it."
-	if m.Unnamed() {
-		prompt = "You are the admiral of an Armada voyage that has no name yet. Its folder is " + m.Folder +
+	if v.Unnamed() {
+		prompt = "You are the admiral of an Armada voyage that has no name yet. Its folder is " + v.Folder +
 			". Run `armada guide` and follow it."
 	}
-	newest := m.Newest(role.Admiral)
+	newest := v.Newest(role.Admiral)
 	if newest > 0 {
-		prompt += " You have a letter in your inbox, " + m.Inbox(role.Admiral) + ": run `armada inbox`."
+		prompt += " You have a letter in your inbox, " + v.Inbox(role.Admiral) + ": run `armada inbox`."
 	}
-	sessionID, err := claude.Start(m.WorktreePath(root), m.Name, options(admiral), prompt)
+	sessionID, err := claude.Start(v.WorktreePath(root), v.Name, options(admiral), prompt)
 	if err != nil {
 		return err
 	}
 	// The admiral runs by now, and may have named the voyage already.
-	return m.Change(func(m *voyage.Voyage) {
-		a := m.Agents[role.Admiral]
+	return v.Change(func(v *voyage.Voyage) {
+		a := v.Agents[role.Admiral]
 		a.SessionID = sessionID
-		m.Agents[role.Admiral] = a
+		v.Agents[role.Admiral] = a
 		if newest > 0 {
-			m.MarkTold(role.Admiral, newest, time.Now())
+			v.MarkTold(role.Admiral, newest, time.Now())
 		}
 	})
 }

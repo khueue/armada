@@ -42,7 +42,7 @@ var closeCmd = &cobra.Command{
 // be stopped stays open. With idle so does one with an agent whose turn is
 // under way or about to start, and the error says who.
 func closeVoyage(root, name string, idle bool) (string, error) {
-	m, err := voyage.Find(root, name)
+	v, err := voyage.Find(root, name)
 	if err != nil {
 		return "", err
 	}
@@ -53,12 +53,12 @@ func closeVoyage(root, name string, idle bool) (string, error) {
 	}
 	// It is closed from here on, so that no letter starts an agent that has
 	// been stopped. One that is being started now is waited for.
-	wasOpen := !m.Closed
-	err = m.TryChange(func(m *voyage.Voyage) error {
-		if at := m.InTurn(sessions); idle && len(at) > 0 {
+	wasOpen := !v.Closed
+	err = v.TryChange(func(v *voyage.Voyage) error {
+		if at := v.InTurn(sessions); idle && len(at) > 0 {
 			return fmt.Errorf("voyage %s stays open: %s", name, strings.Join(at, ", "))
 		}
-		m.Closed = true
+		v.Closed = true
 		return nil
 	})
 	if err != nil {
@@ -66,8 +66,8 @@ func closeVoyage(root, name string, idle bool) (string, error) {
 	}
 	// The admiral goes last, after everything is recorded: when the admiral runs
 	// this itself, removing its session ends this command too.
-	for _, agent := range m.Roles()[1:] {
-		if err = removeAgent(&m, agent); err != nil {
+	for _, agent := range v.Roles()[1:] {
+		if err = removeAgent(&v, agent); err != nil {
 			break
 		}
 	}
@@ -76,25 +76,25 @@ func closeVoyage(root, name string, idle bool) (string, error) {
 	}
 	if err != nil {
 		if wasOpen {
-			err = errors.Join(err, m.Change(func(m *voyage.Voyage) { m.Closed = false }))
+			err = errors.Join(err, v.Change(func(v *voyage.Voyage) { v.Closed = false }))
 		}
 		return "", err
 	}
 
 	said := ", worktree removed"
-	if _, err := os.Stat(m.WorktreePath(root)); err != nil {
+	if _, err := os.Stat(v.WorktreePath(root)); err != nil {
 		said = ": its worktree was gone already"
-	} else if reason := keepWorktree(root, &m); reason != "" {
+	} else if reason := keepWorktree(root, &v); reason != "" {
 		said = ", worktree kept: " + reason
-	} else if err := git.RemoveWorktree(root, m.WorktreePath(root)); err != nil {
+	} else if err := git.RemoveWorktree(root, v.WorktreePath(root)); err != nil {
 		said = ", worktree kept: " + err.Error()
 	}
-	if pr := m.PR; pr != 0 { // as keepWorktree found it
-		if err := m.Change(func(m *voyage.Voyage) { m.PR = pr }); err != nil {
+	if pr := v.PR; pr != 0 { // as keepWorktree found it
+		if err := v.Change(func(v *voyage.Voyage) { v.PR = pr }); err != nil {
 			return "", err
 		}
 	}
-	if err := removeAgent(&m, role.Admiral); err != nil {
+	if err := removeAgent(&v, role.Admiral); err != nil {
 		return "", err
 	}
 	return "Voyage " + name + " closed" + said, nil
@@ -102,8 +102,8 @@ func closeVoyage(root, name string, idle bool) (string, error) {
 
 // removeAgent stops the agent and takes its session off Claude Code's list.
 // It waits for a command that is starting or continuing the agent.
-func removeAgent(m *voyage.Voyage, name string) error {
-	unlock, err := m.LockAgent(name)
+func removeAgent(v *voyage.Voyage, name string) error {
+	unlock, err := v.LockAgent(name)
 	if err != nil {
 		return err
 	}
@@ -112,7 +112,7 @@ func removeAgent(m *voyage.Voyage, name string) error {
 	if err != nil {
 		return err
 	}
-	return removeSession(sessions, m.Agents[name].SessionID)
+	return removeSession(sessions, v.Agents[name].SessionID)
 }
 
 // removeSession takes a session off Claude Code's list, given the sessions
@@ -132,22 +132,22 @@ func removeSession(sessions map[string]claude.Session, sessionID string) error {
 // keepWorktree says why the voyage's worktree must stay, or "" when it can
 // go: its PR is merged or closed, it is clean, and nothing is unpushed. It
 // records the PR's number in the voyage.
-func keepWorktree(root string, m *voyage.Voyage) string {
-	pr, has, err := gh.ForBranch(root, m.Branch)
+func keepWorktree(root string, v *voyage.Voyage) string {
+	pr, has, err := gh.ForBranch(root, v.Branch)
 	switch {
 	case err != nil:
 		return "could not look up the PR (" + err.Error() + ")"
 	case !has:
 		return "the branch has no PR"
 	}
-	m.PR = pr.Number
+	v.PR = pr.Number
 	if pr.State == "OPEN" {
 		return fmt.Sprintf("PR #%d is open", pr.Number)
 	}
-	if dirty, err := git.Dirty(m.WorktreePath(root)); err != nil || dirty {
+	if dirty, err := git.Dirty(v.WorktreePath(root)); err != nil || dirty {
 		return "it has changes that are not committed"
 	}
-	if n, err := git.Unpushed(root, m.Branch); err != nil || n > 0 {
+	if n, err := git.Unpushed(root, v.Branch); err != nil || n > 0 {
 		return "the branch has commits that are not pushed"
 	}
 	return ""

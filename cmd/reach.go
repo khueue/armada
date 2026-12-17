@@ -38,22 +38,22 @@ type outcome struct {
 //
 // In a voyage that has been closed meanwhile nobody is told but the
 // governor, who is no part of it.
-func reach(root string, m *voyage.Voyage, to string) (outcome, error) {
+func reach(root string, v *voyage.Voyage, to string) (outcome, error) {
 	// Held to the end: two commands that start or continue one session at
 	// the same time give a copy of it, or end each other's turn.
-	unlock, err := m.LockAgent(to)
+	unlock, err := v.LockAgent(to)
 	if err != nil {
 		return outcome{}, err
 	}
 	defer unlock()
-	if m.Closed && to != role.Governor {
+	if v.Closed && to != role.Governor {
 		return outcome{said: "is not told, as the voyage is closed: the letter waits"}, nil
 	}
-	if !m.Untold(to) {
+	if !v.Untold(to) {
 		return outcome{said: "knows of it already"}, nil
 	}
-	agent := m.Agents[to]
-	dir := m.WorktreePath(root)
+	agent := v.Agents[to]
+	dir := v.WorktreePath(root)
 	if to == role.Governor {
 		g, err := governor.Load(root)
 		if err != nil {
@@ -69,9 +69,9 @@ func reach(root string, m *voyage.Voyage, to string) (outcome, error) {
 	directs := voyage.Directs(to)
 	switch {
 	case directs && agent.SessionID == "":
-		return outcome{"is started", true}, start(root, m, to)
+		return outcome{"is started", true}, start(root, v, to)
 	case directs && !session.Runs():
-		return outcome{"is brought back and told", true}, continueAgent(root, m, to)
+		return outcome{"is brought back and told", true}, continueAgent(root, v, to)
 	case !session.Runs():
 		return outcome{said: "does not run: the letter waits"}, nil
 	case session.OnPrompt():
@@ -80,7 +80,7 @@ func reach(root string, m *voyage.Voyage, to string) (outcome, error) {
 
 	missed := claude.Knock(dir, agent.SessionID, knockPrompt)
 	if missed == nil {
-		return outcome{said: "is told"}, told(m, to, nil)
+		return outcome{said: "is told"}, told(v, to, nil)
 	}
 	// It may have ended its turn meanwhile, or have got the prompt though
 	// Claude Code did not say so in the words Armada knows.
@@ -88,14 +88,14 @@ func reach(root string, m *voyage.Voyage, to string) (outcome, error) {
 	if err != nil {
 		return outcome{}, err
 	}
-	if err := m.Reload(); err != nil {
+	if err := v.Reload(); err != nil {
 		return outcome{}, err
 	}
-	if len(m.Unread(to)) == 0 {
+	if len(v.Unread(to)) == 0 {
 		return outcome{said: "has read it"}, nil
 	}
 	if directs && idle(agent, sessions[agent.SessionID], time.Now()) {
-		return outcome{"is stopped, continued and told", true}, continueAgent(root, m, to)
+		return outcome{"is stopped, continued and told", true}, continueAgent(root, v, to)
 	}
 	return outcome{said: fmt.Sprintf("could not be told, and the letter waits until it looks in its inbox (%v)", missed)}, nil
 }
@@ -114,42 +114,42 @@ func settled(agent voyage.Agent) (claude.Session, error) {
 }
 
 // start starts the role's agent, with the role's model and tools.
-func start(root string, m *voyage.Voyage, name string) error {
+func start(root string, v *voyage.Voyage, name string) error {
 	r, err := role.Find(root, name)
 	if err != nil {
 		return err
 	}
-	prompt := fmt.Sprintf("You are the %s of the Armada voyage %q. Run `armada guide %s` and follow it. You have a letter: run `armada inbox`.", name, m.Name, name)
-	sessionID, err := claude.Start(m.WorktreePath(root), m.Name+" "+name, options(r), prompt)
+	prompt := fmt.Sprintf("You are the %s of the Armada voyage %q. Run `armada guide %s` and follow it. You have a letter: run `armada inbox`.", name, v.Name, name)
+	sessionID, err := claude.Start(v.WorktreePath(root), v.Name+" "+name, options(r), prompt)
 	if err != nil {
 		return fmt.Errorf("the %s did not start: %w", name, err)
 	}
-	return told(m, name, func(a *voyage.Agent) { a.SessionID = sessionID })
+	return told(v, name, func(a *voyage.Agent) { a.SessionID = sessionID })
 }
 
 // continueAgent tells the role's agent of its letter in a new turn of the
 // same conversation, after stopping it when it runs.
-func continueAgent(root string, m *voyage.Voyage, name string) error {
+func continueAgent(root string, v *voyage.Voyage, name string) error {
 	r, err := role.Find(root, name)
 	if err == nil {
-		err = claude.Continue(m.WorktreePath(root), m.Agents[name].SessionID, options(r), knockPrompt)
+		err = claude.Continue(v.WorktreePath(root), v.Agents[name].SessionID, options(r), knockPrompt)
 	}
 	if err != nil {
 		return fmt.Errorf("the %s could not be told: %w", name, err)
 	}
-	return told(m, name, nil)
+	return told(v, name, nil)
 }
 
 // told records that the agent has been told of the letters it had when it
 // was reached for, and what else changed with it.
-func told(m *voyage.Voyage, name string, change func(*voyage.Agent)) error {
-	newest := m.Newest(name)
-	return m.Change(func(m *voyage.Voyage) {
-		m.MarkTold(name, newest, time.Now())
+func told(v *voyage.Voyage, name string, change func(*voyage.Agent)) error {
+	newest := v.Newest(name)
+	return v.Change(func(v *voyage.Voyage) {
+		v.MarkTold(name, newest, time.Now())
 		if change != nil {
-			a := m.Agents[name]
+			a := v.Agents[name]
 			change(&a)
-			m.Agents[name] = a
+			v.Agents[name] = a
 		}
 	})
 }
@@ -159,11 +159,11 @@ func told(m *voyage.Voyage, name string, change func(*voyage.Agent)) error {
 // continued gets its pane again, as that closes the one it had. Whoever runs
 // this may not know that it is in Rex, so it is tried whenever there is a
 // rex to ask.
-func showPanes(root string, m voyage.Voyage) error {
+func showPanes(root string, v voyage.Voyage) error {
 	err := withRex(func() error {
 		sessions, err := claude.Sessions()
 		if err == nil {
-			_, err = panes(root, m, sessions, "")
+			_, err = panes(root, v, sessions, "")
 		}
 		return err
 	})

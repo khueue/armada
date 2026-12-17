@@ -18,18 +18,18 @@ var stopCmd = &cobra.Command{
 	Short: "Stop agents in the middle of their work",
 	Args:  cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		_, m, err := currentVoyage()
+		_, v, err := currentVoyage()
 		if err != nil {
 			return err
 		}
 		for _, name := range args {
-			if err := stoppable(m, name); err != nil {
+			if err := stoppable(v, name); err != nil {
 				return err
 			}
 		}
 		var errs []error
 		for _, agent := range args {
-			ran, err := stopAgent(&m, agent)
+			ran, err := stopAgent(&v, agent)
 			switch {
 			case err != nil:
 				errs = append(errs, err)
@@ -45,8 +45,8 @@ var stopCmd = &cobra.Command{
 
 // stoppable says why the named one cannot be stopped, if so. An agent of the
 // voyage can, also when its role's file is gone.
-func stoppable(m voyage.Voyage, name string) error {
-	others := m.Roles()[1:] // the admiral is the first
+func stoppable(v voyage.Voyage, name string) error {
+	others := v.Roles()[1:] // the admiral is the first
 	switch {
 	case name == role.Admiral:
 		return fmt.Errorf("the admiral is the user's session, and is not stopped: `armada close` ends the voyage")
@@ -55,20 +55,20 @@ func stoppable(m voyage.Voyage, name string) error {
 	case slices.Contains(others, name):
 		return nil
 	case len(others) == 0:
-		return cmp.Or(role.CheckName(name), fmt.Errorf("voyage %s has no agent %q: it has only its admiral", m.Name, name))
+		return cmp.Or(role.CheckName(name), fmt.Errorf("voyage %s has no agent %q: it has only its admiral", v.Name, name))
 	}
-	return cmp.Or(role.CheckName(name), fmt.Errorf("voyage %s has no agent %q: it has %s", m.Name, name, strings.Join(others, ", ")))
+	return cmp.Or(role.CheckName(name), fmt.Errorf("voyage %s has no agent %q: it has %s", v.Name, name, strings.Join(others, ", ")))
 }
 
 // stopAgent stops the agent when its session runs, and says whether it did.
 // It waits for a command that is starting or continuing the agent.
-func stopAgent(m *voyage.Voyage, name string) (ran bool, err error) {
-	unlock, err := m.LockAgent(name)
+func stopAgent(v *voyage.Voyage, name string) (ran bool, err error) {
+	unlock, err := v.LockAgent(name)
 	if err != nil {
 		return false, err
 	}
 	defer unlock()
-	session, err := settled(m.Agents[name])
+	session, err := settled(v.Agents[name])
 	if err != nil || !session.Runs() {
 		return false, err
 	}

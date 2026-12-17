@@ -71,7 +71,7 @@ func orphans(root string) ([]string, error) {
 		if err != nil || filepath.Dir(rel) != voyage.Worktrees {
 			continue
 		}
-		if !slices.ContainsFunc(voyages, func(m voyage.Voyage) bool { return filepath.Clean(m.Worktree) == rel }) {
+		if !slices.ContainsFunc(voyages, func(v voyage.Voyage) bool { return filepath.Clean(v.Worktree) == rel }) {
 			found = append(found, rel)
 		}
 	}

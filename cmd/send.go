@@ -24,12 +24,12 @@ var sendCmd = &cobra.Command{
 			return err
 		}
 		to := args[0]
-		m, err := voyageFor(root, sendVoyage)
+		v, err := voyageFor(root, sendVoyage)
 		if err != nil {
 			return err
 		}
-		if m.Closed {
-			return fmt.Errorf("voyage %s is closed: `armada resume %s` opens it again", m.Name, m.Name)
+		if v.Closed {
+			return fmt.Errorf("voyage %s is closed: `armada resume %s` opens it again", v.Name, v.Name)
 		}
 		// A letter to nobody would wait for ever.
 		if to != role.Governor {
@@ -37,7 +37,7 @@ var sendCmd = &cobra.Command{
 				return err
 			}
 		}
-		from, err := writer(root, m)
+		from, err := writer(root, v)
 		if err != nil {
 			return err
 		}
@@ -45,19 +45,19 @@ var sendCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		letter, err := m.Post(to, from, text)
+		letter, err := v.Post(to, from, text)
 		if err != nil {
 			return err
 		}
 		out := cmd.OutOrStdout()
 		fmt.Fprintf(out, "Letter %d: %s\n", letter.Number, letter.Path)
-		did, err := reach(root, &m, to)
+		did, err := reach(root, &v, to)
 		if err != nil {
 			return fmt.Errorf("the letter is in the inbox, but %w", err)
 		}
 		fmt.Fprintf(out, "The %s %s.\n", to, did.said)
 		if did.anew {
-			if err := showPanes(root, m); err != nil {
+			if err := showPanes(root, v); err != nil {
 				fmt.Fprintf(cmd.ErrOrStderr(), "%v\n", err)
 			}
 		}
@@ -71,11 +71,11 @@ func voyageFor(root, name string) (voyage.Voyage, error) {
 	if name != "" {
 		return voyage.Find(root, name)
 	}
-	_, m, err := currentVoyage()
+	_, v, err := currentVoyage()
 	if err != nil {
-		return m, fmt.Errorf("%w: name the voyage with --voyage <name>", err)
+		return v, fmt.Errorf("%w: name the voyage with --voyage <name>", err)
 	}
-	return m, nil
+	return v, nil
 }
 
 // letterText reads a letter from the file, or from stdin for "-". The file

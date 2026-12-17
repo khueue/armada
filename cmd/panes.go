@@ -47,7 +47,7 @@ func paneParts(label string) (name, agent string, ok bool) {
 func paneOf(label string, voyages []voyage.Voyage) (name, agent string, ok bool) {
 	name, agent, ok = paneParts(label)
 	return name, agent, ok &&
-		slices.ContainsFunc(voyages, func(m voyage.Voyage) bool { return m.Name == name })
+		slices.ContainsFunc(voyages, func(v voyage.Voyage) bool { return v.Name == name })
 }
 
 // panes makes a tab show a pane for every agent of the voyage whose session
@@ -58,19 +58,19 @@ func paneOf(label string, voyages []voyage.Voyage) (name, agent string, ok bool)
 // open to its right, and the panes of any other voyage there close, and the
 // governor's. Without it, the tab is the one that shows the voyage already,
 // and when none does nothing happens.
-func panes(root string, m voyage.Voyage, sessions map[string]claude.Session, beside string) (map[string]string, error) {
-	shown, err := panesNow(root, m, beside)
+func panes(root string, v voyage.Voyage, sessions map[string]claude.Session, beside string) (map[string]string, error) {
+	shown, err := panesNow(root, v, beside)
 	if shown == nil || err != nil {
 		return nil, err
 	}
 	last := "" // the newest pane that is not the admiral's
-	agents := m.Roles()
+	agents := v.Roles()
 	for _, agent := range agents {
-		session, listed := sessions[m.Agents[agent].SessionID]
+		session, listed := sessions[v.Agents[agent].SessionID]
 		pane, has := shown[agent]
 		if !has && listed {
 			anchor, direction, ratio := place(shown, agents, agent, last, beside)
-			pane, err = rex.Split(anchor, direction, ratio, paneLabel(m.Name, agent), m.WorktreePath(root), "claude", "attach", session.ID)
+			pane, err = rex.Split(anchor, direction, ratio, paneLabel(v.Name, agent), v.WorktreePath(root), "claude", "attach", session.ID)
 			if err != nil {
 				return shown, err
 			}
@@ -82,7 +82,7 @@ func panes(root string, m voyage.Voyage, sessions map[string]claude.Session, bes
 		}
 	}
 	if len(shown) == 0 {
-		return nil, fmt.Errorf("voyage %s has no running session to show", m.Name)
+		return nil, fmt.Errorf("voyage %s has no running session to show", v.Name)
 	}
 	return shown, nil
 }
@@ -90,13 +90,13 @@ func panes(root string, m voyage.Voyage, sessions map[string]claude.Session, bes
 // panesNow returns the panes the voyage has, by role, in the tab that
 // panes fills, and closes there what does not belong beside them. It
 // returns nil when no tab shows the voyage and beside is not set.
-func panesNow(root string, m voyage.Voyage, beside string) (map[string]string, error) {
+func panesNow(root string, v voyage.Voyage, beside string) (map[string]string, error) {
 	if beside != "" {
 		tab, err := tabWith(context.Background(), beside)
 		if err != nil {
 			return nil, err
 		}
-		shown, others, err := sortPanes(root, tab, m.Name)
+		shown, others, err := sortPanes(root, tab, v.Name)
 		if err != nil {
 			return nil, err
 		}
@@ -107,7 +107,7 @@ func panesNow(root string, m voyage.Voyage, beside string) (map[string]string, e
 		return nil, err
 	}
 	for _, tab := range tabs {
-		shown, _, err := sortPanes(root, tab, m.Name)
+		shown, _, err := sortPanes(root, tab, v.Name)
 		if err != nil || len(shown) > 0 {
 			return shown, err
 		}
@@ -243,7 +243,7 @@ func openVoyage(root, name, agent string) error {
 	if rex.Self() == "" {
 		return fmt.Errorf("panes need Rex: start Armada in a Rex terminal")
 	}
-	m, err := voyage.Find(root, name)
+	v, err := voyage.Find(root, name)
 	if err != nil {
 		return err
 	}
@@ -251,7 +251,7 @@ func openVoyage(root, name, agent string) error {
 	if err != nil {
 		return err
 	}
-	shown, err := panes(root, m, sessions, rex.Self())
+	shown, err := panes(root, v, sessions, rex.Self())
 	if err != nil {
 		return err
 	}

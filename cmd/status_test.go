@@ -41,8 +41,8 @@ func TestStatusJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("%v in %s", err, out)
 	}
-	m := find(t, dir, "one")
-	if len(got) != 1 || got[0].ID != m.ID || got[0].Name != "one" || got[0].PR != 12 ||
+	v := find(t, dir, "one")
+	if len(got) != 1 || got[0].ID != v.ID || got[0].Name != "one" || got[0].PR != 12 ||
 		got[0].Closed || got[0].Active.IsZero() || len(got[0].Agents) != 2 {
 		t.Fatalf("status --json: %s", out)
 	}

@@ -26,8 +26,8 @@ func TestCloseAndResume(t *testing.T) {
 	for _, role := range []string{"implementor", "challenger"} {
 		write(t, worktree, role)
 	}
-	m := find(t, dir, "one")
-	if err := m.Change(func(m *voyage.Voyage) { m.Agents["challenger"] = voyage.Agent{SessionID: "cccccccc-full"} }); err != nil {
+	v := find(t, dir, "one")
+	if err := v.Change(func(v *voyage.Voyage) { v.Agents["challenger"] = voyage.Agent{SessionID: "cccccccc-full"} }); err != nil {
 		t.Fatal(err)
 	}
 	// The challenger reads its letter and answers.
@@ -74,8 +74,8 @@ func TestCloseAndResume(t *testing.T) {
 	if got := calls(); !strings.Contains(got, "rm bbbbbbbb\n") || !strings.HasSuffix(got, "rm aaaaaaaa\n") {
 		t.Errorf("close calls: %s", got)
 	}
-	if m = find(t, dir, "one"); !m.Closed {
-		t.Errorf("voyage: %+v", m)
+	if v = find(t, dir, "one"); !v.Closed {
+		t.Errorf("voyage: %+v", v)
 	}
 	fakeclaude.SetSessions(t)
 	fakegh.Install(t, "[]")
@@ -88,15 +88,15 @@ func TestCloseAndResume(t *testing.T) {
 	testkit.Git(t, worktree, "add", ".")
 	testkit.Git(t, worktree, "commit", "-q", "-m", "work")
 	closing("commits that are not pushed")
-	if m = find(t, dir, "one"); m.PR != 7 {
-		t.Errorf("PR: %+v", m)
+	if v = find(t, dir, "one"); v.PR != 7 {
+		t.Errorf("PR: %+v", v)
 	}
 
 	// Resuming a closed voyage opens it again.
 	if _, err := armada(t, dir, "resume", "one"); err == nil {
 		t.Error("the admiral cannot restart here")
 	}
-	if m = find(t, dir, "one"); m.Closed {
+	if v = find(t, dir, "one"); v.Closed {
 		t.Error("the voyage is still closed")
 	}
 
@@ -253,8 +253,8 @@ func TestResumeStartsTheAdmiral(t *testing.T) {
 		if got := start(); got != first || !strings.Contains(got, c.want) {
 			t.Errorf("resume %s starts it with %q, want %q", name, got, first)
 		}
-		m := find(t, dir, name)
-		if a := m.Agents["admiral"]; a.SessionID != "aaaaaaaa-full" || a.Told != len(m.Letters) {
+		v := find(t, dir, name)
+		if a := v.Agents["admiral"]; a.SessionID != "aaaaaaaa-full" || a.Told != len(v.Letters) {
 			t.Errorf("the admiral: %+v", a)
 		}
 		says(t, "Voyage "+name+": nothing to restart\n", dir, "resume", name)
@@ -265,8 +265,8 @@ func TestResumeStartsTheAdmiral(t *testing.T) {
 	fakeclaude.SetSessions(t, "bbbbbbbb "+busy)
 	stdin = "Do it."
 	must(t, worktreeOf(t, dir, "one"), "send", "implementor", "-")
-	m := find(t, dir, "one")
-	if err := m.Change(func(m *voyage.Voyage) { delete(m.Agents, "admiral") }); err != nil {
+	v := find(t, dir, "one")
+	if err := v.Change(func(v *voyage.Voyage) { delete(v.Agents, "admiral") }); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
@@ -286,8 +286,8 @@ func TestResumeIsAChange(t *testing.T) {
 		}
 		fakeclaude.SetSessions(t, sessions...)
 		must(t, dir, "resume", "one")
-		if m := find(t, dir, "one"); time.Since(m.Active) > time.Hour {
-			t.Errorf("with the sessions %q it last changed at %v", sessions, m.Active)
+		if v := find(t, dir, "one"); time.Since(v.Active) > time.Hour {
+			t.Errorf("with the sessions %q it last changed at %v", sessions, v.Active)
 		}
 	}
 }
@@ -348,8 +348,8 @@ func TestForget(t *testing.T) {
 	// Resuming a forgotten voyage brings it back open.
 	must(t, dir, "forget", "one")
 	must(t, dir, "resume", "one")
-	if m, err := voyage.Find(dir, "one"); err != nil || m.Closed || m.Forgotten {
-		t.Errorf("resumed: %+v, %v", m, err)
+	if v, err := voyage.Find(dir, "one"); err != nil || v.Closed || v.Forgotten {
+		t.Errorf("resumed: %+v, %v", v, err)
 	}
 
 	// A forgotten voyage can be deleted by its name.

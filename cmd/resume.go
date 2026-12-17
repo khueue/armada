@@ -46,11 +46,11 @@ var resumeCmd = &cobra.Command{
 // returns what it did, in a sentence: when some came back and others did
 // not, with an error.
 func resumeVoyage(root, name string) (string, error) {
-	m, err := voyage.Find(root, name)
+	v, err := voyage.Find(root, name)
 	if err != nil {
 		return "", err
 	}
-	if _, err := os.Stat(m.WorktreePath(root)); err != nil {
+	if _, err := os.Stat(v.WorktreePath(root)); err != nil {
 		return "", fmt.Errorf("voyage %s has no worktree any more", name)
 	}
 	// Nothing is done when Claude Code cannot say what runs.
@@ -60,8 +60,8 @@ func resumeVoyage(root, name string) (string, error) {
 	var did []string
 	var restarted []string
 	var errs []error
-	for _, agent := range m.Roles() {
-		what, err := resumeAgent(root, &m, agent)
+	for _, agent := range v.Roles() {
+		what, err := resumeAgent(root, &v, agent)
 		switch {
 		case err != nil:
 			errs = append(errs, fmt.Errorf("%s: %w", agent, err))
@@ -76,7 +76,7 @@ func resumeVoyage(root, name string) (string, error) {
 	}
 	// An open voyage is in the tree, whether it was forgotten or not. For one
 	// that was open the writing alone counts: it has changed today.
-	errs = append(errs, m.Change(func(m *voyage.Voyage) { m.Closed, m.Forgotten = false, false }))
+	errs = append(errs, v.Change(func(v *voyage.Voyage) { v.Closed, v.Forgotten = false, false }))
 	err = errors.Join(errs...)
 	switch {
 	case len(did) > 0:
@@ -98,17 +98,17 @@ const (
 // the admiral when it never was, and says which it did. It looks at the
 // session while no other command starts or stops the agent: a letter may have
 // brought it back a moment ago, and to restart it then would cut it off.
-func resumeAgent(root string, m *voyage.Voyage, name string) (did int, err error) {
-	unlock, err := m.LockAgent(name)
+func resumeAgent(root string, v *voyage.Voyage, name string) (did int, err error) {
+	unlock, err := v.LockAgent(name)
 	if err != nil {
 		return leftAlone, err
 	}
 	defer unlock()
-	agent := m.Agents[name]
+	agent := v.Agents[name]
 	switch {
 	case agent.SessionID == "" && name == role.Admiral:
-		return wasStarted, startAdmiral(root, m)
-	case agent.SessionID == "" || name != role.Admiral && !m.Owes(name):
+		return wasStarted, startAdmiral(root, v)
+	case agent.SessionID == "" || name != role.Admiral && !v.Owes(name):
 		return leftAlone, nil
 	}
 	session, err := settled(agent)
@@ -119,7 +119,7 @@ func resumeAgent(root string, m *voyage.Voyage, name string) (did int, err error
 	if err != nil {
 		return leftAlone, err
 	}
-	return wasRestarted, claude.Resume(m.WorktreePath(root), agent.SessionID, options(r), "")
+	return wasRestarted, claude.Resume(v.WorktreePath(root), agent.SessionID, options(r), "")
 }
 
 func init() {

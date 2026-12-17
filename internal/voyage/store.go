@@ -40,8 +40,8 @@ func WorktreeOf(id string) string {
 }
 
 // WorktreePath returns where the voyage's worktree is.
-func (m Voyage) WorktreePath(root string) string {
-	return filepath.Join(root, m.Worktree)
+func (v Voyage) WorktreePath(root string) string {
+	return filepath.Join(root, v.Worktree)
 }
 
 // NewID returns an id for a voyage that starts now, which neither a voyage
@@ -60,8 +60,8 @@ func PlaceholderBranch(id string) string {
 }
 
 // Unnamed says whether the voyage still goes by its id.
-func (m Voyage) Unnamed() bool {
-	return m.Name == m.ID
+func (v Voyage) Unnamed() bool {
+	return v.Name == v.ID
 }
 
 // NeedFleet says what to do in a repo that has not been set up, and nothing
@@ -126,9 +126,9 @@ func Find(root, name string) (Voyage, error) {
 	if err != nil {
 		return Voyage{}, err
 	}
-	for _, m := range voyages {
-		if m.Name == name {
-			return m, nil
+	for _, v := range voyages {
+		if v.Name == name {
+			return v, nil
 		}
 	}
 	return Voyage{}, fmt.Errorf("no voyage %q", name)
@@ -141,9 +141,9 @@ func ForWorktree(root, worktree string) (Voyage, error) {
 		return Voyage{}, err
 	}
 	want := resolve(worktree)
-	for _, m := range voyages {
-		if resolve(m.WorktreePath(root)) == want {
-			return m, nil
+	for _, v := range voyages {
+		if resolve(v.WorktreePath(root)) == want {
+			return v, nil
 		}
 	}
 	return Voyage{}, fmt.Errorf("%s is not a voyage's worktree", worktree)
@@ -158,25 +158,25 @@ func resolve(path string) string {
 
 // Change changes the voyage's record and nothing that another command has
 // written in it: it reads voyage.json again, makes the change and writes the
-// file, while any other Change of the voyage waits. m is then the voyage as
+// file, while any other Change of the voyage waits. v is then the voyage as
 // recorded. The change is made under the lock, so it must be quick: find out
 // first what to write.
-func (m *Voyage) Change(change func(*Voyage)) error {
-	return m.TryChange(func(m *Voyage) error {
-		change(m)
+func (v *Voyage) Change(change func(*Voyage)) error {
+	return v.TryChange(func(v *Voyage) error {
+		change(v)
 		return nil
 	})
 }
 
 // TryChange is Change for a change that can fail. The record is then left as
 // it was.
-func (m *Voyage) TryChange(change func(*Voyage) error) error {
-	unlock, err := lock.Take(filepath.Join(m.Folder, "locks", "voyage"))
+func (v *Voyage) TryChange(change func(*Voyage) error) error {
+	unlock, err := lock.Take(filepath.Join(v.Folder, "locks", "voyage"))
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	now, err := read(filepath.Join(m.Folder, "voyage.json"))
+	now, err := read(filepath.Join(v.Folder, "voyage.json"))
 	if err != nil {
 		return err
 	}
@@ -186,19 +186,19 @@ func (m *Voyage) TryChange(change func(*Voyage) error) error {
 	if err := now.Save(); err != nil {
 		return err
 	}
-	*m = now
+	*v = now
 	return nil
 }
 
 // LockAgent keeps every other command from starting, stopping or telling
-// the named agent until unlock is called, however long that takes. m is
+// the named agent until unlock is called, however long that takes. v is
 // then the voyage as recorded. Changes to the voyage do not wait for it.
-func (m *Voyage) LockAgent(name string) (unlock func(), err error) {
-	unlock, err = lock.Take(filepath.Join(m.Folder, "locks", "agent-"+name))
+func (v *Voyage) LockAgent(name string) (unlock func(), err error) {
+	unlock, err = lock.Take(filepath.Join(v.Folder, "locks", "agent-"+name))
 	if err != nil {
 		return nil, err
 	}
-	if err := m.Reload(); err != nil {
+	if err := v.Reload(); err != nil {
 		unlock()
 		return nil, err
 	}
@@ -206,20 +206,20 @@ func (m *Voyage) LockAgent(name string) (unlock func(), err error) {
 }
 
 // Reload reads the voyage again.
-func (m *Voyage) Reload() error {
-	now, err := read(filepath.Join(m.Folder, "voyage.json"))
+func (v *Voyage) Reload() error {
+	now, err := read(filepath.Join(v.Folder, "voyage.json"))
 	if err != nil {
 		return err
 	}
-	*m = now
+	*v = now
 	return nil
 }
 
 // Save writes voyage.json whole, replacing it in one step. It is for a new
 // voyage: one that is there already is changed with Change.
-func (m Voyage) Save() error {
-	if err := os.MkdirAll(m.LettersDir(), 0o755); err != nil {
+func (v Voyage) Save() error {
+	if err := os.MkdirAll(v.LettersDir(), 0o755); err != nil {
 		return err
 	}
-	return jsonfmt.Write(filepath.Join(m.Folder, "voyage.json"), m)
+	return jsonfmt.Write(filepath.Join(v.Folder, "voyage.json"), v)
 }
