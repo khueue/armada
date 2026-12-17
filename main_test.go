@@ -66,8 +66,8 @@ func TestExitCodes(t *testing.T) {
 		t.Errorf("an unknown command: %d, %q", code, said)
 	}
 
-	// "armada wait" tells the admiral what happened by its exit code, with
-	// a line on standard error and no "Error:" before it.
+	// "armada wait" says on standard output why it returned, and exits 0
+	// whatever it was. Where it cannot wait it fails as any command does.
 	const admiral = "aaaaaaaa " + fakeclaude.Done
 	fakeclaude.Install(t)
 	fakeclaude.SetSessions(t, admiral)
@@ -89,7 +89,7 @@ func TestExitCodes(t *testing.T) {
 	if code, out, said := armada(t, worktree, "send", "reviewer", letter); code != 0 || out != "Letter 1: "+filepath.Join(inbox, "reviewer", "001-admiral.md")+"\nThe reviewer is started.\n" {
 		t.Fatalf("send: %d, %q, %q", code, out, said)
 	}
-	if code, out, said := armada(t, worktree, "wait"); code != 3 || said != "reviewer: waits on a permission prompt\n" || out != "" {
+	if code, out, said := armada(t, worktree, "wait"); code != 0 || out != "An agent waits for the user in the middle of a turn: tell the user which.\nreviewer: waits on a permission prompt\n" || said != "" {
 		t.Errorf("wait on a prompt: %d, %q, %q", code, out, said)
 	}
 	// An agent that was just told of a letter has a moment to show that it
@@ -98,12 +98,19 @@ func TestExitCodes(t *testing.T) {
 	text := testkit.Read(t, record)
 	testkit.Write(t, record, regexp.MustCompile(`"toldAt": "[^"]*"`).ReplaceAllString(text, `"toldAt": "2026-12-14T09:00:00Z"`))
 	fakeclaude.SetSessions(t, admiral)
-	if code, out, said := armada(t, worktree, "wait"); code != 4 || said != "nobody is at work, and these owe a letter: reviewer\n" || out != "" {
+	if code, out, said := armada(t, worktree, "wait"); code != 0 || out != "Nobody is at work: write to those that owe a letter, or go on.\nThese owe a letter: reviewer\n" || said != "" {
 		t.Errorf("wait with the session gone: %d, %q, %q", code, out, said)
 	}
 	answer := filepath.Join(inbox, "admiral", "002-reviewer.md")
 	testkit.Write(t, answer, "pass")
-	if code, out, said := armada(t, worktree, "wait"); code != 0 || out != "reviewer (not at work): "+answer+"\nThey are unread: `armada inbox` marks them read.\n" || said != "" {
+	if code, out, said := armada(t, worktree, "wait"); code != 0 || out != "You have unread letters: `armada inbox` prints them and marks them read.\nreviewer (not at work): "+answer+"\n" || said != "" {
 		t.Errorf("wait with a letter: %d, %q, %q", code, out, said)
+	}
+	if code, out, said := armada(t, worktree, "wait", "long"); code != 1 || !strings.HasPrefix(said, "Error: ") || out != "" {
+		t.Errorf("wait with an argument: %d, %q, %q", code, out, said)
+	}
+	t.Setenv(claude.SessionEnv, "")
+	if code, out, said := armada(t, dir, "wait"); code != 1 || !strings.HasPrefix(said, "Error: ") || out != "" {
+		t.Errorf("wait by nobody in a voyage: %d, %q, %q", code, out, said)
 	}
 }

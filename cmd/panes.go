@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -8,10 +9,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/rex"
 	"github.com/khueue/armada/internal/role"
+	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -89,7 +92,7 @@ func panes(root string, m voyage.Voyage, sessions map[string]claude.Session, bes
 // returns nil when no tab shows the voyage and beside is not set.
 func panesNow(root string, m voyage.Voyage, beside string) (map[string]string, error) {
 	if beside != "" {
-		tab, err := tabWith(beside)
+		tab, err := tabWith(context.Background(), beside)
 		if err != nil {
 			return nil, err
 		}
@@ -99,7 +102,7 @@ func panesNow(root string, m voyage.Voyage, beside string) (map[string]string, e
 		}
 		return shown, rex.Close(others...)
 	}
-	tabs, err := rex.Tabs()
+	tabs, err := rex.Tabs(context.Background())
 	if err != nil {
 		return nil, err
 	}
@@ -137,8 +140,8 @@ func sortPanes(root string, tab rex.Tab, name string) (shown map[string]string, 
 var errNoTab = errors.New("no tab holds the pane Armada runs in")
 
 // tabWith returns the tab that holds the pane.
-func tabWith(pane string) (rex.Tab, error) {
-	tabs, err := rex.Tabs()
+func tabWith(ctx context.Context, pane string) (rex.Tab, error) {
+	tabs, err := rex.Tabs(ctx)
 	if err != nil {
 		return rex.Tab{}, err
 	}
@@ -152,7 +155,7 @@ func tabWith(pane string) (rex.Tab, error) {
 
 // labelled returns the panes whose label matches, in whatever tab they are.
 func labelled(match func(label string) bool) ([]rex.Pane, error) {
-	tabs, err := rex.Tabs()
+	tabs, err := rex.Tabs(context.Background())
 	if err != nil {
 		return nil, err
 	}
@@ -259,10 +262,42 @@ func openVoyage(root, name, agent string) error {
 	return rex.Focus(pane)
 }
 
+// besideWithin is how long the tree waits for Rex to say what is beside it.
+// The next refresh waits for that answer.
+var besideWithin = time.Second
+
+// besideTree says what has panes in the tab Armada runs in, whoever opened
+// them. When Rex does not answer in time that is nothing: the tree is still
+// worth drawing.
+func besideTree(root string, views []voyage.View) ui.Beside {
+	ctx, cancel := context.WithTimeout(context.Background(), besideWithin)
+	defer cancel()
+	tab, err := tabWith(ctx, rex.Self())
+	if err != nil {
+		return ui.Beside{}
+	}
+	var beside ui.Beside
+	names := map[string]bool{}
+	for _, p := range tab.Panes {
+		if p.Label == governorPane(root) {
+			beside.Governor = true
+		}
+		if name, _, ok := paneParts(p.Label); ok {
+			names[name] = true
+		}
+	}
+	for _, v := range views {
+		if names[v.Name] {
+			beside.Voyages = append(beside.Voyages, v.ID)
+		}
+	}
+	return beside
+}
+
 // closePanes closes the agents' panes in the tab Armada runs in, the
 // governor's among them. The sessions keep running.
 func closePanes(root string) error {
-	tab, err := tabWith(rex.Self())
+	tab, err := tabWith(context.Background(), rex.Self())
 	if errors.Is(err, errNoTab) {
 		return nil
 	}
@@ -312,7 +347,7 @@ func governorPane(root string) string {
 // showGovernor shows the governor to the right of the pane Armada runs in,
 // in place of any voyage there, and focuses it.
 func showGovernor(root, sessionID string) error {
-	tab, err := tabWith(rex.Self())
+	tab, err := tabWith(context.Background(), rex.Self())
 	if err != nil {
 		return err
 	}

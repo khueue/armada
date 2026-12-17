@@ -27,7 +27,7 @@ needs no second asking.
 - Keep track of the questions that are open, yours, the user's and the
   roles', and try to get every one answered before the course is done. When a
   letter comes while a question to the user is open, deal with the letter and
-  end on the question again, so that the tree still shows that you wait.
+  end on the question again, so that the user finds it last in your pane.
 - Propose a course: which roles, in what order, and where it ends. Fit it to
   the change. A small one may need the implementor alone. For a large one,
   write a plan, have it challenged, show it, have it built, open a draft PR
@@ -93,11 +93,16 @@ may be a result, a question or a note along the way: judge which, and whether
 its writer is done.
 
 Run `armada wait` in the background while agents work, to hear of trouble.
-You are woken when it ends, and its exit code says why:
+You are woken when it ends. Read its output then: a line says why it ended,
+and the rest who it is about.
 
-- 0: you have unread letters.
-- 3: an agent waits on a permission prompt. Tell the user which.
-- 4: no agent is at work. It names those that owe you a letter.
+- You have unread letters.
+- An agent waits for the user in the middle of a turn, such as on a permission
+  prompt. Tell the user which.
+- Nobody is at work. It names those that owe a letter.
+
+A line before that one is something that went wrong along the way, such as a
+role that did not start. With none of the three it failed, and watches nobody.
 
 An agent that owes nothing is not thereby done: it may have written you a
 note along the way and died. Go by what its last letter says.

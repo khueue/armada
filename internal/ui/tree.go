@@ -133,6 +133,40 @@ type Fleet struct {
 
 	Governor *voyage.AgentView
 	Voyages  []voyage.View
+
+	Beside Beside
+}
+
+// Beside is what has panes beside the tree.
+type Beside struct {
+	Governor bool
+	Voyages  []string // by id
+}
+
+// gutterWidth is how far the screen sets the governor, the voyages and the
+// agents in from the headings. The mark of what is shown beside the tree
+// stands there.
+const gutterWidth = 2
+
+// gutter is what the screen draws before a line: the mark, in the colour of
+// the name it stands before, or the room for it. A heading has neither.
+func (b Beside) gutter(r row, l look) string {
+	style, shown := l.plain, false
+	switch r.kind {
+	case plainRow, foldRow:
+		return ""
+	case governorRow:
+		shown = b.Governor
+	case voyageRow:
+		style, shown = l.voyage, slices.Contains(b.Voyages, r.id)
+		if r.voyage.Closed {
+			style = l.dim
+		}
+	}
+	if shown {
+		return style.Render("▸ ")
+	}
+	return l.plain.Render(strings.Repeat(" ", gutterWidth))
 }
 
 // governorTitle is what the governor's line reads, in lower case as the
@@ -174,11 +208,10 @@ func unread(a voyage.AgentView, l look) string {
 // closed voyages come last, under "CLOSED", a line each, the one closed last
 // first.
 func layout(governor *voyage.AgentView, views []voyage.View, now time.Time, fold folding) []row {
-	nameWidth, prWidth := 0, 0
+	nameWidth := 0
 	var today, older, closed []voyage.View
 	for _, v := range views {
 		nameWidth = max(nameWidth, len(v.Name))
-		prWidth = max(prWidth, len(prText(v.PR)))
 		switch {
 		case v.Closed:
 			closed = append(closed, v)
@@ -210,7 +243,7 @@ func layout(governor *voyage.AgentView, views []voyage.View, now time.Time, fold
 		voyages []voyage.View
 	}{{"TODAY", today}, {"OLDER", older}} {
 		for i, v := range section.voyages {
-			lines := voyageRows(v, nameWidth, prWidth, now)
+			lines := voyageRows(v, nameWidth, now)
 			if i == 0 {
 				lines = slices.Insert(lines, 0, row{text: dimStyle.Render(section.title)})
 			}
@@ -230,7 +263,7 @@ func layout(governor *voyage.AgentView, views []voyage.View, now time.Time, fold
 	}
 	add(heading)
 	for _, v := range closed {
-		rows = append(rows, voyageRows(v, nameWidth, prWidth, now)...)
+		rows = append(rows, voyageRows(v, nameWidth, now)...)
 	}
 	return rows
 }
@@ -244,11 +277,11 @@ func sameDay(a, b time.Time) bool {
 
 // voyageRows are a voyage's line and, unless it is closed, the lines of its
 // agents that have started, or that a letter waits for, which hang off it.
-func voyageRows(v voyage.View, nameWidth, prWidth int, now time.Time) []row {
+func voyageRows(v voyage.View, nameWidth int, now time.Time) []row {
 	rows := []row{{
 		kind: voyageRow, id: v.ID,
-		text:   voyageLine(v, nameWidth, prWidth, treeLook),
-		lit:    voyageLine(v, nameWidth, prWidth, barLook),
+		text:   voyageLine(v, nameWidth, treeLook),
+		lit:    voyageLine(v, nameWidth, barLook),
 		voyage: v,
 	}}
 	if v.Closed {
@@ -276,20 +309,12 @@ func voyageRows(v voyage.View, nameWidth, prWidth int, now time.Time) []row {
 	return rows
 }
 
-// voyageLine is a voyage's own line. A closed voyage's is all dim. The
-// columns are padded so that the pull requests and the "!" line up, but no
-// line ends in spaces.
-func voyageLine(v voyage.View, nameWidth, prWidth int, l look) string {
-	name, pr := fmt.Sprintf("%-*s", nameWidth, v.Name), ""
-	if prWidth > 0 {
-		pr = fmt.Sprintf("  %-*s", prWidth, prText(v.PR))
-	}
-	marked := v.NeedsUser() && !v.Closed
-	if !marked {
-		pr = strings.TrimRight(pr, " ")
-		if pr == "" {
-			name = v.Name
-		}
+// voyageLine is a voyage's own line: its name, and its pull request in a
+// column when it has one. A closed voyage's is all dim.
+func voyageLine(v voyage.View, nameWidth int, l look) string {
+	name, pr := v.Name, ""
+	if v.PR != 0 {
+		name, pr = fmt.Sprintf("%-*s", nameWidth, v.Name), "  "+prText(v.PR)
 	}
 	if v.Closed {
 		return l.dim.Render(name + pr)
@@ -297,9 +322,6 @@ func voyageLine(v voyage.View, nameWidth, prWidth int, l look) string {
 	text := l.voyage.Render(name)
 	if pr != "" {
 		text += l.dim.Render(pr)
-	}
-	if marked {
-		text += l.plain.Render("  ") + l.needs.Render("!")
 	}
 	return text
 }
@@ -314,7 +336,8 @@ func branchLine(a voyage.AgentView, branch string, now time.Time, l look) string
 	return text + unread(a, l)
 }
 
-// Plain renders the tree without a selection, for "armada status".
+// Plain renders the tree for "armada status": without a selection, and without
+// the gutter, as nothing is shown beside it.
 func Plain(f Fleet, now time.Time) string {
 	var b strings.Builder
 	for _, r := range layout(f.Governor, f.Voyages, now, foldNever) {
@@ -330,6 +353,8 @@ func Plain(f Fleet, now time.Time) string {
 	return b.String()
 }
 
+// prText is a pull request as the tree shows it and the filter finds it, or
+// nothing when there is none.
 func prText(pr int) string {
 	if pr == 0 {
 		return ""

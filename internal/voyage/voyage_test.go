@@ -107,7 +107,7 @@ func TestView(t *testing.T) {
 		{claude.Session{}, Stopped},
 	} {
 		got := view(map[string]claude.Session{"implementor": c.session}, "implementor")
-		if got.State != c.want || got.Unread != 2 {
+		if got.State != c.want || got.Unread != 2 || got.OnPrompt != (c.want == Waiting) {
 			t.Errorf("%+v: got %+v, want %s", c.session, got, c.want)
 		}
 		// It has worked since it was last told of a letter.
@@ -121,18 +121,21 @@ func TestView(t *testing.T) {
 
 	// The admiral works only while it takes a turn. A session is busy
 	// between turns too, while a background command of its runs, as
-	// "armada wait" does: the tempo tells the two apart. When its turn
-	// ended with a question it waits for the user.
+	// "armada wait" does: the tempo tells the two apart. Between turns it
+	// waits for the user, as no agent works here, however Claude Code sums
+	// up its last turn.
 	for _, c := range []struct {
 		session claude.Session
 		want    string
 	}{
 		{claude.Session{Status: "busy", State: "working"}, Working},
 		{claude.Session{Status: "busy", State: "working", Tempo: "active"}, Working},
-		{claude.Session{Status: "busy", State: "working", Tempo: "idle"}, Idle},
+		{claude.Session{Status: "busy", State: "working", Tempo: "idle"}, Waiting},
 		{claude.Session{Status: "busy", State: "blocked", Tempo: "idle"}, Waiting},
-		{claude.Session{Status: "idle", State: "working"}, Idle},
-		{claude.Session{Status: "idle", State: "done"}, Idle},
+		{claude.Session{Status: "busy", State: "blocked", Tempo: "blocked"}, Waiting},
+		{claude.Session{Status: "busy", State: "blocked", Tempo: "active"}, Working},
+		{claude.Session{Status: "idle", State: "working"}, Waiting},
+		{claude.Session{Status: "idle", State: "done"}, Waiting},
 		{claude.Session{Status: "idle", State: "blocked"}, Waiting},
 		{claude.Session{Status: "waiting", State: "blocked"}, Waiting},
 		{claude.Session{State: "done"}, Stopped},
@@ -141,9 +144,136 @@ func TestView(t *testing.T) {
 		if got := view(sessions, "admiral").State; got != c.want {
 			t.Errorf("admiral, %+v: got %s, want %s", c.session, got, c.want)
 		}
-		if got := m.View(sessions).NeedsUser(); got != (c.want == Waiting) {
-			t.Errorf("admiral, %+v: needs the user: %v", c.session, got)
+		if got := view(sessions, "admiral").OnPrompt; got != (c.session.Status == "waiting") {
+			t.Errorf("admiral, %+v: on a prompt: %v", c.session, got)
 		}
+	}
+
+	// While an agent works an admiral between turns is idle, also when Claude
+	// Code says that it asked something. An agent in any other state, on a
+	// permission prompt too, is not at work.
+	between := claude.Session{Status: "idle", State: "done"}
+	blocked := claude.Session{Status: "idle", State: "blocked"}
+	works := claude.Session{Status: "busy", State: "working"}
+	prompt := claude.Session{Status: "waiting", State: "blocked"}
+	for _, c := range []struct {
+		admiral, implementor claude.Session
+		want                 string
+	}{
+		{between, works, Idle},
+		{claude.Session{Status: "busy", State: "working", Tempo: "idle"}, works, Idle},
+		{blocked, works, Idle},
+		{claude.Session{Status: "busy", State: "blocked", Tempo: "blocked"}, works, Idle},
+		{prompt, works, Waiting},
+		{works, works, Working},
+		{claude.Session{}, works, Stopped},
+		{between, between, Waiting},
+		{between, prompt, Waiting},
+		{between, claude.Session{}, Waiting},
+		{works, between, Working},
+	} {
+		sessions := map[string]claude.Session{"admiral": c.admiral, "implementor": c.implementor}
+		if got := view(sessions, "admiral").State; got != c.want {
+			t.Errorf("admiral %+v, implementor %+v: got %s, want %s", c.admiral, c.implementor, got, c.want)
+		}
+	}
+
+	// An agent told of a letter a moment ago is about to work, though its
+	// session does not show it yet: the admiral is idle. One that has got to
+	// a permission prompt meanwhile waits for the user, and so does the
+	// admiral. After the grace only the session counts.
+	for _, c := range []struct {
+		ago         time.Duration
+		implementor claude.Session
+		want        string
+	}{
+		{Grace / 2, between, Idle},
+		{Grace / 2, claude.Session{}, Idle},
+		{Grace / 2, prompt, Waiting},
+		{2 * Grace, between, Waiting},
+	} {
+		m.Agents["implementor"] = Agent{SessionID: "implementor", Read: 2, ToldAt: time.Now().Add(-c.ago)}
+		sessions := map[string]claude.Session{"admiral": between, "implementor": c.implementor}
+		if got := view(sessions, "admiral").State; got != c.want {
+			t.Errorf("told %v ago, implementor %+v: the admiral is %s, want %s", c.ago, c.implementor, got, c.want)
+		}
+	}
+
+	// The admiral's own letter does not count as an agent at work, but when
+	// it has just been told of one that it has not read, it is about to take
+	// a turn. On a prompt it waits for the user all the same. Later only the
+	// user can get it going.
+	for _, c := range []struct {
+		read    int
+		ago     time.Duration
+		admiral claude.Session
+		want    string
+	}{
+		{3, 0, between, Waiting},
+		{0, Grace / 2, between, Idle},
+		{0, 2 * Grace, between, Waiting},
+		{0, 0, blocked, Idle},
+		{0, 0, prompt, Waiting},
+		{0, 0, claude.Session{}, Stopped},
+	} {
+		m.Agents["admiral"] = Agent{SessionID: "admiral", Read: c.read, Told: 3, ToldAt: time.Now().Add(-c.ago)}
+		if got := view(map[string]claude.Session{"admiral": c.admiral}, "admiral"); got.State != c.want || (got.Unread == 0) != (c.read == 3) {
+			t.Errorf("read up to %d, told %v ago, %+v: got %+v, want %s", c.read, c.ago, c.admiral, got, c.want)
+		}
+	}
+
+	// A letter it was never told of counts from when it was filed. One it
+	// was told of does not, nor one whose file is gone.
+	file := filepath.Join(t.TempDir(), "003-implementor.md")
+	testkit.Write(t, file, "Done.")
+	m.Letters[2].Path = file
+	for _, c := range []struct {
+		ago  time.Duration
+		told int
+		want string
+	}{
+		{Grace / 2, 0, Idle},
+		{Grace / 2, 3, Waiting},
+		{2 * Grace, 0, Waiting},
+	} {
+		filed := time.Now().Add(-c.ago)
+		if err := os.Chtimes(file, filed, filed); err != nil {
+			t.Fatal(err)
+		}
+		m.Agents["admiral"] = Agent{SessionID: "admiral", Told: c.told}
+		if got := view(map[string]claude.Session{"admiral": between}, "admiral"); got.State != c.want || got.Unread != 1 {
+			t.Errorf("filed %v ago, told of %d: got %+v, want %s", c.ago, c.told, got, c.want)
+		}
+	}
+	// Of more than one it is the newest that counts, as an older one may
+	// have been missed long ago.
+	newer := filepath.Join(filepath.Dir(file), "007-implementor.md")
+	testkit.Write(t, newer, "And the tests.")
+	one := m.Letters
+	m.Letters = append(slices.Clone(one), Letter{Number: 7, To: "admiral", From: "implementor", Path: newer})
+	m.Agents["admiral"] = Agent{SessionID: "admiral"}
+	for _, c := range []struct {
+		older, newer time.Duration
+		want         string
+	}{
+		{2 * Grace, Grace / 2, Idle},
+		{Grace / 2, 2 * Grace, Waiting},
+	} {
+		for path, ago := range map[string]time.Duration{file: c.older, newer: c.newer} {
+			filed := time.Now().Add(-ago)
+			if err := os.Chtimes(path, filed, filed); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := view(map[string]claude.Session{"admiral": between}, "admiral"); got.State != c.want || got.Unread != 2 {
+			t.Errorf("filed %v and %v ago: got %+v, want %s", c.older, c.newer, got, c.want)
+		}
+	}
+	m.Letters = one
+
+	m.Letters[2].Path = file + ".gone"
+	if got := view(map[string]claude.Session{"admiral": between}, "admiral"); got.State != Waiting {
+		t.Errorf("a letter whose file is gone: %+v", got)
 	}
 
 	// A role whose agent did not start has a letter and no session.
@@ -160,11 +290,57 @@ func TestStanding(t *testing.T) {
 		t.Errorf("without a session: %+v", got)
 	}
 	sessions := map[string]claude.Session{"g": {Status: "waiting", WaitingFor: "permission prompt"}}
-	if got := Standing("governor", "g", sessions); got.State != Waiting || got.SessionID != "g" {
+	if got := Standing("governor", "g", sessions); got.State != Waiting || !got.OnPrompt || got.SessionID != "g" {
 		t.Errorf("on a permission prompt: %+v", got)
 	}
 	if got := Standing("governor", "gone", sessions); got.State != Stopped {
 		t.Errorf("not listed: %+v", got)
+	}
+}
+
+// An agent that got a letter in the last seconds may be about to take a turn
+// on it, whatever its session shows, unless it takes one already.
+func TestStarting(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	between := claude.Session{Status: "idle", State: "done"}
+	blocked := claude.Session{Status: "idle", State: "blocked"}
+	works := claude.Session{Status: "busy", State: "working"}
+	prompt := claude.Session{Status: "waiting", State: "blocked"}
+	lately, long := time.Now().Add(-Grace/2), time.Now().Add(-2*Grace)
+	for _, c := range []struct {
+		name    string
+		to      string
+		agent   Agent
+		filed   time.Time
+		session claude.Session
+		want    bool
+	}{
+		{"a role just told", "implementor", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, between, true},
+		{"a role that has read it already", "implementor", Agent{SessionID: "s", Read: 1, Told: 1, ToldAt: lately}, long, between, true},
+		{"a role that is brought back", "implementor", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, claude.Session{}, true},
+		{"a role about to be told", "implementor", Agent{SessionID: "s"}, lately, between, true},
+		{"a role about to be started", "implementor", Agent{}, lately, claude.Session{}, true},
+		{"a role told long ago", "implementor", Agent{SessionID: "s", Told: 1, ToldAt: long}, long, between, false},
+		{"a role at work", "implementor", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, works, false},
+		{"a role on a prompt", "implementor", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, prompt, false},
+		{"an admiral just told", "admiral", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, between, true},
+		{"an admiral that asked", "admiral", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, blocked, true},
+		{"an admiral that has read it", "admiral", Agent{SessionID: "s", Read: 1, Told: 1, ToldAt: lately}, long, between, false},
+		{"an admiral told long ago", "admiral", Agent{SessionID: "s", Told: 1, ToldAt: long}, long, between, false},
+		{"an admiral at work", "admiral", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, works, false},
+		{"an admiral that does not run", "admiral", Agent{SessionID: "s"}, lately, claude.Session{}, false},
+	} {
+		file := filepath.Join(t.TempDir(), "001-user.md")
+		testkit.Write(t, file, "Go on.")
+		if err := os.Chtimes(file, c.filed, c.filed); err != nil {
+			t.Fatal(err)
+		}
+		m := Voyage{Agents: map[string]Agent{c.to: c.agent}, Letters: []Letter{{Number: 1, To: c.to, From: "user", Path: file}}}
+		for _, a := range m.View(map[string]claude.Session{"s": c.session}).Agents {
+			if want := c.want && a.Role == c.to; a.Starting != want {
+				t.Errorf("%s: %+v", c.name, a)
+			}
+		}
 	}
 }
 

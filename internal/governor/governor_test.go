@@ -80,7 +80,8 @@ func TestRecord(t *testing.T) {
 }
 
 // The governor talks to the user, like an admiral: it works only while it takes
-// a turn, and waits for the user after a question.
+// a turn. Unlike an admiral it is idle between turns, and waits for the user
+// only when Claude Code says that it asked something.
 func TestView(t *testing.T) {
 	g := Governor{SessionID: "g-full"}
 	for want, sessions := range map[string]map[string]claude.Session{
@@ -97,6 +98,21 @@ func TestView(t *testing.T) {
 	between := map[string]claude.Session{"g-full": {Status: "busy", State: "working", Tempo: "idle"}}
 	if got := g.View(between, "").State; got != voyage.Idle {
 		t.Errorf("between turns: %s", got)
+	}
+	// After a question the tempo is blocked, and it waits for the user.
+	asked := map[string]claude.Session{"g-full": {Status: "busy", State: "blocked", Tempo: "blocked"}}
+	if got := g.View(asked, "").State; got != voyage.Waiting {
+		t.Errorf("after a question, with a background command: %s", got)
+	}
+	// The question is the last turn's: in a new turn it works, and without a
+	// process it is stopped.
+	for want, session := range map[string]claude.Session{
+		voyage.Working: {Status: "busy", State: "blocked", Tempo: "active"},
+		voyage.Stopped: {State: "blocked"},
+	} {
+		if got := g.View(map[string]claude.Session{"g-full": session}, "").State; got != want {
+			t.Errorf("listed as blocked, %+v: got %s, want %s", session, got, want)
+		}
 	}
 	prompt := map[string]claude.Session{"g-full": {Status: "waiting", WaitingFor: "permission prompt"}}
 	if got := g.View(prompt, "").State; got != voyage.Waiting {

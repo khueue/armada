@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/khueue/armada/internal/fake"
 )
@@ -15,6 +16,10 @@ import (
 // LostEnv, when set, makes the fake not know which session it is in, as in
 // a Claude Code background session.
 const LostEnv = "FAKE_REX_LOST"
+
+// HangEnv, when set, makes the fake never answer "window ls", as a Rex that
+// hangs.
+const HangEnv = "FAKE_REX_HANG"
 
 const (
 	logEnv     = "FAKE_REX_LOG"     // file that calls are appended to
@@ -44,6 +49,8 @@ func run(args []string) int {
 	}
 
 	switch {
+	case strings.HasPrefix(line, "window ls") && os.Getenv(HangEnv) != "":
+		time.Sleep(time.Minute)
 	case line == "window ls --json" && os.Getenv(LostEnv) != "":
 		fmt.Fprintln(os.Stderr, "Error: rex window ls --json requires one session. Pass -s SESSION")
 		return 1

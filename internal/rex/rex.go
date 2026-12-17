@@ -4,11 +4,13 @@
 package rex
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/khueue/armada/internal/jsonfmt"
 )
@@ -42,12 +44,12 @@ func (t Tab) Has(pane string) bool {
 
 // Tabs lists the tabs of the Rex session Armada runs in. Where Rex cannot
 // tell which session that is, as in a Claude Code background session, it
-// lists the tabs of every session.
-func Tabs() ([]Tab, error) {
-	if out, err := run("window", "ls", "--json"); err == nil {
+// lists the tabs of every session. It gives up when the context ends.
+func Tabs(ctx context.Context) ([]Tab, error) {
+	if out, err := runWithin(ctx, "window", "ls", "--json"); err == nil {
 		return tabs(out)
 	}
-	out, err := run("ls", "--json")
+	out, err := runWithin(ctx, "ls", "--json")
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +63,7 @@ func Tabs() ([]Tab, error) {
 	}
 	all := []Tab{}
 	for _, session := range listing.Sessions {
-		out, err := run("window", "ls", "-s", session.SessionID, "--json")
+		out, err := runWithin(ctx, "window", "ls", "-s", session.SessionID, "--json")
 		if err != nil {
 			return nil, err
 		}
@@ -146,10 +148,19 @@ func Focus(pane string) error {
 }
 
 func run(args ...string) ([]byte, error) {
+	return runWithin(context.Background(), args...)
+}
+
+// runWithin runs rex, and stops it when the context ends.
+func runWithin(ctx context.Context, args ...string) ([]byte, error) {
 	// Never start a Rex server: Armada only uses one that runs.
-	cmd := exec.Command("rex", append([]string{"--autostart=false"}, args...)...)
+	cmd := exec.CommandContext(ctx, "rex", append([]string{"--autostart=false"}, args...)...)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
+	if _, limited := ctx.Deadline(); limited {
+		// What rex started may hold its output open when it is stopped.
+		cmd.WaitDelay = 100 * time.Millisecond
+	}
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("rex %s: %s", strings.Join(args[:min(1, len(args))], " "), strings.TrimSpace(stderr.String()))

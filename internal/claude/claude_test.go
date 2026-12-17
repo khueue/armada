@@ -49,7 +49,9 @@ func TestTempo(t *testing.T) {
 		{"id":"bbbbbbbb","sessionId":"b","status":"busy","state":"working"},
 		{"id":"cccccccc","sessionId":"c","status":"busy","state":"working"},
 		{"id":"dddddddd","sessionId":"d","status":"busy","state":"working"},
-		{"id":"eeeeeeee","sessionId":"e","status":"idle","state":"done"}
+		{"id":"eeeeeeee","sessionId":"e","status":"idle","state":"done"},
+		{"id":"ffffffff","sessionId":"f","status":"busy","state":"blocked"},
+		{"id":"gggggggg","sessionId":"g","status":"busy","state":"working"}
 	]`)
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
@@ -67,6 +69,8 @@ func TestTempo(t *testing.T) {
 	record("bbbbbbbb", `{"state":"working","tempo":"idle","inFlight":{"tasks":1},"detail":"cut \ud83d"}`)
 	record("cccccccc", `not json`)
 	record("eeeeeeee", `{"tempo":"idle"}`)
+	record("ffffffff", `{"state":"blocked","tempo":"blocked","inFlight":{"tasks":1}}`)
+	record("gggggggg", `{"tempo":"new"}`)
 	sessions, err := claude.Sessions()
 	if err != nil {
 		t.Fatal(err)
@@ -76,10 +80,12 @@ func TestTempo(t *testing.T) {
 		inTurn bool
 	}{
 		"a": {"active", true},
-		"b": {"idle", false}, // between turns, with a background command, and half an emoji in the record
-		"c": {"", true},      // a record that is not JSON
-		"d": {"", true},      // no record
-		"e": {"", false},     // not busy: the record is not read
+		"b": {"idle", false},    // between turns, with a background command, and half an emoji in the record
+		"c": {"", true},         // a record that is not JSON
+		"d": {"", true},         // no record
+		"e": {"", false},        // not busy: the record is not read
+		"f": {"blocked", false}, // between turns after a question, with a background command
+		"g": {"new", false},     // only "active" is a turn
 	} {
 		if s := sessions[id]; s.Tempo != want.tempo || s.InTurn() != want.inTurn {
 			t.Errorf("%s: got tempo %q and in turn %v, want %q and %v", id, s.Tempo, s.InTurn(), want.tempo, want.inTurn)

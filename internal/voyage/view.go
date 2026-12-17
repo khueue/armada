@@ -1,6 +1,8 @@
 package voyage
 
 import (
+	"os"
+	"slices"
 	"time"
 
 	"github.com/khueue/armada/internal/claude"
@@ -12,6 +14,14 @@ type AgentView struct {
 	Role      string `json:"role"`
 	State     string `json:"state"`
 	SessionID string `json:"sessionId,omitempty"`
+	// OnPrompt is set for an agent that waits for the user in the middle of
+	// a turn, on a permission prompt or a question. An admiral that waits
+	// between turns is not on one: closing its voyage cuts off no turn,
+	// though it ends a command that the admiral runs in the background.
+	OnPrompt bool `json:"onPrompt,omitzero"`
+	// Starting is set for an agent of a voyage that got a letter so lately
+	// that its turn on it may be about to start, and does not show yet.
+	Starting bool `json:"starting,omitzero"`
 	// Since is when the agent was last told of a letter, set while it
 	// works.
 	Since time.Time `json:"since,omitzero"`
@@ -33,14 +43,55 @@ type View struct {
 	Agents []AgentView `json:"agents"`
 }
 
-// NeedsUser says whether an agent of the voyage waits for the user.
-func (v View) NeedsUser() bool {
-	for _, a := range v.Agents {
-		if a.State == Waiting {
-			return true
-		}
+// Grace is how long after an agent was told of a letter its session may look
+// idle, or gone, without it counting: Claude Code takes a moment to list it as
+// working.
+var Grace = 15 * time.Second
+
+// Fresh says whether the agent was told of a letter so recently that its
+// session may not show it yet.
+func (a Agent) Fresh(now time.Time) bool {
+	return now.Sub(a.ToldAt) < Grace
+}
+
+// AtWork says whether the named agent works, or was told of a letter so
+// recently that it is about to.
+func (m Voyage) AtWork(name string, sessions map[string]claude.Session) bool {
+	agent := m.Agents[name]
+	return sessions[agent.SessionID].Busy() || agent.Fresh(time.Now())
+}
+
+// letterCame says whether the named agent has an unread letter that it was
+// told of so recently, or that was filed so recently when it was not told of
+// it, that a turn on it may be about to start. After that nothing may be
+// coming: a knock can fail, and is not tried again.
+func (m Voyage) letterCame(name string, now time.Time) bool {
+	unread := m.Unread(name)
+	if len(unread) == 0 {
+		return false
 	}
-	return false
+	if m.Agents[name].Fresh(now) {
+		return true
+	}
+	if !m.Untold(name) {
+		return false
+	}
+	file, err := os.Stat(unread[len(unread)-1].Path)
+	return err == nil && now.Sub(file.ModTime()) < Grace
+}
+
+// starting says whether a turn of the agent may be about to start. A letter
+// also brings back a role that does not run, but not an admiral.
+func (m Voyage) starting(a AgentView) bool {
+	switch {
+	case a.State == Working || a.OnPrompt:
+		return false
+	case a.Role == role.Admiral && (a.State == NotStarted || a.State == Stopped):
+		return false
+	case a.Role != role.Admiral && m.Agents[a.Role].Fresh(time.Now()):
+		return true
+	}
+	return m.letterCame(a.Role, time.Now())
 }
 
 // View combines the voyage with Claude Code's sessions.
@@ -49,15 +100,27 @@ func (m Voyage) View(sessions map[string]claude.Session) View {
 	for _, name := range m.Roles() {
 		v.Agents = append(v.Agents, m.agentView(name, sessions))
 	}
+	// An admiral between turns is idle while a role is at work, or when a
+	// letter has just come and its turn is about to start. Otherwise no
+	// agent of the voyage is in a turn or at work, and it is the user's move.
+	// A role on a prompt is not at work, however lately it was told of a
+	// letter.
+	atWork := func(a AgentView) bool {
+		return a.Role != role.Admiral && !a.OnPrompt && m.AtWork(a.Role, sessions)
+	}
+	for i, a := range v.Agents {
+		if a.Role == role.Admiral && a.State == Idle && !m.letterCame(a.Role, time.Now()) && !slices.ContainsFunc(v.Agents, atWork) {
+			v.Agents[i].State = Waiting
+		}
+	}
 	return v
 }
 
-// Standing is the view of an agent that talks to the user:
-// a voyage's admiral, or the repo's governor. It works only while it takes
-// a turn. Between turns it waits: for the user when its turn ended with a
-// question, which Claude Code sums up as blocked, and otherwise for its
-// agents, or for nothing. A session busy between turns has a background
-// command running, as the admiral's "armada wait" is.
+// Standing is the view of an agent that talks to the user: a voyage's
+// admiral, or the repo's governor. It works only while it takes a turn.
+// Between turns it is idle here: when it then waits for the user is for View
+// to say, and for the governor's own. A session busy between turns has a
+// background command running, as the admiral's "armada wait" is.
 func Standing(role, sessionID string, sessions map[string]claude.Session) AgentView {
 	a := AgentView{Role: role, SessionID: sessionID, State: Idle}
 	session := sessions[sessionID]
@@ -67,11 +130,9 @@ func Standing(role, sessionID string, sessions map[string]claude.Session) AgentV
 	case !session.Runs():
 		a.State = Stopped
 	case session.OnPrompt():
-		a.State = Waiting
+		a.State, a.OnPrompt = Waiting, true
 	case session.InTurn():
 		a.State = Working
-	case session.State == "blocked":
-		a.State = Waiting
 	}
 	return a
 }
@@ -88,7 +149,7 @@ func (m Voyage) agentView(name string, sessions map[string]claude.Session) Agent
 	case !session.Runs():
 		a.State = Stopped
 	case session.OnPrompt():
-		a.State = Waiting
+		a.State, a.OnPrompt = Waiting, true
 	// A role works while its session is busy, also when that is a
 	// background command it waits for. Where its last turn ended with a
 	// question it is idle: what it asks its admiral, it asks in a letter.
@@ -96,5 +157,6 @@ func (m Voyage) agentView(name string, sessions map[string]claude.Session) Agent
 		a.State, a.Since = Working, agent.ToldAt
 	}
 	a.Unread = len(m.Unread(name))
+	a.Starting = m.starting(a)
 	return a
 }

@@ -111,6 +111,7 @@ type Model struct {
 	talk     bool              // the news is worth a session with Claude
 	governor *voyage.AgentView // the governor, when the loader has one
 	all      []voyage.View     // every voyage
+	beside   Beside            // what is shown beside the tree
 	shown    int               // how many of them the filter lets through
 	rows     []row
 	selected int  // index into rows

@@ -53,6 +53,22 @@ func TestStatusJSON(t *testing.T) {
 	if reviewer.Role != "reviewer" || reviewer.State != voyage.Working || reviewer.SessionID != "bbbbbbbb-full" || reviewer.Since.IsZero() || reviewer.Unread != 1 {
 		t.Errorf("reviewer: %+v", reviewer)
 	}
+	// A script tells an admiral on a permission prompt from one that waits
+	// between turns, as the governor does before it closes a voyage.
+	for session, onPrompt := range map[string]bool{done: false, waiting: true} {
+		fakeclaude.SetSessions(t, "aaaaaaaa "+session, "bbbbbbbb "+done)
+		waits, err := armada(t, dir, "status", "--json")
+		if err != nil || !strings.Contains(waits, `"state": "waiting for you"`) || strings.Contains(waits, `"onPrompt": true`) != onPrompt {
+			t.Errorf("an admiral that is %s: %v, %s", session, err, waits)
+		}
+	}
+	// An agent that was just told of a letter does not show as working yet.
+	voyage.Grace = time.Hour
+	t.Cleanup(func() { voyage.Grace = 0 })
+	fakeclaude.SetSessions(t, "aaaaaaaa "+asking, "bbbbbbbb "+done)
+	if soon, err := armada(t, dir, "status", "--json"); err != nil || strings.Count(soon, `"starting": true`) != 1 {
+		t.Errorf("a reviewer that was just told: %v, %s", err, soon)
+	}
 	// The names a script reads.
 	for _, key := range []string{"id", "name", "pr", "active", "agents", "role", "state", "sessionId", "since", "unread"} {
 		if !strings.Contains(out, `"`+key+`": `) {

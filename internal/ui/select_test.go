@@ -64,7 +64,7 @@ func TestFold(t *testing.T) {
 	if press(m, "enter") != nil {
 		t.Error("Enter on the heading does more than show")
 	}
-	if got := shown(m); !strings.Contains(got, "CLOSED (12)\n c00\n c01\n") || !strings.Contains(got, "c11") || !m.on(foldRow) || !strings.Contains(got, "enter fold ·") {
+	if got := shown(m); !strings.Contains(got, "CLOSED (12)\n   c00\n   c01\n") || !strings.Contains(got, "c11") || !m.on(foldRow) || !strings.Contains(got, "enter fold ·") {
 		t.Errorf("unfolded: %s", got)
 	}
 	// They stay shown through a refresh, and Enter folds them again.
@@ -87,7 +87,7 @@ func TestFold(t *testing.T) {
 	for _, r := range "c0" {
 		press(m, string(r))
 	}
-	if got := shown(m); !strings.Contains(got, "\n CLOSED\n c00\n") || strings.Contains(got, "CLOSED (") {
+	if got := shown(m); !strings.Contains(got, "\n CLOSED\n   c00\n") || strings.Contains(got, "CLOSED (") {
 		t.Errorf("filtered: %s", got)
 	}
 	press(m, "esc")
@@ -276,8 +276,8 @@ func TestFilter(t *testing.T) {
 	}
 
 	// Letters out of their order find no name, and a pull request is
-	// not found by scattered letters.
-	for _, filter := range []string{"eno", "p1", "gpn 13"} {
+	// not found by scattered letters, nor where there is none.
+	for _, filter := range []string{"eno", "p1", "gpn 13", "#0"} {
 		press(m, "/")
 		typeIn(filter)
 		if m.shown != 0 {
@@ -378,10 +378,59 @@ func TestSelectionBar(t *testing.T) {
 	if len(bar) != 1 {
 		t.Fatalf("lines with the bar's background: %q", bar)
 	}
-	if plain := ansi.Strip(bar[0]); !strings.HasPrefix(plain, " └─ admiral       ! waiting for you") || lipgloss.Width(bar[0]) != 40 {
+	if plain := ansi.Strip(bar[0]); !strings.HasPrefix(plain, "   └─ admiral       ! waiting for you") || lipgloss.Width(bar[0]) != 40 {
 		t.Errorf("the bar: %q, %d wide", plain, lipgloss.Width(bar[0]))
 	}
 	if strings.Count(bar[0], "48;5;238") != strings.Count(bar[0], "\x1b[m") || !strings.Contains(bar[0], "38;5;215") {
 		t.Errorf("the bar's pieces: %q", bar[0])
+	}
+}
+
+// What is shown beside the tree has a mark before its name, in the name's own
+// look, and the other lines have room for it. The headings have none.
+func TestBeside(t *testing.T) {
+	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
+	fleet := Fleet{Governor: &governor, Voyages: append(sample(), voyage.View{ID: "old", Name: "old", Closed: true, Active: now})}
+	m := NewModel("repo", func() (Fleet, error) { return fleet, nil }, Actions{})
+	// tree is the drawn tree, from the governor's line down, without its
+	// margin.
+	tree := func() string {
+		t.Helper()
+		m.Update(m.reload())
+		_, text, _ := strings.Cut(ansi.Strip(m.View().Content), "/ filter\n\n")
+		text, _, _ = strings.Cut(text, "\n\n ↑↓")
+		return strings.ReplaceAll("\n"+text, "\n ", "\n")
+	}
+	none := "\n  ── governor      ○ idle\n\nOLDER\n  solo\n  └─ admiral       ! waiting for you\n\n" +
+		"  group/one  PR #12\n  ├─ admiral       ○ idle\n  └─ reviewer      ● working"
+	if got := tree(); !strings.HasPrefix(got, none) || !strings.Contains(got, "\n\nCLOSED\n  old") || strings.Contains(got, "▸") {
+		t.Errorf("nothing shown:%s", got)
+	}
+	for _, c := range []struct {
+		beside Beside
+		want   string
+	}{
+		{Beside{Voyages: []string{"group/one"}}, "\n▸ group/one  PR #12\n  ├─ admiral "},
+		{Beside{Governor: true}, "\n▸ ── governor      ○ idle\n"},
+		{Beside{Voyages: []string{"old"}}, "\nCLOSED\n▸ old"},
+	} {
+		fleet.Beside = c.beside
+		if got := tree(); !strings.Contains(got, c.want) || strings.Count(got, "▸") != 1 {
+			t.Errorf("%+v:%s", c.beside, got)
+		}
+	}
+	// "armada status" draws the same fleet without the mark and its room.
+	if got := ansi.Strip(Plain(fleet, now)); strings.Contains(got, "▸") || !strings.Contains(got, "\nsolo\n└─ admiral ") {
+		t.Errorf("plain: %s", got)
+	}
+
+	// The mark is drawn as the name is, also on the selection's bar.
+	fleet.Beside = Beside{Voyages: []string{"solo", "old"}}
+	m.Update(m.reload())
+	got := m.View().Content
+	for _, want := range []string{barLook.voyage.Render("▸ ") + barLook.voyage.Render("solo"), treeLook.dim.Render("▸ ") + treeLook.dim.Render("old")} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %q", want, got)
+		}
 	}
 }

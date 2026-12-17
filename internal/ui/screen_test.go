@@ -250,14 +250,14 @@ func TestNarrowPane(t *testing.T) {
 	// A narrow screen wraps the keys. The margin takes one column of it.
 	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{})
 	m.Update(m.refresh())
-	m.Update(tea.WindowSizeMsg{Width: 31, Height: 40})
+	m.Update(tea.WindowSizeMsg{Width: 33, Height: 40})
 	got := ansi.Strip(m.View().Content)
-	if !strings.Contains(got, " ├─ admiral       ○ idle\n") || !strings.Contains(got, "└─ admiral       ! waiting fo…") {
+	if !strings.Contains(got, "   ├─ admiral       ○ idle\n") || !strings.Contains(got, "└─ admiral       ! waiting fo…") {
 		t.Errorf("lines that fit stay, longer ones are cut: %s", got)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 21, Height: 40})
 	m.Update(doneMsg{said: "Voyage solo closed, worktree kept"})
-	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       ! …") || !strings.Contains(narrow, " ✓ Voyage solo") || !strings.Contains(narrow, "\n   closed, worktree") {
+	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       …") || !strings.Contains(narrow, " ✓ Voyage solo") || !strings.Contains(narrow, "\n   closed, worktree") {
 		t.Errorf("a narrow pane cuts lines and wraps the message: %s", narrow)
 	}
 	if !strings.Contains(got, "/ filter\n n new · c close · r resume\n") || !strings.Contains(got, " f forget · d delete\n ? explain") || strings.Contains(got, "enter attach · / filter") {
@@ -303,7 +303,7 @@ func TestGovernor(t *testing.T) {
 	fleet := Fleet{Governor: &governor, Voyages: sample()}
 
 	// Its state stands in the agents' column.
-	if got := ansi.Strip(Plain(fleet, now)); !strings.HasPrefix(got, "── governor      ○ idle\n\nTODAY\nsolo               !\n└─ admiral       ! waiting for you\n") {
+	if got := ansi.Strip(Plain(fleet, now)); !strings.HasPrefix(got, "── governor      ○ idle\n\nTODAY\nsolo\n└─ admiral       ! waiting for you\n") {
 		t.Errorf("plain: %s", got)
 	}
 	if got := ansi.Strip(Plain(Fleet{Governor: &governor}, now)); got != "── governor      ○ idle\n\nNo voyages.\n" {
@@ -346,7 +346,7 @@ func TestGovernor(t *testing.T) {
 	if name, _ := selection(m); name != "solo" || m.on(governorRow) {
 		t.Fatalf("first selection: %q, on the governor: %v", name, m.on(governorRow))
 	}
-	if got := ansi.Strip(m.View().Content); !strings.Contains(got, " / filter\n\n ── governor      ○ idle\n\n OLDER\n solo") || !strings.Contains(got, "f forget · d delete\n g governor · ? explain") {
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, " / filter\n\n   ── governor      ○ idle\n\n OLDER\n   solo") || !strings.Contains(got, "f forget · d delete\n g governor · ? explain") {
 		t.Errorf("view: %s", got)
 	}
 	press(m, "k")
@@ -412,7 +412,7 @@ func TestGovernor(t *testing.T) {
 		press(m, string(r))
 	}
 	press(m, "enter")
-	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, "0 of 3\n\n ── governor      ○ idle") || !strings.Contains(got, "\n\n No voyages match.\n") {
+	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, "0 of 3\n\n   ── governor      ○ idle") || !strings.Contains(got, "\n\n No voyages match.\n") {
 		t.Errorf("filtered: on the governor %v, %s", m.on(governorRow), got)
 	}
 	press(m, "esc")
@@ -428,7 +428,7 @@ func TestGovernor(t *testing.T) {
 	fleet = Fleet{Governor: &governor}
 	m = NewModel("repo", func() (Fleet, error) { return fleet, nil }, inRex)
 	m.Update(m.refresh())
-	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, " / filter\n\n ── governor      ○ not started\n\n No voyages.\n") {
+	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, " / filter\n\n   ── governor      ○ not started\n\n No voyages.\n") {
 		t.Errorf("not started: on the governor %v, %s", m.on(governorRow), got)
 	}
 	press(m, "c")
@@ -531,7 +531,7 @@ func TestWelcome(t *testing.T) {
 	// One that works goes straight to the tree, with a line on what to do.
 	fail = nil
 	do(press(m, "enter"))
-	if got := shown(m); m.fresh || !strings.Contains(got, " / filter\n\n ── governor      ○ not started\n\n No voyages.\n\n ✓ The fleet is ready.\n\n") ||
+	if got := shown(m); m.fresh || !strings.Contains(got, " / filter\n\n   ── governor      ○ not started\n\n No voyages.\n\n ✓ The fleet is ready.\n\n") ||
 		!strings.Contains(got, "g governor · ? explain") {
 		t.Errorf("after the set-up: %s", got)
 	}

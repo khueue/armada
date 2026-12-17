@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"bytes"
-	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -26,7 +25,8 @@ func TestMain(m *testing.M) {
 	os.Unsetenv("REX_BLOCK") // tests are outside Rex unless they install the fake
 	// The tests may be run by an agent, whose session is none of theirs.
 	os.Unsetenv(claude.SessionEnv)
-	waitEvery, waitGrace, askerWait = time.Millisecond, 0, 0
+	waitEvery, voyage.Grace, askerWait = time.Millisecond, 0, 0
+	besideWithin = time.Minute // a slow machine is no Rex that hangs
 	remove := fake.Shadow("claude", "rex", "gh")
 	code := m.Run()
 	remove()
@@ -115,13 +115,6 @@ const (
 	stopped = fakeclaude.Stopped
 	ended   = fakeclaude.Ended
 )
-
-func exitCode(err error) int {
-	if exit, ok := errors.AsType[*ExitError](err); ok {
-		return exit.Code
-	}
-	return -1
-}
 
 // errOutput collects what the test's commands write to standard error.
 func errOutput(t *testing.T) *bytes.Buffer {

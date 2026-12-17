@@ -64,7 +64,7 @@ admiral from starting, `r` on the voyage, or `armada resume <name>`, starts it.
 | Key | Does |
 | --- | --- |
 | `n` | Starts a voyage at once: a branch, a worktree and an admiral. It asks for no name: the admiral names the voyage as soon as it knows the change. In Rex the new voyage opens at once, on the admiral's pane. |
-| Enter | Shows the voyage's agents in panes beside the tree. On the governor's line, shows the governor. |
+| Enter | Shows the voyage's agents in panes beside the tree, where a `▸` marks it. On the governor's line, shows the governor. |
 | `g` | Opens the governor from anywhere in the tree. |
 | `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number works too. Enter keeps the filter, Esc clears it. |
 | `c` | Closes the voyage. Its agents stop. On the governor's line it ends the governor's session, so the next one starts anew. |
@@ -115,8 +115,9 @@ The governor has the line over the voyages. Open it and say what you want
 started: "start a voyage on ticket 1234", or three tickets at once. It
 reads what you point at, with whatever your Claude Code can read it with,
 names the voyage and starts it, with your words as the admiral's first
-letter. You stay with the governor. The voyage shows in the tree, and gets
-a `!` when its admiral wants you.
+letter. You stay with the governor. The voyage shows in the tree, and
+its admiral's line has a `!` when it waits for you: between turns, with no
+agent at work and no letter that came just now.
 
 It also closes, resumes and forgets voyages when you ask: "close every voyage
 that is finished and pushed", "forget the closed ones whose PR is merged", or
