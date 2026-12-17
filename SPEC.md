@@ -978,6 +978,12 @@ fails when they cover less than 93% of the module's statements, the
 stand-ins left out. The Go version is marked `UPGRADE_POINT` in `go.mod` and
 is raised by hand.
 
+A change is whole only when everything that tells of it is in step: this
+spec, `README.md`, the tests, the guides in `internal/role/defaults/` and
+the demo's voyages in `example/`. They change in the same commit as the
+code. `make check`, `make test` and `make cover` pass before a change is
+said to be done.
+
 ## Not in version one
 
 - Long-lived seats with their own memory. The governor is long-lived, and
