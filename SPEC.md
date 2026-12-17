@@ -291,8 +291,11 @@ session is busy, also when that is only a background command, and in the
 first 15 seconds after it was told of a letter. It is idle when it runs, is
 not at work and waits on no permission prompt.
 
-**Owing a word.** An agent owes a word when it has unread letters, or has
-sent none since it read its newest one.
+**Owing a word.** An agent owes a word when it has unread letters, or has sent
+none since it read its newest one. One that owes nothing is not thereby done:
+any letter it sends counts, so it may have written a note along the way and
+died. The admiral tells by what the letter says, and its next letter brings
+the agent back.
 
 **`armada wait`** is the admiral's watch for trouble, and a second way to
 hear of letters. It leaves its caller out and marks nothing read. It looks

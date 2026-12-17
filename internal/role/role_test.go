@@ -134,6 +134,10 @@ func TestDefaults(t *testing.T) {
 		}
 	}
 
+	if words := strings.Join(strings.Fields(admiral.Guide), " "); !strings.Contains(words, "An agent that owes nothing is not thereby done") {
+		t.Error("the admiral's guide takes an agent that owes nothing for done")
+	}
+
 	// The governor starts, closes and resumes voyages, makes small changes
 	// and answers questions. It names no stage, as it is no part of a voyage, and has
 	// every tool, the user's connectors among them: a ticket is read with
