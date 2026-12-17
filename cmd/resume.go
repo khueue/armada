@@ -41,7 +41,7 @@ var resumeCmd = &cobra.Command{
 }
 
 // resumeVoyage brings a voyage back: the admiral, and every agent that owes
-// a word, are restarted from their transcripts when they no longer run.
+// a letter, are restarted from their transcripts when they no longer run.
 // They are told nothing: each comes back idle, with its conversation, and
 // waits for the user or the admiral. The others come back with their next
 // letter. An admiral that never started is started, as a new voyage's is. It
