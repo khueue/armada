@@ -58,7 +58,7 @@ func TestStatusJSON(t *testing.T) {
 	for session, onPrompt := range map[string]bool{done: false, waiting: true} {
 		fakeclaude.SetSessions(t, "aaaaaaaa "+session, "bbbbbbbb "+done)
 		waits, err := armada(t, dir, "status", "--json")
-		if err != nil || !strings.Contains(waits, `"state": "waiting for you"`) || strings.Contains(waits, `"onPrompt": true`) != onPrompt {
+		if err != nil || !strings.Contains(waits, `"state": "awaiting you"`) || strings.Contains(waits, `"onPrompt": true`) != onPrompt {
 			t.Errorf("an admiral that is %s: %v, %s", session, err, waits)
 		}
 	}

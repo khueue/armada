@@ -89,7 +89,7 @@ you do not say, the admiral proposes one that fits the change and waits for
 your yes: for a large change that is a plan, a challenge of it, your go,
 the implementation, a draft PR and a review. The admiral edits the repo
 itself, merges or closes the voyage only when you tell it to. Its line has a
-`!` when it waits for you: on a permission prompt, or between turns with no
+`◆` when it waits for you: on a permission prompt, or between turns with no
 agent at work and no letter that came just now.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first letter>]`,

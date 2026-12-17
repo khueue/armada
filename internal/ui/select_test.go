@@ -378,7 +378,7 @@ func TestSelectionBar(t *testing.T) {
 	if len(bar) != 1 {
 		t.Fatalf("lines with the bar's background: %q", bar)
 	}
-	if plain := ansi.Strip(bar[0]); !strings.HasPrefix(plain, "   └─ admiral       ! waiting for you") || lipgloss.Width(bar[0]) != 40 {
+	if plain := ansi.Strip(bar[0]); !strings.HasPrefix(plain, "   └─ admiral       ◆ awaiting you") || lipgloss.Width(bar[0]) != 40 {
 		t.Errorf("the bar: %q, %d wide", plain, lipgloss.Width(bar[0]))
 	}
 	if strings.Count(bar[0], "48;5;238") != strings.Count(bar[0], "\x1b[m") || !strings.Contains(bar[0], "38;5;215") {
@@ -401,7 +401,7 @@ func TestBeside(t *testing.T) {
 		text, _, _ = strings.Cut(text, "\n\n ↑↓")
 		return strings.ReplaceAll("\n"+text, "\n ", "\n")
 	}
-	none := "\n  governor         ○ idle\n\nOLDER\n  solo\n  └─ admiral       ! waiting for you\n\n" +
+	none := "\n  governor         ○ idle\n\nOLDER\n  solo\n  └─ admiral       ◆ awaiting you\n\n" +
 		"  group/one  PR #12\n  ├─ admiral       ○ idle\n  └─ reviewer      ● working"
 	if got := tree(); !strings.HasPrefix(got, none) || !strings.Contains(got, "\n\nCLOSED\n  old") || strings.Contains(got, "▸") {
 		t.Errorf("nothing shown:%s", got)

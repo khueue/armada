@@ -14,7 +14,7 @@ const (
 	NotStarted = "not started"
 	Working    = "working"
 	Idle       = "idle"
-	Waiting    = "waiting for you"
+	Waiting    = "awaiting you"
 	Stopped    = "stopped"
 )
 

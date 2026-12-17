@@ -153,7 +153,7 @@ func TestPRAndClosed(t *testing.T) {
 	// A closed voyage is one line, under the open ones.
 	must(t, dir, "close", "a")
 	out, err := armada(t, dir, "status")
-	if err != nil || out != "TODAY\nb\n└─ admiral       ! waiting for you\n\nCLOSED\na  PR #34\n" {
+	if err != nil || out != "TODAY\nb\n└─ admiral       ◆ awaiting you\n\nCLOSED\na  PR #34\n" {
 		t.Errorf("status: %q, %v", out, err)
 	}
 }

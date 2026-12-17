@@ -66,7 +66,7 @@ func mark(state string) string {
 	case voyage.Working:
 		return "●"
 	case voyage.Waiting:
-		return "!"
+		return "◆"
 	case voyage.Stopped:
 		return "■"
 	}
@@ -169,7 +169,7 @@ func (b Beside) gutter(r row, l look) string {
 }
 
 // governorTitle is what the governor's line reads, in lower case as the
-// agents' roles are, and not bold as a voyage's name is.
+// agents' roles are, and bold as a voyage's name is.
 const governorTitle = "governor"
 
 // oldGuide is what the governor's line says when its guide has changed
@@ -179,7 +179,7 @@ const oldGuide = "old guide"
 // governorLine is the governor's line: its name stands where a voyage's
 // does, and its state lines up with the agents'.
 func governorLine(g voyage.AgentView, l look) string {
-	text := l.plain.Render(fmt.Sprintf("%-15s  ", governorTitle)) +
+	text := l.voyage.Render(fmt.Sprintf("%-15s  ", governorTitle)) +
 		l.state(g.State).Render(mark(g.State)+" "+g.State)
 	if g.OldGuide {
 		text += l.plain.Render("  " + oldGuide)

@@ -53,7 +53,7 @@ func TestPlain(t *testing.T) {
 	want := strings.Join([]string{
 		"TODAY",
 		"solo",
-		"└─ admiral       ! waiting for you",
+		"└─ admiral       ◆ awaiting you",
 		"",
 		"group/one  PR #12",
 		"├─ admiral       ○ idle",
@@ -86,7 +86,7 @@ func TestAge(t *testing.T) {
 // whose admiral waits has no mark on its own line: the admiral's says it.
 func TestNoPullRequest(t *testing.T) {
 	views := []voyage.View{{ID: "bare", Name: "bare", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Waiting, SessionID: "s"}}}}
-	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != "OLDER\nbare\n└─ admiral       ! waiting for you\n" {
+	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != "OLDER\nbare\n└─ admiral       ◆ awaiting you\n" {
 		t.Errorf("got %q", got)
 	}
 }

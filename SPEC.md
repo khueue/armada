@@ -221,7 +221,7 @@ its whole conversation, and takes no turn until someone talks to it: the user
 to the admiral, the admiral to an agent with a new letter. Work that was cut
 off stays so until the admiral writes, and its `armada wait` is gone: its
 guide says to ask its agents where they stand. Until someone talks to them the
-admiral shows as waiting for you, as any admiral between turns with no agent
+admiral shows as awaiting you, as any admiral between turns with no agent
 at work, also when it has letters that it has not read. The other agents show
 as idle. An agent that owes nothing comes back with its next letter. An
 admiral that never started is started, with the first message that `armada
@@ -430,7 +430,7 @@ repo: infra
 
 TODAY
   api/pagination
-  ├─ admiral       ! waiting for you  ✉ 1
+  ├─ admiral       ◆ awaiting you  ✉ 1
   ├─ challenger    ■ stopped
   └─ implementor   ○ idle
 
@@ -441,7 +441,7 @@ TODAY
   └─ reviewer      ● working  12m
 
   docs-install-guide
-  └─ admiral       ! waiting for you
+  └─ admiral       ◆ awaiting you
 
 CLOSED
   fix-login-redirect  PR #117
@@ -481,14 +481,14 @@ A section without voyages is not shown. A heading cannot be selected, but
 for the one of closed voyages that fold.
 
 Over the sections stands the governor's line, with its state in the agents'
-column: not started before its first session, and then working, idle, waiting
-for you or stopped. It has no agents to go by, so between turns it is idle,
+column: not started before its first session, and then working, idle, awaiting
+you or stopped. It has no agents to go by, so between turns it is idle,
 unless Claude Code says that its last turn ended with a question: one that
 Claude Code sums up otherwise shows as idle. It reads `governor`, in lower case
-as the roles are, and stands where a voyage's name does, but is not bold: the
-governor is part of no voyage. After its state it says `old guide` when its
-guide has changed since its session read it, see The governor, and then shows
-its unread letters, as an agent's line does. Enter on it shows the governor
+as the roles are, and stands where a voyage's name does, bold as one is. After
+its state it says `old guide` when its guide has changed since its session
+read it, see The governor, and then shows its unread letters, as an agent's
+line does. Enter on it shows the governor
 beside the tree, where a voyage would be shown: it starts the governor's
 session the first time, and brings a stopped one back. `g` does the same from
 anywhere in the tree. `c` on it ends its session, after a question. The other
@@ -511,7 +511,7 @@ filter says. `armada status` has no filter.
 - **Agent states:** what the session does, and nothing about what was asked of
   it. Working (the admiral and the governor only while they take a turn;
   another agent also while a background command of its runs), idle (between
-  turns), waiting for you (a permission prompt; for the admiral see When the
+  turns), awaiting you (a permission prompt; for the admiral see When the
   admiral waits below, and for the governor above), stopped (the session is
   gone or was stopped: the next letter or `armada resume` brings a role back).
   A working role's line also says for how long: since it was last told of a
@@ -522,7 +522,7 @@ filter says. `armada status` has no filter.
   first letter. A role without an agent in the voyage has no line, unless a
   letter waits for it: then it shows as not started.
 - Each state has a mark before it, so the states are told apart without their
-  colours: `●` working, `○` idle or not started, `!` waiting for you, `■`
+  colours: `●` working, `○` idle or not started, `◆` awaiting you, `■`
   stopped. An agent that waits for the user stands out by colour too. The
   voyage's own line has no mark for it.
 - The agents hang off their voyage by dim lines, and an empty line parts
@@ -537,20 +537,20 @@ prompt, shows one of three states:
 | --- | --- |
 | The admiral is in a turn | `● working` |
 | A role of the voyage is at work | `○ idle` |
-| Otherwise | `! waiting for you` |
+| Otherwise | `◆ awaiting you` |
 
-So its `!` says that no agent of the voyage is in a turn or at work, and that
+So its `◆` says that no agent of the voyage is in a turn or at work, and that
 it is the user's move: to answer, to say what comes next, or to close a voyage
 that is done. A command that the admiral itself runs in the background does
 not count as work, though the admiral takes a turn when it ends.
 
 At work is what it is to `armada wait`, see Letters. An admiral that is about
 to start, see there too, is idle. With an unread letter older than that the
-line has both the `!` and the `✉`. A role on a permission prompt is not at
+line has both the `◆` and the `✉`. A role on a permission prompt is not at
 work, so with no other at work both it and the admiral wait for the user.
 
 What the rule does not show is a question that the admiral asks while a role
-works: the `!` comes when the role is done.
+works: the `◆` comes when the role is done.
 
 Enter shows the selected voyage beside the tree, in the same tab, and
 focuses the selected agent's pane:

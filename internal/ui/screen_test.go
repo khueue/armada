@@ -252,7 +252,7 @@ func TestNarrowPane(t *testing.T) {
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 33, Height: 40})
 	got := ansi.Strip(m.View().Content)
-	if !strings.Contains(got, "   ├─ admiral       ○ idle\n") || !strings.Contains(got, "└─ admiral       ! waiting fo…") {
+	if !strings.Contains(got, "   ├─ admiral       ○ idle\n") || !strings.Contains(got, "└─ admiral       ◆ awaiting y…") {
 		t.Errorf("lines that fit stay, longer ones are cut: %s", got)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 21, Height: 40})
@@ -303,7 +303,7 @@ func TestGovernor(t *testing.T) {
 	fleet := Fleet{Governor: &governor, Voyages: sample()}
 
 	// Its state stands in the agents' column.
-	if got := ansi.Strip(Plain(fleet, now)); !strings.HasPrefix(got, "governor         ○ idle\n\nTODAY\nsolo\n└─ admiral       ! waiting for you\n") {
+	if got := ansi.Strip(Plain(fleet, now)); !strings.HasPrefix(got, "governor         ○ idle\n\nTODAY\nsolo\n└─ admiral       ◆ awaiting you\n") {
 		t.Errorf("plain: %s", got)
 	}
 	if got := ansi.Strip(Plain(Fleet{Governor: &governor}, now)); got != "governor         ○ idle\n\nNo voyages.\n" {
