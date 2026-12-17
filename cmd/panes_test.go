@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakegh"
@@ -287,5 +288,18 @@ func TestBesideTheTree(t *testing.T) {
 	fakerex.SetWindows(t, "")
 	if got := load(true); !reflect.DeepEqual(got, ui.Beside{}) {
 		t.Errorf("with Rex failing: %+v", got)
+	}
+	// Nor does a Rex that hangs hold the tree up.
+	fakerex.SetTabs(t, beside("l=admiral · one"))
+	t.Setenv(fakerex.HangEnv, "1")
+	was := besideWithin
+	besideWithin = 200 * time.Millisecond
+	t.Cleanup(func() { besideWithin = was })
+	start := time.Now()
+	if got := load(true); !reflect.DeepEqual(got, ui.Beside{}) {
+		t.Errorf("with Rex hanging: %+v", got)
+	}
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("a load with Rex hanging took %v", took)
 	}
 }

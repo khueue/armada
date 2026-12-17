@@ -26,6 +26,7 @@ func TestMain(m *testing.M) {
 	// The tests may be run by an agent, whose session is none of theirs.
 	os.Unsetenv(claude.SessionEnv)
 	waitEvery, voyage.Grace, askerWait = time.Millisecond, 0, 0
+	besideWithin = time.Minute // a slow machine is no Rex that hangs
 	remove := fake.Shadow("claude", "rex", "gh")
 	code := m.Run()
 	remove()

@@ -474,9 +474,9 @@ to leave room for it, also when nothing is shown and outside Rex. Shown is
 what Rex says: what has a pane with Armada's label in the tree's own tab,
 whoever opened it. So a voyage opened there with `armada open` has the mark,
 and one whose panes the user closed has not. The screen asks Rex at each
-refresh and after each action. When Rex does not answer nothing has the mark,
-and the tree is drawn all the same. `armada status` has neither the mark nor
-the two columns.
+refresh and after each action. When Rex fails, or does not answer within a
+second, nothing has the mark, and the tree is drawn and refreshed all the
+same. `armada status` has neither the mark nor the two columns.
 
 The tree has three sections. **TODAY** holds the open voyages that changed
 today, and **OLDER** the other open ones. A voyage changes when it is
