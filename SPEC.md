@@ -55,8 +55,6 @@ The name is Armada in prose and `armada` as the command.
   stopping what the agent does.
 - **Course:** which roles a voyage's change gets, and in what order. The
   user sets it, or agrees to the one the admiral proposes.
-- **Stage:** a word for where a voyage is, shown on its line in the tree.
-  A role's file may name one.
 
 ## Rules
 
@@ -91,10 +89,10 @@ The name is Armada in prose and `armada` as the command.
 8. **No course is built in.** Which roles a change gets, and in what order,
    is the user's to say. Armada's code knows the admiral, the governor,
    `voyage.json`, `letters/` and `locks/`, and nothing else by name: the
-   other roles, the files an admiral writes, and the stages the tree shows
-   are what the role files say. Armada comes with the admiral, three roles for it to
-   hand work to, the governor and a course it suggests, and all of them
-   are files the user edits.
+   other roles and the files an admiral writes are what the role files say.
+   Armada comes with the admiral, three roles for it to hand work to, the
+   governor and a course it suggests, and all of them are files the user
+   edits.
 9. **The governor acts on voyages as wholes, and commands none.** On the
    user's word it starts a voyage, closes one, brings one back and forgets
    one, and it answers questions about them. It may write to a voyage's
@@ -431,22 +429,22 @@ repo: infra
 ── governor      ○ idle
 
 TODAY
-api/pagination               implement
+api/pagination
 ├─ admiral       ○ idle  ✉ 1
 ├─ challenger    ■ stopped
 └─ implementor   ○ idle
 
-api/rate-limit      PR #128  review
+api/rate-limit      PR #128
 ├─ admiral       ○ idle
 ├─ challenger    ○ idle
 ├─ implementor   ○ idle
 └─ reviewer      ● working  12m
 
-docs-install-guide           plan  !
+docs-install-guide           !
 └─ admiral       ! waiting for you
 
 CLOSED
-fix-login-redirect  PR #117  done
+fix-login-redirect  PR #117
 ```
 
 `make demo` shows this tree, over the voyages in `example/`.
@@ -487,11 +485,10 @@ voyage selected, and with the governor when there is no voyage.
 `/` starts the filter, and the tree follows every key typed. It keeps the
 voyages whose name holds the filter's letters in their order, though not
 side by side, in either case: `apr` finds `api/rate-limit`. A pull request
-or a stage is found by a piece of it as it stands: `128`, `review`. A
-space parts the text, and each part must be found: `apr 128`. The voyages
-kept have all their agents and keep their order, and the line says how
-many are left: `/ api  2 of 4`. When none is left the tree says
-so. While the filter is typed the letters are text, so only the arrows
+is found by a piece of it as it stands: `128`. A space parts the text, and
+each part must be found: `apr 128`. The voyages kept have all their agents
+and keep their order, and the line says how many are left: `/ api  2 of 4`.
+When none is left the tree says so. While the filter is typed the letters are text, so only the arrows
 move; Enter keeps the filter and gives the keys back to the tree, and Esc
 clears it. Under a kept filter Esc clears it before it quits. A refresh
 keeps the filter. A voyage started with `n` that the filter would hide
@@ -508,14 +505,6 @@ the filter says. `armada status` has no filter.
   told of a letter.
 - **Unread letters:** `✉` and how many, last on the line of an agent that
   has any, and on the governor's.
-- **Voyage stage:** the stage of the role that got the voyage's newest letter,
-  among the roles whose files name one, the admiral and the governor left out.
-  Before any such letter it is the admiral's. With the roles Armada comes with
-  that is plan, then implement once the implementor is written to, a fix round
-  included, and review once the reviewer is; the challenger names no stage, so
-  letters to it leave the stage as it is. The stages are read from the role
-  files every time the tree is drawn. A voyage none of whose roles names a
-  stage has none, and a closed voyage is done.
 - The admiral comes first, then the other agents in the order they got their
   first letter. A role without an agent in the voyage has no line, unless a
   letter waits for it: then it shows as not started.
@@ -617,7 +606,6 @@ hand:
 description: Reviews a change against what was asked for. Does not edit.
 model: opus
 tools: Read, Bash, Grep, Glob
-stage: review
 ---
 
 You review one change against its plan…
@@ -629,9 +617,6 @@ You review one change against its plan…
   on the user's default.
 - **`tools`:** the built-in Claude Code tools the agent gets. Without it,
   all of them.
-- **`stage`:** the word the tree shows on a voyage whose newest letter is to
-  the role. Without it letters to the role leave the stage as it is. The
-  admiral's is the stage of a voyage that has no such letter yet.
 - **`default`:** Armada's own line, in a file that started as one of its
   defaults: the mark of that default, by which a new build updates the
   file, see Updates. A file without it is the user's alone.
@@ -652,10 +637,9 @@ deleted file back: `armada init` does, as that is asking for it.
 
 One of the five is `governor.md`, the governor's guide. It is a role file in
 its form, and may name a model and tools, but it is no role of a voyage: it
-gets no work from an admiral, a stage there says nothing, and the admiral's
-list leaves it out. Without it the governor does not start, and Armada says
-that `armada init` writes it again. Armada uses nothing from
-`~/.claude/agents/` and no skill.
+gets no work from an admiral, and the admiral's list leaves it out. Without
+it the governor does not start, and Armada says that `armada init` writes it
+again. Armada uses nothing from `~/.claude/agents/` and no skill.
 
 A change to a role's file counts from the next time Armada starts or
 continues the role's agent: its model and tools are given on every start
@@ -683,8 +667,8 @@ answered.
 **Working on the roles.** `armada role edit` starts a session that reads the
 role files, asks what the user wants, and edits them. Before it finishes it
 settles with the user how the other files follow: whether the suggested
-course gets a step for the role, its stage, what a letter to it holds, what
-the admiral does with its result, and that no guide names a role that is gone.
+course gets a step for the role, what a letter to it holds, what the admiral
+does with its result, and that no guide names a role that is gone.
 
 **Permissions.** Every agent starts in the user's default permission mode,
 with its role's tool list as the fence: the reviewer and challenger Armada
@@ -788,7 +772,7 @@ For the user:
 | `armada` | Opens the screen. In a repo without `.armada/` the screen first offers to set it up, see The screen. |
 | `armada version` | Prints which build this is, as Go stamped it: the tag, for a build from a tagged commit, and otherwise the commit's time and hash, with `+dirty` when the checkout had changes that were not committed. `armada --version` says the same. |
 | `armada init` | Creates `.armada/` with the roles Armada comes with, and adds it to `.gitignore` unless git ignores it already. `--no-ignore` leaves `.gitignore` as it is, for a repo that checks in some of `.armada/`. Run again it updates the role files, and writes again a default that was deleted, see Updates. It says what it did. |
-| `armada role ls` | Lists the roles with their model, tools, stage and description, and for a file that follows a default whether it is unchanged or changed. |
+| `armada role ls` | Lists the roles with their model, tools and description, and for a file that follows a default whether it is unchanged or changed. |
 | `armada role edit` | Opens Claude Code in the terminal, in the main checkout, to change, create, rename or remove a role with the user, see Roles. When the session ends Armada reads every role file. It names what is wrong with one, and a role without a description. When a file changed while a voyage is open it says that the agents under way keep the guide they have read, and when the governor's guide changed it says how the governor gets the new one. |
 | `armada new [name]` | Creates the voyage: worktree, folder, and the admiral. `--base` and `--branch` override the base and the branch name, which defaults to the voyage's name. Without a name the voyage goes by its id, on the branch `armada/<id>`, until `armada rename`. Text after `--` is the voyage's first letter, to the admiral. If the admiral does not start, the voyage stays, and Armada says so and that `armada resume <name>` starts it. |
 | `armada governor` | Makes sure the governor's session runs, see The governor. In Rex it then shows the governor to the right of the pane it is run in, in place of a voyage shown there, and focuses it; elsewhere it says how to attach. It says when the governor follows an old guide. `--end` ends the session. |

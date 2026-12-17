@@ -18,10 +18,6 @@ const (
 	Stopped    = "stopped"
 )
 
-// StageDone is the stage of a closed voyage. The other stages are the
-// roles': each role's file may name one.
-const StageDone = "done"
-
 // Voyage is the content of voyage.json.
 type Voyage struct {
 	Name     string `json:"name"`

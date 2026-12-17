@@ -14,15 +14,15 @@ var now = time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 
 func sample() []voyage.View {
 	return []voyage.View{
-		{ID: "solo", Name: "solo", Active: now, Stage: "plan", Agents: []voyage.AgentView{
+		{ID: "solo", Name: "solo", Active: now, Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Waiting, SessionID: "s1"},
 			{Role: "challenger", State: voyage.NotStarted},
 		}},
-		{ID: "group/one", Name: "group/one", PR: 12, Active: now.Add(-time.Hour), Stage: "review", Agents: []voyage.AgentView{
+		{ID: "group/one", Name: "group/one", PR: 12, Active: now.Add(-time.Hour), Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Idle, SessionID: "s2"},
 			{Role: "reviewer", State: voyage.Working, SessionID: "s3", Since: now.Add(-12 * time.Minute)},
 		}},
-		{ID: "group/two", Name: "group/two", Active: now.Add(-48 * time.Hour), Stage: "implement", Agents: []voyage.AgentView{
+		{ID: "group/two", Name: "group/two", Active: now.Add(-48 * time.Hour), Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Stopped, SessionID: "s4"},
 		}},
 	}
@@ -31,11 +31,11 @@ func sample() []voyage.View {
 // closedViews returns n closed voyages, the first closed last, and an open
 // one.
 func closedViews(n int) []voyage.View {
-	views := []voyage.View{{ID: "open", Name: "open", Active: now, Stage: "plan", Agents: []voyage.AgentView{
+	views := []voyage.View{{ID: "open", Name: "open", Active: now, Agents: []voyage.AgentView{
 		{Role: "admiral", State: voyage.Idle, SessionID: "s"},
 	}}}
 	for i := range n {
-		views = append(views, voyage.View{ID: fmt.Sprintf("c%02d", i), Name: fmt.Sprintf("c%02d", i), Stage: voyage.StageDone, Closed: true, Active: now.Add(-time.Duration(i) * time.Hour)})
+		views = append(views, voyage.View{ID: fmt.Sprintf("c%02d", i), Name: fmt.Sprintf("c%02d", i), Closed: true, Active: now.Add(-time.Duration(i) * time.Hour)})
 	}
 	return views
 }
@@ -52,15 +52,15 @@ func drawn(views []voyage.View, fold folding) string {
 func TestPlain(t *testing.T) {
 	want := strings.Join([]string{
 		"TODAY",
-		"solo               plan  !",
+		"solo               !",
 		"└─ admiral       ! waiting for you",
 		"",
-		"group/one  PR #12  review",
+		"group/one  PR #12",
 		"├─ admiral       ○ idle",
 		"└─ reviewer      ● working  12m",
 		"",
 		"OLDER",
-		"group/two          implement",
+		"group/two",
 		"└─ admiral       ■ stopped",
 		"",
 	}, "\n")
@@ -82,8 +82,8 @@ func TestAge(t *testing.T) {
 	}
 }
 
-// A voyage whose roles name no stage has none on its line.
-func TestNoStage(t *testing.T) {
+// Without a pull request in the tree there is no column for one.
+func TestNoPullRequest(t *testing.T) {
 	views := []voyage.View{{ID: "bare", Name: "bare", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Waiting, SessionID: "s"}}}}
 	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != "OLDER\nbare  !\n└─ admiral       ! waiting for you\n" {
 		t.Errorf("got %q", got)
@@ -91,10 +91,10 @@ func TestNoStage(t *testing.T) {
 }
 
 func TestClosedVoyage(t *testing.T) {
-	views := []voyage.View{{ID: "old", Name: "old", PR: 5, Stage: voyage.StageDone, Closed: true, Agents: []voyage.AgentView{
+	views := []voyage.View{{ID: "old", Name: "old", PR: 5, Closed: true, Agents: []voyage.AgentView{
 		{Role: "admiral", State: voyage.Stopped, SessionID: "s"},
 	}}}
-	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != "CLOSED\nold  PR #5  done\n" {
+	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != "CLOSED\nold  PR #5\n" {
 		t.Errorf("got %q", got)
 	}
 	// Closed voyages come last, under their own heading, a line each with
@@ -102,14 +102,14 @@ func TestClosedVoyage(t *testing.T) {
 	// changed today does not matter there.
 	views[0].Active = now.Add(-72 * time.Hour)
 	views = append(views,
-		voyage.View{ID: "older", Name: "older", Stage: voyage.StageDone, Closed: true, Active: now},
-		voyage.View{ID: "open", Name: "open", Stage: "review", Agents: []voyage.AgentView{
+		voyage.View{ID: "older", Name: "older", Closed: true, Active: now},
+		voyage.View{ID: "open", Name: "open", Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Idle, SessionID: "a", Unread: 1},
 			{Role: "implementor", State: voyage.NotStarted, Unread: 2},
 			{Role: "challenger", State: voyage.NotStarted},
 			{Role: "reviewer", State: voyage.Working, SessionID: "b", Since: now.Add(-time.Minute), Unread: 12},
 		}})
-	want := "OLDER\nopen          review\n├─ admiral       ○ idle  ✉ 1\n├─ implementor   ○ not started  ✉ 2\n└─ reviewer      ● working  1m  ✉ 12\n\nCLOSED\nolder         done\nold    PR #5  done\n"
+	want := "OLDER\nopen\n├─ admiral       ○ idle  ✉ 1\n├─ implementor   ○ not started  ✉ 2\n└─ reviewer      ● working  1m  ✉ 12\n\nCLOSED\nolder\nold    PR #5\n"
 	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}

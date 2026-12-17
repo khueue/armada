@@ -112,12 +112,12 @@ func (m *Model) move(step int) {
 // matches says whether a voyage passes the filter. Each of the filter's
 // words must be found, in either case: its letters in the voyage's name, in
 // their order though not side by side, or the word as it stands in the pull
-// request or the stage, which are too short to be guessed at.
+// request, which is too short to be guessed at.
 func matches(v voyage.View, filter string) bool {
 	name := strings.ToLower(v.Name)
-	rest := strings.ToLower(prText(v.PR) + " " + v.Stage)
+	pr := strings.ToLower(prText(v.PR))
 	for word := range strings.FieldsSeq(strings.ToLower(filter)) {
-		if !spelled(name, word) && !strings.Contains(rest, word) {
+		if !spelled(name, word) && !strings.Contains(pr, word) {
 			return false
 		}
 	}

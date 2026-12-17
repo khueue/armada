@@ -66,7 +66,7 @@ admiral from starting, `r` on the voyage, or `armada resume <name>`, starts it.
 | `n` | Starts a voyage at once: a branch, a worktree and an admiral. It asks for no name: the admiral names the voyage as soon as it knows the change. In Rex the new voyage opens at once, on the admiral's pane. |
 | Enter | Shows the voyage's agents in panes beside the tree. On the governor's line, shows the governor. |
 | `g` | Opens the governor from anywhere in the tree. |
-| `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number or a stage works too. Enter keeps the filter, Esc clears it. |
+| `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number works too. Enter keeps the filter, Esc clears it. |
 | `c` | Closes the voyage. Its agents stop. On the governor's line it ends the governor's session, so the next one starts anew. |
 | `r` | Resumes a voyage after a restart, or opens a closed one again while its worktree is there. |
 | `f` | Forgets a closed voyage: it leaves the tree, and its folder and branch stay. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. |
@@ -157,7 +157,6 @@ the governor. Edit them, add your own, or remove one:
 description: Reviews a change against what was asked for. Does not edit.
 model: opus
 tools: Read, Bash, Grep, Glob
-stage: review
 ---
 
 You review one change against its plan…
@@ -165,10 +164,8 @@ You review one change against its plan…
 
 `description` says what the role is for: you and the admiral choose a role
 by it. `model` and `tools` are optional: without them the agent gets your
-default model and every tool. `stage` is the word the tree shows on a
-voyage whose newest letter is to the role.
-The role files start with the `model` line commented out: remove the `#` to
-use it.
+default model and every tool. The role files start with the `model` line
+commented out: remove the `#` to use it.
 The text below is the role's guide. A change counts from the agent's next
 start.
 

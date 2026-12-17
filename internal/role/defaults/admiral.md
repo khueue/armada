@@ -1,7 +1,6 @@
 ---
 description: Talks to the user, hands out tasks and relays. Edits the repo's files only when the user asks it to.
 # model: fable
-stage: plan
 ---
 
 # Armada: the admiral

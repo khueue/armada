@@ -184,7 +184,7 @@ func TestModelActions(t *testing.T) {
 
 	// New: n starts a voyage at once, without asking for a name. It goes
 	// by its id, and the selection lands on it.
-	views = append([]voyage.View{{ID: "261215-104230", Name: "261215-104230", Stage: "plan", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
+	views = append([]voyage.View{{ID: "261215-104230", Name: "261215-104230", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}}}, views...)
 	cmd := press(m, "n")
 	if got := m.View().Content; !strings.Contains(got, "Starting a voyage…") {
 		t.Errorf("busy: %s", got)
@@ -303,7 +303,7 @@ func TestGovernor(t *testing.T) {
 	fleet := Fleet{Governor: &governor, Voyages: sample()}
 
 	// Its state stands in the agents' column.
-	if got := ansi.Strip(Plain(fleet, now)); !strings.HasPrefix(got, "── governor      ○ idle\n\nTODAY\nsolo               plan  !\n└─ admiral       ! waiting for you\n") {
+	if got := ansi.Strip(Plain(fleet, now)); !strings.HasPrefix(got, "── governor      ○ idle\n\nTODAY\nsolo               !\n└─ admiral       ! waiting for you\n") {
 		t.Errorf("plain: %s", got)
 	}
 	if got := ansi.Strip(Plain(Fleet{Governor: &governor}, now)); got != "── governor      ○ idle\n\nNo voyages.\n" {

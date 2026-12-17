@@ -42,35 +42,10 @@ func TestStatusJSON(t *testing.T) {
 		t.Fatalf("%v in %s", err, out)
 	}
 	m := find(t, dir, "one")
-	if len(got) != 1 || got[0].ID != m.ID || got[0].Name != "one" || got[0].PR != 12 || got[0].Stage != "review" ||
+	if len(got) != 1 || got[0].ID != m.ID || got[0].Name != "one" || got[0].PR != 12 ||
 		got[0].Closed || got[0].Active.IsZero() || len(got[0].Agents) != 2 {
 		t.Fatalf("status --json: %s", out)
 	}
-	// The stage is the role file's word, read each time: a role of the
-	// user's own names its own, and a role that names none leaves the
-	// admiral's.
-	stageNow := func() string {
-		t.Helper()
-		var views []voyage.View
-		out, err := armada(t, dir, "status", "--json")
-		if err != nil || json.Unmarshal([]byte(out), &views) != nil || len(views) != 1 {
-			t.Fatalf("status --json: %s, %v", out, err)
-		}
-		return views[0].Stage
-	}
-	reviewerFile := filepath.Join(dir, ".armada", "roles", "reviewer.md")
-	kept := testkit.Read(t, reviewerFile)
-	for text, want := range map[string]string{
-		"---\nstage: inspect\n---\nInspect.\n": "inspect",
-		"Inspect.\n":                           "plan",
-		"---\nstage\n---\n":                    "plan",
-	} {
-		testkit.Write(t, reviewerFile, text)
-		if got := stageNow(); got != want {
-			t.Errorf("the reviewer's file %q: stage %q, want %q", text, got, want)
-		}
-	}
-	testkit.Write(t, reviewerFile, kept)
 	admiral, reviewer := got[0].Agents[0], got[0].Agents[1]
 	if admiral.Role != "admiral" || admiral.State != voyage.Idle || admiral.SessionID != "aaaaaaaa-full" || !admiral.Since.IsZero() {
 		t.Errorf("admiral: %+v", admiral)
@@ -79,7 +54,7 @@ func TestStatusJSON(t *testing.T) {
 		t.Errorf("reviewer: %+v", reviewer)
 	}
 	// The names a script reads.
-	for _, key := range []string{"id", "name", "pr", "stage", "active", "agents", "role", "state", "sessionId", "since", "unread"} {
+	for _, key := range []string{"id", "name", "pr", "active", "agents", "role", "state", "sessionId", "since", "unread"} {
 		if !strings.Contains(out, `"`+key+`": `) {
 			t.Errorf("status --json has no %q: %s", key, out)
 		}
@@ -105,7 +80,6 @@ func TestStatusJSONFormat(t *testing.T) {
   {
     "id": "261215-104230",
     "name": "a<b",
-    "stage": "plan",
     "active": "`+changed.Format(time.RFC3339)+`",
     "agents": [
       {

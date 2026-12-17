@@ -36,15 +36,10 @@ func TestParse(t *testing.T) {
 		t.Errorf("settings only: %+v, %v", r, err)
 	}
 
-	// A role may name the stage the tree shows while the voyage's
-	// newest letter is to it.
-	if r, err := Parse("---\nstage: review\n---\n"); err != nil || r.Stage != "review" {
-		t.Errorf("a stage: %+v, %v", r, err)
-	}
-
 	// What is wrong is said with the number of its line.
 	for text, want := range map[string]string{
-		"---\nmodel: x\n\ncolour: red\n---\n": `4: unknown setting "colour": the settings are description, model, tools and stage`,
+		"---\nmodel: x\n\ncolour: red\n---\n": `4: unknown setting "colour": the settings are description, model and tools`,
+		"---\nstage: review\n---\n":           `2: unknown setting "stage"`,
 		"---\n# fine\nmodel\n---\n":           `3: want "name: value", got "model"`,
 		"---\nmodel: x\n":                     `1: the settings start with "---" and have no closing "---"`,
 	} {
@@ -120,12 +115,6 @@ func TestDefaults(t *testing.T) {
 			t.Errorf("%s: its guide does not say how it writes to the admiral", r.Name)
 		}
 	}
-	// The roles a large change goes through name the tree's stages; the
-	// challenger names none, as it works beside them.
-	stages := Stages(root)
-	if len(stages) != 3 || stages[Admiral] != "plan" || stages["implementor"] != "implement" || stages["reviewer"] != "review" {
-		t.Errorf("stages: %v", stages)
-	}
 	// The admiral's guide explains what it cannot know by itself: the
 	// commands, what "armada wait" answers, and a first letter from the
 	// governor.
@@ -149,12 +138,11 @@ func TestDefaults(t *testing.T) {
 	}
 
 	// The governor starts, closes and resumes voyages, makes small changes
-	// and answers questions. It names no stage, as it is no part of a voyage, and has
-	// every tool, the user's connectors among them: a ticket is read with
-	// whatever reads it.
+	// and answers questions. It has every tool, the user's connectors among
+	// them: a ticket is read with whatever reads it.
 	governor, _ := Find(root, Governor)
-	if governor.Stage != "" || len(governor.Tools) != 0 || !strings.Contains(governor.Guide, "armada new <name> [--base <branch>] -- ") || !strings.Contains(governor.Guide, "armada forget <name>\n") {
-		t.Errorf("the governor: stage %q, tools %v", governor.Stage, governor.Tools)
+	if len(governor.Tools) != 0 || !strings.Contains(governor.Guide, "armada new <name> [--base <branch>] -- ") || !strings.Contains(governor.Guide, "armada forget <name>\n") {
+		t.Errorf("the governor: tools %v", governor.Tools)
 	}
 	// The two that talk to the user keep an open question in sight, and know
 	// what the tree is.
@@ -230,8 +218,8 @@ func TestMark(t *testing.T) {
 		}
 	}
 	// A changed file keeps its mark, which then is not its hash.
-	rest, mark := Unmark("---\ndescription: Mine.\n default : abc \nstage: x\n---\n\nGuide.\n")
-	if rest != "---\ndescription: Mine.\nstage: x\n---\n\nGuide.\n" || mark != "abc" || Hash(rest) == mark {
+	rest, mark := Unmark("---\ndescription: Mine.\n default : abc \nmodel: x\n---\n\nGuide.\n")
+	if rest != "---\ndescription: Mine.\nmodel: x\n---\n\nGuide.\n" || mark != "abc" || Hash(rest) == mark {
 		t.Errorf("a changed file: %q, %q", rest, mark)
 	}
 	// A file without a mark, or without settings, is whole and has none:
@@ -273,15 +261,6 @@ func TestLoadAndFind(t *testing.T) {
 	if err != nil || len(roles) != 3 || roles[0].Name != "admiral" || roles[1].Name != "aaa" || roles[2].Name != "zeta" || roles[2].Description != "Last." {
 		t.Errorf("roles: %+v, %v", roles, err)
 	}
-
-	// A file that does not read names no stage, and stops no other's.
-	for name, text := range map[string]string{"zeta.md": "---\nstage: test\n---\nZ.\n", "broken.md": "---\nstage\n---\n"} {
-		testkit.Write(t, filepath.Join(Dir(root), name), text)
-	}
-	if stages := Stages(root); len(stages) != 1 || stages["zeta"] != "test" {
-		t.Errorf("stages: %v", stages)
-	}
-	os.Remove(filepath.Join(Dir(root), "broken.md"))
 
 	// A role that is not there is said with its file, from the repo's root.
 	_, err = Find(root, "captain")
