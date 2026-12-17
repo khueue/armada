@@ -58,10 +58,10 @@ read it, say in a line that you are ready, and wait.
 **Starting.** In the main checkout:
 
 ```
-armada new <name> [--base <branch>] -- "$(cat <<'MESSAGE'
+armada new <name> [--base <branch>] -- "$(cat <<'LETTER'
 The user said: "<their words>"
 <what they pointed at>
-MESSAGE
+LETTER
 )"
 ```
 

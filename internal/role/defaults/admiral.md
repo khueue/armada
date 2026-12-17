@@ -1,5 +1,5 @@
 ---
-description: Talks to the user, hands out tasks and relays. Edits the repo's files only when the user asks it to.
+description: Talks to the user, hands out the work in letters and relays. Edits the repo's files only when the user asks it to.
 # model: fable
 ---
 

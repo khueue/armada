@@ -165,11 +165,11 @@ func TestStart(t *testing.T) {
 
 	// The session id is that of the session claude answers with, and the
 	// role's settings go along.
-	id, err := claude.Start(dir, "one reviewer", claude.Options{Model: "opus", Tools: []string{"Read", "Grep"}}, "Your task")
+	id, err := claude.Start(dir, "one reviewer", claude.Options{Model: "opus", Tools: []string{"Read", "Grep"}}, "Your letter")
 	if err != nil || id != "aaaaaaaa-1111" {
 		t.Fatalf("start: %q, %v", id, err)
 	}
-	if got := calls(); got != "--bg -n one reviewer --model opus --tools Read,Grep -- Your task\nagents --json --all\n" {
+	if got := calls(); got != "--bg -n one reviewer --model opus --tools Read,Grep -- Your letter\nagents --json --all\n" {
 		t.Errorf("calls: %s", got)
 	}
 	// Without settings the session gets claude's own.
@@ -216,11 +216,11 @@ func TestContinueAndResume(t *testing.T) {
 
 	// A session that is listed is removed before it gets its new prompt,
 	// or claude starts a copy.
-	if err := claude.Continue(dir, "aaaaaaaa-1111", claude.Options{Tools: []string{"Read"}}, "Next task"); err != nil {
+	if err := claude.Continue(dir, "aaaaaaaa-1111", claude.Options{Tools: []string{"Read"}}, "Next letter"); err != nil {
 		t.Fatal(err)
 	}
 	if got := calls(); !strings.HasPrefix(got, "agents --json --all\nrm aaaaaaaa\n") ||
-		!strings.HasSuffix(got, "rm aaaaaaaa\n--bg --resume aaaaaaaa-1111 --tools Read -- Next task\n") {
+		!strings.HasSuffix(got, "rm aaaaaaaa\n--bg --resume aaaaaaaa-1111 --tools Read -- Next letter\n") {
 		t.Errorf("continue: %s", got)
 	}
 
@@ -245,7 +245,7 @@ func TestContinueAndResume(t *testing.T) {
 	// A listed session that cannot be removed is not continued. One that
 	// is not listed has nothing to remove, and that is no obstacle.
 	t.Setenv(fakeclaude.FailEnv, "rm")
-	if err := claude.Continue(dir, "aaaaaaaa-1111", claude.Options{}, "Next task"); err == nil || !strings.Contains(err.Error(), "claude rm aaaaaaaa") {
+	if err := claude.Continue(dir, "aaaaaaaa-1111", claude.Options{}, "Next letter"); err == nil || !strings.Contains(err.Error(), "claude rm aaaaaaaa") {
 		t.Errorf("continue a session that cannot be removed: %v", err)
 	}
 	if got := calls(); strings.Contains(got, "--bg") {
@@ -255,7 +255,7 @@ func TestContinueAndResume(t *testing.T) {
 		t.Errorf("resume a session that is not listed: %v", err)
 	}
 	t.Setenv(fakeclaude.FailEnv, "agents")
-	if err := claude.Continue(dir, "aaaaaaaa-1111", claude.Options{}, "Next task"); err == nil {
+	if err := claude.Continue(dir, "aaaaaaaa-1111", claude.Options{}, "Next letter"); err == nil {
 		t.Error("want an error from continue with no list of sessions")
 	}
 	t.Setenv(fakeclaude.FailEnv, "")

@@ -20,7 +20,7 @@ func TestUnnamedAndRename(t *testing.T) {
 	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
 
 	// Without a name a voyage goes by its id, on a placeholder branch, and
-	// what follows "--" is still the message.
+	// what follows "--" is still the letter.
 	must(t, dir, "new", "--base", "main", "--", "the", "ticket")
 	voyages, _ := voyage.Load(dir)
 	if len(voyages) != 1 {
