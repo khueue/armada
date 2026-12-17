@@ -171,8 +171,8 @@ You review one change against its plan…
 by it. `model` and `tools` are optional: without them the agent gets your
 default model and every tool. The role files start with the `model` line
 commented out: remove the `#` to use it.
-The text below is the role's guide. A change counts from the agent's next
-start.
+The text below is the role's guide. Armada adds to it how the agent reads and
+writes letters. A change counts from the agent's next start.
 
 A file that Armada wrote also has a line `default: <mark>`, which says
 which of Armada's defaults it started from. With a new build, Armada

@@ -86,6 +86,14 @@ func TestDefaults(t *testing.T) {
 		t.Fatalf("roles: %+v, %v", roles, err)
 	}
 	for _, r := range roles {
+		// The roles the admiral directs get how letters are written from
+		// Armada, and none says it itself.
+		if r.Name != Admiral && r.Name != Governor {
+			if strings.Contains(r.Guide, "## Letters") {
+				t.Errorf("%s: its guide says what Armada adds", r.Name)
+			}
+			r.Guide += "\n" + Letters
+		}
 		// Every one says how a letter is written.
 		if words := strings.Join(strings.Fields(r.Guide), " "); !strings.Contains(words, "Write letters in plain English. Open with what the letter is") ||
 			!strings.Contains(words, "what you need from the reader. Leave out what the reader does not need, and nothing that they do.") ||

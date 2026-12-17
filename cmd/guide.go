@@ -8,12 +8,13 @@ import (
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/governor"
 	"github.com/khueue/armada/internal/role"
+	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )
 
 var guideCmd = &cobra.Command{
 	Use:   "guide [role]",
-	Short: "Print a role's guide; the admiral's by default, with the roles it can write to",
+	Short: "Print a role's guide, with how it writes letters; the admiral's by default, with the roles it can write to",
 	Args:  cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
@@ -39,7 +40,8 @@ var guideCmd = &cobra.Command{
 }
 
 // guideText is what "armada guide <name>" prints: the role's guide, and
-// for the admiral the roles it can write to.
+// after it the roles that the admiral can write to, or for a role that it
+// directs how letters are read and written.
 func guideText(root, name string) (string, error) {
 	r, err := role.Find(root, name)
 	if err != nil {
@@ -48,6 +50,9 @@ func guideText(root, name string) (string, error) {
 	var text strings.Builder
 	text.WriteString(strings.TrimRight(r.Guide, "\n"))
 	text.WriteString("\n")
+	if voyage.Directs(name) {
+		text.WriteString("\n" + role.Letters)
+	}
 	if name == role.Admiral {
 		roles, err := role.Load(root)
 		if err != nil {
