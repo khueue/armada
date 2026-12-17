@@ -21,7 +21,7 @@ var roleCmd = &cobra.Command{
 
 var roleLsCmd = &cobra.Command{
 	Use:   "ls",
-	Short: "List the roles with their model, tools, stage and description",
+	Short: "List the roles with their model, tools and description",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
@@ -45,9 +45,6 @@ var roleLsCmd = &cobra.Command{
 				tools = "all"
 			}
 			fmt.Fprintf(out, "%s\n  model: %s\n  tools: %s\n", r.Name, model, tools)
-			if r.Stage != "" {
-				fmt.Fprintf(out, "  stage: %s\n", r.Stage)
-			}
 			// A file that follows a default says whether it is still as
 			// Armada wrote it: an update replaces such a file, and merges
 			// into one that has changes.
@@ -115,18 +112,17 @@ var roleEditCmd = &cobra.Command{
 func roleBrief() string {
 	return fmt.Sprintf(`Help me work on the Armada roles of this repo.
 
-Armada runs a few Claude Code agents per change to a repo. An admiral talks to the user and hands the work to the other roles, in letters. A role is one file in %s: optional settings on top between two lines of "---" (description, model, tools, stage), and below them the guide the role's agent reads before its first letter.
+Armada runs a few Claude Code agents per change to a repo. An admiral talks to the user and hands the work to the other roles, in letters. A role is one file in %s: optional settings on top between two lines of "---" (description, model, tools), and below them the guide the role's agent reads before its first letter.
 
 - "description" is one line saying what the role is for. The admiral and I choose a role by it.
 - "model" is a Claude Code model name or alias; without it the agent runs on my default.
 - "tools" lists Claude Code's built-in tools the role gets; without it, all of them.
-- "stage" is the word Armada's tree shows on a voyage whose newest letter is to the role, such as "review"; without it letters to the role leave the stage as it is. The admiral's is the stage of a voyage with no such letter yet.
 - A role's name is its file's: lower-case letters, digits and "-".
 - "default" is Armada's own line, in a file that started as one of Armada's defaults: the mark of that default, by which a new build updates the file. Leave it as it is, and give a file you write none.
 
 No course is fixed: for each change I say which roles it gets and in what order, or the admiral proposes that and I agree. admiral.md says how the admiral works on any course, what it suggests for a small and a large change, and how work is handed out. Armada adds a list to the end of the admiral's guide, every other role with its description: that list is what the admiral and I pick from, and the description is all the admiral knows of a role that admiral.md does not name.
 
-governor.md is a file of another kind: the guide of the governor, the one agent outside the voyages. It is my Claude session in the main checkout, beside the tree, and does what I ask there as any session would. It also starts voyages on my word, each with a name and a first letter to its admiral, and closes, resumes and forgets voyages when I ask. It is no role of a voyage: it gets no work from an admiral, has no stage and is not on the admiral's list. What it should know of this repo, such as how voyages are named or where the tickets are, goes there.
+governor.md is a file of another kind: the guide of the governor, the one agent outside the voyages. It is my Claude session in the main checkout, beside the tree, and does what I ask there as any session would. It also starts voyages on my word, each with a name and a first letter to its admiral, and closes, resumes and forgets voyages when I ask. It is no role of a voyage: it gets no work from an admiral and is not on the admiral's list. What it should know of this repo, such as how voyages are named or where the tickets are, goes there.
 
 First read the files in %s, admiral.md included, to learn the format and the shape the guides share: who the agent is, what it does and what it does not unless told otherwise, and how it writes letters: along the way when something changes what the admiral would do, and one with the whole result last. Keep to that shape, and keep a guide short: what matters to me and what Claude cannot know by itself. The rest is the agent's judgment.
 
@@ -137,7 +133,6 @@ Ask one question at a time, with your recommendation first.
 Before you finish, read admiral.md and the other guides again, and for every role that is new, renamed, removed or has another purpose, settle with me how the rest follows:
 
 - Where it comes in: whether what admiral.md suggests for a change names it, and beside or instead of which role. A role that is picked by its description alone needs no mention: say that this is what we chose, and make the description say when to use it.
-- Its stage: whether the tree should say something of its own while the role works, and what.
 - What a letter to it holds, and what the admiral keeps from it: a role that judges a change is not given its author's account of it.
 - What the admiral does with its result: what goes to me, what goes on to another role, and what waits for my go.
 - Names: a role that admiral.md or another guide mentions has a file under that name. A role renamed or removed is mentioned nowhere under its old name.

@@ -22,17 +22,17 @@ func selection(m *Model) (name, role string) {
 // and Enter on it shows them. The printed tree shows them all.
 func TestFold(t *testing.T) {
 	// Nine do not fold.
-	if got := ansi.Strip(drawn(closedViews(9), foldShut)); !strings.Contains(got, "\nCLOSED\nc00   done\n") || !strings.HasSuffix(got, "c08   done\n") {
+	if got := ansi.Strip(drawn(closedViews(9), foldShut)); !strings.Contains(got, "\nCLOSED\nc00\n") || !strings.HasSuffix(got, "c08\n") {
 		t.Errorf("nine closed: %s", got)
 	}
 	// Ten do, where they may, and say how many they are.
 	if got := ansi.Strip(drawn(closedViews(10), foldShut)); !strings.HasSuffix(got, "\n\nCLOSED (10)\n") || strings.Contains(got, "c00") {
 		t.Errorf("ten folded: %s", got)
 	}
-	if got := ansi.Strip(drawn(closedViews(10), foldOpen)); !strings.Contains(got, "\nCLOSED (10)\nc00   done\n") {
+	if got := ansi.Strip(drawn(closedViews(10), foldOpen)); !strings.Contains(got, "\nCLOSED (10)\nc00\n") {
 		t.Errorf("ten unfolded: %s", got)
 	}
-	if got := ansi.Strip(Plain(Fleet{Voyages: closedViews(10)}, now)); !strings.Contains(got, "\nCLOSED\nc00   done\n") || !strings.HasSuffix(got, "c09   done\n") {
+	if got := ansi.Strip(Plain(Fleet{Voyages: closedViews(10)}, now)); !strings.Contains(got, "\nCLOSED\nc00\n") || !strings.HasSuffix(got, "c09\n") {
 		t.Errorf("ten printed: %s", got)
 	}
 
@@ -64,12 +64,12 @@ func TestFold(t *testing.T) {
 	if press(m, "enter") != nil {
 		t.Error("Enter on the heading does more than show")
 	}
-	if got := shown(m); !strings.Contains(got, "CLOSED (12)\n c00   done\n c01   done\n") || !strings.Contains(got, "c11   done") || !m.on(foldRow) || !strings.Contains(got, "enter fold ·") {
+	if got := shown(m); !strings.Contains(got, "CLOSED (12)\n c00\n c01\n") || !strings.Contains(got, "c11") || !m.on(foldRow) || !strings.Contains(got, "enter fold ·") {
 		t.Errorf("unfolded: %s", got)
 	}
 	// They stay shown through a refresh, and Enter folds them again.
 	m.Update(m.reload())
-	if !m.on(foldRow) || !strings.Contains(shown(m), "c00   done") {
+	if !m.on(foldRow) || !strings.Contains(shown(m), "c00") {
 		t.Errorf("after a refresh: %s", shown(m))
 	}
 	press(m, "j")
@@ -87,7 +87,7 @@ func TestFold(t *testing.T) {
 	for _, r := range "c0" {
 		press(m, string(r))
 	}
-	if got := shown(m); !strings.Contains(got, "\n CLOSED\n c00  done\n") || strings.Contains(got, "CLOSED (") {
+	if got := shown(m); !strings.Contains(got, "\n CLOSED\n c00\n") || strings.Contains(got, "CLOSED (") {
 		t.Errorf("filtered: %s", got)
 	}
 	press(m, "esc")
@@ -234,7 +234,7 @@ func TestFilter(t *testing.T) {
 	press(m, "x")
 
 	// A refresh keeps the filter and the selection.
-	views = append(views, voyage.View{ID: "zone", Name: "zone", Stage: voyage.StageDone, Closed: true})
+	views = append(views, voyage.View{ID: "zone", Name: "zone", Closed: true})
 	m.Update(m.refresh())
 	if got := shown(); !strings.Contains(got, "2 of 4") || !strings.Contains(got, "zone") || strings.Contains(got, "solo") {
 		t.Errorf("after a refresh: %s", got)
@@ -258,11 +258,11 @@ func TestFilter(t *testing.T) {
 	}
 
 	// A name is found by its letters in their order, though not side by
-	// side. The pull request and the stage are found by a piece of them as
-	// it stands. Every word must be found. Esc in the bar clears it.
+	// side. The pull request is found by a piece of it as it stands. Every
+	// word must be found. Esc in the bar clears it.
 	for filter, want := range map[string]string{
 		"gpn": "group/one", "SL": "solo", "gt": "group/two",
-		"#12": "group/one", "plan": "solo", "group impl": "group/two", "pr 12": "group/one", "gp 12": "group/one",
+		"#12": "group/one", "group tw": "group/two", "pr 12": "group/one", "gp 12": "group/one",
 	} {
 		press(m, "/")
 		typeIn(filter)
@@ -275,9 +275,9 @@ func TestFilter(t *testing.T) {
 		}
 	}
 
-	// Letters out of their order find no name, and a stage or a pull
-	// request is not found by scattered letters.
-	for _, filter := range []string{"eno", "pa", "p1", "gpn plan"} {
+	// Letters out of their order find no name, and a pull request is
+	// not found by scattered letters.
+	for _, filter := range []string{"eno", "p1", "gpn 13"} {
 		press(m, "/")
 		typeIn(filter)
 		if m.shown != 0 {
@@ -300,7 +300,7 @@ func TestFilter(t *testing.T) {
 	start := func(name string) {
 		t.Helper()
 		next = name
-		views = append(views, voyage.View{ID: name, Name: name, Stage: "plan", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}})
+		views = append(views, voyage.View{ID: name, Name: name, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Working}}})
 		_, reload := m.Update(press(m, "n")())
 		m.Update(reload())
 	}

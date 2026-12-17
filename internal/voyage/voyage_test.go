@@ -58,43 +58,6 @@ func mail(to ...string) []Letter {
 	return letters
 }
 
-func TestStage(t *testing.T) {
-	// The stages are the roles': what their files name. The challenger's
-	// names none, and the tester is a role of the user's own.
-	stages := map[string]string{"admiral": "plan", "governor": "rule", "implementor": "implement", "reviewer": "review", "tester": "test"}
-	for _, c := range []struct {
-		to   []string
-		want string
-	}{
-		// Before a letter to a role that names a stage, the admiral's.
-		{nil, "plan"},
-		{[]string{"challenger"}, "plan"},
-		// Then the stage of the role that got the newest one: a fix round
-		// is back at implement, and a role without a stage leaves the
-		// stage as it was.
-		{[]string{"implementor"}, "implement"},
-		{[]string{"implementor", "reviewer"}, "review"},
-		{[]string{"implementor", "reviewer", "implementor"}, "implement"},
-		{[]string{"reviewer", "challenger"}, "review"},
-		{[]string{"reviewer", "tester"}, "test"},
-		// An answer to the admiral, or a letter to the governor, moves
-		// nothing.
-		{[]string{"reviewer", "admiral", "governor"}, "review"},
-	} {
-		if got := (Voyage{Letters: mail(c.to...)}).Stage(stages); got != c.want {
-			t.Errorf("%v: got %s, want %s", c.to, got, c.want)
-		}
-	}
-	// A closed voyage is done, whatever it held.
-	if got := (Voyage{Letters: mail("reviewer"), Closed: true}).Stage(stages); got != StageDone {
-		t.Errorf("closed: got %s", got)
-	}
-	// Where no role names a stage, a voyage has none.
-	if got := (Voyage{Letters: mail("reviewer")}).Stage(nil); got != "" {
-		t.Errorf("without stages: got %q", got)
-	}
-}
-
 func TestView(t *testing.T) {
 	told := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 	m := Voyage{
@@ -109,7 +72,7 @@ func TestView(t *testing.T) {
 		Letters: mail("challenger", "implementor", "admiral", "implementor", "implementor", "governor"),
 	}
 	view := func(sessions map[string]claude.Session, role string) AgentView {
-		for _, a := range m.View(sessions, nil).Agents {
+		for _, a := range m.View(sessions).Agents {
 			if a.Role == role {
 				return a
 			}
@@ -178,7 +141,7 @@ func TestView(t *testing.T) {
 		if got := view(sessions, "admiral").State; got != c.want {
 			t.Errorf("admiral, %+v: got %s, want %s", c.session, got, c.want)
 		}
-		if got := m.View(sessions, nil).NeedsUser(); got != (c.want == Waiting) {
+		if got := m.View(sessions).NeedsUser(); got != (c.want == Waiting) {
 			t.Errorf("admiral, %+v: needs the user: %v", c.session, got)
 		}
 	}

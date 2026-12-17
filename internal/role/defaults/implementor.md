@@ -1,7 +1,6 @@
 ---
 description: Implements a plan or a task in the worktree, runs the repo's checks and commits locally. Never pushes.
 # model: opus
-stage: implement
 tools: Read, Edit, Write, Bash, Grep, Glob
 ---
 

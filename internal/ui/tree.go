@@ -276,23 +276,29 @@ func voyageRows(v voyage.View, nameWidth, prWidth int, now time.Time) []row {
 	return rows
 }
 
-// voyageLine is a voyage's own line. A closed voyage's is all dim.
+// voyageLine is a voyage's own line. A closed voyage's is all dim. The
+// columns are padded so that the pull requests and the "!" line up, but no
+// line ends in spaces.
 func voyageLine(v voyage.View, nameWidth, prWidth int, l look) string {
 	name, pr := fmt.Sprintf("%-*s", nameWidth, v.Name), ""
 	if prWidth > 0 {
 		pr = fmt.Sprintf("  %-*s", prWidth, prText(v.PR))
 	}
+	marked := v.NeedsUser() && !v.Closed
+	if !marked {
+		pr = strings.TrimRight(pr, " ")
+		if pr == "" {
+			name = v.Name
+		}
+	}
 	if v.Closed {
-		return l.dim.Render(name + pr + "  " + v.Stage)
+		return l.dim.Render(name + pr)
 	}
 	text := l.voyage.Render(name)
 	if pr != "" {
 		text += l.dim.Render(pr)
 	}
-	if v.Stage != "" {
-		text += l.plain.Render("  " + v.Stage)
-	}
-	if v.NeedsUser() {
+	if marked {
 		text += l.plain.Render("  ") + l.needs.Render("!")
 	}
 	return text

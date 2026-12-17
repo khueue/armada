@@ -1,7 +1,6 @@
 package voyage
 
 import (
-	"slices"
 	"time"
 
 	"github.com/khueue/armada/internal/claude"
@@ -29,7 +28,6 @@ type View struct {
 	ID     string      `json:"id"`
 	Name   string      `json:"name"`
 	PR     int         `json:"pr,omitzero"`
-	Stage  string      `json:"stage"`
 	Closed bool        `json:"closed,omitzero"`
 	Active time.Time   `json:"active,omitzero"`
 	Agents []AgentView `json:"agents"`
@@ -45,30 +43,13 @@ func (v View) NeedsUser() bool {
 	return false
 }
 
-// View combines the voyage with Claude Code's sessions and the stages the
-// roles' files name.
-func (m Voyage) View(sessions map[string]claude.Session, stages map[string]string) View {
-	v := View{ID: m.ID, Name: m.Name, PR: m.PR, Stage: m.Stage(stages), Closed: m.Closed, Active: m.Active}
+// View combines the voyage with Claude Code's sessions.
+func (m Voyage) View(sessions map[string]claude.Session) View {
+	v := View{ID: m.ID, Name: m.Name, PR: m.PR, Closed: m.Closed, Active: m.Active}
 	for _, name := range m.Roles() {
 		v.Agents = append(v.Agents, m.agentView(name, sessions))
 	}
 	return v
-}
-
-// Stage says where the voyage is: the stage of the role that got the newest
-// letter, among the roles that name one, and before any such letter the
-// admiral's. Letters to the admiral and the governor leave it as it is. A voyage none of whose roles names a stage has none, and a
-// closed one is done.
-func (m Voyage) Stage(stages map[string]string) string {
-	if m.Closed {
-		return StageDone
-	}
-	for _, l := range slices.Backward(m.Letters) {
-		if stage := stages[l.To]; stage != "" && Directs(l.To) {
-			return stage
-		}
-	}
-	return stages[role.Admiral]
 }
 
 // Standing is the view of an agent that talks to the user:

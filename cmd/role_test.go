@@ -41,8 +41,8 @@ func TestGuideAndRoles(t *testing.T) {
 		t.Errorf("guide governor: %q, %v", out, err)
 	}
 	out, err = armada(t, dir, "role", "ls")
-	if err != nil || !strings.HasPrefix(out, "admiral\n  model: default\n  tools: all\n  stage: plan\n") ||
-		!strings.Contains(out, "implementor\n  model: default\n  tools: Read, Edit, Write, Bash, Grep, Glob\n  stage: implement\n") ||
+	if err != nil || !strings.HasPrefix(out, "admiral\n  model: default\n  tools: all\n") ||
+		!strings.Contains(out, "implementor\n  model: default\n  tools: Read, Edit, Write, Bash, Grep, Glob\n") ||
 		!strings.Contains(out, "planner\n  model: haiku\n  tools: Read, Grep\n  Reads plans.\n") {
 		t.Errorf("role ls: %q, %v", out, err)
 	}

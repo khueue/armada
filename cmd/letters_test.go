@@ -89,7 +89,7 @@ func TestVoyageLife(t *testing.T) {
 	if m = one(); m.Agents["reviewer"].SessionID != "bbbbbbbb-full" || m.Agents["reviewer"].Told != 2 || m.Agents["reviewer"].ToldAt.IsZero() {
 		t.Errorf("the reviewer: %+v", m.Agents["reviewer"])
 	}
-	if out, _ := armada(t, dir, "status"); !regexp.MustCompile(`reviewer      ● working  \d+s  ✉ 1`).MatchString(out) || !strings.Contains(out, "review\n") {
+	if out, _ := armada(t, dir, "status"); !regexp.MustCompile(`reviewer      ● working  \d+s  ✉ 1`).MatchString(out) {
 		t.Errorf("status: %s", out)
 	}
 

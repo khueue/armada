@@ -73,7 +73,7 @@ func TestCloseAndResume(t *testing.T) {
 	if got := calls(); !strings.Contains(got, "rm bbbbbbbb\n") || !strings.HasSuffix(got, "rm aaaaaaaa\n") {
 		t.Errorf("close calls: %s", got)
 	}
-	if m = find(t, dir, "one"); !m.Closed || m.Stage(nil) != voyage.StageDone {
+	if m = find(t, dir, "one"); !m.Closed {
 		t.Errorf("voyage: %+v", m)
 	}
 	fakeclaude.SetSessions(t)
@@ -152,7 +152,7 @@ func TestPRAndClosed(t *testing.T) {
 	// A closed voyage is one line, under the open ones.
 	must(t, dir, "close", "a")
 	out, err := armada(t, dir, "status")
-	if err != nil || out != "TODAY\nb          plan\n└─ admiral       ○ idle\n\nCLOSED\na  PR #34  done\n" {
+	if err != nil || out != "TODAY\nb\n└─ admiral       ○ idle\n\nCLOSED\na  PR #34\n" {
 		t.Errorf("status: %q, %v", out, err)
 	}
 }
@@ -287,7 +287,7 @@ func TestForget(t *testing.T) {
 
 	// Brought back, it is among the closed voyages again.
 	says(t, "Voyage one is back among the closed voyages\n", dir, "forget", "--undo", "one")
-	if out, err := armada(t, dir, "status"); err != nil || !strings.HasSuffix(out, "\nCLOSED\none  done\n") {
+	if out, err := armada(t, dir, "status"); err != nil || !strings.HasSuffix(out, "\nCLOSED\none\n") {
 		t.Errorf("status after undo: %q, %v", out, err)
 	}
 

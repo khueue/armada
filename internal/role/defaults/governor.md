@@ -110,7 +110,7 @@ armada forget --undo <name>
   the forgotten ones.
 
 **Looking.** `armada status` shows every voyage that is not forgotten, with
-its PR, stage and agents, and `--json` adds the ids. When your own line says
+its PR and agents, and `--json` adds the ids. When your own line says
 `old guide`, run `armada guide governor` again. A voyage's folder is
 `.armada/voyages/<id>/`: `voyage.json`, what the admiral wrote down, with
 `summary.md` once the course is done, and `letters/` with every letter, in a

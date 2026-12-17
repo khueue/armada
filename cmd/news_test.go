@@ -73,7 +73,7 @@ func TestUpdate(t *testing.T) {
 	earlier(t, dir, "reviewer", func(text string) string {
 		return strings.Replace(text, "description: An earlier wording. ", "description: Mine. ", 1)
 	})
-	if out, err := armada(t, dir, "role", "ls"); err != nil || !strings.Contains(out, "reviewer\n  model: default\n  tools: Read, Bash, Grep, Glob\n  stage: review\n  default: changed\n") {
+	if out, err := armada(t, dir, "role", "ls"); err != nil || !strings.Contains(out, "reviewer\n  model: default\n  tools: Read, Bash, Grep, Glob\n  default: changed\n") {
 		t.Errorf("role ls with a changed file: %q, %v", out, err)
 	}
 	// The screen updates the files when it starts, and says what it did

@@ -170,19 +170,18 @@ func fleet(root string) (ui.Fleet, error) {
 	for _, m := range voyages {
 		view.Unread += len(m.Unread(role.Governor))
 	}
-	return ui.Fleet{Governor: &view, Voyages: viewsOf(voyages, sessions, role.Stages(root))}, nil
+	return ui.Fleet{Governor: &view, Voyages: viewsOf(voyages, sessions)}, nil
 }
 
 // viewsOf combines voyages, which are sorted by name, with Claude Code's
-// sessions and the stages the roles' files name. A forgotten voyage is not
-// shown.
-func viewsOf(voyages []voyage.Voyage, sessions map[string]claude.Session, stages map[string]string) []voyage.View {
+// sessions. A forgotten voyage is not shown.
+func viewsOf(voyages []voyage.Voyage, sessions map[string]claude.Session) []voyage.View {
 	views := make([]voyage.View, 0, len(voyages))
 	for _, m := range voyages {
 		if m.Forgotten {
 			continue
 		}
-		views = append(views, m.View(sessions, stages))
+		views = append(views, m.View(sessions))
 	}
 	return views
 }
