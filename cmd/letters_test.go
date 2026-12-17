@@ -305,7 +305,7 @@ func TestGovernorsLetters(t *testing.T) {
 	inbox := find(t, dir, "one").Inbox("governor")
 	first := filepath.Join(inbox, "001-admiral.md")
 	says(t, "Letter 1: "+first+"\nThe governor does not run: the letter waits.\n", worktree, "send", "governor", "-")
-	if got := status(); !strings.HasPrefix(got, "── governor      ○ not started  ✉ 1\n") {
+	if got := status(); !strings.HasPrefix(got, "governor         ○ not started  ✉ 1\n") {
 		t.Errorf("status: %s", got)
 	}
 
@@ -344,12 +344,12 @@ func TestGovernorsLetters(t *testing.T) {
 	if _, err := two.Post("governor", "admiral", []byte("x")); err != nil {
 		t.Fatal(err)
 	}
-	if got := status(); !strings.HasPrefix(got, "── governor      ○ idle  ✉ 3\n") {
+	if got := status(); !strings.HasPrefix(got, "governor         ○ idle  ✉ 3\n") {
 		t.Errorf("status: %s", got)
 	}
 	says(t, "3 unread letters:\n\n"+list+inboxed(t, filepath.Join(two.Inbox("governor"), "002-admiral.md"), ", voyage two"), dir, "inbox")
 	says(t, "No unread letters.\n", dir, "inbox")
-	if got := status(); !strings.HasPrefix(got, "── governor      ○ idle\n") {
+	if got := status(); !strings.HasPrefix(got, "governor         ○ idle\n") {
 		t.Errorf("status: %s", got)
 	}
 

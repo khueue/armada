@@ -18,16 +18,17 @@ var (
 	workingStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("117"))
 	needsStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("215")).Bold(true)
 	doneStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("114"))
+	shownStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("177")).Bold(true)
 )
 
 // look is the styles a line is drawn with.
 type look struct {
-	plain, voyage, dim, working, needs lipgloss.Style
+	plain, voyage, dim, working, needs, shown lipgloss.Style
 }
 
 var (
 	// treeLook draws the lines of the tree.
-	treeLook = look{lipgloss.NewStyle(), voyageStyle, dimStyle, workingStyle, needsStyle}
+	treeLook = look{lipgloss.NewStyle(), voyageStyle, dimStyle, workingStyle, needsStyle, shownStyle}
 	// barLook draws the selected line: every piece of it carries the
 	// bar's background, and the dim ones are lighter, to be read on it.
 	barLook = treeLook.on(lipgloss.Color("238"))
@@ -41,6 +42,7 @@ func (l look) on(bg color.Color) look {
 		dim:     l.dim.Foreground(lipgloss.Color("247")).Background(bg),
 		working: l.working.Background(bg),
 		needs:   l.needs.Background(bg),
+		shown:   l.shown.Background(bg),
 	}
 }
 
@@ -148,43 +150,36 @@ type Beside struct {
 // stands there.
 const gutterWidth = 2
 
-// gutter is what the screen draws before a line: the mark, in the colour of
-// the name it stands before, or the room for it. A heading has neither.
+// gutter is what the screen draws before a line: the mark, in a colour of
+// its own, or the room for it. A heading has neither.
 func (b Beside) gutter(r row, l look) string {
-	style, shown := l.plain, false
+	shown := false
 	switch r.kind {
 	case plainRow, foldRow:
 		return ""
 	case governorRow:
 		shown = b.Governor
 	case voyageRow:
-		style, shown = l.voyage, slices.Contains(b.Voyages, r.id)
-		if r.voyage.Closed {
-			style = l.dim
-		}
+		shown = slices.Contains(b.Voyages, r.id)
 	}
 	if shown {
-		return style.Render("▸ ")
+		return l.shown.Render("▸ ")
 	}
 	return l.plain.Render(strings.Repeat(" ", gutterWidth))
 }
 
 // governorTitle is what the governor's line reads, in lower case as the
-// agents' roles are. The dash before it tells it from a voyage.
+// agents' roles are, and not bold as a voyage's name is.
 const governorTitle = "governor"
 
 // oldGuide is what the governor's line says when its guide has changed
 // since its session read it.
 const oldGuide = "old guide"
 
-// governorBranch leads the governor's line. It is as wide as an agent's
-// branch, but hangs off nothing.
-const governorBranch = "── "
-
-// governorLine is the governor's line: it looks as an agent's does, and its
-// name and state line up with theirs.
+// governorLine is the governor's line: its name stands where a voyage's
+// does, and its state lines up with the agents'.
 func governorLine(g voyage.AgentView, l look) string {
-	text := l.dim.Render(governorBranch) + l.plain.Render(fmt.Sprintf("%-12s  ", governorTitle)) +
+	text := l.plain.Render(fmt.Sprintf("%-15s  ", governorTitle)) +
 		l.state(g.State).Render(mark(g.State)+" "+g.State)
 	if g.OldGuide {
 		text += l.plain.Render("  " + oldGuide)

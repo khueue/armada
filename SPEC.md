@@ -443,7 +443,7 @@ repo: infra
 
 / filter
 
-  ── governor      ○ idle
+  governor         ○ idle
 
 TODAY
   api/pagination
@@ -467,8 +467,9 @@ CLOSED
 `make demo` shows this tree, over the voyages in `example/`, with the `▸` once
 Enter has shown that voyage.
 
-**What is shown beside the tree** has a `▸` before its name, in the name's own
-colour: a voyage, or the governor when it is shown in a voyage's place. The
+**What is shown beside the tree** has a `▸` before its name, in a colour of
+its own, violet: a voyage, or the governor when it is shown in a voyage's
+place. The
 governor, the voyages and the agents stand two columns in from the headings,
 to leave room for it, also when nothing is shown and outside Rex. Shown is
 what Rex says: what has a pane with Armada's label in the tree's own tab,
@@ -502,8 +503,8 @@ Over the sections stands the governor's line, with its state in the agents'
 column: not started before its first session, and then working, idle, waiting
 for you or stopped. Between turns it is idle, unless Claude Code says that its
 last turn ended with a question. It reads `governor`, in lower case as the
-roles are. The dash before it lines it up with the agents, and hangs off
-nothing: the governor is part of no voyage. After its state it says `old
+roles are, and stands where a voyage's name does, but is not bold: the
+governor is part of no voyage. After its state it says `old
 guide` when its guide has changed since its session read it, see The governor,
 and then shows its unread letters, as an agent's line does. Enter on it shows
 the governor beside the tree, where a voyage would be shown: it starts the

@@ -401,7 +401,7 @@ func TestBeside(t *testing.T) {
 		text, _, _ = strings.Cut(text, "\n\n ↑↓")
 		return strings.ReplaceAll("\n"+text, "\n ", "\n")
 	}
-	none := "\n  ── governor      ○ idle\n\nOLDER\n  solo\n  └─ admiral       ! waiting for you\n\n" +
+	none := "\n  governor         ○ idle\n\nOLDER\n  solo\n  └─ admiral       ! waiting for you\n\n" +
 		"  group/one  PR #12\n  ├─ admiral       ○ idle\n  └─ reviewer      ● working"
 	if got := tree(); !strings.HasPrefix(got, none) || !strings.Contains(got, "\n\nCLOSED\n  old") || strings.Contains(got, "▸") {
 		t.Errorf("nothing shown:%s", got)
@@ -411,7 +411,7 @@ func TestBeside(t *testing.T) {
 		want   string
 	}{
 		{Beside{Voyages: []string{"group/one"}}, "\n▸ group/one  PR #12\n  ├─ admiral "},
-		{Beside{Governor: true}, "\n▸ ── governor      ○ idle\n"},
+		{Beside{Governor: true}, "\n▸ governor         ○ idle\n"},
 		{Beside{Voyages: []string{"old"}}, "\nCLOSED\n▸ old"},
 	} {
 		fleet.Beside = c.beside
@@ -424,11 +424,12 @@ func TestBeside(t *testing.T) {
 		t.Errorf("plain: %s", got)
 	}
 
-	// The mark is drawn as the name is, also on the selection's bar.
+	// The mark has a colour of its own, also on the selection's bar and
+	// before a closed voyage.
 	fleet.Beside = Beside{Voyages: []string{"solo", "old"}}
 	m.Update(m.reload())
 	got := m.View().Content
-	for _, want := range []string{barLook.voyage.Render("▸ ") + barLook.voyage.Render("solo"), treeLook.dim.Render("▸ ") + treeLook.dim.Render("old")} {
+	for _, want := range []string{barLook.shown.Render("▸ ") + barLook.voyage.Render("solo"), treeLook.shown.Render("▸ ") + treeLook.dim.Render("old")} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in %q", want, got)
 		}

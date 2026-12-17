@@ -303,16 +303,16 @@ func TestGovernor(t *testing.T) {
 	fleet := Fleet{Governor: &governor, Voyages: sample()}
 
 	// Its state stands in the agents' column.
-	if got := ansi.Strip(Plain(fleet, now)); !strings.HasPrefix(got, "── governor      ○ idle\n\nTODAY\nsolo\n└─ admiral       ! waiting for you\n") {
+	if got := ansi.Strip(Plain(fleet, now)); !strings.HasPrefix(got, "governor         ○ idle\n\nTODAY\nsolo\n└─ admiral       ! waiting for you\n") {
 		t.Errorf("plain: %s", got)
 	}
-	if got := ansi.Strip(Plain(Fleet{Governor: &governor}, now)); got != "── governor      ○ idle\n\nNo voyages.\n" {
+	if got := ansi.Strip(Plain(Fleet{Governor: &governor}, now)); got != "governor         ○ idle\n\nNo voyages.\n" {
 		t.Errorf("plain without voyages: %q", got)
 	}
 	// One whose guide has changed since it read it says so on its line.
 	old := governor
 	old.OldGuide = true
-	if got := ansi.Strip(Plain(Fleet{Governor: &old}, now)); got != "── governor      ○ idle  old guide\n\nNo voyages.\n" {
+	if got := ansi.Strip(Plain(Fleet{Governor: &old}, now)); got != "governor         ○ idle  old guide\n\nNo voyages.\n" {
 		t.Errorf("plain with an old guide: %q", got)
 	}
 
@@ -346,7 +346,7 @@ func TestGovernor(t *testing.T) {
 	if name, _ := selection(m); name != "solo" || m.on(governorRow) {
 		t.Fatalf("first selection: %q, on the governor: %v", name, m.on(governorRow))
 	}
-	if got := ansi.Strip(m.View().Content); !strings.Contains(got, " / filter\n\n   ── governor      ○ idle\n\n OLDER\n   solo") || !strings.Contains(got, "f forget · d delete\n g governor · ? explain") {
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, " / filter\n\n   governor         ○ idle\n\n OLDER\n   solo") || !strings.Contains(got, "f forget · d delete\n g governor · ? explain") {
 		t.Errorf("view: %s", got)
 	}
 	press(m, "k")
@@ -412,7 +412,7 @@ func TestGovernor(t *testing.T) {
 		press(m, string(r))
 	}
 	press(m, "enter")
-	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, "0 of 3\n\n   ── governor      ○ idle") || !strings.Contains(got, "\n\n No voyages match.\n") {
+	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, "0 of 3\n\n   governor         ○ idle") || !strings.Contains(got, "\n\n No voyages match.\n") {
 		t.Errorf("filtered: on the governor %v, %s", m.on(governorRow), got)
 	}
 	press(m, "esc")
@@ -428,7 +428,7 @@ func TestGovernor(t *testing.T) {
 	fleet = Fleet{Governor: &governor}
 	m = NewModel("repo", func() (Fleet, error) { return fleet, nil }, inRex)
 	m.Update(m.refresh())
-	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, " / filter\n\n   ── governor      ○ not started\n\n No voyages.\n") {
+	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, " / filter\n\n   governor         ○ not started\n\n No voyages.\n") {
 		t.Errorf("not started: on the governor %v, %s", m.on(governorRow), got)
 	}
 	press(m, "c")
@@ -531,7 +531,7 @@ func TestWelcome(t *testing.T) {
 	// One that works goes straight to the tree, with a line on what to do.
 	fail = nil
 	do(press(m, "enter"))
-	if got := shown(m); m.fresh || !strings.Contains(got, " / filter\n\n   ── governor      ○ not started\n\n No voyages.\n\n ✓ The fleet is ready.\n\n") ||
+	if got := shown(m); m.fresh || !strings.Contains(got, " / filter\n\n   governor         ○ not started\n\n No voyages.\n\n ✓ The fleet is ready.\n\n") ||
 		!strings.Contains(got, "g governor · ? explain") {
 		t.Errorf("after the set-up: %s", got)
 	}
