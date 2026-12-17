@@ -427,54 +427,21 @@ func TestWait(t *testing.T) {
 	returns(whyLetter, "reviewer (not at work): "+letter+"\nuser: "+filepath.Join(one().Inbox("admiral"), "003-user.md"))
 	must(t, worktree, "inbox")
 
-	// While it waits it tells an idle or gone role of a letter that it has
-	// not been told of, once.
-	for state, want := range map[string]string{
-		done:    knock("bbbbbbbb"),
-		stopped: "--bg --resume bbbbbbbb-full --tools Read,Bash,Grep,Glob -- " + knockPrompt + "\n",
-	} {
-		m := one()
-		if _, err := m.Post("reviewer", "admiral", []byte("More.")); err != nil {
+	// A role that has not been told of its letter, or has no agent, is told
+	// nothing: it owes a letter, and the admiral sees to it.
+	m := one()
+	for _, to := range []string{"reviewer", "challenger"} {
+		if _, err := m.Post(to, "admiral", []byte("More.")); err != nil {
 			t.Fatal(err)
 		}
+	}
+	for _, state := range []string{done, stopped} {
 		fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+state)
 		calls()
-		returns(whyNobody, "These owe a letter: reviewer")
-		if got := calls(); strings.Count(got, want) != 1 {
+		returns(whyNobody, "These owe a letter: reviewer, challenger")
+		if got := strings.ReplaceAll(calls(), "agents --json --all\n", ""); got != "" {
 			t.Errorf("calls for one that is %s: %s", state, got)
 		}
-		if m = one(); m.Agents["reviewer"].Told != m.Newest("reviewer") {
-			t.Errorf("told: %+v", m.Agents["reviewer"])
-		}
-	}
-
-	// One that it cannot start is said once, and the wait goes on.
-	m := one()
-	if _, err := m.Post("challenger", "admiral", []byte("Challenge it.")); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv(fakeclaude.IDEnv, "")
-	fakeclaude.SetSessions(t, "aaaaaaaa "+busy)
-	stderr := errOutput(t)
-	returns(whyNobody, "These owe a letter: reviewer, challenger")
-	if got := stderr.String(); strings.Count(got, "the challenger did not start") != 1 {
-		t.Errorf("said: %s", got)
-	}
-	// With another one at work it waits on, and does not try again.
-	stderr.Reset()
-	fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+busy)
-	go func() {
-		time.Sleep(200 * time.Millisecond)
-		m := one()
-		if _, err := m.Post("admiral", "reviewer", []byte("Pass.")); err != nil {
-			t.Error(err)
-		}
-	}()
-	if out := must(t, worktree, "wait"); !strings.HasPrefix(out, whyLetter+"\nreviewer (still at work): ") {
-		t.Errorf("wait: %q", out)
-	}
-	if got := stderr.String(); strings.Count(got, "the challenger did not start") != 1 {
-		t.Errorf("said: %s", got)
 	}
 }
 
@@ -627,22 +594,7 @@ func TestSendAndRenameWhenRexFails(t *testing.T) {
 	if m := find(t, dir, "one"); m.Agents["reviewer"].SessionID != "bbbbbbbb-full" {
 		t.Errorf("voyage: %+v", m)
 	}
-	// The same for one that "armada wait" brings back.
-	stderr.Reset()
-	m := find(t, dir, "one")
-	if _, err := m.Post("reviewer", "admiral", []byte("More.")); err != nil {
-		t.Fatal(err)
-	}
-	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+stopped)
-	by(t, "aaaaaaaa")
-	if out := must(t, worktree, "wait"); !strings.HasPrefix(out, whyNobody+"\n") {
-		t.Errorf("wait: %q", out)
-	}
-	by(t, "")
-	if got := stderr.String(); !strings.HasPrefix(got, "the agent runs, but its pane did not open") {
-		t.Errorf("wait said: %q", got)
-	}
-	// And for a rename and the panes' labels.
+	// The same for a rename and the panes' labels.
 	stderr.Reset()
 	says(t, "Voyage two: branch two\n", worktree, "rename", "two")
 	if got := stderr.String(); !strings.HasPrefix(got, "The voyage is renamed, but its panes are not: ") {

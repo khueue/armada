@@ -100,10 +100,10 @@ and the rest who it is about.
 - You have unread letters.
 - An agent waits for the user in the middle of a turn, such as on a permission
   prompt. Tell the user which.
-- Nobody is at work. It names those that owe a letter.
+- Nobody is at work. It names those that owe a letter. One with a
+  `✉` in `armada status` has not read its last one: write to it again.
 
-A line before that one is something that went wrong along the way, such as a
-role that did not start. With none of the three it failed, and watches nobody.
+With none of the three it failed, and watches nobody.
 
 An agent that owes nothing is not thereby done: it may have written you a
 note along the way and died. Go by what its last letter says.

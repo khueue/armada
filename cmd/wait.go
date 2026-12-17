@@ -41,9 +41,11 @@ var waitCmd = &cobra.Command{
 		if caller == "" || caller == role.Governor {
 			return fmt.Errorf("only an agent of a voyage can wait for the others")
 		}
-		missed := map[string]int{} // the newest letter that a role could not be told of
 		for {
-			sessions, err := look(&m)
+			if err := m.Reload(); err != nil {
+				return err
+			}
+			sessions, err := claude.Sessions()
 			if err != nil {
 				return err
 			}
@@ -58,43 +60,13 @@ var waitCmd = &cobra.Command{
 					return nil
 				}
 			}
-			reached := false
-			for _, name := range others {
-				if !unreached(m, name, sessions) || m.Newest(name) == missed[name] {
-					continue
-				}
-				reached = true
-				did, err := reach(root, &m, name)
-				if err != nil {
-					missed[name] = m.Newest(name)
-				} else if did.anew {
-					err = showPanes(root, m)
-				}
-				if err != nil {
-					fmt.Fprintf(cmd.ErrOrStderr(), "%v\n", err)
-				}
-			}
-			// What was seen before reaching for someone is old by now.
-			if reached {
-				if sessions, err = look(&m); err != nil {
-					return err
-				}
-			}
-			if !anyAtWork(m, others, sessions) && len(m.Unread(caller)) == 0 {
+			if !anyAtWork(m, others, sessions) {
 				fmt.Fprintf(cmd.OutOrStdout(), "%s\n%s\n", whyNobody, owing(m, others))
 				return nil
 			}
 			time.Sleep(waitEvery)
 		}
 	},
-}
-
-// look reads the voyage and the sessions again.
-func look(m *voyage.Voyage) (map[string]claude.Session, error) {
-	if err := m.Reload(); err != nil {
-		return nil, err
-	}
-	return claude.Sessions()
 }
 
 // otherRoles lists the voyage's roles but the one that asks.
@@ -106,15 +78,6 @@ func otherRoles(m voyage.Voyage, caller string) []string {
 		}
 	}
 	return others
-}
-
-// unreached says whether the role has a letter it has not been told of, and
-// does nothing that it would see it after: it is idle, or does not run.
-func unreached(m voyage.Voyage, name string, sessions map[string]claude.Session) bool {
-	agent := m.Agents[name]
-	session := sessions[agent.SessionID]
-	return voyage.Directs(name) && !m.Closed && m.Untold(name) && !agent.Fresh(time.Now()) &&
-		(!session.Runs() || idle(agent, session, time.Now()))
 }
 
 func anyAtWork(m voyage.Voyage, names []string, sessions map[string]claude.Session) bool {

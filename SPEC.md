@@ -322,16 +322,14 @@ says which, in the same words each time:
 
 It exits with 0 for all three, as Claude Code shows a background command that
 exits with anything else as one that failed. Only an error, such as a caller
-that is no agent of a voyage, exits with another code. What goes wrong while
-it waits, such as a role that does not start, it says on standard error, and
-waits on.
+that is no agent of a voyage, exits with another code.
 
-While it waits, it tells a role that is idle or gone of a letter that the role
-has not been told of, as a send does. The admiral runs it as a background
-command, so Claude Code wakes the admiral when it returns. The knock wakes it
-too, but not for every letter: one that comes while the admiral is on a
-prompt, or whose knock fails, is announced by nothing but a running
-`armada wait`.
+It watches, and tells nobody anything: a role that has not been told of its
+letter owes one, and the admiral writes to it. The admiral runs it as a
+background command, so Claude Code wakes the admiral when it returns. The knock
+wakes it too, but not for every letter: one that comes while the admiral is on
+a prompt, or whose knock fails, is announced by nothing but a running `armada
+wait`.
 
 ## The governor
 
