@@ -76,10 +76,9 @@ func resumeVoyage(root, name string) (string, error) {
 	if len(restarted) > 0 {
 		did = append(did, "restarted "+strings.Join(restarted, ", "))
 	}
-	// An open voyage is in the tree, whether it was forgotten or not.
-	if m.Closed || m.Forgotten {
-		errs = append(errs, m.Change(func(m *voyage.Voyage) { m.Closed, m.Forgotten = false, false }))
-	}
+	// An open voyage is in the tree, whether it was forgotten or not. For one
+	// that was open the writing alone counts: it has changed today.
+	errs = append(errs, m.Change(func(m *voyage.Voyage) { m.Closed, m.Forgotten = false, false }))
 	err = errors.Join(errs...)
 	switch {
 	case len(did) > 0:

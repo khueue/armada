@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakegh"
@@ -236,6 +237,24 @@ func TestResumeStartsTheAdmiral(t *testing.T) {
 	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
 	says(t, "Voyage one: started admiral, restarted implementor\n", dir, "resume", "one")
+}
+
+// Resuming an open voyage is a change to it: it is under TODAY again, also
+// when nothing had to be restarted.
+func TestResumeIsAChange(t *testing.T) {
+	dir, _ := started(t, "one")
+	file := filepath.Join(find(t, dir, "one").Folder, "voyage.json")
+	for _, sessions := range [][]string{{"aaaaaaaa " + done}, nil} {
+		old := time.Now().Add(-48 * time.Hour)
+		if err := os.Chtimes(file, old, old); err != nil {
+			t.Fatal(err)
+		}
+		fakeclaude.SetSessions(t, sessions...)
+		must(t, dir, "resume", "one")
+		if m := find(t, dir, "one"); time.Since(m.Active) > time.Hour {
+			t.Errorf("with the sessions %q it last changed at %v", sessions, m.Active)
+		}
+	}
 }
 
 // Resuming a voyage that is not there says so, and nothing else.
