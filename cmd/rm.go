@@ -104,9 +104,10 @@ func losses(root string, v voyage.Voyage) []string {
 	return lost
 }
 
-// removeVoyage deletes a closed voyage: any sessions and panes it still
-// has, its worktree with whatever is in it, its local branch and its folder.
-// The remote branch and the PR are left alone. It returns what it did, in a sentence.
+// removeVoyage deletes a closed voyage: any sessions and panes it still has,
+// its worktree with whatever is in it, its local branch and its folder. The
+// remote branch and the PR are left alone. It returns what it did, in a
+// sentence.
 func removeVoyage(root, name string) (string, error) {
 	v, err := closedVoyage(root, name)
 	if err != nil {

@@ -37,10 +37,11 @@ var closeCmd = &cobra.Command{
 }
 
 // closeVoyage ends a voyage: it stops and removes the sessions of its
-// agents, closes its panes, and removes the worktree when nothing in it can be
-// lost. It returns what it did, in a sentence. A voyage whose agents cannot
-// be stopped stays open, but for the admiral, which goes last. With idle so does one with an agent whose turn is
-// under way or about to start, and the error says who.
+// agents, closes its panes, and removes the worktree when nothing in it can
+// be lost. It returns what it did, in a sentence. A voyage whose agents
+// cannot be stopped stays open, but for the admiral, which goes last. With
+// idle so does one with an agent whose turn is under way or about to start,
+// and the error says who.
 func closeVoyage(root, name string, idle bool) (string, error) {
 	v, err := voyage.Find(root, name)
 	if err != nil {

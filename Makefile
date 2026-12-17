@@ -86,9 +86,8 @@ upgrade:
 
 # The screen over the example voyages and an example governor, with a
 # stand-in for claude: the tree of the spec's example. The copy is made anew
-# each time. In it the
-# reviewer was told of its letter twelve minutes ago, and the closed voyage last
-# changed on an earlier day.
+# each time. In it the reviewer was told of its letter twelve minutes ago, and
+# the closed voyage last changed on an earlier day.
 # "make demo args=status" prints the tree instead.
 DEMO_DIR=$(CURDIR)/$(BUILD_DIR)/demo
 DEMO_VOYAGES=$(DEMO_DIR)/.armada/voyages

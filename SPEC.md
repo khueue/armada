@@ -30,8 +30,8 @@ The name is Armada in prose and `armada` as the command.
   folder and its worktree are named by it.
 - **Name:** what a voyage is called, and can change. It is made of letters,
   digits, `.`, `_` and `-`, and may contain `/` to group voyages, e.g.
-  `api/rate-limit`. No two voyages of a repo share one. A
-  voyage started without a name goes by its id until it gets one.
+  `api/rate-limit`. No two voyages of a repo share one. A voyage started
+  without a name goes by its id until it gets one.
 - **Fleet:** everything Armada has in a repo: the governor and all voyages,
   with their agents.
 - **Role:** what an agent is for, and its settings: one file in
@@ -466,17 +466,16 @@ CLOSED
 `make demo` shows this tree, over the voyages in `example/`, with the `▸` once
 Enter has shown that voyage.
 
-**What is shown beside the tree** has a `▸` before its name, in a colour of
-its own, violet: a voyage, or the governor when it is shown in a voyage's
-place. The
-governor, the voyages and the agents stand two columns in from the headings,
-to leave room for it, also when nothing is shown and outside Rex. Shown is
-what Rex says: what has a pane with Armada's label in the tree's own tab,
-whoever opened it. So a voyage opened there with `armada open` has the mark,
-and one whose panes the user closed has not. The screen asks Rex at each
+**What is shown beside the tree** has a `▸` before its name, in a colour of its
+own, violet: a voyage, or the governor when it is shown in a voyage's place.
+The governor, the voyages and the agents stand two columns in from the
+headings, to leave room for it, also when nothing is shown and outside Rex.
+Shown is what Rex says: what has a pane with Armada's label in the tree's own
+tab, whoever opened it. So a voyage opened there with `armada open` has the
+mark, and one whose panes the user closed has not. The screen asks Rex at each
 refresh and after each action. When Rex fails, or does not answer within a
-second, nothing has the mark, and the tree is drawn and refreshed all the
-same. `armada status` has neither the mark nor the two columns.
+second, nothing has the mark, and the tree is drawn and refreshed all the same.
+`armada status` has neither the mark nor the two columns.
 
 The tree has three sections. **TODAY** holds the open voyages that changed
 today, and **OLDER** the other open ones. A voyage changes when it is
@@ -487,13 +486,12 @@ share a prefix before a `/` sit together, and an empty line parts them. A
 voyage's line shows its full name.
 
 **CLOSED** comes last, with the closed voyages, the one that changed last
-first: mostly the one closed last.
-A closed voyage is one dim line without its agents; `r` on one resumes it.
-More than nine of them fold into their heading, which says how many they
-are, such as `CLOSED (14)`. Enter on it shows them, and Enter again folds
-them. The screen starts with them folded, a filter shows those it lets
-through, and `armada status` shows them all. A forgotten voyage is in no
-section, see A voyage's life.
+first: mostly the one closed last. A closed voyage is one dim line without its
+agents; `r` on one resumes it. More than nine of them fold into their heading,
+which says how many they are, such as `CLOSED (14)`. Enter on it shows them,
+and Enter again folds them. The screen starts with them folded, a filter shows
+those it lets through, and `armada status` shows them all. A forgotten voyage
+is in no section, see A voyage's life.
 
 A section without voyages is not shown. A heading cannot be selected, but
 for the one of closed voyages that fold.
@@ -599,24 +597,25 @@ are closed: the user's own panes in the tab are left alone. On a voyage's
 line Enter focuses the admiral.
 
 Keys: up and down (or `k` and `j`) move, Enter as above, `/` filters, `n`
-starts a voyage, `c` closes the selected one, `r` resumes it, `f` forgets
-it, `d` deletes it, `g` opens the governor, `?` explains the keys, `q` or
-Esc quits. Under the tree they stand in three groups, a line each: getting
-around, the voyages in the order of their lives with deleting last, and the
-rest. A group that is too long for the pane wraps within itself. While the screen has news of an update, `u` goes through it with
-Claude and Esc puts it away, see Updates. `n` starts a voyage at once, from
-the default base, without a name and with no letter for the admiral: it
-asks for nothing, as the admiral names the voyage when the user has said
-what it is for. A voyage is given a name from the start with `armada new
-<name>`. In Rex a new voyage is shown at once, as Enter would show it, with
-the admiral's pane focused; so is a resumed one. `c` asks first, and only
-`y` closes. `d` asks too, with the question `armada rm` puts, and says so
-when the voyage is not closed. `f` asks nothing, as forgetting loses
-nothing. One action runs at a time; the line under the tree says what is
-under way, and then how it went, with `✓` in front when it went well and
-`✗` when it did not, and an empty line before the keys. Quitting closes the agents' panes beside
-the tree, the governor's too, as they belong to it, and stops no session.
-Panes that `armada open` made from a shell stay until the user closes them.
+starts a voyage, `c` closes the selected one, `r` resumes it, `f` forgets it,
+`d` deletes it, `g` opens the governor, `?` explains the keys, `q` or Esc
+quits. Under the tree they stand in three groups, a line each: getting around,
+the voyages in the order of their lives with deleting last, and the rest. A
+group that is too long for the pane wraps within itself. While the screen has
+news of an update, `u` goes through it with Claude and Esc puts it away, see
+Updates. `n` starts a voyage at once, from the default base, without a name and
+with no letter for the admiral: it asks for nothing, as the admiral names the
+voyage when the user has said what it is for. A voyage is given a name from the
+start with `armada new <name>`. In Rex a new voyage is shown at once, as Enter
+would show it, with the admiral's pane focused; so is a resumed one. `c` asks
+first, and only `y` closes. `d` asks too, with the question `armada rm` puts,
+and says so when the voyage is not closed. `f` asks nothing, as forgetting
+loses nothing. One action runs at a time; the line under the tree says what is
+under way, and then how it went, with `✓` in front when it went well and `✗`
+when it did not, and an empty line before the keys. Quitting closes the agents'
+panes beside the tree, the governor's too, as they belong to it, and stops no
+session. Panes that `armada open` made from a shell stay until the user closes
+them.
 
 `?` explains the keys: the lines of keys under the tree become a list, a
 line or a few per key, of what it does, whether it asks first and what is
@@ -632,14 +631,13 @@ record of the session, which says whether the session takes a turn or sits
 between turns with a background command running.
 
 **A first run.** In a repo without `.armada/` the screen shows no tree. It
-lists what setting up does: it makes the folder, writes a file for each
-role that Armada comes with, by name, and adds the line to `.gitignore`,
-or leaves that file as it is when git ignores the folder already. Enter
-sets it up as `armada init` does, and
-the tree follows at once, with a line on what to do next: `n` starts a
-voyage and `g` opens the governor. Nothing more is asked and no session is
-started, so a new user is in the tree after one key. `q` or Esc quits
-with nothing written.
+lists what setting up does: it makes the folder, writes a file for each role
+that Armada comes with, by name, and adds the line to `.gitignore`, or leaves
+that file as it is when git ignores the folder already. Enter sets it up as
+`armada init` does, and the tree follows at once, with a line on what to do
+next: `n` starts a voyage and `g` opens the governor. Nothing more is asked and
+no session is started, so a new user is in the tree after one key. `q` or Esc
+quits with nothing written.
 
 **A new build.** The screen keeps running the build it was started from,
 while the agents it starts run whatever `armada` is on their `PATH`. When
@@ -679,18 +677,17 @@ You review one change against its plan…
 - **The rest** is the role's guide: what `armada guide <role>` prints, before
   what Armada adds.
 
-The settings are optional, and a file without the `---` lines is all guide.
-A settings line that starts with `#` is a comment.
-A line that is not `name: value`, or a setting Armada does not know, is an
-error that names the file and the line. A role's name is its file's: lower
-case letters, digits and `-`.
+The settings are optional, and a file without the `---` lines is all guide. A
+settings line that starts with `#` is a comment. A line that is not `name:
+value`, or a setting Armada does not know, is an error that names the file and
+the line. A role's name is its file's: lower case letters, digits and `-`.
 
-The files are the roles: Armada has no others. A set-up writes five,
-each with its `model` line commented out with a `#`, so they run on the
-user's default until the user removes the `#`. From then on the files are
-the user's. A file that is removed is a role that
-is gone, and without `admiral.md` no voyage starts. No update brings a
-deleted file back: `armada init` does, as that is asking for it.
+The files are the roles: Armada has no others. A set-up writes five, each with
+its `model` line commented out with a `#`, so they run on the user's default
+until the user removes the `#`. From then on the files are the user's. A file
+that is removed is a role that is gone, and without `admiral.md` no voyage
+starts. No update brings a deleted file back: `armada init` does, as that is
+asking for it.
 
 One of the five is `governor.md`, the governor's guide. It is a role file in
 its form, and may name a model and tools, but it is no role of a voyage: it
@@ -807,9 +804,9 @@ changed a guide, also one that went without a hitch: it is how the user
 learns what changed. From a shell, `armada init` says the same line and
 where the old files are.
 
-**A first set-up is no update.** A repo that gets its role files for the
-first time has no news, and the screen offers no session:
-the user is in the tree after one key.
+**A first set-up is no update.** A repo that gets its role files for the first
+time has no news, and the screen offers no session: the user is in the tree
+after one key.
 
 **The layout.** `armada.json` also holds the layout of `.armada/`, a
 number that goes up when a build must change what is there. Every command

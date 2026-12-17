@@ -31,10 +31,11 @@ type outcome struct {
 }
 
 // reach makes sure that the one a letter was filed for hears of it. One that
-// runs is knocked on, and goes on with what it does. A role that does not run is started, or brought back from its
-// transcript. The admiral and the governor are the user's sessions, and are
-// knocked on when they run and otherwise left alone, as anyone is who waits
-// for the user. Nobody is told twice of the same letter.
+// runs is knocked on, and goes on with what it does. A role that does not
+// run is started, or brought back from its transcript. The admiral and the
+// governor are the user's sessions, and are knocked on when they run and
+// otherwise left alone, as anyone is who waits for the user. Nobody is told
+// twice of the same letter.
 //
 // In a voyage that has been closed meanwhile nobody is told but the
 // governor, who is no part of it.
