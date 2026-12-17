@@ -64,7 +64,7 @@ var waitCmd = &cobra.Command{
 					continue
 				}
 				reached = true
-				did, err := reach(root, &m, name, false)
+				did, err := reach(root, &m, name)
 				if err != nil {
 					missed[name] = m.Newest(name)
 				} else if did.anew {

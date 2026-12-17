@@ -81,7 +81,8 @@ LETTER
 
 The first letter to a role starts its agent, and the later ones go on in the
 same conversation. Sending does not interrupt: an agent that works reads the
-letter between its steps. With `--interrupt` it is stopped and reads it now.
+letter between its steps. To have it stop and read it now, run `armada stop`
+on it first.
 You can send several letters before one is answered.
 
 Armada tells you when a letter comes for you. Run `armada inbox` then, when a

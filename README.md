@@ -110,8 +110,8 @@ the repo with `--voyage <name>`:
 echo "Leave the docs alone." | armada send implementor - --from user
 ```
 
-A role that works reads it between its steps. `--interrupt` stops it and has
-it read the letter now.
+A role that works reads it between its steps. `armada stop implementor`, in the
+worktree, stops it first, and the letter then starts it again.
 
 ## The governor
 

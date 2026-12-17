@@ -145,17 +145,6 @@ func TestVoyageLife(t *testing.T) {
 		}
 	}
 
-	// With --interrupt one that works is stopped and told now.
-	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
-	calls()
-	stdin = "Stop that."
-	if out := must(t, worktree, "send", "--interrupt", "--from", "admiral", "reviewer", "-"); !strings.HasSuffix(out, "\nThe reviewer is interrupted and told.\n") {
-		t.Errorf("interrupt: %q", out)
-	}
-	if got := calls(); !strings.Contains(got, "rm bbbbbbbb\n--bg --resume bbbbbbbb-full ") || strings.Contains(got, knock("bbbbbbbb")) {
-		t.Errorf("calls: %s", got)
-	}
-
 	// Stop: one that does not run is left alone.
 	fakeclaude.SetSessions(t, "bbbbbbbb "+busy, "dddddddd "+stopped, "eeeeeeee "+ended)
 	m = one()
@@ -224,9 +213,6 @@ func TestSendRefuses(t *testing.T) {
 	send("the letter: open missing.md", worktree, "reviewer", "missing.md", "--from", "user")
 	stdin = " \n"
 	refused(t, "the letter is empty", worktree, "send", "reviewer", "-", "--from", "user")
-	for _, to := range []string{"admiral", "governor"} {
-		send("the "+to+" is the user's session, and is not interrupted", worktree, to, "-", "--from", "user", "--interrupt")
-	}
 	// An agent of another voyage is nobody here, and nobody Armada knows
 	// is nobody anywhere.
 	must(t, dir, "new", "two", "--base", "main")
@@ -301,7 +287,7 @@ func TestKnockFails(t *testing.T) {
 	if err := m.MarkRead("reviewer", m.Newest("reviewer")); err != nil {
 		t.Fatal(err)
 	}
-	if did, err := reach(dir, &m, "reviewer", false); err != nil || did.said != "knows of it already" {
+	if did, err := reach(dir, &m, "reviewer"); err != nil || did.said != "knows of it already" {
 		t.Errorf("one that has read it: %+v, %v", did, err)
 	}
 }
@@ -593,14 +579,14 @@ func TestReachInClosedVoyage(t *testing.T) {
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "99999999 "+done)
 	for _, to := range []string{"reviewer", "admiral"} {
 		before := stale
-		if did, err := reach(dir, &before, to, false); err != nil || did.anew || did.said != "is not told, as the voyage is closed: the letter waits" {
+		if did, err := reach(dir, &before, to); err != nil || did.anew || did.said != "is not told, as the voyage is closed: the letter waits" {
 			t.Errorf("the %s: %+v, %v", to, did, err)
 		}
 	}
 	if got := calls(); got != "" {
 		t.Errorf("calls: %s", got)
 	}
-	if did, err := reach(dir, &stale, "governor", false); err != nil || did.said != "is told" {
+	if did, err := reach(dir, &stale, "governor"); err != nil || did.said != "is told" {
 		t.Errorf("the governor: %+v, %v", did, err)
 	}
 }
@@ -739,8 +725,9 @@ func TestWhenClaudeFails(t *testing.T) {
 	// A session that cannot be removed cannot be continued: the letter
 	// waits.
 	t.Setenv(fakeclaude.FailEnv, "rm")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+ended)
 	stdin = "Now."
-	refused(t, "the letter is in the inbox, but the reviewer could not be told: claude rm bbbbbbbb", worktree, "send", "reviewer", "-", "--interrupt")
+	refused(t, "the letter is in the inbox, but the reviewer could not be told: claude rm bbbbbbbb", worktree, "send", "reviewer", "-")
 	if m := one(); len(m.Letters) != 3 || m.Agents["reviewer"].Told != 1 {
 		t.Errorf("voyage: %+v", m)
 	}
@@ -800,7 +787,7 @@ func TestReachKeepsWhatOthersWrite(t *testing.T) {
 	if err := other.Change(func(v *voyage.Voyage) { v.PR = 7 }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reach(dir, &stale, "reviewer", false); err != nil {
+	if _, err := reach(dir, &stale, "reviewer"); err != nil {
 		t.Fatal(err)
 	}
 	if v := find(t, dir, "one"); v.PR != 7 || len(v.Letters) != 2 || v.Agents["reviewer"].SessionID != "bbbbbbbb-full" || v.Agents["reviewer"].Told != 1 {

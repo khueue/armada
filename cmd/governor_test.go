@@ -192,8 +192,8 @@ func TestOnlyTheGovernorEditsInPlace(t *testing.T) {
 	none("an admiral that starts", 1)
 	write(t, worktree, "implementor")
 	none("a role that starts", 1)
-	stdin = "now"
-	must(t, worktree, "send", "implementor", "-", "--from", "admiral", "--interrupt")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+stopped)
+	write(t, worktree, "implementor")
 	none("a role that continues", 1)
 	fakeclaude.SetSessions(t)
 	must(t, dir, "resume", "one")

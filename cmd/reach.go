@@ -30,17 +30,15 @@ type outcome struct {
 	anew bool   // its session was started or continued, and has no pane
 }
 
-// reach makes sure that the one a letter was filed for hears of it. One that runs is knocked on, and goes on with what
-// it does. A role that does not run is started, or brought back from its
+// reach makes sure that the one a letter was filed for hears of it. One that
+// runs is knocked on, and goes on with what it does. A role that does not run is started, or brought back from its
 // transcript. The admiral and the governor are the user's sessions, and are
 // knocked on when they run and otherwise left alone, as anyone is who waits
 // for the user. Nobody is told twice of the same letter.
 //
-// With interrupt a role is stopped in the middle of its work and told now.
-//
 // In a voyage that has been closed meanwhile nobody is told but the
 // governor, who is no part of it.
-func reach(root string, m *voyage.Voyage, to string, interrupt bool) (outcome, error) {
+func reach(root string, m *voyage.Voyage, to string) (outcome, error) {
 	// Held to the end: two commands that start or continue one session at
 	// the same time give a copy of it, or end each other's turn.
 	unlock, err := m.LockAgent(to)
@@ -51,13 +49,10 @@ func reach(root string, m *voyage.Voyage, to string, interrupt bool) (outcome, e
 	if m.Closed && to != role.Governor {
 		return outcome{said: "is not told, as the voyage is closed: the letter waits"}, nil
 	}
-	if !interrupt && !m.Untold(to) {
+	if !m.Untold(to) {
 		return outcome{said: "knows of it already"}, nil
 	}
 	agent := m.Agents[to]
-	if interrupt {
-		agent.ToldAt = time.Time{} // whatever it was told just now, it is told again
-	}
 	dir := m.WorktreePath(root)
 	if to == role.Governor {
 		g, err := governor.Load(root)
@@ -75,8 +70,6 @@ func reach(root string, m *voyage.Voyage, to string, interrupt bool) (outcome, e
 	switch {
 	case directs && agent.SessionID == "":
 		return outcome{"is started", true}, start(root, m, to)
-	case directs && interrupt:
-		return outcome{"is interrupted and told", true}, continueAgent(root, m, to)
 	case directs && !session.Runs():
 		return outcome{"is brought back and told", true}, continueAgent(root, m, to)
 	case !session.Runs():

@@ -13,9 +13,8 @@ import (
 )
 
 var (
-	sendFrom      string
-	sendVoyage    string
-	sendInterrupt bool
+	sendFrom   string
+	sendVoyage string
 )
 
 var sendCmd = &cobra.Command{
@@ -28,9 +27,6 @@ var sendCmd = &cobra.Command{
 			return err
 		}
 		to := args[0]
-		if sendInterrupt && !voyage.Directs(to) {
-			return fmt.Errorf("the %s is the user's session, and is not interrupted", to)
-		}
 		m, err := voyageFor(root, sendVoyage)
 		if err != nil {
 			return err
@@ -58,7 +54,7 @@ var sendCmd = &cobra.Command{
 		}
 		out := cmd.OutOrStdout()
 		fmt.Fprintf(out, "Letter %d: %s\n", letter.Number, letter.Path)
-		did, err := reach(root, &m, to, sendInterrupt)
+		did, err := reach(root, &m, to)
 		if err != nil {
 			return fmt.Errorf("the letter is in the inbox, but %w", err)
 		}
@@ -107,6 +103,5 @@ func letterText(stdin io.Reader, file string) ([]byte, error) {
 func init() {
 	sendCmd.Flags().StringVar(&sendFrom, "from", "", "who the letter is from (default: the agent that runs this)")
 	sendCmd.Flags().StringVar(&sendVoyage, "voyage", "", "the voyage the letter is about (default: the one whose worktree this runs in)")
-	sendCmd.Flags().BoolVar(&sendInterrupt, "interrupt", false, "stop the role in the middle of its work and tell it now")
 	rootCmd.AddCommand(sendCmd)
 }

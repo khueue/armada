@@ -292,9 +292,8 @@ of a letter less than 15 seconds ago may look idle or gone without being so,
 as Claude Code takes a moment to list it as working: it is then knocked on,
 and not stopped, continued or started again.
 
-With `--interrupt` a role is stopped in the middle of its work and told at
-once, whatever it has been told before. The admiral and the governor are
-never interrupted.
+Sending interrupts nobody. A role that should read a letter at once is stopped
+first, with `armada stop`: the letter then brings it back.
 
 **Running, idle and gone.** A session runs when Claude Code lists it with a
 status, which it does as long as the session has a process. One that is
@@ -841,7 +840,7 @@ For the agents. Inside a voyage's worktree the worktree names the voyage:
 | Command | Does |
 | --- | --- |
 | `armada guide [role]` | Prints a role's guide from its file. Without a role it prints the admiral's, followed by the roles it can write to and their descriptions: every role but itself and the governor. When the governor's own session asks for the governor's guide, Armada notes which guide it read, see The governor. |
-| `armada send <to> <file>` | Files a letter to a role, the admiral or the governor, and tells it so, see Letters. `-` reads the letter from stdin. `--voyage <name>` names the voyage from outside its worktree, `--from <name>` says who writes when no agent does, and `--interrupt` stops a role and tells it now. It prints the letter's number, where it is and what was done with its reader. If a role does not start or continue, the letter stays in the inbox and Armada says so. A role that is started gets its pane where a tab shows the voyage; continuing closes the pane an agent had, so Armada opens it again in the same place. |
+| `armada send <to> <file>` | Files a letter to a role, the admiral or the governor, and tells it so, see Letters. `-` reads the letter from stdin. `--voyage <name>` names the voyage from outside its worktree, and `--from <name>` says who writes when no agent does. It prints the letter's number, where it is and what was done with its reader. If a role does not start or continue, the letter stays in the inbox and Armada says so. A role that is started gets its pane where a tab shows the voyage; continuing closes the pane an agent had, so Armada opens it again in the same place. |
 | `armada inbox` | Prints how many unread letters the caller has, and then the letters, each with its number, its writer and where it is, and marks them read, see Letters. With none it says so. |
 | `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the admiral's guide says to change the name and the branch with this command only, and the implementor's and reviewer's guides leave the branch alone. |
 | `armada pr [number]` | Records the voyage's pull request, so the tree shows it. Without a number it looks up the branch's PR with `gh`. |
