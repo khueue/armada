@@ -178,6 +178,47 @@ func TestView(t *testing.T) {
 		}
 	}
 
+	// An agent told of a letter a moment ago is about to work, though its
+	// session does not show it yet: the admiral is idle. One that has got to
+	// a permission prompt meanwhile waits for the user, and so does the
+	// admiral. After the grace only the session counts.
+	for _, c := range []struct {
+		ago         time.Duration
+		implementor claude.Session
+		want        string
+	}{
+		{Grace / 2, between, Idle},
+		{Grace / 2, claude.Session{}, Idle},
+		{Grace / 2, prompt, Waiting},
+		{2 * Grace, between, Waiting},
+	} {
+		m.Agents["implementor"] = Agent{SessionID: "implementor", Read: 2, ToldAt: time.Now().Add(-c.ago)}
+		sessions := map[string]claude.Session{"admiral": between, "implementor": c.implementor}
+		if got := view(sessions, "admiral").State; got != c.want {
+			t.Errorf("told %v ago, implementor %+v: the admiral is %s, want %s", c.ago, c.implementor, got, c.want)
+		}
+	}
+
+	// The admiral's own letter does not count as an agent at work, but while
+	// it is unread the admiral is about to take a turn. What Claude Code says
+	// for sure still goes first.
+	for _, c := range []struct {
+		read    int
+		admiral claude.Session
+		want    string
+	}{
+		{3, between, Waiting},
+		{0, between, Idle},
+		{0, blocked, Waiting},
+		{0, prompt, Waiting},
+		{0, claude.Session{}, Stopped},
+	} {
+		m.Agents["admiral"] = Agent{SessionID: "admiral", Read: c.read, ToldAt: time.Now()}
+		if got := view(map[string]claude.Session{"admiral": c.admiral}, "admiral"); got.State != c.want || (got.Unread == 0) != (c.read == 3) {
+			t.Errorf("read up to %d, %+v: got %+v, want %s", c.read, c.admiral, got, c.want)
+		}
+	}
+
 	// A role whose agent did not start has a letter and no session.
 	m.Agents["implementor"] = Agent{}
 	if got := view(nil, "implementor"); got.State != NotStarted || got.Unread != 3 {

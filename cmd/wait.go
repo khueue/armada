@@ -107,20 +107,13 @@ func otherRoles(m voyage.Voyage, caller string) []string {
 func unreached(m voyage.Voyage, name string, sessions map[string]claude.Session) bool {
 	agent := m.Agents[name]
 	session := sessions[agent.SessionID]
-	return voyage.Directs(name) && !m.Closed && m.Untold(name) && !fresh(agent, time.Now()) &&
+	return voyage.Directs(name) && !m.Closed && m.Untold(name) && !agent.Fresh(time.Now()) &&
 		(!session.Runs() || idle(agent, session, time.Now()))
-}
-
-// atWork says whether the agent works, or was told of a letter so recently
-// that it is about to.
-func atWork(m voyage.Voyage, name string, sessions map[string]claude.Session) bool {
-	agent := m.Agents[name]
-	return sessions[agent.SessionID].Busy() || fresh(agent, time.Now())
 }
 
 func anyAtWork(m voyage.Voyage, names []string, sessions map[string]claude.Session) bool {
 	for _, name := range names {
-		if atWork(m, name, sessions) {
+		if m.AtWork(name, sessions) {
 			return true
 		}
 	}
@@ -135,7 +128,7 @@ func printArrived(out io.Writer, m voyage.Voyage, caller string, letters []voyag
 		state := ""
 		if l.From != caller && m.Agents[l.From].SessionID != "" {
 			state = " (not at work)"
-			if atWork(m, l.From, sessions) {
+			if m.AtWork(l.From, sessions) {
 				state = " (still at work)"
 			}
 		}

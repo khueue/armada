@@ -26,7 +26,7 @@ func TestMain(m *testing.M) {
 	os.Unsetenv("REX_BLOCK") // tests are outside Rex unless they install the fake
 	// The tests may be run by an agent, whose session is none of theirs.
 	os.Unsetenv(claude.SessionEnv)
-	waitEvery, waitGrace, askerWait = time.Millisecond, 0, 0
+	waitEvery, voyage.Grace, askerWait = time.Millisecond, 0, 0
 	remove := fake.Shadow("claude", "rex", "gh")
 	code := m.Run()
 	remove()

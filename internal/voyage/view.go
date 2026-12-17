@@ -48,19 +48,41 @@ func (v View) NeedsUser() bool {
 	return false
 }
 
+// Grace is how long after an agent was told of a letter its session may look
+// idle, or gone, without it counting: Claude Code takes a moment to list it as
+// working.
+var Grace = 15 * time.Second
+
+// Fresh says whether the agent was told of a letter so recently that its
+// session may not show it yet.
+func (a Agent) Fresh(now time.Time) bool {
+	return now.Sub(a.ToldAt) < Grace
+}
+
+// AtWork says whether the named agent works, or was told of a letter so
+// recently that it is about to.
+func (m Voyage) AtWork(name string, sessions map[string]claude.Session) bool {
+	agent := m.Agents[name]
+	return sessions[agent.SessionID].Busy() || agent.Fresh(time.Now())
+}
+
 // View combines the voyage with Claude Code's sessions.
 func (m Voyage) View(sessions map[string]claude.Session) View {
 	v := View{ID: m.ID, Name: m.Name, PR: m.PR, Closed: m.Closed, Active: m.Active}
 	for _, name := range m.Roles() {
 		v.Agents = append(v.Agents, m.agentView(name, sessions))
 	}
-	// An admiral between turns waits for its agents while one of them works,
-	// and otherwise for the user. Claude Code's summary of its last turn does
+	// An admiral between turns waits for its agents while one of them is at
+	// work, is about to take a turn when it has unread letters, and waits
+	// otherwise for the user. An agent on a prompt waits for the user itself,
+	// however lately it was told of a letter. Claude Code's summary of its last turn does
 	// not say which: a turn that ended with a question has been summed up as
 	// blocked, as working and as done.
-	working := func(a AgentView) bool { return a.State == Working }
+	atWork := func(a AgentView) bool {
+		return a.Role != role.Admiral && !a.OnPrompt && m.AtWork(a.Role, sessions)
+	}
 	for i, a := range v.Agents {
-		if a.Role == role.Admiral && a.State == Idle && !slices.ContainsFunc(v.Agents, working) {
+		if a.Role == role.Admiral && a.State == Idle && a.Unread == 0 && !slices.ContainsFunc(v.Agents, atWork) {
 			v.Agents[i].State = Waiting
 		}
 	}

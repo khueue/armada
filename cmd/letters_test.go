@@ -252,12 +252,12 @@ func TestKnockFails(t *testing.T) {
 
 	// Within the grace an idle one may be about to start on the last one.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
-	waitGrace = time.Hour
-	t.Cleanup(func() { waitGrace = 0 })
+	voyage.Grace = time.Hour
+	t.Cleanup(func() { voyage.Grace = 0 })
 	if got := write(t, worktree, "reviewer"); !strings.HasPrefix(got, "The reviewer"+waits) {
 		t.Errorf("one just told: %q", got)
 	}
-	waitGrace = 0
+	voyage.Grace = 0
 	if got := write(t, worktree, "reviewer"); got != "The reviewer is stopped, continued and told.\n" || told("reviewer") != 5 {
 		t.Errorf("one that is idle: %q, told of %d", got, told("reviewer"))
 	}
@@ -486,15 +486,15 @@ func TestGrace(t *testing.T) {
 	fakeclaude.Install(t)
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
-	waitGrace = time.Hour
-	t.Cleanup(func() { waitGrace = 0 })
+	voyage.Grace = time.Hour
+	t.Cleanup(func() { voyage.Grace = 0 })
 	write(t, worktree, "reviewer")
 	m := find(t, dir, "one")
 	sessions, err := claude.Sessions()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !atWork(m, "reviewer", sessions) || !atWork(m, "reviewer", nil) || atWork(m, "admiral", sessions) {
+	if !m.AtWork("reviewer", sessions) || !m.AtWork("reviewer", nil) || m.AtWork("admiral", sessions) {
 		t.Error("the grace after a letter")
 	}
 

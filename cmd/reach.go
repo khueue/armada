@@ -11,29 +11,17 @@ import (
 	"github.com/khueue/armada/internal/voyage"
 )
 
-var (
-	// waitEvery is how often Armada looks at the sessions when it waits for
-	// something.
-	waitEvery = 3 * time.Second
-	// waitGrace is how long after an agent was told of a letter its session
-	// may look idle, or gone, without it counting: Claude Code takes a
-	// moment to list it as working.
-	waitGrace = 15 * time.Second
-)
+// waitEvery is how often Armada looks at the sessions when it waits for
+// something.
+var waitEvery = 3 * time.Second
 
 // knockPrompt is what a session is told when it has a letter.
 const knockPrompt = "Armada: you have a letter. Run `armada inbox`."
 
-// fresh says whether the agent was told of a letter so recently that its
-// session may not show it yet.
-func fresh(a voyage.Agent, now time.Time) bool {
-	return now.Sub(a.ToldAt) < waitGrace
-}
-
 // idle says whether the agent's session runs and does nothing, and would
 // have started by now on what it was last told.
 func idle(a voyage.Agent, session claude.Session, now time.Time) bool {
-	return session.Runs() && !session.Busy() && !session.OnPrompt() && !fresh(a, now)
+	return session.Runs() && !session.Busy() && !session.OnPrompt() && !a.Fresh(now)
 }
 
 // outcome is what reach did.
@@ -125,7 +113,7 @@ func settled(agent voyage.Agent) (claude.Session, error) {
 	for {
 		sessions, err := claude.Sessions()
 		session := sessions[agent.SessionID]
-		if err != nil || session.Runs() || agent.SessionID == "" || !fresh(agent, time.Now()) {
+		if err != nil || session.Runs() || agent.SessionID == "" || !agent.Fresh(time.Now()) {
 			return session, err
 		}
 		time.Sleep(waitEvery)
