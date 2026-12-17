@@ -1,7 +1,6 @@
 package voyage
 
 import (
-	"os"
 	"slices"
 	"time"
 
@@ -14,11 +13,11 @@ type AgentView struct {
 	Role      string `json:"role"`
 	State     string `json:"state"`
 	SessionID string `json:"sessionId,omitempty"`
-	// Since is when the agent's current task started, set while it works.
+	// Since is when the agent was last told of a letter, set while it
+	// works.
 	Since time.Time `json:"since,omitzero"`
-	// Gone is set for an agent that has reported and whose session no
-	// longer runs: there is nothing to attach to.
-	Gone bool `json:"gone,omitzero"`
+	// Unread is how many letters it has not read.
+	Unread int `json:"unread,omitzero"`
 	// OldGuide is set for a governor whose guide has changed since its
 	// session read it. A voyage's agents keep the guides they started
 	// with, and nothing is said of them.
@@ -57,36 +56,36 @@ func (m Voyage) View(sessions map[string]claude.Session, stages map[string]strin
 }
 
 // Stage says where the voyage is: the stage of the role that got the newest
-// task, among the roles that name one, and before any such task the
-// admiral's. A voyage none of whose roles names a stage has none, and a
+// letter, among the roles that name one, and before any such letter the
+// admiral's. Letters to the admiral and the governor leave it as it is. A voyage none of whose roles names a stage has none, and a
 // closed one is done.
 func (m Voyage) Stage(stages map[string]string) string {
 	if m.Closed {
 		return StageDone
 	}
-	for _, v := range slices.Backward(m.Tasks) {
-		if stage := stages[v.Role]; stage != "" {
+	for _, l := range slices.Backward(m.Letters) {
+		if stage := stages[l.To]; stage != "" && Directs(l.To) {
 			return stage
 		}
 	}
 	return stages[role.Admiral]
 }
 
-// Standing is the view of an agent that has no tasks and talks to the user:
+// Standing is the view of an agent that talks to the user:
 // a voyage's admiral, or the repo's governor. It works only while it takes
 // a turn. Between turns it waits: for the user when its turn ended with a
 // question, which Claude Code sums up as blocked, and otherwise for its
 // agents, or for nothing. A session busy between turns has a background
-// command running, as the admiral's wait for its agents is.
+// command running, as the admiral's "armada wait" is.
 func Standing(role, sessionID string, sessions map[string]claude.Session) AgentView {
 	a := AgentView{Role: role, SessionID: sessionID, State: Idle}
-	session, listed := sessions[sessionID]
+	session := sessions[sessionID]
 	switch {
 	case sessionID == "":
 		a.State = NotStarted
-	case !listed:
+	case !session.Runs():
 		a.State = Stopped
-	case session.Status == "waiting":
+	case session.OnPrompt():
 		a.State = Waiting
 	case session.InTurn():
 		a.State = Working
@@ -97,52 +96,24 @@ func Standing(role, sessionID string, sessions map[string]claude.Session) AgentV
 }
 
 func (m Voyage) agentView(name string, sessions map[string]claude.Session) AgentView {
-	if name == role.Admiral {
-		return Standing(name, m.Agents[name].SessionID, sessions)
-	}
-	a := AgentView{Role: name, SessionID: m.Agents[name].SessionID}
-	if a.SessionID == "" {
-		a.State = NotStarted
-		return a
-	}
-	session, listed := sessions[a.SessionID]
-	last, hasTask := m.LastTask(name)
-	reported := hasTask && (last.Status == TaskReported || m.hasReport(last))
+	agent := m.Agents[name]
+	a := AgentView{Role: name, SessionID: agent.SessionID, State: Idle}
+	session := sessions[agent.SessionID]
 	switch {
-	// What it was asked is done, and its next task brings it back: a
-	// session that is gone is nothing to see to.
-	case !listed && reported:
-		a.State, a.Gone = Reported, true
-	case !listed:
+	case name == role.Admiral:
+		a = Standing(name, agent.SessionID, sessions)
+	case agent.SessionID == "":
+		a.State = NotStarted
+	case !session.Runs():
 		a.State = Stopped
-	case session.Status == "waiting":
+	case session.OnPrompt():
 		a.State = Waiting
-	// An agent with a task works while its session is busy, also when
-	// that is a background command it waits for. The state is Claude
-	// Code's summary of the last turn, and can say working after a turn
-	// that ended with a question: for an agent with a task that is the
-	// safer way to be wrong.
-	case session.Status == "busy" || session.State == "working":
-		a.State = Working
-		if hasTask {
-			a.Since = last.StartedAt
-		}
-	case reported:
-		a.State = Reported
-	case session.State == "blocked":
-		a.State = Asking
-	default:
-		a.State = Idle
+	// A role works while its session is busy, also when that is a
+	// background command it waits for. Where its last turn ended with a
+	// question it is idle: what it asks its admiral, it asks in a letter.
+	case session.Busy():
+		a.State, a.Since = Working, agent.ToldAt
 	}
+	a.Unread = len(m.Unread(name))
 	return a
-}
-
-// hasReport says whether the task's report is written. The tree shows that
-// without waiting for "armada wait" to record it.
-func (m Voyage) hasReport(t Task) bool {
-	if m.Folder == "" {
-		return false
-	}
-	_, err := os.Stat(m.ReportFile(t.ID))
-	return err == nil
 }

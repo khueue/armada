@@ -13,7 +13,7 @@ import (
 
 var guideCmd = &cobra.Command{
 	Use:   "guide [role]",
-	Short: "Print a role's guide; the admiral's by default, with the roles it can hand tasks to",
+	Short: "Print a role's guide; the admiral's by default, with the roles it can write to",
 	Args:  cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
@@ -39,7 +39,7 @@ var guideCmd = &cobra.Command{
 }
 
 // guideText is what "armada guide <name>" prints: the role's guide, and
-// for the admiral the roles it can hand tasks to.
+// for the admiral the roles it can write to.
 func guideText(root, name string) (string, error) {
 	r, err := role.Find(root, name)
 	if err != nil {
@@ -53,7 +53,7 @@ func guideText(root, name string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		text.WriteString("\n## Roles\n\nThe roles you can hand tasks to, from `.armada/roles/` in the main checkout:\n\n")
+		text.WriteString("\n## Roles\n\nThe roles you can write to, from `.armada/roles/` in the main checkout:\n\n")
 		for _, r := range roles {
 			// The admiral is the one who reads this, and the governor
 			// is no part of a voyage.
@@ -80,19 +80,22 @@ func governorGuide(root string) string {
 // to the commands it runs. Anyone else who reads the guide, the user in a
 // shell among them, leaves the record as it is.
 func noteGuide(root, text string) error {
-	asker := os.Getenv(claude.SessionEnv)
-	if asker == "" {
+	if !isGovernor(root) {
 		return nil
 	}
 	g, err := governor.Load(root)
-	if err != nil {
+	if err != nil || g.Guide == role.Hash(text) {
 		return err
-	}
-	if g.SessionID != asker || g.Guide == role.Hash(text) {
-		return nil
 	}
 	g.Guide = role.Hash(text)
 	return g.Save(root)
+}
+
+// isGovernor says whether the governor's own session runs this command.
+func isGovernor(root string) bool {
+	session := os.Getenv(claude.SessionEnv)
+	g, err := governor.Load(root)
+	return err == nil && session != "" && g.SessionID == session
 }
 
 func init() {

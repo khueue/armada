@@ -21,25 +21,29 @@ func TestCloseAndResume(t *testing.T) {
 	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
 	must(t, dir, "new", "one")
 	worktree := worktreeOf(t, dir, "one")
-	task := taskFile(t)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	for _, role := range []string{"implementor", "challenger"} {
-		must(t, worktree, "start", role, "--task", task)
+		write(t, worktree, role)
 	}
 	m := find(t, dir, "one")
-	m.Agents["challenger"] = voyage.Agent{SessionID: "cccccccc-full"}
-	m.SetStatus("challenger-1", voyage.TaskReported)
-	if err := m.Save(); err != nil {
+	if err := m.Change(func(m *voyage.Voyage) { m.Agents["challenger"] = voyage.Agent{SessionID: "cccccccc-full"} }); err != nil {
 		t.Fatal(err)
 	}
+	// The challenger reads its letter and answers.
+	by(t, "cccccccc")
+	must(t, worktree, "inbox")
+	stdin = "Go."
+	must(t, worktree, "send", "admiral", "-")
+	by(t, "")
 	calls()
 
-	// Resume: sessions that are listed are left alone.
+	// Resume: sessions that run are left alone.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy, "cccccccc "+done)
 	says(t, "Voyage one: nothing to restart\n", dir, "resume", "one")
-	// With none listed, the admiral and the agent with an open task restart;
-	// the one that reported waits for its next task.
-	fakeclaude.SetSessions(t)
+	// With none running, the admiral and the agent that owes a word restart;
+	// the one that has answered waits for its next letter. One that is listed
+	// without a process does not run.
+	fakeclaude.SetSessions(t, "bbbbbbbb "+ended)
 	calls()
 	says(t, "Voyage one: restarted admiral, implementor\n", dir, "resume", "one")
 	// They are told nothing: no prompt follows. The role's settings are
@@ -159,7 +163,7 @@ func TestStoppedAgentsAreRemoved(t *testing.T) {
 	dir, worktree := started(t, "one")
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
-	must(t, worktree, "start", "reviewer", "--task", taskFile(t))
+	write(t, worktree, "reviewer")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+stopped)
 	calls := fakeclaude.Install(t)
 	for _, args := range [][]string{{"close", "one"}, {"rm", "one", "--yes"}} {
@@ -296,16 +300,16 @@ func TestRemove(t *testing.T) {
 
 	// It says what is lost, and anything but y removes nothing.
 	for file, text := range map[string]string{
-		filepath.Join(folder, "plan.md"):                       "plan",
-		filepath.Join(folder, "tasks", "reviewer-1.report.md"): "fine",
-		filepath.Join(worktree, "new.txt"):                     "x",
+		filepath.Join(folder, "plan.md"):                               "plan",
+		filepath.Join(folder, "letters", "admiral", "001-reviewer.md"): "fine",
+		filepath.Join(worktree, "new.txt"):                             "x",
 	} {
 		testkit.Write(t, file, text)
 	}
 	// The repo has no remote, so the first commit counts as not pushed too.
 	testkit.Git(t, worktree, "commit", "-q", "--allow-empty", "-m", "work")
 	out, err := armada(t, dir, "rm", "group/one")
-	want := "Delete group/one for good? Lost: changes that are not committed, 2 commits that are not pushed, plan.md, 1 report. [y/N] Nothing deleted.\n"
+	want := "Delete group/one for good? Lost: changes that are not committed, 2 commits that are not pushed, plan.md, 1 letter. [y/N] Nothing deleted.\n"
 	if err != nil || out != want {
 		t.Errorf("rm without a yes: %q, %v", out, err)
 	}

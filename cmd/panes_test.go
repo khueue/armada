@@ -20,7 +20,6 @@ func TestPanes(t *testing.T) {
 	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
 	must(t, dir, "new", "one", "--base", "main")
 	worktree := worktreeOf(t, dir, "one")
-	task := taskFile(t)
 
 	refused(t, "need Rex", dir, "open", "one")
 
@@ -39,7 +38,7 @@ func TestPanes(t *testing.T) {
 	show()
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy, "cccccccc "+busy)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
-	must(t, worktree, "start", "implementor", "--task", task)
+	write(t, worktree, "implementor")
 	if got := calls(); got != "window ls --json\n" {
 		t.Errorf("start with the voyage not shown: %s", got)
 	}
@@ -61,7 +60,7 @@ func TestPanes(t *testing.T) {
 	// With the voyage shown, a start adds the agent's pane below the last.
 	show("l=admiral · one", "i=implementor · one")
 	t.Setenv(fakeclaude.IDEnv, "cccccccc")
-	must(t, worktree, "start", "reviewer", "--task", task)
+	write(t, worktree, "reviewer")
 	want = "window ls --json\n" + split("block:i", "below", 50, "reviewer", "cccccccc")
 	if got := calls(); got != want {
 		t.Errorf("start with the voyage shown:\n%s\nwant:\n%s", got, want)
@@ -97,12 +96,20 @@ func TestPanes(t *testing.T) {
 	// Rex session for the tab that shows the voyage.
 	t.Setenv(fakerex.LostEnv, "1")
 	show("l=admiral · one", "i=implementor · one")
-	must(t, worktree, "start", "reviewer", "--task", task)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy, "cccccccc "+ended)
+	write(t, worktree, "reviewer")
 	want = "window ls --json\nls --json\nwindow ls -s session:s1 --json\n" + split("block:i", "below", 50, "reviewer", "cccccccc")
 	if got := calls(); got != want {
 		t.Errorf("start from a lost session:\n%s\nwant:\n%s", got, want)
 	}
 	t.Setenv(fakerex.LostEnv, "")
+
+	// One that runs keeps the pane it has or lacks: a knock opens none.
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy, "cccccccc "+busy)
+	write(t, worktree, "reviewer")
+	if got := calls(); got != "" {
+		t.Errorf("a knock: %s", got)
+	}
 
 	// Leaving the screen closes the agents' panes in its tab, of any
 	// voyage, and nothing else.

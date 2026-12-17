@@ -5,6 +5,5 @@
   "worktree": ".armada/worktrees/261215-083009",
   "agents": {
     "admiral": { "sessionId": "33333333-0000-0000-0000-000000000001" }
-  },
-  "tasks": []
+  }
 }

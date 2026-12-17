@@ -69,9 +69,28 @@ your yes: for a large change that is a plan, a challenge of it, your go,
 the implementation, a draft PR and a review. The admiral edits the repo
 itself, merges or closes the voyage only when you tell it to.
 
-From a shell: `armada new [name] [--branch <branch>] [-- <first message>]`,
+From a shell: `armada new [name] [--branch <branch>] [-- <first letter>]`,
 `armada status`, `armada open|close|resume|forget|rm <name>`. A name you give
 there stays, unless you agree to another the admiral proposes.
+
+## Letters
+
+The agents write to each other. The admiral sends a role a letter that says
+what to do, the role writes back with what it found, and either can ask or
+warn along the way. Armada tells an agent when it has a letter, without
+stopping what it does. A `✉` in the tree shows who has letters it has not
+read, and how many. The letters are plain files, in
+`.armada/voyages/<id>/letters/`, in a folder per reader.
+
+You can write one too, from a shell in the voyage's worktree, or anywhere in
+the repo with `--voyage <name>`:
+
+```sh
+echo "Leave the docs alone." | armada send implementor - --from user
+```
+
+A role that works reads it between its steps. `--interrupt` stops it and has
+it read the letter now.
 
 ## The governor
 
@@ -79,7 +98,7 @@ The governor has the line over the voyages. Open it and say what you want
 started: "start a voyage on ticket 1234", or three tickets at once. It
 reads what you point at, with whatever your Claude Code can read it with,
 names the voyage and starts it, with your words as the admiral's first
-message. You stay with the governor. The voyage shows in the tree, and gets
+letter. You stay with the governor. The voyage shows in the tree, and gets
 a `!` when its admiral wants you.
 
 It also closes, resumes and forgets voyages when you ask: "close every
@@ -98,7 +117,8 @@ and fills its conversation, so end its session with `c` now and then.
 And it answers questions about the fleet: which voyages wait for you, what
 a reviewer said.
 
-It commands no voyage. Your go on a plan still goes to the admiral, in the
+It can write to a voyage's admiral, and an admiral to it, but it commands no
+voyage. Your go on a plan still goes to the admiral, in the
 admiral's pane. Armada knows no ticket system: what the
 governor should know of your repo, such as how you name voyages, goes in
 `.armada/roles/governor.md`.
@@ -130,7 +150,7 @@ You review one change against its plan…
 `description` says what the role is for: you and the admiral choose a role
 by it. `model` and `tools` are optional: without them the agent gets your
 default model and every tool. `stage` is the word the tree shows on a
-voyage while the role has its newest task.
+voyage whose newest letter is to the role.
 The role files start with the `model` line commented out: remove the `#` to
 use it.
 The text below is the role's guide. A change counts from the agent's next

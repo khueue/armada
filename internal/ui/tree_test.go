@@ -104,10 +104,12 @@ func TestClosedVoyage(t *testing.T) {
 	views = append(views,
 		voyage.View{ID: "older", Name: "older", Stage: voyage.StageDone, Closed: true, Active: now},
 		voyage.View{ID: "open", Name: "open", Stage: "review", Agents: []voyage.AgentView{
-			{Role: "admiral", State: voyage.Asking, SessionID: "a"},
-			{Role: "reviewer", State: voyage.Reported, SessionID: "b"},
+			{Role: "admiral", State: voyage.Idle, SessionID: "a", Unread: 1},
+			{Role: "implementor", State: voyage.NotStarted, Unread: 2},
+			{Role: "challenger", State: voyage.NotStarted},
+			{Role: "reviewer", State: voyage.Working, SessionID: "b", Since: now.Add(-time.Minute), Unread: 12},
 		}})
-	want := "OLDER\nopen          review\n├─ admiral       ? asking\n└─ reviewer      ✓ reported\n\nCLOSED\nolder         done\nold    PR #5  done\n"
+	want := "OLDER\nopen          review\n├─ admiral       ○ idle  ✉ 1\n├─ implementor   ○ not started  ✉ 2\n└─ reviewer      ● working  1m  ✉ 12\n\nCLOSED\nolder         done\nold    PR #5  done\n"
 	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}

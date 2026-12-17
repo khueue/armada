@@ -4,9 +4,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/fake"
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakegh"
@@ -78,23 +80,30 @@ func TestExitCodes(t *testing.T) {
 		t.Fatalf("voyages: %v", folders)
 	}
 	worktree := filepath.Join(dir, ".armada", "worktrees", filepath.Base(folders[0]))
-	task := filepath.Join(t.TempDir(), "task.md")
-	testkit.Write(t, task, "do it")
+	letter := filepath.Join(t.TempDir(), "letter.md")
+	testkit.Write(t, letter, "do it")
+	t.Setenv(claude.SessionEnv, "aaaaaaaa-full")
 	fakeclaude.SetSessions(t, admiral, "bbbbbbbb "+fakeclaude.Waiting)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
-	if code, out, said := armada(t, worktree, "start", "reviewer", "--task", task); code != 0 || out != "reviewer: task reviewer-1\n" {
-		t.Fatalf("start: %d, %q, %q", code, out, said)
+	inbox := filepath.Join(folders[0], "letters")
+	if code, out, said := armada(t, worktree, "send", "reviewer", letter); code != 0 || out != "Letter 1: "+filepath.Join(inbox, "reviewer", "001-admiral.md")+"\nThe reviewer is started.\n" {
+		t.Fatalf("send: %d, %q, %q", code, out, said)
 	}
-	if code, out, said := armada(t, worktree, "wait", "reviewer"); code != 3 || said != "reviewer: waits on a permission prompt\n" || out != "" {
+	if code, out, said := armada(t, worktree, "wait"); code != 3 || said != "reviewer: waits on a permission prompt\n" || out != "" {
 		t.Errorf("wait on a prompt: %d, %q, %q", code, out, said)
 	}
+	// An agent that was just told of a letter has a moment to show that it
+	// works, so the one here was told of it a while ago.
+	record := filepath.Join(folders[0], "voyage.json")
+	text := testkit.Read(t, record)
+	testkit.Write(t, record, regexp.MustCompile(`"toldAt": "[^"]*"`).ReplaceAllString(text, `"toldAt": "2026-12-14T09:00:00Z"`))
 	fakeclaude.SetSessions(t, admiral)
-	if code, out, said := armada(t, worktree, "wait", "reviewer"); code != 4 || said != "reviewer: its session is gone, and there is no report\n" || out != "" {
+	if code, out, said := armada(t, worktree, "wait"); code != 4 || said != "nobody is at work, and these owe a word: reviewer\n" || out != "" {
 		t.Errorf("wait with the session gone: %d, %q, %q", code, out, said)
 	}
-	report := filepath.Join(folders[0], "tasks", "reviewer-1.report.md")
-	testkit.Write(t, report, "pass")
-	if code, out, said := armada(t, worktree, "wait", "reviewer"); code != 0 || out != "reviewer: "+report+"\n" || said != "" {
-		t.Errorf("wait with a report: %d, %q, %q", code, out, said)
+	answer := filepath.Join(inbox, "admiral", "002-reviewer.md")
+	testkit.Write(t, answer, "pass")
+	if code, out, said := armada(t, worktree, "wait"); code != 0 || out != "reviewer (not at work): "+answer+"\nThey are unread: `armada inbox` marks them read.\n" || said != "" {
+		t.Errorf("wait with a letter: %d, %q, %q", code, out, said)
 	}
 }

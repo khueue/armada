@@ -25,7 +25,7 @@ func TestStatusJSON(t *testing.T) {
 	must(t, dir, "new", "one", "--base", "main")
 	worktree := worktreeOf(t, dir, "one")
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
-	must(t, worktree, "start", "reviewer", "--task", taskFile(t))
+	write(t, worktree, "reviewer")
 	must(t, worktree, "pr", "12")
 	// A worktree without a voyage is in the plain tree only.
 	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "x", filepath.Join(dir, ".armada", "worktrees", "lost"))
@@ -75,11 +75,11 @@ func TestStatusJSON(t *testing.T) {
 	if admiral.Role != "admiral" || admiral.State != voyage.Idle || admiral.SessionID != "aaaaaaaa-full" || !admiral.Since.IsZero() {
 		t.Errorf("admiral: %+v", admiral)
 	}
-	if reviewer.Role != "reviewer" || reviewer.State != voyage.Working || reviewer.SessionID != "bbbbbbbb-full" || reviewer.Since.IsZero() {
+	if reviewer.Role != "reviewer" || reviewer.State != voyage.Working || reviewer.SessionID != "bbbbbbbb-full" || reviewer.Since.IsZero() || reviewer.Unread != 1 {
 		t.Errorf("reviewer: %+v", reviewer)
 	}
 	// The names a script reads.
-	for _, key := range []string{"id", "name", "pr", "stage", "active", "agents", "role", "state", "sessionId", "since"} {
+	for _, key := range []string{"id", "name", "pr", "stage", "active", "agents", "role", "state", "sessionId", "since", "unread"} {
 		if !strings.Contains(out, `"`+key+`": `) {
 			t.Errorf("status --json has no %q: %s", key, out)
 		}
@@ -96,7 +96,7 @@ func TestStatusJSONFormat(t *testing.T) {
 	must(t, dir, "init")
 	fakeclaude.Install(t)
 	file := filepath.Join(dir, ".armada", "voyages", "261215-104230", "voyage.json")
-	testkit.Write(t, file, `{"name": "a<b", "agents": null, "tasks": null}`)
+	testkit.Write(t, file, `{"name": "a<b", "agents": null}`)
 	changed := time.Date(2026, 12, 15, 10, 42, 30, 0, time.Local)
 	if err := os.Chtimes(file, changed, changed); err != nil {
 		t.Fatal(err)

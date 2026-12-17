@@ -178,7 +178,7 @@ func (m *Model) attach() tea.Cmd {
 	if m.act.Open != nil {
 		return func() tea.Msg { return asideMsg{m.act.Open(r.voyage.Name, agent.Role)} }
 	}
-	if agent.State == voyage.NotStarted || agent.State == voyage.Stopped || agent.Gone {
+	if agent.State == voyage.NotStarted || agent.State == voyage.Stopped {
 		return nil
 	}
 	return tea.ExecProcess(claude.Attach(agent.SessionID), func(error) tea.Msg { return asideMsg{} })

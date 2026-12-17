@@ -642,10 +642,10 @@ func TestExplainedKeys(t *testing.T) {
 	}
 }
 
-// Outside Rex there is nothing to attach to for an agent that has reported
-// and whose session is gone.
+// Outside Rex there is nothing to attach to for an agent whose session is
+// gone.
 func TestAttachToAGoneSession(t *testing.T) {
-	agent := voyage.AgentView{Role: "reviewer", State: voyage.Reported, SessionID: "r", Gone: true}
+	agent := voyage.AgentView{Role: "reviewer", State: voyage.Stopped, SessionID: "r"}
 	load := func() (Fleet, error) {
 		return Fleet{Voyages: []voyage.View{{ID: "one", Name: "one", Active: time.Now(), Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Idle, SessionID: "a"}, agent,
@@ -661,7 +661,7 @@ func TestAttachToAGoneSession(t *testing.T) {
 	if cmd := press(m, "enter"); cmd != nil {
 		t.Error("attached to a session that is gone")
 	}
-	agent.Gone = false
+	agent.State = voyage.Idle
 	m.Update(m.refresh())
 	if cmd := press(m, "enter"); cmd == nil {
 		t.Error("did not attach to a session that runs")

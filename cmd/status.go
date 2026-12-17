@@ -38,9 +38,9 @@ var statusCmd = &cobra.Command{
 			_, err = out.Write(data)
 			return err
 		}
-		// A governor that never started is the screen's to offer, not
-		// something to report.
-		if fleet.Governor.State == voyage.NotStarted {
+		// A governor that never started is the screen's to offer, and is
+		// named here only when letters wait for it.
+		if fleet.Governor.State == voyage.NotStarted && fleet.Governor.Unread == 0 {
 			fleet.Governor = nil
 		}
 		if _, err = lipgloss.Fprint(out, ui.Plain(fleet, time.Now())); err != nil {

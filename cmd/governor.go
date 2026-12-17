@@ -57,8 +57,8 @@ func oldGuideNote(root string) string {
 
 // ensureGovernor makes sure the governor's session runs, and returns its
 // id and what it did, in a word or two. It starts the first session, and
-// brings back from its transcript one that Claude Code no longer lists:
-// that one comes back idle, with its conversation.
+// brings back from its transcript one that no longer runs: that one comes
+// back idle, with its conversation.
 func ensureGovernor(root string) (sessionID, said string, err error) {
 	if err := voyage.NeedFleet(root); err != nil {
 		return "", "", err
@@ -90,7 +90,7 @@ func ensureGovernor(root string) (sessionID, said string, err error) {
 		g.Guide = governorGuide(root)
 		return g.SessionID, "is started", g.Save(root)
 	}
-	if _, listed := sessions[g.SessionID]; !listed {
+	if !sessions[g.SessionID].Runs() {
 		if err := claude.Resume(root, g.SessionID, o, ""); err != nil {
 			return "", "", fmt.Errorf("the governor did not come back, and `armada governor --end` lets a new one start: %w", err)
 		}

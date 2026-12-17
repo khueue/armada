@@ -2,111 +2,160 @@ package cmd
 
 import (
 	"fmt"
-	"os"
+	"io"
+	"strings"
 	"time"
 
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )
 
 // Exit codes of "armada wait".
 const (
-	exitPrompt = 3 // an agent waits on a permission prompt
-	exitEnded  = 4 // an agent's session ended without a report
-	exitAsking = 5 // an agent ended its turn with a question
-)
-
-var (
-	// waitEvery is how often "armada wait" looks.
-	waitEvery = 3 * time.Second
-	// waitGrace is how long after a task's start a session may look finished
-	// without it counting: Claude Code takes a moment to list it as working.
-	waitGrace = 15 * time.Second
+	exitPrompt = 3 // an agent waits for the user in the middle of a turn
+	exitNobody = 4 // no agent is at work
 )
 
 var waitCmd = &cobra.Command{
-	Use:   "wait <role>...",
-	Short: "Return when each role has reported, or one needs attention",
-	Args:  cobra.MinimumNArgs(1),
+	Use:   "wait",
+	Short: "Return when the caller has a letter, an agent waits for the user, or nobody is at work",
+	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		root, m, err := currentVoyage()
+		root, err := repoRoot()
 		if err != nil {
 			return err
 		}
-		worktree := m.WorktreePath(root)
+		if err := voyage.NeedFleet(root); err != nil {
+			return err
+		}
+		caller, m, err := asker(root)
+		if err != nil {
+			return err
+		}
+		if caller == "" || caller == role.Governor {
+			return fmt.Errorf("only an agent of a voyage can wait for the others")
+		}
+		missed := map[string]int{} // the newest letter that a role could not be told of
 		for {
-			m, err := voyage.ForWorktree(root, worktree)
+			sessions, err := look(&m)
 			if err != nil {
 				return err
 			}
-			sessions, err := claude.Sessions()
-			if err != nil {
-				return err
+			if unread := m.Unread(caller); len(unread) > 0 {
+				printArrived(cmd.OutOrStdout(), m, caller, unread, sessions)
+				return nil
 			}
-			ended, pending, exit := look(m, args, sessions, time.Now())
-			if len(ended) > 0 {
-				record := m // m stays as it was looked at
-				err := record.Change(func(m *voyage.Voyage) {
-					for id, status := range ended {
-						m.SetStatus(id, status)
-					}
-				})
+			others := otherRoles(m, caller)
+			for _, name := range others {
+				if session := sessions[m.Agents[name].SessionID]; session.OnPrompt() {
+					return &ExitError{exitPrompt, name + ": waits on a " + session.WaitingFor}
+				}
+			}
+			reached := false
+			for _, name := range others {
+				if !unreached(m, name, sessions) || m.Newest(name) == missed[name] {
+					continue
+				}
+				reached = true
+				did, err := reach(root, &m, name, false)
 				if err != nil {
+					missed[name] = m.Newest(name)
+				} else if did.anew {
+					err = showPanes(root, m)
+				}
+				if err != nil {
+					fmt.Fprintf(cmd.ErrOrStderr(), "%v\n", err)
+				}
+			}
+			// What was seen before reaching for someone is old by now.
+			if reached {
+				if sessions, err = look(&m); err != nil {
 					return err
 				}
 			}
-			if exit != nil {
-				return exit
-			}
-			if !pending {
-				for _, role := range args {
-					task, _ := m.LastTask(role)
-					fmt.Fprintf(cmd.OutOrStdout(), "%s: %s\n", role, m.ReportFile(task.ID))
-				}
-				return nil
+			if !anyAtWork(m, others, sessions) && len(m.Unread(caller)) == 0 {
+				return &ExitError{exitNobody, nobody(m, others)}
 			}
 			time.Sleep(waitEvery)
 		}
 	},
 }
 
-// look checks each role's newest task once. It returns the tasks that have
-// ended since they were last recorded, with their status, and says whether a
-// role is still working, or returns the exit that ends the wait.
-func look(m voyage.Voyage, roles []string, sessions map[string]claude.Session, now time.Time) (ended map[string]string, pending bool, exit error) {
-	ended = map[string]string{}
-	end := func(task voyage.Task, status string) {
-		if task.Status != status {
-			ended[task.ID] = status
+// look reads the voyage and the sessions again.
+func look(m *voyage.Voyage) (map[string]claude.Session, error) {
+	if err := m.Reload(); err != nil {
+		return nil, err
+	}
+	return claude.Sessions()
+}
+
+// otherRoles lists the voyage's roles but the one that asks.
+func otherRoles(m voyage.Voyage, caller string) []string {
+	var others []string
+	for _, name := range m.Roles() {
+		if name != caller {
+			others = append(others, name)
 		}
 	}
-	for _, role := range roles {
-		task, ok := m.LastTask(role)
-		if !ok {
-			return ended, false, fmt.Errorf("%s has no task", role)
-		}
-		if _, err := os.Stat(m.ReportFile(task.ID)); err == nil {
-			end(task, voyage.TaskReported)
-			continue
-		}
-		session, listed := sessions[m.Agents[role].SessionID]
-		switch {
-		case !listed:
-			end(task, voyage.TaskFailed)
-			return ended, false, &ExitError{exitEnded, role + ": its session is gone, and there is no report"}
-		case session.Status == "waiting":
-			return ended, false, &ExitError{exitPrompt, role + ": waits on a " + session.WaitingFor}
-		case session.Status == "busy" || session.State == "working" || now.Sub(task.StartedAt) < waitGrace:
-			pending = true
-		case session.State == "blocked":
-			return ended, false, &ExitError{exitAsking, role + ": asked something instead of reporting"}
-		default:
-			end(task, voyage.TaskFailed)
-			return ended, false, &ExitError{exitEnded, role + ": ended its turn without a report"}
+	return others
+}
+
+// unreached says whether the role has a letter it has not been told of, and
+// does nothing that it would see it after: it is idle, or does not run.
+func unreached(m voyage.Voyage, name string, sessions map[string]claude.Session) bool {
+	agent := m.Agents[name]
+	session := sessions[agent.SessionID]
+	return voyage.Directs(name) && !m.Closed && m.Untold(name) && !fresh(agent, time.Now()) &&
+		(!session.Runs() || idle(agent, session, time.Now()))
+}
+
+// atWork says whether the agent works, or was told of a letter so recently
+// that it is about to.
+func atWork(m voyage.Voyage, name string, sessions map[string]claude.Session) bool {
+	agent := m.Agents[name]
+	return sessions[agent.SessionID].Busy() || fresh(agent, time.Now())
+}
+
+func anyAtWork(m voyage.Voyage, names []string, sessions map[string]claude.Session) bool {
+	for _, name := range names {
+		if atWork(m, name, sessions) {
+			return true
 		}
 	}
-	return ended, pending, nil
+	return false
+}
+
+// printArrived prints who wrote the letters and where they are, and for
+// each writer among the voyage's other agents whether it is still at work.
+// It marks nothing as read.
+func printArrived(out io.Writer, m voyage.Voyage, caller string, letters []voyage.Letter, sessions map[string]claude.Session) {
+	for _, l := range letters {
+		state := ""
+		if l.From != caller && m.Agents[l.From].SessionID != "" {
+			state = " (not at work)"
+			if atWork(m, l.From, sessions) {
+				state = " (still at work)"
+			}
+		}
+		fmt.Fprintf(out, "%s%s: %s\n", l.From, state, l.Path)
+	}
+	fmt.Fprintln(out, "They are unread: `armada inbox` marks them read.")
+}
+
+// nobody says that no agent is at work, and which of them owe a word.
+func nobody(m voyage.Voyage, names []string) string {
+	var owing []string
+	for _, name := range names {
+		if voyage.Directs(name) && m.Owes(name) {
+			owing = append(owing, name)
+		}
+	}
+	if len(owing) == 0 {
+		return "nobody is at work, and nobody owes a word"
+	}
+	return "nobody is at work, and these owe a word: " + strings.Join(owing, ", ")
 }
 
 func init() {
