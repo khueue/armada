@@ -97,7 +97,10 @@ armada forget --undo <name>
   merged or closed and everything is committed and pushed.
 - Resuming brings back a voyage whose agents show as `stopped`, or a closed
   one whose worktree is still there. Without `--no-open` it takes your place
-  beside the tree. The agents come back with nothing under way. Until someone
+  beside the tree. Only the admiral comes back, and the agents that owe a word:
+  those with an unread letter, or that have sent none since they read their
+  last one. The rest stay `stopped` until their next letter, and nothing is
+  wrong with them. Those that come back have nothing under way. Until someone
   speaks to them the admiral shows as `waiting for you`, though it may have
   asked nothing, and the others as `idle`.
 - Forgetting takes a closed voyage off the tree. `armada forget` alone lists
