@@ -85,7 +85,7 @@ func TestExitCodes(t *testing.T) {
 	if len(folders) != 1 {
 		t.Fatalf("voyages: %v", folders)
 	}
-	worktree := filepath.Join(dir, ".armada", "worktrees", filepath.Base(folders[0]))
+	worktree := filepath.Join(folders[0], "worktree")
 	letter := filepath.Join(t.TempDir(), "letter.md")
 	testkit.Write(t, letter, "do it")
 	t.Setenv(claude.SessionEnv, "aaaaaaaa-full")

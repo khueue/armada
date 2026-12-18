@@ -30,13 +30,28 @@ func FolderOf(root, id string) string {
 	return filepath.Join(root, folder.Name, "voyages", id)
 }
 
-// Worktrees is the folder of Armada's worktrees, relative to the main
-// checkout. Every worktree in it is Armada's.
-var Worktrees = filepath.Join(folder.Name, "worktrees")
+// OldWorktrees is the folder where older voyages have their worktrees,
+// relative to the main checkout. Every worktree in it is Armada's.
+var OldWorktrees = filepath.Join(folder.Name, "worktrees")
 
-// WorktreeOf returns a voyage's worktree, relative to the main checkout.
+// WorktreeOf returns a new voyage's worktree, relative to the main checkout:
+// the folder worktree in the voyage's folder. An older voyage's is
+// OldWorktreeOf, and voyage.json records which.
 func WorktreeOf(id string) string {
-	return filepath.Join(Worktrees, id)
+	return filepath.Join(folder.Name, "voyages", id, "worktree")
+}
+
+// OldWorktreeOf returns where an older voyage's worktree is, relative to
+// the main checkout.
+func OldWorktreeOf(id string) string {
+	return filepath.Join(OldWorktrees, id)
+}
+
+// IsWorktree says whether rel, relative to the main checkout, is where
+// Armada puts a voyage's worktree, now or before.
+func IsWorktree(rel string) bool {
+	rel = filepath.Clean(rel)
+	return filepath.Dir(rel) == OldWorktrees || rel == WorktreeOf(filepath.Base(filepath.Dir(rel)))
 }
 
 // WorktreePath returns where the voyage's worktree is.
@@ -45,11 +60,12 @@ func (v Voyage) WorktreePath(root string) string {
 }
 
 // NewID returns an id for a voyage that starts now, which neither a voyage
-// nor a worktree that one left behind has.
+// nor a worktree that one left behind in OldWorktrees has. A worktree in a
+// voyage's folder has the folder too.
 func NewID(root string, now time.Time) string {
 	return folder.NewID(now, func(id string) bool {
 		_, voyage := os.Stat(FolderOf(root, id))
-		_, worktree := os.Stat(filepath.Join(root, WorktreeOf(id)))
+		_, worktree := os.Stat(filepath.Join(root, OldWorktreeOf(id)))
 		return voyage == nil || worktree == nil
 	})
 }

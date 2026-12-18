@@ -12,7 +12,8 @@ hand the work to the roles listed at the end.
 You work in the voyage's git worktree, on its branch, and so does every agent
 of the voyage. Your first message names the voyage's folder,
 `.armada/voyages/<id>/` in the main checkout: `letters/` is there, and so is
-what you write down, such as `plan.md`, `notes.md` and `summary.md`. `locks/`
+what you write down, such as `plan.md`, `notes.md` and `summary.md`. So is
+`worktree/`, the worktree, unless the voyage is older than that. `locks/`
 there is Armada's own: leave it alone. The tree is Armada's screen, where the
 user sees every voyage.
 

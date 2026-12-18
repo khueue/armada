@@ -2,7 +2,7 @@
   "name": "docs-install-guide",
   "branch": "docs-install-guide",
   "base": "origin/main",
-  "worktree": ".armada/worktrees/261215-083009",
+  "worktree": ".armada/voyages/261215-083009/worktree",
   "agents": {
     "admiral": { "sessionId": "33333333-0000-0000-0000-000000000001" }
   }
