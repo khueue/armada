@@ -1089,9 +1089,8 @@ What a change keeps in step with itself, and the checks it passes, is in
 - Clearing out old updates and defaults: `.armada/updates/` and
   `.armada/defaults/` only grow, by a few small files per build.
 - Changes to the layout of `.armada/`: the layout has a number and every
-  command checks it, but no build has had to change the layout yet. Until an
-  upgrader comes, a `voyage.json` with `"closed": true` is read as it is, see
-  State.
+  command checks it, but no build has had to change the layout yet. See Known
+  issues and follow-ups.
 - Beads, or any tracker, in place of the letters.
 - Agents that are not Claude Code sessions.
 - Claude Code's own messages between sessions in place of letters: they go by
@@ -1125,3 +1124,43 @@ Undecided:
   and as what? Resume restarts only what does not run.
 - **Polling:** `armada wait` looks every 3 s, and three looks cost 0.25 s of
   CPU. Is that still fine over an hour, with the screen open as well?
+
+## Known issues and follow-ups
+
+What is known to be wrong, what stands in for something better, and what
+is to come. A change that settles one takes it out in the same commit.
+
+Bugs:
+
+- **Delete without a remote:** in a repo with no remote, `armada delete` counts
+  every commit of the branch as lost.
+- **Resume from a background session in Rex:** `armada resume` ends on "no tab
+  holds the pane Armada runs in" after it has resumed the voyage.
+
+Stopgaps:
+
+- **`"closed": true`:** a `voyage.json` from before the states is read as
+  paused while its worktree is there, and as archived when it is gone (see
+  State, and `read` in `internal/voyage/store.go`). It goes when the upgrader
+  comes.
+
+Follow-ups:
+
+- **An upgrader:** numbered steps from one layout of `.armada/` to the next,
+  run in order, each safe to run twice, keeping what it changes as an update
+  keeps role files, and told in the news. A step never moves what a running
+  session holds, such as a worktree an agent was started in.
+- **The worktree in the voyage's folder:** `.armada/voyages/<id>/worktree/` in
+  place of `.armada/worktrees/<id>`, for new voyages, so that a voyage is one
+  folder and a branch. `armada status` would look for stray worktrees in both
+  places. Whether Claude Code starts a session there without a question is
+  not tried.
+- **Scrolling a tall tree:** moving up keeps the selected line at the bottom
+  of the pane, as nothing remembers where the view stood, and nothing marks
+  the lines above or below the view.
+
+Not tried for real since pause, archive and delete came (#9):
+
+- The keys `p`, `a`, `d` and Enter in the screen, in Rex and outside it.
+- Archiving a voyage whose session was left running.
+- A step on a voyage with `"closed": true` that still has its worktree.
