@@ -175,7 +175,7 @@ func nameFree(root, name string) error {
 	case i < 0:
 		return nil
 	case voyages[i].Forgotten:
-		return fmt.Errorf("voyage %q exists already, forgotten: `armada forget --undo %s` brings it back, and `armada rm %s` deletes it", name, voyages[i].Name, voyages[i].Name)
+		return fmt.Errorf("voyage %q exists already, forgotten: `armada forget --undo %s` brings it back, and `armada delete %s` deletes it once it is archived", name, voyages[i].Name, voyages[i].Name)
 	}
 	return fmt.Errorf("voyage %q exists already", name)
 }

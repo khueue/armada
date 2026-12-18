@@ -38,12 +38,12 @@ func TestScreenActions(t *testing.T) {
 	// The other keys are tried on a voyage with a name.
 	must(t, dir, "new", "one")
 
-	// d: an open voyage is refused, by the question and by the removal.
-	if _, err := act.Ask("one"); err == nil || !strings.Contains(err.Error(), "pause it first") {
+	// d: an open voyage is refused, by the question and by the deletion.
+	if _, err := act.AskDelete("one"); err == nil || !strings.Contains(err.Error(), "voyage one is open: pause it and archive it first") {
 		t.Errorf("ask about an open voyage: %v", err)
 	}
-	if _, err := act.Remove("one"); err == nil || !strings.Contains(err.Error(), "pause it first") {
-		t.Errorf("remove an open voyage: %v", err)
+	if _, err := act.Delete("one"); err == nil || !strings.Contains(err.Error(), "voyage one is open: pause it and archive it first") {
+		t.Errorf("delete an open voyage: %v", err)
 	}
 
 	// p: the line says that nothing is lost.
@@ -51,17 +51,19 @@ func TestScreenActions(t *testing.T) {
 		t.Errorf("pause: %q, %v", said, err)
 	}
 
-	// a: the question names what is lost; the archive itself is tried in
-	// archive_test.go.
+	// a: the question names what is lost, and the worktree goes.
+	if _, err := act.AskDelete("one"); err == nil || !strings.Contains(err.Error(), "voyage one is paused: archive it first") {
+		t.Errorf("ask about deleting a paused voyage: %v", err)
+	}
 	if question, err := act.AskArchive("one"); err != nil || question != "Archive one? Nothing is lost: the branch and the folder stay." {
 		t.Errorf("ask about archiving: %q, %v", question, err)
 	}
-	if _, err := act.Archive("two"); err == nil {
-		t.Error("archived a voyage that is not there")
+	if said, err := act.Archive("one"); err != nil || said != "Voyage one archived: its worktree is removed, and its branch and folder stay" {
+		t.Errorf("archive: %q, %v", said, err)
 	}
 
 	// d: the question names what is lost, and nothing when nothing is.
-	if question, err := act.Ask("one"); err != nil || question != "Delete one for good?" {
+	if question, err := act.AskDelete("one"); err != nil || question != "Delete one for good? Nothing is lost." {
 		t.Errorf("ask with nothing to lose: %q, %v", question, err)
 	}
 	v := find(t, dir, "one")
@@ -70,13 +72,13 @@ func TestScreenActions(t *testing.T) {
 	for _, file := range []string{"plan.md", "notes.md", ".DS_Store", "letters/reviewer/001-admiral.md", "letters/admiral/002-reviewer.md"} {
 		testkit.Write(t, filepath.Join(v.Folder, file), "x")
 	}
-	if question, err := act.Ask("one"); err != nil || question != "Delete one for good? Lost: notes.md, plan.md, 2 letters." {
+	if question, err := act.AskDelete("one"); err != nil || question != "Delete one for good? This goes:\n  - notes.md, plan.md\n  - 2 letters" {
 		t.Errorf("ask: %q, %v", question, err)
 	}
 
-	// r: the voyage opens again, and its admiral restarts.
+	// r: the voyage opens again, with its worktree, and its admiral restarts.
 	fakeclaude.SetSessions(t)
-	if said, err := act.Resume("one"); err != nil || said != "Voyage one: restarted admiral" {
+	if said, err := act.Resume("one"); err != nil || said != "Voyage one: made its worktree again, restarted admiral" {
 		t.Errorf("resume: %q, %v", said, err)
 	}
 	if v = find(t, dir, "one"); v.State != voyage.Open {
@@ -119,16 +121,18 @@ func TestScreenActions(t *testing.T) {
 		t.Errorf("resume with Rex failing: %q, %v", said, err)
 	}
 
-	// d, after c: the voyage is gone.
+	// d, after p and a: the voyage is gone.
 	fakerex.SetTabs(t, beside())
-	if _, err := act.Pause("one"); err != nil {
-		t.Fatal(err)
+	for _, step := range []func(string) (string, error){act.Pause, act.Archive} {
+		if _, err := step("one"); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if said, err := act.Remove("one"); err != nil || said != "Voyage one deleted" {
-		t.Errorf("remove: %q, %v", said, err)
+	if said, err := act.Delete("one"); err != nil || said != "Voyage one deleted" {
+		t.Errorf("delete: %q, %v", said, err)
 	}
 	if _, err := voyage.Find(dir, "one"); err == nil {
-		t.Error("the removed voyage is still there")
+		t.Error("the deleted voyage is still there")
 	}
 }
 

@@ -94,13 +94,13 @@ func (m *Model) key(key string) tea.Cmd {
 			return m.run("Forgetting "+name+"…", func() (string, error) { return m.act.Forget(name) })
 		}
 	case "d":
-		if name != "" && m.busy == "" {
+		if name != "" && m.busy == "" && m.can(voyage.Delete) {
 			return func() tea.Msg {
-				question, err := m.act.Ask(name)
+				question, err := m.act.AskDelete(name)
 				if err != nil {
 					return asideMsg{err}
 				}
-				return askMsg{question, "Deleting " + name + "…", func() (string, error) { return m.act.Remove(name) }}
+				return askMsg{question, "Deleting " + name + "…", func() (string, error) { return m.act.Delete(name) }}
 			}
 		}
 	case "r":

@@ -65,9 +65,11 @@ func TestExitCodes(t *testing.T) {
 	if code, _, said := armada(t, dir, "sail"); code != 1 || !strings.HasPrefix(said, "Error: unknown command \"sail\"") {
 		t.Errorf("an unknown command: %d, %q", code, said)
 	}
-	// close is gone, with no alias.
-	if code, _, said := armada(t, dir, "close", "x"); code != 1 || !strings.HasPrefix(said, "Error: unknown command \"close\"") {
-		t.Errorf("close: %d, %q", code, said)
+	// close and rm are gone, with no alias.
+	for _, gone := range []string{"close", "rm"} {
+		if code, _, said := armada(t, dir, gone, "x"); code != 1 || !strings.HasPrefix(said, "Error: unknown command \""+gone+"\"") {
+			t.Errorf("%s: %d, %q", gone, code, said)
+		}
 	}
 
 	// "armada wait" says on standard output why it returned, and exits 0

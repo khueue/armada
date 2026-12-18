@@ -47,12 +47,9 @@ func confirmed(cmd *cobra.Command, question string) bool {
 	return strings.TrimSpace(answer) == "y"
 }
 
-// question asks whether to take a step that loses what is listed, and says
-// what stays. With nothing lost it is one line, which says so.
+// question asks whether to take a step that loses what is listed, a line
+// each, and says on the last line what stays, when stays is not "".
 func question(ask string, lost []string, stays string) string {
-	if len(lost) == 0 {
-		return ask + " Nothing is lost."
-	}
 	var b strings.Builder
 	b.WriteString(ask + " This goes:\n")
 	for _, item := range lost {

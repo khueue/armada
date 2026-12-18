@@ -168,8 +168,10 @@ func TestModelActions(t *testing.T) {
 				said, err := act("new")("")
 				return "261215-104230", said, err
 			},
-			Pause: act("close"), Resume: act("resume"), Remove: act("remove"),
-			Ask: func(name string) (string, error) { return "Delete " + name + " for good? Lost: plan.md.", askFail },
+			Pause: act("pause"), Resume: act("resume"), Delete: act("delete"),
+			AskDelete: func(name string) (string, error) {
+				return "Delete " + name + " for good? This goes:\n  - plan.md\nStays: PR #3.", askFail
+			},
 		})
 	m.Update(m.refresh())
 	// do runs an action's command and the reload that follows it.
@@ -200,7 +202,7 @@ func TestModelActions(t *testing.T) {
 		t.Errorf("after new: %s", got)
 	}
 
-	// Close asks first.
+	// Pause asks first.
 	press(m, "p")
 	if got := m.View().Content; !strings.Contains(got, "Pause 261215-104230?") {
 		t.Errorf("confirm: %s", got)
@@ -211,20 +213,20 @@ func TestModelActions(t *testing.T) {
 	press(m, "p")
 	do(press(m, "y"))
 
-	// Remove asks what the action says, and only y removes.
+	// Delete asks what the action says, a line each, and only y deletes.
 	m.Update(press(m, "d")())
-	if got := m.View().Content; !strings.Contains(got, "Delete 261215-104230 for good? Lost: plan.md.") {
-		t.Errorf("remove question: %s", got)
+	if got := trimmed(m); !strings.Contains(got, " Delete 261215-104230 for good? This goes:\n   - plan.md\n Stays: PR #3.\n y yes") {
+		t.Errorf("delete question: %s", got)
 	}
 	if press(m, "x") != nil {
 		t.Error("any other key is a no")
 	}
 	m.Update(press(m, "d")())
 	do(press(m, "y"))
-	askFail = errors.New("not closed")
+	askFail = errors.New("not there")
 	do(press(m, "d"))
-	if got := m.View().Content; !strings.Contains(got, "Error: not closed") {
-		t.Errorf("remove that cannot be asked: %s", got)
+	if got := m.View().Content; !strings.Contains(got, "Error: not there") {
+		t.Errorf("delete that cannot be asked: %s", got)
 	}
 
 	// Resume, and an action that fails.
@@ -233,7 +235,7 @@ func TestModelActions(t *testing.T) {
 	if got := m.View().Content; !strings.Contains(got, "Error: boom") {
 		t.Errorf("after a failure: %s", got)
 	}
-	if got := strings.Join(calls, ", "); got != "new , close 261215-104230, remove 261215-104230, resume 261215-104230" {
+	if got := strings.Join(calls, ", "); got != "new , pause 261215-104230, delete 261215-104230, resume 261215-104230" {
 		t.Errorf("calls: %s", got)
 	}
 }
@@ -585,7 +587,7 @@ func TestExplainedKeys(t *testing.T) {
 	}
 	press(m, "?")
 	got := shown(m)
-	for _, want := range []string{"\n d      delete a voyage for good: ", "\n enter  show the voyage's agents", "\n p      pause the voyage: ", "\n ?      fold"} {
+	for _, want := range []string{"\n d      delete an archived voyage for good: ", "\n enter  show the voyage's agents", "\n p      pause the voyage: ", "\n ?      fold"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the explained keys lack %q: %s", want, got)
 		}
@@ -719,7 +721,7 @@ func TestArchiveKey(t *testing.T) {
 	}
 	press(m, "j")
 	m.Update(press(m, "a")())
-	if got := shown(m); !strings.Contains(got, "Archive p? This goes:\n   - changes that are not committed\n y yes") {
+	if got := trimmed(m); !strings.Contains(got, "Archive p? This goes:\n   - changes that are not committed\n y yes") {
 		t.Errorf("the question: %s", got)
 	}
 	_, next := m.Update(press(m, "y")())
@@ -727,9 +729,22 @@ func TestArchiveKey(t *testing.T) {
 	if strings.Join(archived, " ") != "p" {
 		t.Errorf("archived: %v", archived)
 	}
+	if press(m, "d") != nil || !strings.Contains(shown(m), "✗ Error: voyage p is paused: archive it first") {
+		t.Errorf("d on a paused voyage: %s", shown(m))
+	}
 	askFail = errors.New("no such voyage")
 	m.Update(press(m, "a")())
 	if got := shown(m); !strings.Contains(got, "Error: no such voyage") || m.mode != modeTree {
 		t.Errorf("a question that cannot be asked: %s", got)
 	}
+}
+
+// trimmed is the screen without colours, and without the spaces at the
+// ends of its lines.
+func trimmed(m *Model) string {
+	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
+	for i, line := range lines {
+		lines[i] = strings.TrimRight(line, " ")
+	}
+	return strings.Join(lines, "\n")
 }

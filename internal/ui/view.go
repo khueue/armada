@@ -271,7 +271,7 @@ func (m *Model) keys() []keyHelp {
 		{"a", "archive a paused voyage: its worktree goes, with what is not committed and the files git ignores. The branch and the folder stay, and resuming makes the worktree again. Says what would be lost and asks first"},
 		{"r", "resume a voyage after a restart, or open a paused or archived one again"},
 		{"f", "forget a paused or archived voyage: it leaves the tree and nothing is deleted. armada forget --undo brings it back"},
-		{"d", "delete a voyage for good: its folder, worktree and local branch. Says what would be lost and asks first"},
+		{"d", "delete an archived voyage for good: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first"},
 	}
 	if m.governor != nil {
 		keys = append(keys, keyHelp{"g", "open the governor, who starts, pauses, resumes and forgets voyages, makes small changes and answers questions"})

@@ -724,7 +724,7 @@ func TestWhenClaudeFails(t *testing.T) {
 		t.Errorf("voyage: %+v", v)
 	}
 
-	// Close: an agent's session that cannot be removed stops it, and the
+	// Pause: an agent's session that cannot be removed stops it, and the
 	// voyage stays open.
 	if _, err := armada(t, dir, "pause", "one"); err == nil || one().State != voyage.Open {
 		t.Errorf("pause: %v, paused %v", err, one().State != voyage.Open)
@@ -734,19 +734,11 @@ func TestWhenClaudeFails(t *testing.T) {
 	if _, err := armada(t, dir, "pause", "one"); err == nil || one().State == voyage.Open {
 		t.Errorf("pause with only the admiral left: %v, paused %v", err, one().State != voyage.Open)
 	}
-
-	// Remove: nothing goes while a session cannot be removed.
-	refused(t, "claude rm aaaaaaaa", dir, "rm", "one", "--yes")
-	if !testkit.Exists(worktree) {
-		t.Error("the worktree went")
-	}
-	t.Setenv(fakeclaude.FailEnv, "")
-	says(t, "Voyage one deleted\n", dir, "rm", "one", "--yes")
 }
 
 // A voyage with only an admiral has no other agent whose end would fail
 // first: it stays open, and keeps its worktree, all the same.
-func TestCloseWhenSessionsCannotBeListed(t *testing.T) {
+func TestPauseWhenSessionsCannotBeListed(t *testing.T) {
 	dir, worktree := started(t, "one")
 	fakegh.Install(t, "[]")
 	fakerex.Install(t)

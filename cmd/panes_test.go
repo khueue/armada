@@ -150,17 +150,17 @@ func TestPanes(t *testing.T) {
 	}
 }
 
-func TestCloseAndRemoveCloseThePanes(t *testing.T) {
+func TestPauseClosesThePanes(t *testing.T) {
 	dir, _ := started(t, "one")
 	fakegh.Install(t, "[]")
 	calls := fakerex.Install(t)
-	closed := func() bool { return find(t, dir, "one").State != voyage.Open }
+	paused := func() bool { return find(t, dir, "one").State != voyage.Open }
 
 	// The voyage's panes close in whatever tab they are, and no others.
 	fakerex.SetTabs(t, fakerex.Tab("a", "l=admiral · one", "u=one", "n=my notes"), fakerex.Tab("b", "r=reviewer · one", "o=admiral · onefold"))
 	must(t, dir, "pause", "one")
 	if got := calls(); got != "window ls --json\nblock close block:l block:r\n" {
-		t.Errorf("close: %s", got)
+		t.Errorf("pause: %s", got)
 	}
 
 	// Resume in Rex shows the voyage, as open does.
@@ -192,30 +192,15 @@ func TestCloseAndRemoveCloseThePanes(t *testing.T) {
 		t.Errorf("close panes: %s", got)
 	}
 
-	// In Rex, a Rex that fails stops the close before it is recorded.
+	// In Rex, a Rex that fails stops the pause before it is recorded.
 	fakerex.SetWindows(t, "")
-	if _, err := armada(t, dir, "pause", "one"); err == nil || closed() {
-		t.Errorf("close in Rex with Rex failing: %v, closed %v", err, closed())
+	if _, err := armada(t, dir, "pause", "one"); err == nil || paused() {
+		t.Errorf("pause in Rex with Rex failing: %v, paused %v", err, paused())
 	}
 	// From a shell outside Rex it is no obstacle.
 	t.Setenv("REX_BLOCK", "")
-	if _, err := armada(t, dir, "pause", "one"); err != nil || !closed() {
-		t.Errorf("close outside Rex with Rex failing: %v, closed %v", err, closed())
-	}
-
-	// Remove: the same, and the panes the voyage still has close.
-	t.Setenv("REX_BLOCK", "block:test")
-	if _, err := armada(t, dir, "rm", "one", "--yes"); err == nil {
-		t.Error("want an error from rm in Rex when Rex fails")
-	}
-	if _, err := voyage.Find(dir, "one"); err != nil {
-		t.Fatalf("the voyage went though Rex failed: %v", err)
-	}
-	fakerex.SetTabs(t, beside("l=admiral · one", "n=my notes"))
-	calls()
-	says(t, "Voyage one deleted\n", dir, "rm", "one", "--yes")
-	if got := calls(); got != "window ls --json\nblock close block:l\n" {
-		t.Errorf("rm: %s", got)
+	if _, err := armada(t, dir, "pause", "one"); err != nil || !paused() {
+		t.Errorf("pause outside Rex with Rex failing: %v, paused %v", err, paused())
 	}
 }
 

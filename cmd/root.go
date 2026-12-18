@@ -106,10 +106,8 @@ func screenActions(root string, inRex bool) ui.Actions {
 		},
 		AskArchive: func(name string) (string, error) { return archiveQuestion(root, name) },
 		Archive:    func(name string) (string, error) { return archiveVoyage(root, name) },
-		Ask:        func(name string) (string, error) { return removeQuestion(root, name) },
-		Remove: func(name string) (string, error) {
-			return removeVoyage(root, name)
-		},
+		AskDelete:  func(name string) (string, error) { return deleteQuestion(root, name) },
+		Delete:     func(name string) (string, error) { return deleteVoyage(root, name) },
 		Governor: func() (string, error) {
 			sessionID, _, err := ensureGovernor(root)
 			if err == nil && inRex {

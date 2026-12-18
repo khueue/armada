@@ -90,14 +90,14 @@ The name is Armada in prose and `armada` as the command.
    governor and a course it suggests, and all of them are files the user
    edits.
 9. **The governor acts on voyages as wholes, and commands none.** On the user's
-   word it starts, pauses, archives, resumes and forgets voyages, and it answers
-   questions about them. It may write to a voyage's admiral, and the admiral to
-   it. It writes to no role, stops and renames nothing, and changes nothing in
-   a voyage's folder or worktree: the small changes it makes itself are in the
-   main checkout. It gives no go: the user's go on a plan goes to the admiral,
-   in the admiral's pane. It deletes no voyage: what `armada rm` takes may
-   exist nowhere else, so that is the user's, with `d`. Its guide says so, and
-   nothing enforces it.
+   word it starts, pauses, archives, resumes and forgets voyages, and it
+   answers questions about them. It may write to a voyage's admiral, and the
+   admiral to it. It writes to no role, stops and renames nothing, and changes
+   nothing in a voyage's folder or worktree but by archiving it: the small
+   changes it makes itself are in the main checkout. It gives no go: the user's
+   go on a plan goes to the admiral, in the admiral's pane. It deletes no
+   voyage: what `armada delete` takes may exist nowhere else, so that is the
+   user's, with `d`. Its guide says so, and nothing enforces it.
 10. **A new build changes only what Armada wrote.** A role file is the user's
     to change in any way, and an update loses nothing of theirs. It says what
     it did, and offers to go through it. See Updates.
@@ -208,13 +208,27 @@ gone already, archiving only marks it archived. No step happens by itself:
 pausing never removes a worktree, and nothing archives a voyage that is done
 unasked.
 
-**Delete.** `armada rm`, and `d` in the tree, take a paused or archived voyage
-away: any sessions and panes it still has, its worktree with whatever is in it,
-its local branch and its folder. The remote branch and the PR are left alone.
-An open voyage is refused: pause it first. Before deleting, it names what
-exists nowhere else: changes that are not committed, commits that no remote
-has, the files and folders in the voyage's folder by their names, such as
-`plan.md`, `notes.md` and `summary.md`, and how many letters there are.
+**Delete.** `armada delete`, and `d` in the tree, take an archived voyage away
+for good: its local branch and its folder, with the plan, the notes, the
+summary and the letters. The remote branch and the PR are left alone. A paused
+voyage is refused, archive it first, and an open one too, pause it and archive
+it first. No step runs the ones before it, and no flag skips one. Before
+deleting, it names what goes, a line each, and what stays:
+
+```text
+Delete <name> for good? This goes:
+  - 2 commits that no remote has
+  - plan.md, notes.md, summary.md
+  - 7 letters
+Stays: the remote branch and PR #8.
+```
+
+What goes is the commits of the branch that no remote has, the files and
+folders in the voyage's folder by their names, and how many letters there are.
+The `Stays` line names only what there is: without a remote branch and a PR it
+is left out. With nothing to lose the question is one line, such as `Delete
+<name> for good? Nothing is lost. Stays: the remote branch.` `--yes`, or `-y`,
+skips the question.
 
 **Forget.** `armada forget`, and `f` in the tree, take a paused or archived
 voyage off the tree and out of `armada status`, and lose nothing: its folder,
@@ -224,8 +238,9 @@ and an archived one under ARCHIVED, until the user forgets it or deletes it, or
 for good. An open voyage is refused: pause it first. `armada forget` without a
 name lists the forgotten voyages, and `armada forget --undo <name>` brings one
 back to the tree, where its state puts it. A forgotten voyage keeps its name,
-which a new voyage cannot take, and `armada archive` and `armada rm` take it by
-that name. Resuming one opens it again, and it is no longer forgotten.
+which a new voyage cannot take, and `armada archive` and `armada delete` take
+it by that name, in that order. Resuming one opens it again, and it is no
+longer forgotten.
 
 Deleting `.armada/` by hand takes the worktrees with it, and whatever in
 them is not committed. The sessions and the branches stay, and git still
@@ -628,7 +643,7 @@ names the voyage when the user has said what it is for. A voyage is given a
 name from the start with `armada new <name>`. In Rex a new voyage is shown at
 once, as Enter would show it, with the admiral's pane focused; so is a resumed
 one. `p` asks first, "Pause <name>? Its agents stop.", and only `y` pauses. `d`
-asks too, with the question `armada rm` puts, and `a` with the one `armada
+asks too, with the question `armada delete` puts, and `a` with the one `armada
 archive` puts. A key on a voyage in the wrong state, such as `p` on an archived
 one, asks nothing: the line under the tree says which step comes first. `f`
 asks nothing, as forgetting loses nothing. One action runs at a time; the line
@@ -848,7 +863,7 @@ For the user:
 | `armada pause <name>` | Pauses the voyage, see A voyage's life. With `--idle` it refuses, changes nothing and names the agents when one has a turn under way or about to start: one that works, one on a permission prompt or another question in the middle of a turn, and one that is about to start, see Letters. |
 | `armada resume <name>` | Brings a voyage back after a restart, or opens a paused or archived one again, making its worktree again when it is missing, see A voyage's life, and says which agents it restarted. In Rex it then shows the voyage, as `armada open` does, unless the governor runs it: the voyage would take the governor's place. |
 | `armada archive <name>` | Archives a paused voyage, see A voyage's life. It says what would be lost and asks; `--yes`, or `-y`, skips the question. Without either, and with no answer, it archives nothing. |
-| `armada rm <name>` | Deletes a paused or archived voyage for good, see A voyage's life. It says what would be lost and asks; `--yes`, or `-y`, skips the question. |
+| `armada delete <name>` | Deletes an archived voyage for good, see A voyage's life. It says what would be lost and asks; `--yes`, or `-y`, skips the question. |
 | `armada forget [name]` | Takes a paused or archived voyage off the tree, see A voyage's life. Without a name it lists the forgotten voyages. `--undo <name>` brings one back. |
 | `armada status` | Prints the tree, with the governor's line first once the governor has a session or an unread letter, then each worktree of Armada's that no voyage has. `--json` for scripts: the voyages but the forgotten ones, without the governor and those worktrees. There an agent on a permission prompt, or on another question in the middle of a turn, has `"onPrompt": true`. |
 

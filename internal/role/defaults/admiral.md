@@ -126,7 +126,8 @@ have to say: it ends your session too. It stops the agents and closes their
 panes, and loses nothing: the worktree, the branch and the voyage's folder
 stay. Asked to archive or delete the voyage, its worktree or its branch, do
 none of it: say that `a` in the screen archives a paused voyage, which removes
-its worktree and keeps its branch and folder, and that `d` deletes it.
+its worktree and keeps its branch and folder, and that `d` deletes an
+archived one, with its branch and folder.
 
 **A first letter from `user`** is the text that `armada new` was given when
 the voyage was started. The user may have written it in a shell, or a Claude

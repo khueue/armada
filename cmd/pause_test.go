@@ -179,7 +179,7 @@ func TestStoppedAgentsAreRemoved(t *testing.T) {
 	write(t, worktree, "reviewer")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+stopped)
 	calls := fakeclaude.Install(t)
-	for _, args := range [][]string{{"pause", "one"}, {"rm", "one", "--yes"}} {
+	for _, args := range [][]string{{"pause", "one"}} {
 		calls()
 		must(t, dir, args...)
 		if got := calls(); !strings.Contains(got, "rm bbbbbbbb\n") {
@@ -313,7 +313,7 @@ func TestForget(t *testing.T) {
 	// The list names it, and its name stays taken.
 	says(t, "one\n`armada forget --undo <name>` brings one back to the tree.\n", dir, "forget")
 	if _, err := armada(t, dir, "new", "one", "--base", "main"); err == nil ||
-		!strings.Contains(err.Error(), `voyage "one" exists already, forgotten: `+"`armada forget --undo one` brings it back, and `armada rm one` deletes it") {
+		!strings.Contains(err.Error(), `voyage "one" exists already, forgotten: `+"`armada forget --undo one` brings it back, and `armada delete one` deletes it once it is archived") {
 		t.Errorf("a new voyage by a forgotten one's name: %v", err)
 	}
 
@@ -330,12 +330,13 @@ func TestForget(t *testing.T) {
 		t.Errorf("resumed: %+v, %v", v, err)
 	}
 
-	// A forgotten voyage can be deleted by its name.
+	// A forgotten voyage can be archived and deleted by its name.
 	must(t, dir, "pause", "one")
 	must(t, dir, "forget", "one")
-	must(t, dir, "rm", "one", "--yes")
+	must(t, dir, "archive", "one", "--yes")
+	must(t, dir, "delete", "one", "--yes")
 	if _, err := os.Stat(folder); !os.IsNotExist(err) {
-		t.Errorf("the folder after rm: %v", err)
+		t.Errorf("the folder after delete: %v", err)
 	}
 
 	// A record that cannot be written is said.
@@ -370,80 +371,4 @@ func TestForget(t *testing.T) {
 			t.Errorf("%v without a fleet", args)
 		}
 	}
-}
-
-func TestRemove(t *testing.T) {
-	dir := testkit.Repo(t)
-	calls := fakeclaude.Install(t)
-	must(t, dir, "init")
-	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
-	fakegh.Install(t, "[]")
-	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
-	for _, name := range []string{"group/one", "two"} {
-		must(t, dir, "new", name, "--base", "main")
-	}
-	worktree := worktreeOf(t, dir, "group/one")
-	one := find(t, dir, "group/one")
-	folder := one.Folder
-
-	// Only a paused voyage can go.
-	refused(t, "pause it first", dir, "rm", "group/one", "--yes")
-	if _, err := armada(t, dir, "rm", "missing"); err == nil {
-		t.Error("want an error for a voyage that does not exist")
-	}
-	must(t, dir, "pause", "group/one")
-
-	// It says what is lost, and anything but y removes nothing.
-	for file, text := range map[string]string{
-		filepath.Join(folder, "plan.md"):                               "plan",
-		filepath.Join(folder, "shots", "a.txt"):                        "a picture",
-		filepath.Join(folder, "locks", "voyage"):                       "",
-		filepath.Join(folder, "letters", "admiral", "001-reviewer.md"): "fine",
-		filepath.Join(worktree, "new.txt"):                             "x",
-	} {
-		testkit.Write(t, file, text)
-	}
-	// The repo has no remote, so the first commit counts as not pushed too.
-	testkit.Git(t, worktree, "commit", "-q", "--allow-empty", "-m", "work")
-	out, err := armada(t, dir, "rm", "group/one")
-	want := "Delete group/one for good? Lost: changes that are not committed, 2 commits that are not pushed, plan.md, shots/, 1 letter. [y/N] Nothing deleted.\n"
-	if err != nil || out != want {
-		t.Errorf("rm without a yes: %q, %v", out, err)
-	}
-	if !testkit.Exists(worktree) {
-		t.Error("the worktree went without a yes")
-	}
-
-	// With a yes: the session, worktree, branch, folder and its group go.
-	calls()
-	stdin = "y\n"
-	if out, err := armada(t, dir, "rm", "group/one"); err != nil || !strings.HasSuffix(out, "Voyage group/one deleted\n") {
-		t.Errorf("rm: %q, %v", out, err)
-	}
-	if got := calls(); !strings.Contains(got, "rm aaaaaaaa\n") {
-		t.Errorf("rm calls: %s", got)
-	}
-	for _, gone := range []string{worktree, folder} {
-		if testkit.Exists(gone) {
-			t.Errorf("%s is still there", gone)
-		}
-	}
-	if out := testkit.Git(t, dir, "branch", "--list", "group/one"); out != "" {
-		t.Errorf("the branch is still there: %s", out)
-	}
-	if _, err := voyage.Find(dir, "two"); err != nil {
-		t.Errorf("the other voyage went: %v", err)
-	}
-
-	// A voyage whose worktree is gone is removed with --yes too.
-	fakeclaude.SetSessions(t)
-	must(t, dir, "pause", "two")
-	testkit.Git(t, dir, "worktree", "remove", worktreeOf(t, dir, "two"))
-	says(t, "Voyage two deleted\n", dir, "rm", "two", "-y")
-
-	// status names Armada's worktrees that have no voyage, and only those.
-	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "x", filepath.Join(dir, ".armada", "worktrees", "lost"))
-	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "y", filepath.Join(dir, ".claude", "worktrees", "other"))
-	want = "No voyages.\nWorktree without a voyage: " + filepath.Join(".armada", "worktrees", "lost") + "\n"
-	says(t, want, dir, "status")
 }

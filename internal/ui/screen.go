@@ -16,7 +16,7 @@ const refreshEvery = 3 * time.Second
 type Loader func() (Fleet, error)
 
 // Actions is what the screen can do to voyages and to the governor. Each of
-// New, Pause, Archive, Resume, Remove, Forget and EndGovernor returns a line
+// New, Pause, Archive, Resume, Delete, Forget and EndGovernor returns a line
 // saying
 // what happened.
 type Actions struct {
@@ -32,10 +32,10 @@ type Actions struct {
 	AskArchive func(name string) (string, error)
 	Archive    func(name string) (string, error)
 	Resume     func(name string) (string, error)
-	// Ask returns the question to put before Remove, which deletes a
-	// voyage, naming what is lost.
-	Ask    func(name string) (string, error)
-	Remove func(name string) (string, error)
+	// AskDelete returns the question to put before Delete, which deletes an
+	// archived voyage, naming what is lost.
+	AskDelete func(name string) (string, error)
+	Delete    func(name string) (string, error)
 	// Forget takes a paused or archived voyage off the tree, and keeps
 	// everything of it.
 	Forget func(name string) (string, error)

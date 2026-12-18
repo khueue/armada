@@ -74,7 +74,7 @@ admiral from starting, `r` on the voyage, or `armada resume <name>`, starts it.
 | `a` | Archives a paused voyage: its worktree goes, and its branch and folder stay. Says what would be lost, such as changes that are not committed and ignored files, and asks first. |
 | `r` | Resumes a voyage after a restart, or opens a paused or archived one again: an archived one gets its worktree again, from its branch. |
 | `f` | Forgets a paused or archived voyage: it leaves the tree, and its folder and branch stay. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. |
-| `d` | Deletes a paused or archived voyage: folder, worktree and local branch. Asks first. |
+| `d` | Deletes an archived voyage: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first. |
 | `c` | On the governor's line, ends the governor's session, so the next one starts anew. |
 | `?` | Lists the keys with what each does, and folds the list again. |
 | `q` | Quits. The agents keep running. Esc quits too, once there is no list, filter or news for it to put away. |
@@ -83,7 +83,8 @@ A paused voyage keeps its place among the open ones, as one line that says
 `paused`. An archived one, whose worktree is gone, sits at the bottom, under
 ARCHIVED, the one that changed last first. Past nine they fold into one line,
 and Enter on it shows them. So a voyage ends with `p`, then `a` takes its
-worktree, `f` takes it off the tree, `d` deletes it, or it stays. Nothing
+worktree and `d` deletes it, each step only after the one before, or `f` takes
+it off the tree, or it stays. Nothing
 happens by itself: no step is taken that you did not ask for.
 
 Open the admiral and tell it the change, and how you want it done: "just
@@ -96,7 +97,7 @@ itself, merges or pauses the voyage only when you tell it to. Its line has a
 agent at work and no letter that came just now.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first letter>]`,
-`armada status`, `armada open|pause|archive|resume|forget|rm <name>`. A name you give
+`armada status`, `armada open|pause|archive|resume|forget|delete <name>`. A name you give
 there stays.
 
 ## Letters
