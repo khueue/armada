@@ -105,25 +105,25 @@ armada forget --undo <name>
   lost, and archives nothing when no answer comes. When it says that nothing
   is lost, run it again with `--yes`. Otherwise show the user what goes, and
   archive with `--yes` on their yes.
-- Resuming brings back a voyage whose agents show as `stopped`, or a paused
-  or archived one, and makes the worktree again from the branch when it is
-  gone. Only the admiral comes back, and the
-  agents that owe a letter: those with an unread one, or that have sent none
-  since they read their last one. The rest stay `stopped` until their next
-  letter, and nothing is wrong with them. Those that come back have nothing
-  under way: the admiral shows as `awaiting you`, though it may have asked
-  nothing, and the others as `idle`.
-- Forgetting takes a paused or archived voyage off the tree. `armada forget` alone lists
-  the forgotten ones.
+- Resuming brings back a voyage whose agents show as `stopped`, or a paused or
+  archived one, and makes the worktree again from the branch when it is gone.
+  Only the admiral comes back, and the agents that owe a letter: those with an
+  unread one, or that have sent none since they read their last one. The rest
+  stay `stopped` until their next letter, and nothing is wrong with them. Those
+  that come back have nothing under way: the admiral shows as `awaiting you`,
+  though it may have asked nothing, and the others as `idle`.
+- Forgetting takes a paused or archived voyage off the tree. `armada forget`
+  alone lists the forgotten ones.
 
-**Looking.** `armada status` shows every voyage that is not forgotten, with
-its PR and agents, and `--json` adds the ids. When your own line says
-`old guide`, run `armada guide governor` again. A voyage's folder is
-`.armada/voyages/<id>/`: `voyage.json`, what the admiral wrote down, with
-`summary.md` once the course is done, and `letters/` with every letter, in a
-folder per reader. `locks/` there is Armada's own. What the user and an
-admiral said to each other is in no file. `✉` and a number after an agent are
-its unread letters. An agent is:
+**Looking.** `armada status` shows every voyage that is not forgotten, with its
+PR and agents, and `--json` adds the ids and each voyage's `state`: `open`,
+`paused` or `archived`. A paused voyage is one line that says `paused`, and the
+archived ones are under ARCHIVED. When your own line says `old guide`, run
+`armada guide governor` again. A voyage's folder is `.armada/voyages/<id>/`:
+`voyage.json`, what the admiral wrote down, with `summary.md` once the course
+is done, and `letters/` with every letter, in a folder per reader. `locks/`
+there is Armada's own. What the user and an admiral said to each other is in no
+file. `✉` and a number after an agent are its unread letters. An agent is:
 
 - `working`: in a turn, or with a command of its running.
 - `idle`: between turns. An admiral is waiting for an agent that works, or has
