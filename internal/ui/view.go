@@ -271,7 +271,7 @@ func (m *Model) keys() []keyHelp {
 		{"n", "start a voyage: a branch, a worktree and an admiral to talk to"},
 		{"p", pause},
 		{"a", "archive a paused voyage: its worktree goes, with what is not committed and the files git ignores. The branch and the folder stay, and Enter makes the worktree again. Says what would be lost and asks first"},
-		{"f", "forget a paused or archived voyage: it leaves the tree and nothing is deleted. armada forget --undo brings it back"},
+		{"f", "forget a paused or archived voyage: it leaves the tree and nothing is deleted. armada forget --undo brings it back. Asks first"},
 		{"d", del},
 	}
 	if m.governor != nil {

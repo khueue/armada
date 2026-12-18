@@ -92,9 +92,11 @@ func (m *Model) key(key string) tea.Cmd {
 			}
 		}
 	case "f":
-		// Forgetting loses nothing, so it asks nothing.
-		if name != "" {
-			return m.run("Forgetting "+name+"…", func() (string, error) { return m.act.Forget(name) })
+		// Forgetting loses nothing, but the voyage leaves the tree: it asks
+		// first, as a slip of the key would be hard to see.
+		if name != "" && m.busy == "" && m.can(voyage.Forget) {
+			m.mode = modeConfirm
+			m.ask = askMsg{"Forget " + name + "? It leaves the tree, and nothing is deleted: armada forget --undo brings it back.", "Forgetting " + name + "…", func() (string, error) { return m.act.Forget(name) }}
 		}
 	case "d":
 		if m.on(governorRow) && m.busy == "" && m.governorCan(voyage.Delete) {

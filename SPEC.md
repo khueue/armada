@@ -663,7 +663,9 @@ first, "Pause <name>? Its agents stop.", and only `y` pauses. `d` asks too,
 with the question `armada delete` puts, and `a` with the one `armada archive`
 puts. A key on a voyage in the wrong state, such as `p` on an archived one,
 asks nothing: the line under the tree says which step comes first. `f` asks
-nothing, as forgetting loses nothing. One action runs at a time; the line under
+too, "Forget <name>? It leaves the tree, and nothing is deleted: armada forget
+--undo brings it back.", though forgetting loses nothing: a voyage that leaves
+the tree by a slip of the key is hard to see. One action runs at a time; the line under
 the tree says what is under way, and then how it went, with `✓` in front when
 it went well and `✗` when it did not, and an empty line before the keys.
 Quitting closes the agents' panes beside the tree, the governor's too, as they
