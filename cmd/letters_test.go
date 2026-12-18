@@ -539,7 +539,7 @@ func TestReachInClosedVoyage(t *testing.T) {
 		}
 	}
 	other := stale
-	if err := other.Change(func(v *voyage.Voyage) { v.Closed = true }); err != nil {
+	if err := other.Change(func(v *voyage.Voyage) { v.State = voyage.Paused }); err != nil {
 		t.Fatal(err)
 	}
 	calls := fakeclaude.Install(t)
@@ -710,7 +710,7 @@ func TestWhenClaudeFails(t *testing.T) {
 		stdin = "More."
 		refused(t, "claude agents", c.dir, c.args...)
 	}
-	if v := one(); v.Closed || len(v.Letters) != 2 || v.Agents["reviewer"].Told != 1 {
+	if v := one(); v.State != voyage.Open || len(v.Letters) != 2 || v.Agents["reviewer"].Told != 1 {
 		t.Errorf("voyage: %+v", v)
 	}
 
@@ -726,13 +726,13 @@ func TestWhenClaudeFails(t *testing.T) {
 
 	// Close: an agent's session that cannot be removed stops it, and the
 	// voyage stays open.
-	if _, err := armada(t, dir, "close", "one"); err == nil || one().Closed {
-		t.Errorf("close: %v, closed %v", err, one().Closed)
+	if _, err := armada(t, dir, "close", "one"); err == nil || one().State != voyage.Open {
+		t.Errorf("close: %v, closed %v", err, one().State != voyage.Open)
 	}
 	// The admiral's goes last, after the close is recorded.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
-	if _, err := armada(t, dir, "close", "one"); err == nil || !one().Closed {
-		t.Errorf("close with only the admiral left: %v, closed %v", err, one().Closed)
+	if _, err := armada(t, dir, "close", "one"); err == nil || one().State == voyage.Open {
+		t.Errorf("close with only the admiral left: %v, closed %v", err, one().State != voyage.Open)
 	}
 
 	// Remove: nothing goes while a session cannot be removed.
@@ -752,12 +752,12 @@ func TestCloseWhenSessionsCannotBeListed(t *testing.T) {
 	fakerex.Install(t)
 	t.Setenv(fakeclaude.FailEnv, "agents")
 	refused(t, "claude agents", dir, "close", "one")
-	if find(t, dir, "one").Closed || !testkit.Exists(worktree) {
+	if find(t, dir, "one").State != voyage.Open || !testkit.Exists(worktree) {
 		t.Error("the voyage is closed, or its worktree is gone")
 	}
 	t.Setenv(fakeclaude.FailEnv, "")
 	must(t, dir, "close", "one")
-	if !find(t, dir, "one").Closed {
+	if find(t, dir, "one").State == voyage.Open {
 		t.Error("the voyage is still open")
 	}
 }

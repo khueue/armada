@@ -459,7 +459,7 @@ func TestSaveAndFind(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.ID != id || got.Folder != v.Folder || got.Name != v.Name || got.Branch != v.Branch || got.Base != v.Base || got.Worktree != v.Worktree ||
-		got.PR != 128 || got.Closed || got.Active.IsZero() || got.Count != 1 || got.Agents["admiral"] != v.Agents["admiral"] || !slices.Equal(got.Letters, v.Letters) {
+		got.PR != 128 || got.State != Open || got.Active.IsZero() || got.Count != 1 || got.Agents["admiral"] != v.Agents["admiral"] || !slices.Equal(got.Letters, v.Letters) {
 		t.Errorf("found %+v, saved %+v", got, v)
 	}
 	if _, err := Find(root, id); err == nil || err.Error() != `no voyage "`+id+`"` {
@@ -487,11 +487,11 @@ func TestSaveAndFind(t *testing.T) {
 	}
 
 	// Saving again replaces the file, and leaves nothing beside it.
-	v.Closed = true
+	v.State = Paused
 	if err := v.Save(); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := Find(root, "api/rate-limit"); err != nil || !got.Closed {
+	if got, err := Find(root, "api/rate-limit"); err != nil || got.State != Paused {
 		t.Errorf("saved again: %+v, %v", got, err)
 	}
 	if left, _ := filepath.Glob(filepath.Join(v.Folder, "*.tmp")); len(left) != 0 {
@@ -534,7 +534,7 @@ func TestFormat(t *testing.T) {
 		t.Errorf("an empty voyage: %s, want %s", got, want)
 	}
 
-	v.PR, v.Closed, v.Forgotten = 7, true, true
+	v.PR, v.State, v.Forgotten = 7, Archived, true
 	v.Agents = map[string]Agent{"reviewer": {SessionID: "r"}, "admiral": {SessionID: "a"}, "governor": {Read: 1, CountAtRead: 2}}
 	v.Count = 3
 	v.MarkTold("reviewer", 3, time.Date(2026, 12, 15, 11, 42, 30, 500, time.FixedZone("east", 3600)))
@@ -544,7 +544,7 @@ func TestFormat(t *testing.T) {
   "base": "main",
   "worktree": "w",
   "pr": 7,
-  "closed": true,
+  "state": "archived",
   "forgotten": true,
   "letters": 3,
   "agents": {
@@ -636,5 +636,32 @@ func TestChange(t *testing.T) {
 	}
 	if err := v.Change(func(v *Voyage) { v.PR = 8 }); err == nil || testkit.Exists(v.Folder) {
 		t.Errorf("changed a deleted voyage: %v", err)
+	}
+}
+
+// A voyage.json from before State says "closed": such a voyage is paused
+// while its worktree is there and archived when it is gone, and the next
+// change writes State in place of "closed". A stopgap, until the upgrader.
+func TestClosedIsRead(t *testing.T) {
+	root := t.TempDir()
+	base := filepath.Join(root, folder.Name, "voyages")
+	testkit.Write(t, filepath.Join(base, "a", "voyage.json"), `{"name":"kept","worktree":"w/a","closed":true}`)
+	testkit.Write(t, filepath.Join(base, "b", "voyage.json"), `{"name":"gone","worktree":"w/b","closed":true}`)
+	testkit.Write(t, filepath.Join(base, "c", "voyage.json"), `{"name":"open"}`)
+	if err := os.MkdirAll(filepath.Join(root, "w", "a"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"kept": Paused, "gone": Archived, "open": Open} {
+		v, err := Find(root, name)
+		if err != nil || v.State != want || v.Closed {
+			t.Errorf("%s: %+v, %v, want %s", name, v, err, want)
+		}
+	}
+	v, _ := Find(root, "kept")
+	if err := v.Change(func(v *Voyage) { v.PR = 3 }); err != nil {
+		t.Fatal(err)
+	}
+	if got := testkit.Read(t, filepath.Join(base, "a", "voyage.json")); strings.Contains(got, "closed") || !strings.Contains(got, `"state": "paused"`) {
+		t.Errorf("written again: %s", got)
 	}
 }

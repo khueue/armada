@@ -54,16 +54,16 @@ func closeVoyage(root, name string, idle bool) (string, error) {
 	}
 	// It is closed from here on, so that no letter starts an agent that has
 	// been stopped. One that is being started now is waited for.
-	wasOpen := !v.Closed
+	wasOpen := v.State == voyage.Open
 	err = v.TryChange(func(v *voyage.Voyage) error {
 		if at := v.InTurn(sessions); idle && len(at) > 0 {
 			stays := "stays open"
-			if v.Closed {
+			if v.State != voyage.Open {
 				stays = "is closed already, and is left as it is"
 			}
 			return fmt.Errorf("voyage %s %s: %s", name, stays, strings.Join(at, ", "))
 		}
-		v.Closed = true
+		v.State = voyage.Paused
 		return nil
 	})
 	if err != nil {
@@ -82,23 +82,22 @@ func closeVoyage(root, name string, idle bool) (string, error) {
 	}
 	if err != nil {
 		if wasOpen {
-			err = errors.Join(err, v.Change(func(v *voyage.Voyage) { v.Closed = false }))
+			err = errors.Join(err, v.Change(func(v *voyage.Voyage) { v.State = voyage.Open }))
 		}
 		return "", err
 	}
 
-	said := ", worktree removed"
+	said, state := ", worktree removed", voyage.Archived
 	if _, err := os.Stat(v.WorktreePath(root)); err != nil {
 		said = ": its worktree was gone already"
 	} else if reason := keepWorktree(root, &v); reason != "" {
-		said = ", worktree kept: " + reason
+		said, state = ", worktree kept: "+reason, voyage.Paused
 	} else if err := git.RemoveWorktree(root, v.WorktreePath(root)); err != nil {
-		said = ", worktree kept: " + err.Error()
+		said, state = ", worktree kept: "+err.Error(), voyage.Paused
 	}
-	if pr := v.PR; pr != 0 { // as keepWorktree found it
-		if err := v.Change(func(v *voyage.Voyage) { v.PR = pr }); err != nil {
-			return "", err
-		}
+	pr := v.PR // as keepWorktree found it
+	if err := v.Change(func(v *voyage.Voyage) { v.PR, v.State = pr, state }); err != nil {
+		return "", err
 	}
 	if err := removeAgent(&v, role.Admiral); err != nil {
 		return "", err

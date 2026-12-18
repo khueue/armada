@@ -158,7 +158,7 @@ func (m *Model) openGovernor() tea.Cmd {
 // attach shows the selected agent, or the admiral on a voyage's line: in Rex
 // as a pane beside the tree, elsewhere in this terminal, coming back to the
 // tree when the user leaves the session. On the governor's line it shows
-// the governor, and on the heading of the closed voyages it folds them or
+// the governor, and on the heading of the archived voyages it folds them or
 // shows them.
 func (m *Model) attach() tea.Cmd {
 	r := m.current()

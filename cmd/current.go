@@ -30,7 +30,7 @@ func currentVoyage() (string, voyage.Voyage, error) {
 // closedVoyage finds a voyage for what only a closed one allows.
 func closedVoyage(root, name string) (voyage.Voyage, error) {
 	v, err := voyage.Find(root, name)
-	if err == nil && !v.Closed {
+	if err == nil && v.State == voyage.Open {
 		err = fmt.Errorf("voyage %s is open: close it first", name)
 	}
 	return v, err

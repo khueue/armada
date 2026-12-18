@@ -154,7 +154,7 @@ func TestCloseAndRemoveCloseThePanes(t *testing.T) {
 	dir, _ := started(t, "one")
 	fakegh.Install(t, "[]")
 	calls := fakerex.Install(t)
-	closed := func() bool { return find(t, dir, "one").Closed }
+	closed := func() bool { return find(t, dir, "one").State != voyage.Open }
 
 	// The voyage's panes close in whatever tab they are, and no others.
 	fakerex.SetTabs(t, fakerex.Tab("a", "l=admiral · one", "u=one", "n=my notes"), fakerex.Tab("b", "r=reviewer · one", "o=admiral · onefold"))

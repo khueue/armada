@@ -35,7 +35,7 @@ type View struct {
 	ID     string      `json:"id"`
 	Name   string      `json:"name"`
 	PR     int         `json:"pr,omitzero"`
-	Closed bool        `json:"closed,omitzero"`
+	State  string      `json:"state"`
 	Active time.Time   `json:"active,omitzero"`
 	Agents []AgentView `json:"agents"`
 }
@@ -112,7 +112,7 @@ func (v Voyage) InTurn(sessions map[string]claude.Session) []string {
 
 // View combines the voyage with Claude Code's sessions.
 func (v Voyage) View(sessions map[string]claude.Session) View {
-	view := View{ID: v.ID, Name: v.Name, PR: v.PR, Closed: v.Closed, Active: v.Active}
+	view := View{ID: v.ID, Name: v.Name, PR: v.PR, State: v.State, Active: v.Active}
 	for _, name := range v.Roles() {
 		view.Agents = append(view.Agents, v.agentView(name, sessions))
 	}

@@ -35,7 +35,7 @@ func closedViews(n int) []voyage.View {
 		{Role: "admiral", State: voyage.Idle, SessionID: "s"},
 	}}}
 	for i := range n {
-		views = append(views, voyage.View{ID: fmt.Sprintf("c%02d", i), Name: fmt.Sprintf("c%02d", i), Closed: true, Active: now.Add(-time.Duration(i) * time.Hour)})
+		views = append(views, voyage.View{ID: fmt.Sprintf("c%02d", i), Name: fmt.Sprintf("c%02d", i), State: voyage.Archived, Active: now.Add(-time.Duration(i) * time.Hour)})
 	}
 	return views
 }
@@ -91,26 +91,41 @@ func TestNoPullRequest(t *testing.T) {
 	}
 }
 
-func TestClosedVoyage(t *testing.T) {
-	views := []voyage.View{{ID: "old", Name: "old", PR: 5, Closed: true, Agents: []voyage.AgentView{
+func TestArchivedVoyage(t *testing.T) {
+	views := []voyage.View{{ID: "old", Name: "old", PR: 5, State: voyage.Archived, Agents: []voyage.AgentView{
 		{Role: "admiral", State: voyage.Stopped, SessionID: "s"},
 	}}}
-	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != "CLOSED\nold  PR #5\n" {
+	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != "ARCHIVED\nold  PR #5\n" {
 		t.Errorf("got %q", got)
 	}
-	// Closed voyages come last, under their own heading, a line each with
-	// nothing between them, the one closed last first. Whether they
+	// Archived voyages come last, under their own heading, a line each
+	// with nothing between them, the one archived last first. Whether they
 	// changed today does not matter there.
 	views[0].Active = now.Add(-72 * time.Hour)
 	views = append(views,
-		voyage.View{ID: "older", Name: "older", Closed: true, Active: now},
+		voyage.View{ID: "older", Name: "older", State: voyage.Archived, Active: now},
 		voyage.View{ID: "open", Name: "open", Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Idle, SessionID: "a", Unread: 1},
 			{Role: "implementor", State: voyage.NotStarted, Unread: 2},
 			{Role: "challenger", State: voyage.NotStarted},
 			{Role: "reviewer", State: voyage.Working, SessionID: "b", Since: now.Add(-time.Minute), Unread: 12},
 		}})
-	want := "OLDER\nopen\n├─ admiral       ○ idle  ✉ 1\n├─ implementor   ○ not started  ✉ 2\n└─ reviewer      ● working  1m  ✉ 12\n\nCLOSED\nolder\nold    PR #5\n"
+	want := "OLDER\nopen\n├─ admiral       ○ idle  ✉ 1\n├─ implementor   ○ not started  ✉ 2\n└─ reviewer      ● working  1m  ✉ 12\n\nARCHIVED\nolder\nold    PR #5\n"
+	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// A paused voyage stays among the open ones, in its place: one line with
+// its name and "paused" in the column of the pull requests, and nothing
+// else, neither its agents nor its PR.
+func TestPausedVoyage(t *testing.T) {
+	views := []voyage.View{
+		{ID: "a", Name: "a", PR: 3, Active: now, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Idle, SessionID: "a"}}},
+		{ID: "b", Name: "b-paused", PR: 5, State: voyage.Paused, Active: now, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Stopped, SessionID: "s"}}},
+		{ID: "c", Name: "c", State: voyage.Open, Active: now},
+	}
+	want := "TODAY\na         PR #3\n└─ admiral       ○ idle\n\nb-paused  paused\n\nc\n"
 	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}

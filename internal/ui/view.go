@@ -244,9 +244,9 @@ func (m *Model) keys() []keyHelp {
 	enter := "attach this terminal to the agent"
 	switch {
 	case m.on(foldRow) && m.unfolded:
-		enter = "fold the closed voyages"
+		enter = "fold the archived voyages"
 	case m.on(foldRow):
-		enter = "show the closed voyages"
+		enter = "show the archived voyages"
 	case m.on(governorRow) && m.act.Open != nil:
 		enter = "show the governor beside the tree"
 	case m.on(governorRow):

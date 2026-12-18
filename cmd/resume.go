@@ -76,7 +76,7 @@ func resumeVoyage(root, name string) (string, error) {
 	}
 	// An open voyage is in the tree, whether it was forgotten or not. For one
 	// that was open the writing alone counts: it has changed today.
-	errs = append(errs, v.Change(func(v *voyage.Voyage) { v.Closed, v.Forgotten = false, false }))
+	errs = append(errs, v.Change(func(v *voyage.Voyage) { v.State, v.Forgotten = voyage.Open, false }))
 	err = errors.Join(errs...)
 	switch {
 	case len(did) > 0:

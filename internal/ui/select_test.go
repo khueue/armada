@@ -22,17 +22,17 @@ func selection(m *Model) (name, role string) {
 // and Enter on it shows them. The printed tree shows them all.
 func TestFold(t *testing.T) {
 	// Nine do not fold.
-	if got := ansi.Strip(drawn(closedViews(9), foldShut)); !strings.Contains(got, "\nCLOSED\nc00\n") || !strings.HasSuffix(got, "c08\n") {
+	if got := ansi.Strip(drawn(closedViews(9), foldShut)); !strings.Contains(got, "\nARCHIVED\nc00\n") || !strings.HasSuffix(got, "c08\n") {
 		t.Errorf("nine closed: %s", got)
 	}
 	// Ten do, where they may, and say how many they are.
-	if got := ansi.Strip(drawn(closedViews(10), foldShut)); !strings.HasSuffix(got, "\n\nCLOSED (10)\n") || strings.Contains(got, "c00") {
+	if got := ansi.Strip(drawn(closedViews(10), foldShut)); !strings.HasSuffix(got, "\n\nARCHIVED (10)\n") || strings.Contains(got, "c00") {
 		t.Errorf("ten folded: %s", got)
 	}
-	if got := ansi.Strip(drawn(closedViews(10), foldOpen)); !strings.Contains(got, "\nCLOSED (10)\nc00\n") {
+	if got := ansi.Strip(drawn(closedViews(10), foldOpen)); !strings.Contains(got, "\nARCHIVED (10)\nc00\n") {
 		t.Errorf("ten unfolded: %s", got)
 	}
-	if got := ansi.Strip(Plain(Fleet{Voyages: closedViews(10)}, now)); !strings.Contains(got, "\nCLOSED\nc00\n") || !strings.HasSuffix(got, "c09\n") {
+	if got := ansi.Strip(Plain(Fleet{Voyages: closedViews(10)}, now)); !strings.Contains(got, "\nARCHIVED\nc00\n") || !strings.HasSuffix(got, "c09\n") {
 		t.Errorf("ten printed: %s", got)
 	}
 
@@ -47,7 +47,7 @@ func TestFold(t *testing.T) {
 
 	// The tree opens on the open voyage, with the closed ones folded. The
 	// heading can be selected, and Enter shows them.
-	if got := shown(m); !strings.HasSuffix(strings.Split(got, "\n\n ↑↓")[0], "\n\n CLOSED (12)") || strings.Contains(got, "c00") {
+	if got := shown(m); !strings.HasSuffix(strings.Split(got, "\n\n ↑↓")[0], "\n\n ARCHIVED (12)") || strings.Contains(got, "c00") {
 		t.Errorf("folded: %s", got)
 	}
 	if name, _ := selection(m); name != "open" {
@@ -64,7 +64,7 @@ func TestFold(t *testing.T) {
 	if press(m, "enter") != nil {
 		t.Error("Enter on the heading does more than show")
 	}
-	if got := shown(m); !strings.Contains(got, "CLOSED (12)\n   c00\n   c01\n") || !strings.Contains(got, "c11") || !m.on(foldRow) || !strings.Contains(got, "enter fold ·") {
+	if got := shown(m); !strings.Contains(got, "ARCHIVED (12)\n   c00\n   c01\n") || !strings.Contains(got, "c11") || !m.on(foldRow) || !strings.Contains(got, "enter fold ·") {
 		t.Errorf("unfolded: %s", got)
 	}
 	// They stay shown through a refresh, and Enter folds them again.
@@ -87,7 +87,7 @@ func TestFold(t *testing.T) {
 	for _, r := range "c0" {
 		press(m, string(r))
 	}
-	if got := shown(m); !strings.Contains(got, "\n CLOSED\n   c00\n") || strings.Contains(got, "CLOSED (") {
+	if got := shown(m); !strings.Contains(got, "\n ARCHIVED\n   c00\n") || strings.Contains(got, "ARCHIVED (") {
 		t.Errorf("filtered: %s", got)
 	}
 	press(m, "esc")
@@ -103,9 +103,9 @@ func TestFold(t *testing.T) {
 	press(m, "c")
 	cmd := press(m, "y")
 	m.Update(cmd())
-	views[0].Closed, views[0].Active = true, now.Add(time.Hour)
+	views[0].State, views[0].Active = voyage.Archived, now.Add(time.Hour)
 	m.Update(m.reload())
-	if len(closed) != 1 || !m.on(foldRow) || !strings.Contains(shown(m), "CLOSED (13)") {
+	if len(closed) != 1 || !m.on(foldRow) || !strings.Contains(shown(m), "ARCHIVED (13)") {
 		t.Errorf("after closing: %v, %s", closed, shown(m))
 	}
 }
@@ -234,7 +234,7 @@ func TestFilter(t *testing.T) {
 	press(m, "x")
 
 	// A refresh keeps the filter and the selection.
-	views = append(views, voyage.View{ID: "zone", Name: "zone", Closed: true})
+	views = append(views, voyage.View{ID: "zone", Name: "zone", State: voyage.Archived})
 	m.Update(m.refresh())
 	if got := shown(); !strings.Contains(got, "2 of 4") || !strings.Contains(got, "zone") || strings.Contains(got, "solo") {
 		t.Errorf("after a refresh: %s", got)
@@ -390,7 +390,7 @@ func TestSelectionBar(t *testing.T) {
 // look, and the other lines have room for it. The headings have none.
 func TestBeside(t *testing.T) {
 	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
-	fleet := Fleet{Governor: &governor, Voyages: append(sample(), voyage.View{ID: "old", Name: "old", Closed: true, Active: now})}
+	fleet := Fleet{Governor: &governor, Voyages: append(sample(), voyage.View{ID: "old", Name: "old", State: voyage.Archived, Active: now})}
 	m := NewModel("repo", func() (Fleet, error) { return fleet, nil }, Actions{})
 	// tree is the drawn tree, from the governor's line down, without its
 	// margin.
@@ -403,7 +403,7 @@ func TestBeside(t *testing.T) {
 	}
 	none := "\n  governor         ○ idle\n\nOLDER\n  solo\n  └─ admiral       ◆ awaiting you\n\n" +
 		"  group/one  PR #12\n  ├─ admiral       ○ idle\n  └─ reviewer      ● working"
-	if got := tree(); !strings.HasPrefix(got, none) || !strings.Contains(got, "\n\nCLOSED\n  old") || strings.Contains(got, "▸") {
+	if got := tree(); !strings.HasPrefix(got, none) || !strings.Contains(got, "\n\nARCHIVED\n  old") || strings.Contains(got, "▸") {
 		t.Errorf("nothing shown:%s", got)
 	}
 	for _, c := range []struct {
@@ -412,7 +412,7 @@ func TestBeside(t *testing.T) {
 	}{
 		{Beside{Voyages: []string{"group/one"}}, "\n▸ group/one  PR #12\n  ├─ admiral "},
 		{Beside{Governor: true}, "\n▸ governor         ○ idle\n"},
-		{Beside{Voyages: []string{"old"}}, "\nCLOSED\n▸ old"},
+		{Beside{Voyages: []string{"old"}}, "\nARCHIVED\n▸ old"},
 	} {
 		fleet.Beside = c.beside
 		if got := tree(); !strings.Contains(got, c.want) || strings.Count(got, "▸") != 1 {

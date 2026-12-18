@@ -47,7 +47,7 @@ func reach(root string, v *voyage.Voyage, to string) (outcome, error) {
 		return outcome{}, err
 	}
 	defer unlock()
-	if v.Closed && to != role.Governor {
+	if v.State != voyage.Open && to != role.Governor {
 		return outcome{said: "is not told, as the voyage is closed: the letter waits"}, nil
 	}
 	if !v.Untold(to) {

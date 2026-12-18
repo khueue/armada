@@ -28,7 +28,7 @@ var sendCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if v.Closed {
+		if v.State != voyage.Open {
 			return fmt.Errorf("voyage %s is closed: `armada resume %s` opens it again", v.Name, v.Name)
 		}
 		// A letter to nobody would wait for ever.

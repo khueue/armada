@@ -78,6 +78,7 @@ func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error
 		Branch:   branch,
 		Base:     base,
 		Worktree: voyage.WorktreeOf(id),
+		State:    voyage.Open,
 		Agents:   map[string]voyage.Agent{},
 		Folder:   voyage.FolderOf(root, id),
 	}

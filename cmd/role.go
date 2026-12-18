@@ -99,7 +99,7 @@ var roleEditCmd = &cobra.Command{
 				fmt.Fprintf(out, "%s has no description: the admiral has nothing to choose it by.\n", r.Name)
 			}
 		}
-		open := slices.ContainsFunc(voyages, func(v voyage.Voyage) bool { return !v.Closed })
+		open := slices.ContainsFunc(voyages, func(v voyage.Voyage) bool { return v.State == voyage.Open })
 		if open && !maps.Equal(before, roleFiles(root)) {
 			fmt.Fprintln(out, "Agents in open voyages keep the guide they have read: the change counts for agents started after it.")
 		}

@@ -188,7 +188,8 @@ sessions, the close does nothing. `armada close` removes the worktree only when
 the branch's PR is merged or closed, the worktree is clean and nothing is
 unpushed; otherwise it leaves the worktree and says why, or says that it was
 gone already. It looks the PR up with `gh`, and when that fails the worktree
-stays. The branch and the voyage's folder stay, and the voyage shows as done.
+stays. The branch and the voyage's folder stay. The voyage is then paused while
+its worktree is there, and archived when it is gone.
 
 **Delete.** `armada rm`, and `d` in the tree, take a closed voyage away: any
 sessions and panes it still has, its worktree with whatever is in it, its
@@ -201,8 +202,9 @@ files and folders in the voyage's folder by their names, such as `plan.md`,
 **Forget.** `armada forget`, and `f` in the tree, take a closed voyage off
 the tree and out of `armada status`, and lose nothing: its folder, its
 branch, its worktree if that stayed, and its PR are as they were, and
-`voyage.json` notes that it is forgotten. So a closed voyage stays under
-CLOSED until the user forgets it or deletes it, or for good. An open
+`voyage.json` notes that it is forgotten. So a closed voyage stays in the
+tree, paused or under ARCHIVED, until the user forgets it or deletes it, or for
+good. An open
 voyage is refused: close it first. `armada forget` without a name lists
 the forgotten voyages, and `armada forget --undo <name>` brings one back
 among the closed. A forgotten voyage keeps its name, which a new voyage
@@ -443,7 +445,10 @@ TODAY
   docs-install-guide
   └─ admiral       ◆ awaiting you
 
-CLOSED
+OLDER
+  ci/go-cache         paused
+
+ARCHIVED
   fix-login-redirect  PR #117
 ```
 
@@ -461,24 +466,26 @@ refresh and after each action. When Rex fails, or does not answer within a
 second, nothing has the mark, and the tree is drawn and refreshed all the same.
 `armada status` has neither the mark nor the two columns.
 
-The tree has three sections. **TODAY** holds the open voyages that changed
-today, and **OLDER** the other open ones. A voyage changes when it is
+The tree has three sections. **TODAY** holds the open and paused voyages that
+changed today, and **OLDER** the other open and paused ones. A voyage changes when it is
 created or renamed, when a letter is sent or read or an agent told of one,
 when `armada pr` is run on it, and when it is closed, resumed, forgotten or
 brought back. In these two, voyages are sorted by name, so the ones that
 share a prefix before a `/` sit together, and an empty line parts them. A
-voyage's line shows its full name.
+voyage's line shows its full name. A paused voyage has no heading of its own:
+it stays in its place, as one line with its name and `paused` where a pull
+request would stand, and nothing else, neither its agents nor its PR.
 
-**CLOSED** comes last, with the closed voyages, the one that changed last
-first: mostly the one closed last. A closed voyage is one dim line without its
-agents; `r` on one resumes it. More than nine of them fold into their heading,
-which says how many they are, such as `CLOSED (14)`. Enter on it shows them,
-and Enter again folds them. The screen starts with them folded, a filter shows
-those it lets through, and `armada status` shows them all. A forgotten voyage
-is in no section, see A voyage's life.
+**ARCHIVED** comes last, with the archived voyages, the one that changed last
+first: mostly the one archived last. An archived voyage is one dim line with
+its PR and without its agents; `r` on one resumes it. More than nine of them
+fold into their heading, which says how many they are, such as `ARCHIVED (14)`.
+Enter on it shows them, and Enter again folds them. The screen starts with them
+folded, a filter shows those it lets through, and `armada status` shows them
+all. A forgotten voyage is in no section, see A voyage's life.
 
 A section without voyages is not shown. A heading cannot be selected, but
-for the one of closed voyages that fold.
+for the one of archived voyages that fold.
 
 Over the sections stands the governor's line, with its state in the agents'
 column: not started before its first session, and then working, idle, awaiting
@@ -526,7 +533,7 @@ filter says. `armada status` has no filter.
   stopped. An agent that waits for the user stands out by colour too. The
   voyage's own line has no mark for it.
 - The agents hang off their voyage by dim lines, and an empty line parts
-  two voyages, unless both are closed. The screen keeps one column of
+  two voyages, unless both are archived. The screen keeps one column of
   margin, and the selected line is a grey bar from one edge of the pane to
   the other, on which the states keep their colours.
 
@@ -601,7 +608,7 @@ them.
 `?` explains the keys: the lines of keys under the tree become a list, a
 line or a few per key, of what it does, whether it asks first and what is
 kept. Enter and `c` are explained for the selected line, as they do other
-things on the governor and on the heading of closed voyages. `?` or Esc
+things on the governor and on the heading of archived voyages. `?` or Esc
 folds the list again. In a pane too low for all of it the tree keeps its
 selected line and the list is cut. The screen starts with the short lines.
 
@@ -874,13 +881,20 @@ holds a lock of that agent's for as long as it takes, the file
 has such a lock too, `.armada/locks/governor`. A lock goes with the process,
 so nothing is left locked.
 
-`voyage.json` holds the voyage's name, branch, base, worktree, PR number
-and whether it is closed and forgotten; the number of its newest letter; and
+`voyage.json` holds the voyage's name, branch, base, worktree, PR number, its
+`state`, which is `open`, `paused` or `archived`, and whether it is forgotten;
+the number of its newest letter; and
 per agent the session id, the newest letter it has read, the voyage's newest
 letter at that time, the newest letter it was told of, and when it was told.
 The governor has such an entry too once it gets a letter, without a session
 id. What a letter says, who it is from and who it is to is in its file
-alone.
+alone. `armada status --json` has the `state` too.
+
+A `voyage.json` from before `state` says `"closed": true` instead, and is still
+read: such a voyage is paused while its worktree is there, and archived when it
+is gone. `closed` is never written again: the next command that writes the
+record writes `state` in its place. This is a stopgap, to go when the upgrader
+comes, see Not in version one.
 
 The worktree is `.armada/worktrees/<id>`, on the voyage's branch, and
 `voyage.json` records the path. Every worktree in that folder is Armada's.
@@ -1004,7 +1018,9 @@ What a change keeps in step with itself, and the checks it passes, is in
 - Clearing out old updates and defaults: `.armada/updates/` and
   `.armada/defaults/` only grow, by a few small files per build.
 - Changes to the layout of `.armada/`: the layout has a number and every
-  command checks it, but no build has had to change the layout yet.
+  command checks it, but no build has had to change the layout yet. Until an
+  upgrader comes, a `voyage.json` with `"closed": true` is read as it is, see
+  State.
 - Beads, or any tracker, in place of the letters.
 - Agents that are not Claude Code sessions.
 - Claude Code's own messages between sessions in place of letters: they go by

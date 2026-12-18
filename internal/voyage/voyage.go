@@ -18,6 +18,14 @@ const (
 	Stopped    = "stopped"
 )
 
+// A voyage's states, each a step from the one before: pausing stops its
+// agents, archiving removes its worktree. Deleting it leaves no state.
+const (
+	Open     = "open"
+	Paused   = "paused"
+	Archived = "archived"
+)
+
 // Voyage is the content of voyage.json.
 type Voyage struct {
 	Name     string `json:"name"`
@@ -25,9 +33,13 @@ type Voyage struct {
 	Base     string `json:"base"`
 	Worktree string `json:"worktree"`
 	PR       int    `json:"pr,omitzero"`
-	Closed   bool   `json:"closed,omitzero"`
-	// Forgotten is set on a closed voyage that the user has taken off the
-	// tree. Nothing of it is gone.
+	// State is Open, Paused or Archived.
+	State string `json:"state,omitempty"`
+	// Closed is read from a voyage.json written before State, and never
+	// written: see read. A stopgap, to go when the upgrader comes.
+	Closed bool `json:"closed,omitzero"`
+	// Forgotten is set on a paused or archived voyage that the user has
+	// taken off the tree. Nothing of it is gone.
 	Forgotten bool `json:"forgotten,omitzero"`
 	// Count is the number of the voyage's newest letter.
 	Count int `json:"letters,omitzero"`
@@ -45,7 +57,7 @@ type Voyage struct {
 	// Folder is the voyage's folder under .armada.
 	Folder string `json:"-"`
 	// Active is when the voyage last changed: when voyage.json was last
-	// written, which every letter and every close does.
+	// written, which every letter and every step of its life does.
 	Active time.Time `json:"-"`
 }
 

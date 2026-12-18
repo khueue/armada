@@ -113,7 +113,7 @@ type Model struct {
 	shown    int               // how many of them the filter lets through
 	rows     []row
 	selected int  // index into rows
-	unfolded bool // the closed voyages are shown, also when they fold
+	unfolded bool // the archived voyages are shown, also when they fold
 	explain  bool // the keys are listed with what each does
 	err      error
 	loaded   bool

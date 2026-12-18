@@ -70,7 +70,7 @@ func TestScreenActions(t *testing.T) {
 	if said, err := act.Resume("one"); err != nil || said != "Voyage one: restarted admiral" {
 		t.Errorf("resume: %q, %v", said, err)
 	}
-	if v = find(t, dir, "one"); v.Closed {
+	if v = find(t, dir, "one"); v.State != voyage.Open {
 		t.Error("the resumed voyage is still closed")
 	}
 

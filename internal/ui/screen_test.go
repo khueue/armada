@@ -600,17 +600,17 @@ func TestExplainedKeys(t *testing.T) {
 	for range 5 {
 		press(m, "down")
 	}
-	if got := shown(m); !m.on(foldRow) || !strings.Contains(got, "enter  show the closed voyages") {
+	if got := shown(m); !m.on(foldRow) || !strings.Contains(got, "enter  show the archived voyages") {
 		t.Errorf("on the fold: %s", got)
 	}
 	press(m, "enter")
-	if got := shown(m); !strings.Contains(got, "enter  fold the closed voyages") {
+	if got := shown(m); !strings.Contains(got, "enter  fold the archived voyages") {
 		t.Errorf("on the open fold: %s", got)
 	}
 
 	// A low pane keeps the selected line, and is not overrun.
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 16})
-	if got := shown(m); strings.Count(got, "\n") >= 16 || !strings.Contains(got, "CLOSED (10)") || !strings.HasSuffix(strings.TrimRight(got, "\n"), "…") {
+	if got := shown(m); strings.Count(got, "\n") >= 16 || !strings.Contains(got, "ARCHIVED (10)") || !strings.HasSuffix(strings.TrimRight(got, "\n"), "…") {
 		t.Errorf("in a low pane: %s", got)
 	}
 

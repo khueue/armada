@@ -78,10 +78,12 @@ admiral from starting, `r` on the voyage, or `armada resume <name>`, starts it.
 | `?` | Lists the keys with what each does, and folds the list again. |
 | `q` | Quits. The agents keep running. Esc quits too, once there is no list, filter or news for it to put away. |
 
-Closed voyages sit at the bottom, under CLOSED, the one that changed last first.
-Past nine they fold into one line, and Enter on it shows them. So a
-voyage ends with `c`, and then `f` takes it off the tree, `d` deletes it,
-or it stays.
+A closed voyage is paused while its worktree is there: it keeps its place
+among the open ones, as one line that says `paused`. Once its worktree is
+gone it is archived, and sits at the bottom, under ARCHIVED, the one that
+changed last first. Past nine they fold into one line, and Enter on it shows
+them. So a voyage ends with `c`, and then `f` takes it off the tree, `d`
+deletes it, or it stays.
 
 Open the admiral and tell it the change, and how you want it done: "just
 have this reviewed", "implement it, no review". No course is fixed. When

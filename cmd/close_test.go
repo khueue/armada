@@ -74,7 +74,7 @@ func TestCloseAndResume(t *testing.T) {
 	if got := calls(); !strings.Contains(got, "rm bbbbbbbb\n") || !strings.HasSuffix(got, "rm aaaaaaaa\n") {
 		t.Errorf("close calls: %s", got)
 	}
-	if v = find(t, dir, "one"); !v.Closed {
+	if v = find(t, dir, "one"); v.State == voyage.Open {
 		t.Errorf("voyage: %+v", v)
 	}
 	fakeclaude.SetSessions(t)
@@ -96,7 +96,7 @@ func TestCloseAndResume(t *testing.T) {
 	if _, err := armada(t, dir, "resume", "one"); err == nil {
 		t.Error("the admiral cannot restart here")
 	}
-	if v = find(t, dir, "one"); v.Closed {
+	if v = find(t, dir, "one"); v.State != voyage.Open {
 		t.Error("the voyage is still closed")
 	}
 
@@ -153,7 +153,7 @@ func TestPRAndClosed(t *testing.T) {
 	// A closed voyage is one line, under the open ones.
 	must(t, dir, "close", "a")
 	out, err := armada(t, dir, "status")
-	if err != nil || out != "TODAY\nb\n└─ admiral       ◆ awaiting you\n\nCLOSED\na  PR #34\n" {
+	if err != nil || out != "TODAY\na  paused\n\nb\n└─ admiral       ◆ awaiting you\n" {
 		t.Errorf("status: %q, %v", out, err)
 	}
 }
@@ -175,7 +175,7 @@ func TestCloseIdle(t *testing.T) {
 	open := func(want string) {
 		t.Helper()
 		refused(t, "voyage one stays open: "+want, dir, "close", "--idle", "one")
-		if v := find(t, dir, "one"); v.Closed || time.Since(v.Active) < 47*time.Hour || strings.Contains(calls(), "rm ") {
+		if v := find(t, dir, "one"); v.State != voyage.Open || time.Since(v.Active) < 47*time.Hour || strings.Contains(calls(), "rm ") {
 			t.Errorf("%s: it was touched: %+v", want, v)
 		}
 	}
@@ -186,7 +186,7 @@ func TestCloseIdle(t *testing.T) {
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
 	open("the reviewer is about to start on a letter")
 	voyage.Grace = 0
-	if out := must(t, dir, "close", "--idle", "one"); !strings.HasPrefix(out, "Voyage one closed") || !find(t, dir, "one").Closed {
+	if out := must(t, dir, "close", "--idle", "one"); !strings.HasPrefix(out, "Voyage one closed") || find(t, dir, "one").State == voyage.Open {
 		t.Errorf("close: %q", out)
 	}
 	// A session that still works in a closed voyage is left alone too.
@@ -321,7 +321,7 @@ func TestForget(t *testing.T) {
 	// of it stays.
 	must(t, dir, "close", "one")
 	says(t, "Voyage one forgotten: `armada forget --undo one` brings it back\n", dir, "forget", "one")
-	if out, err := armada(t, dir, "status"); err != nil || strings.Contains(out, "one") || strings.Contains(out, "CLOSED") {
+	if out, err := armada(t, dir, "status"); err != nil || strings.Contains(out, "one") || strings.Contains(out, "paused") {
 		t.Errorf("status after forgetting: %q, %v", out, err)
 	}
 	if out, err := armada(t, dir, "status", "--json"); err != nil || strings.Contains(out, `"one"`) || !strings.Contains(out, `"two"`) {
@@ -344,14 +344,14 @@ func TestForget(t *testing.T) {
 
 	// Brought back, it is among the closed voyages again.
 	says(t, "Voyage one is back among the closed voyages\n", dir, "forget", "--undo", "one")
-	if out, err := armada(t, dir, "status"); err != nil || !strings.HasSuffix(out, "\nCLOSED\none\n") {
+	if out, err := armada(t, dir, "status"); err != nil || !strings.Contains(out, "\none  paused\n") {
 		t.Errorf("status after undo: %q, %v", out, err)
 	}
 
 	// Resuming a forgotten voyage brings it back open.
 	must(t, dir, "forget", "one")
 	must(t, dir, "resume", "one")
-	if v, err := voyage.Find(dir, "one"); err != nil || v.Closed || v.Forgotten {
+	if v, err := voyage.Find(dir, "one"); err != nil || v.State != voyage.Open || v.Forgotten {
 		t.Errorf("resumed: %+v, %v", v, err)
 	}
 
