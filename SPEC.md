@@ -622,7 +622,12 @@ Enter shows the selected voyage beside the tree, in the same tab, and
 focuses the selected agent's pane. A voyage that is paused or archived, or
 whose admiral or an agent that owes a letter does not run, is resumed first, as
 `armada resume` does, and then shown. Enter asks nothing, also on an archived
-voyage: making the worktree again loses nothing. On a voyage whose agents run
+voyage: making the worktree again loses nothing. While it works, the line
+under the tree says "Opening <name>…", or "Resuming <name>…" when the voyage
+is resumed first, as that takes seconds. It is no action: it runs beside one,
+so that a voyage can be shown while another is paused, and both are then
+said, a line each. One voyage is shown at a time: Enter does nothing until the
+one before is shown. On a voyage whose agents run
 it only shows them:
 
 ```text

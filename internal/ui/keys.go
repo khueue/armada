@@ -223,9 +223,19 @@ func (m *Model) attach() tea.Cmd {
 		agent = r.voyage.Agents[0]
 	}
 	// In Rex, Open resumes a voyage that needs it, and shows the selected
-	// agent.
+	// agent. It runs beside the actions, so that one voyage can be looked at
+	// while another is paused, and says what it does meanwhile, as a resume
+	// takes seconds. One voyage is shown at a time.
 	if m.act.Open != nil {
-		return func() tea.Msg { return asideMsg{m.act.Open(r.voyage.Name, agent.Role)} }
+		if m.aside != "" {
+			return nil
+		}
+		name := r.voyage.Name
+		m.aside = "Opening " + name + "…"
+		if stale(r.voyage) {
+			m.aside = "Resuming " + name + "…"
+		}
+		return func() tea.Msg { return openedMsg{m.act.Open(name, agent.Role)} }
 	}
 	if stale(r.voyage) {
 		name := r.voyage.Name

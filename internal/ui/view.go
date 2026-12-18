@@ -165,8 +165,10 @@ func (m *Model) footer() string {
 	case m.mode == modeConfirm:
 		return lipgloss.NewStyle().Width(m.room()).Inherit(needsStyle).Render(m.ask.question) +
 			"\n" + dimStyle.Render("y yes · any other key no")
-	case m.busy != "":
-		return workingStyle.Render(m.busy)
+	case m.busy != "" && m.aside != "":
+		return workingStyle.Render(m.busy + "\n" + m.aside)
+	case m.busy != "" || m.aside != "":
+		return workingStyle.Render(m.busy + m.aside)
 	}
 	enter := "attach"
 	switch {

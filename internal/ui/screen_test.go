@@ -581,10 +581,25 @@ func TestPaneDuringAnAction(t *testing.T) {
 	})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+	// Enter says what it does while it does it, and one voyage is shown at
+	// a time.
+	opening := press(m, "enter")
+	if got := shown(m); !strings.Contains(got, "\n Opening solo…") || press(m, "enter") != nil {
+		t.Errorf("enter says nothing, or runs twice: %s", got)
+	}
+	m.Update(opening())
+	if got := shown(m); strings.Contains(got, "Opening") || !strings.Contains(got, "nav:") {
+		t.Errorf("after the opening: %s", got)
+	}
+	// Beside an action, both are said.
 	press(m, "p")
 	closing := press(m, "y")
-	m.Update(press(m, "enter")())
-	if m.busy == "" || press(m, "n") != nil {
+	opening = press(m, "enter")
+	if got := shown(m); !strings.Contains(got, "\n Pausing solo…\n Opening solo…") {
+		t.Errorf("an opening beside an action: %s", got)
+	}
+	m.Update(opening())
+	if m.busy == "" || press(m, "n") != nil || strings.Contains(shown(m), "Opening") {
 		t.Errorf("the action is forgotten: %s", shown(m))
 	}
 	m.Update(closing())
