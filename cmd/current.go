@@ -33,5 +33,8 @@ func stepVoyage(root, name, step string) (voyage.Voyage, error) {
 	if err == nil {
 		err = voyage.CheckStep(v.Name, v.State, step)
 	}
+	if err == nil {
+		err = v.KeepState()
+	}
 	return v, err
 }

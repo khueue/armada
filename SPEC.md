@@ -952,8 +952,10 @@ alone. `armada status --json` has the `state` too.
 A `voyage.json` from before `state` says `"closed": true` instead, and is still
 read: such a voyage is paused while its worktree is there, and archived when it
 is gone. `closed` is never written again: the next command that writes the
-record writes `state` in its place. This is a stopgap, to go when the upgrader
-comes, see Not in version one.
+record writes `state` in its place. A step of its life, from archive to delete
+and resume, writes the `state` it read before it makes or removes the worktree,
+so that the step does not change what it reads. This is a stopgap, to go when
+the upgrader comes, see Not in version one.
 
 The worktree is `.armada/worktrees/<id>`, on the voyage's branch, and
 `voyage.json` records the path. Every worktree in that folder is Armada's.

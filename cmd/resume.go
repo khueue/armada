@@ -49,6 +49,9 @@ var resumeCmd = &cobra.Command{
 // not, with an error.
 func resumeVoyage(root, name string) (string, error) {
 	v, err := voyage.Find(root, name)
+	if err == nil {
+		err = v.KeepState()
+	}
 	if err != nil {
 		return "", err
 	}
