@@ -1,0 +1,106 @@
+package cmd
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/khueue/armada/internal/fakeclaude"
+	"github.com/khueue/armada/internal/testkit"
+	"github.com/khueue/armada/internal/voyage"
+)
+
+// Archiving takes a paused voyage's worktree, after a question that names
+// what goes, and resuming makes it again from the branch, at the same path.
+func TestArchiveAndResume(t *testing.T) {
+	dir, worktree := started(t, "one")
+	state := func() string { return find(t, dir, "one").State }
+
+	// Only a paused voyage.
+	refused(t, "voyage one is open: pause it first", dir, "archive", "one")
+	refused(t, `no voyage "nine"`, dir, "archive", "nine")
+	must(t, dir, "pause", "one")
+
+	// Nothing to lose: one line, which says so.
+	says(t, "Archive one? Nothing is lost: the branch and the folder stay. [y/N] Nothing archived.\n", dir, "archive", "one")
+
+	// Changes and ignored files are named, and anything but y archives
+	// nothing.
+	testkit.Write(t, filepath.Join(worktree, ".gitignore"), "*.env\nbin/\n")
+	testkit.Git(t, worktree, "add", ".gitignore")
+	testkit.Git(t, worktree, "commit", "-q", "-m", "ignore")
+	for _, file := range []string{"a.env", "b.env", "bin/x", "c.env", "new.txt"} {
+		testkit.Write(t, filepath.Join(worktree, file), "x")
+	}
+	stdin = "n\n"
+	want := "Archive one? This goes:\n" +
+		"  - changes that are not committed\n" +
+		"  - 4 ignored files, such as a.env, b.env, bin/\n" +
+		"Stays: the branch, and the voyage's folder with its letters. Resuming makes the worktree again from the branch, with what is committed. [y/N] Nothing archived.\n"
+	says(t, want, dir, "archive", "one")
+	if !testkit.Exists(worktree) || state() != voyage.Paused {
+		t.Error("archived without a yes")
+	}
+	os.Remove(filepath.Join(worktree, "new.txt"))
+	os.RemoveAll(filepath.Join(worktree, "bin"))
+	os.Remove(filepath.Join(worktree, "b.env"))
+	os.Remove(filepath.Join(worktree, "c.env"))
+	if q, err := archiveQuestion(dir, "one"); err != nil || !strings.Contains(q, "\n  - 1 ignored file: a.env\n") || strings.Contains(q, "not committed") {
+		t.Errorf("one ignored file: %q, %v", q, err)
+	}
+
+	// With a yes the worktree goes, and the branch and the folder stay.
+	stdin = "y\n"
+	if out := must(t, dir, "archive", "one"); !strings.HasSuffix(out, "Voyage one archived: its worktree is removed, and its branch and folder stay\n") {
+		t.Errorf("archive: %q", out)
+	}
+	if testkit.Exists(worktree) || state() != voyage.Archived || testkit.Git(t, dir, "branch", "--list", "one") == "" {
+		t.Errorf("archived: the worktree %v, %s", testkit.Exists(worktree), state())
+	}
+	refused(t, "voyage one is archived already", dir, "archive", "one")
+	refused(t, "voyage one is archived, and has nothing to pause", dir, "pause", "one")
+	out, err := armada(t, dir, "status")
+	if err != nil || out != "ARCHIVED\none\n" {
+		t.Errorf("status: %q, %v", out, err)
+	}
+
+	// Resuming makes the worktree again, at the path voyage.json records,
+	// with what is committed, and the voyage is open again.
+	fakeclaude.SetSessions(t)
+	says(t, "Voyage one: made its worktree again, restarted admiral\n", dir, "resume", "one")
+	if !testkit.Exists(filepath.Join(worktree, ".gitignore")) || testkit.Exists(filepath.Join(worktree, "a.env")) || state() != voyage.Open {
+		t.Errorf("resumed: %s", state())
+	}
+	if got := testkit.Git(t, worktree, "branch", "--show-current"); got != "one" {
+		t.Errorf("the worktree is on %q", got)
+	}
+
+	// A paused voyage whose worktree is gone is only marked archived.
+	must(t, dir, "pause", "one")
+	testkit.Git(t, dir, "worktree", "remove", "--force", worktree)
+	says(t, "Voyage one archived: its worktree was gone already\n", dir, "archive", "one", "--yes")
+
+	// The branch checked out elsewhere, or gone, leaves nothing to make
+	// the worktree from: the voyage stays archived.
+	elsewhere, _ := filepath.EvalSymlinks(t.TempDir())
+	elsewhere = filepath.Join(elsewhere, "elsewhere")
+	testkit.Git(t, dir, "worktree", "add", "-q", elsewhere, "one")
+	refused(t, "voyage one has no worktree, and its branch one is checked out in "+elsewhere+": check out another branch there first", dir, "resume", "one")
+	testkit.Git(t, dir, "worktree", "remove", elsewhere)
+	testkit.Git(t, dir, "branch", "-q", "-D", "one")
+	refused(t, "voyage one has no worktree, and its branch one is gone", dir, "resume", "one")
+	if state() != voyage.Archived {
+		t.Errorf("after a failed resume: %s", state())
+	}
+}
+
+// A forgotten voyage is archived by its name, and comes back where its
+// state puts it.
+func TestArchiveForgotten(t *testing.T) {
+	dir, _ := started(t, "one")
+	must(t, dir, "pause", "one")
+	must(t, dir, "forget", "one")
+	must(t, dir, "archive", "one", "-y")
+	says(t, "Voyage one is back in the tree, archived\n", dir, "forget", "--undo", "one")
+}

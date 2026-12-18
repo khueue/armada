@@ -104,7 +104,9 @@ func screenActions(root string, inRex bool) ui.Actions {
 			}
 			return said, err
 		},
-		Ask: func(name string) (string, error) { return removeQuestion(root, name) },
+		AskArchive: func(name string) (string, error) { return archiveQuestion(root, name) },
+		Archive:    func(name string) (string, error) { return archiveVoyage(root, name) },
+		Ask:        func(name string) (string, error) { return removeQuestion(root, name) },
 		Remove: func(name string) (string, error) {
 			return removeVoyage(root, name)
 		},

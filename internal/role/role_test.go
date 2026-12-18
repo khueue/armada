@@ -177,9 +177,9 @@ func TestDefaults(t *testing.T) {
 	}
 	// It resumes without showing the voyage, which would take its place
 	// beside the tree, and removal stays the user's.
-	if !strings.Contains(governor.Guide, "\narmada pause [--idle] <name>\narmada resume <name>\n") ||
+	if !strings.Contains(governor.Guide, "\narmada pause [--idle] <name>\narmada archive <name>\narmada resume <name>\n") ||
 		!strings.Contains(governor.Guide, "\n- Delete a voyage. The user does that with `d`") {
-		t.Error("the governor's guide: pausing, resuming and removing")
+		t.Error("the governor's guide: pausing, archiving, resuming and removing")
 	}
 
 	// The roles that only read have no tool to edit with; the others are

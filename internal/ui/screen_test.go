@@ -260,7 +260,7 @@ func TestNarrowPane(t *testing.T) {
 	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       …") || !strings.Contains(narrow, " ✓ Voyage solo") || !strings.Contains(narrow, "\n   paused, nothing") {
 		t.Errorf("a narrow pane cuts lines and wraps the message: %s", narrow)
 	}
-	if !strings.Contains(got, "/ filter\n n new · p pause · r resume\n") || !strings.Contains(got, " f forget · d delete\n ? explain") || strings.Contains(got, "enter attach · / filter") {
+	if !strings.Contains(got, "/ filter\n n new · p pause · a archive\n r resume · f forget · d delete\n ? explain") || strings.Contains(got, "enter attach · / filter") {
 		t.Errorf("narrow screen: %s", got)
 	}
 }
@@ -695,5 +695,41 @@ func TestPauseKey(t *testing.T) {
 	}
 	if got := shown(m); !strings.Contains(got, "✗ Error: voyage a is archived, and has nothing to pause") {
 		t.Errorf("p on an archived voyage: %s", got)
+	}
+}
+
+// a asks the question the action puts, and only y archives. On an open
+// voyage it asks nothing, and says that pausing comes first.
+func TestArchiveKey(t *testing.T) {
+	views := []voyage.View{
+		{ID: "o", Name: "o", State: voyage.Open, Active: time.Now()},
+		{ID: "p", Name: "p", State: voyage.Paused, Active: time.Now()},
+	}
+	var archived []string
+	var askFail error
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{
+		AskArchive: func(name string) (string, error) {
+			return "Archive " + name + "? This goes:\n  - changes that are not committed", askFail
+		},
+		Archive: func(name string) (string, error) { archived = append(archived, name); return "archived", nil },
+	})
+	m.Update(m.refresh())
+	if press(m, "a") != nil || m.mode != modeTree || !strings.Contains(shown(m), "✗ Error: voyage o is open: pause it first") {
+		t.Errorf("a on an open voyage: %s", shown(m))
+	}
+	press(m, "j")
+	m.Update(press(m, "a")())
+	if got := shown(m); !strings.Contains(got, "Archive p? This goes:\n   - changes that are not committed\n y yes") {
+		t.Errorf("the question: %s", got)
+	}
+	_, next := m.Update(press(m, "y")())
+	m.Update(next())
+	if strings.Join(archived, " ") != "p" {
+		t.Errorf("archived: %v", archived)
+	}
+	askFail = errors.New("no such voyage")
+	m.Update(press(m, "a")())
+	if got := shown(m); !strings.Contains(got, "Error: no such voyage") || m.mode != modeTree {
+		t.Errorf("a question that cannot be asked: %s", got)
 	}
 }

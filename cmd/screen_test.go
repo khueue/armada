@@ -51,6 +51,15 @@ func TestScreenActions(t *testing.T) {
 		t.Errorf("pause: %q, %v", said, err)
 	}
 
+	// a: the question names what is lost; the archive itself is tried in
+	// archive_test.go.
+	if question, err := act.AskArchive("one"); err != nil || question != "Archive one? Nothing is lost: the branch and the folder stay." {
+		t.Errorf("ask about archiving: %q, %v", question, err)
+	}
+	if _, err := act.Archive("two"); err == nil {
+		t.Error("archived a voyage that is not there")
+	}
+
 	// d: the question names what is lost, and nothing when nothing is.
 	if question, err := act.Ask("one"); err != nil || question != "Delete one for good?" {
 		t.Errorf("ask with nothing to lose: %q, %v", question, err)

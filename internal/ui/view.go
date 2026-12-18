@@ -196,7 +196,7 @@ func (m *Model) footer() string {
 	if m.on(governorRow) && m.governor.State != voyage.NotStarted {
 		rest = slices.Insert(rest, 1, "c end")
 	}
-	groups := [][]string{around, {"n new", "p pause", "r resume", "f forget", "d delete"}, rest}
+	groups := [][]string{around, {"n new", "p pause", "a archive", "r resume", "f forget", "d delete"}, rest}
 	switch {
 	case m.fresh:
 		groups = [][]string{{"enter set up", quit}}
@@ -268,6 +268,7 @@ func (m *Model) keys() []keyHelp {
 		{"/", "show only the voyages that match what you type"},
 		{"n", "start a voyage: a branch, a worktree and an admiral to talk to"},
 		{"p", "pause the voyage: its agents stop and their panes close. Nothing is lost. Asks first"},
+		{"a", "archive a paused voyage: its worktree goes, with what is not committed and the files git ignores. The branch and the folder stay, and resuming makes the worktree again. Says what would be lost and asks first"},
 		{"r", "resume a voyage after a restart, or open a paused or archived one again"},
 		{"f", "forget a paused or archived voyage: it leaves the tree and nothing is deleted. armada forget --undo brings it back"},
 		{"d", "delete a voyage for good: its folder, worktree and local branch. Says what would be lost and asks first"},

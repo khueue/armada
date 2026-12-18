@@ -90,7 +90,7 @@ The name is Armada in prose and `armada` as the command.
    governor and a course it suggests, and all of them are files the user
    edits.
 9. **The governor acts on voyages as wholes, and commands none.** On the user's
-   word it starts, pauses, resumes and forgets voyages, and it answers
+   word it starts, pauses, archives, resumes and forgets voyages, and it answers
    questions about them. It may write to a voyage's admiral, and the admiral to
    it. It writes to no role, stops and renames nothing, and changes nothing in
    a voyage's folder or worktree: the small changes it makes itself are in the
@@ -188,13 +188,33 @@ the worktree, the branch and the voyage's folder stay as they are. Pausing a
 paused voyage runs again, and takes whatever sessions and panes it has left. An
 archived voyage has nothing to pause, and is refused.
 
-**Delete.** `armada rm`, and `d` in the tree, take a paused voyage away: any
-sessions and panes it still has, its worktree with whatever is in it, its
-local branch and its folder. The remote branch and the PR are left alone. An
-open voyage is refused: pause it first. Before deleting, it names what exists
-nowhere else: changes that are not committed, commits that no remote has, the
-files and folders in the voyage's folder by their names, such as `plan.md`,
-`notes.md` and `summary.md`, and how many letters there are.
+**Archive.** `armada archive`, and `a` in the tree, take a paused voyage's
+worktree, with whatever is in it, and keep its branch and its folder. An open
+voyage is refused: pause it first. Before archiving it names what the branch
+does not bring back: changes that are not committed, and the files that git
+ignores, how many and a few by name, as removing the worktree takes them too.
+With neither it says in one line that nothing is lost:
+
+```text
+Archive <name>? This goes:
+  - changes that are not committed
+  - 3 ignored files, such as .env, bin/, node_modules/
+Stays: the branch, and the voyage's folder with its letters. Resuming makes
+the worktree again from the branch, with what is committed.
+```
+
+`--yes`, or `-y`, skips the question. On a paused voyage whose worktree is
+gone already, archiving only marks it archived. No step happens by itself:
+pausing never removes a worktree, and nothing archives a voyage that is done
+unasked.
+
+**Delete.** `armada rm`, and `d` in the tree, take a paused or archived voyage
+away: any sessions and panes it still has, its worktree with whatever is in it,
+its local branch and its folder. The remote branch and the PR are left alone.
+An open voyage is refused: pause it first. Before deleting, it names what
+exists nowhere else: changes that are not committed, commits that no remote
+has, the files and folders in the voyage's folder by their names, such as
+`plan.md`, `notes.md` and `summary.md`, and how many letters there are.
 
 **Forget.** `armada forget`, and `f` in the tree, take a paused or archived
 voyage off the tree and out of `armada status`, and lose nothing: its folder,
@@ -204,8 +224,8 @@ and an archived one under ARCHIVED, until the user forgets it or deletes it, or
 for good. An open voyage is refused: pause it first. `armada forget` without a
 name lists the forgotten voyages, and `armada forget --undo <name>` brings one
 back to the tree, where its state puts it. A forgotten voyage keeps its name,
-which a new voyage cannot take, and `armada rm` deletes it by that name.
-Resuming one opens it again, as long as its worktree is there.
+which a new voyage cannot take, and `armada archive` and `armada rm` take it by
+that name. Resuming one opens it again, and it is no longer forgotten.
 
 Deleting `.armada/` by hand takes the worktrees with it, and whatever in
 them is not committed. The sessions and the branches stay, and git still
@@ -223,8 +243,14 @@ admiral shows as awaiting you, as any admiral between turns with no agent
 at work, also when it has letters that it has not read. The other agents show
 as idle. An agent that owes nothing comes back with its next letter. An
 admiral that never started is started, with the first message that `armada
-new` would have given it. Resuming a paused voyage opens it again, as long as
-its worktree exists.
+new` would have given it. Resuming a paused or archived voyage opens it again.
+
+Whenever the worktree is missing, as for an archived voyage, resume first makes
+it again from the branch, at the path `voyage.json` records, so that Claude
+Code finds the sessions' transcripts, which it keeps by the folder a session
+ran in. It holds what is committed on the branch. When the branch is gone, or
+is checked out elsewhere, such as in the main checkout, resume refuses and
+names the cause, and the voyage stays as it was.
 
 ## Letters
 
@@ -341,17 +367,24 @@ It reads what the user points at, names the voyage, and starts it with
 user's words from its first turn. It answers questions about the fleet
 from `armada status`, the voyages' folders and their branches.
 
-It also pauses, resumes and forgets voyages, and only on the user's word: the
-ones they name, or the ones that fit a rule they give. "Pause every voyage that
-is finished and pushed" is checked voyage by voyage, against the tree, git and
-the PR, before any is paused, and the governor then says which it paused and
-which it left, and why. What a word of the rule means, such as "finished", it
-judges itself, and it says how it read the rule. A pause loses no work, see A
-voyage's life, but it cuts off a turn under way. So the governor pauses by a
-rule with `armada pause --idle`, which leaves such a voyage open, see Commands,
-and without it only what the user named. An admiral that waits between turns
-keeps no voyage open, so a pause by a rule may end a command that it runs in
-the background, such as one that watches CI.
+It also pauses, archives, resumes and forgets voyages, and only on the user's
+word: the ones they name, or the ones that fit a rule they give. "Pause every
+voyage that is finished and pushed" is checked voyage by voyage, against the
+tree, git and the PR, before any is paused, and the governor then says which it
+paused and which it left, and why. What a word of the rule means, such as
+"finished", it judges itself, and it says how it read the rule. A pause loses
+no work, see A voyage's life, but it cuts off a turn under way. So the governor
+pauses by a rule with `armada pause --idle`, which leaves such a voyage open,
+see Commands, and without it only what the user named. An admiral that waits
+between turns keeps no voyage open, so a pause by a rule may end a command that
+it runs in the background, such as one that watches CI.
+
+It archives with no flag of its own: it runs `armada archive <name>` without
+`--yes`, which puts the question and archives nothing when no answer comes.
+When the question says that nothing is lost, it runs it again with `--yes`.
+Otherwise it shows the user what goes, and archives on their yes. For a rule it
+pauses with `--idle` first, and then says what it paused, what it archived and
+what it left.
 
 It writes to a voyage's admiral with `armada send --voyage <name> admiral -`,
 and an admiral to it with `armada send governor -`. What it writes and what it
@@ -583,27 +616,27 @@ are closed: the user's own panes in the tab are left alone. On a voyage's
 line Enter focuses the admiral.
 
 Keys: up and down (or `k` and `j`) move, Enter as above, `/` filters, `n`
-starts a voyage, `p` pauses the selected one, `r` resumes it, `f` forgets it,
-`d` deletes it, `g` opens the governor, `?` explains the keys, `q` or Esc
-quits. Under the tree they stand in three groups, a line each: getting around,
-the voyages in the order of their lives with deleting last, and the rest. A
-group that is too long for the pane wraps within itself. While the screen has
-news of an update, `u` goes through it with Claude and Esc puts it away, see
-Updates. `n` starts a voyage at once, from the default base, without a name and
-with no letter for the admiral: it asks for nothing, as the admiral names the
-voyage when the user has said what it is for. A voyage is given a name from the
-start with `armada new <name>`. In Rex a new voyage is shown at once, as Enter
-would show it, with the admiral's pane focused; so is a resumed one. `p` asks
-first, "Pause <name>? Its agents stop.", and only `y` pauses. `d` asks too,
-with the question `armada rm` puts, and says so when the voyage is open. A key
-on a voyage in the wrong state, such as `p` on an archived one, asks nothing:
-the line under the tree says which step comes first. `f` asks nothing, as forgetting
-loses nothing. One action runs at a time; the line under the tree says what is
-under way, and then how it went, with `✓` in front when it went well and `✗`
-when it did not, and an empty line before the keys. Quitting closes the agents'
-panes beside the tree, the governor's too, as they belong to it, and stops no
-session. Panes that `armada open` made from a shell stay until the user closes
-them.
+starts a voyage, `p` pauses the selected one, `a` archives it, `r` resumes it,
+`f` forgets it, `d` deletes it, `g` opens the governor, `?` explains the keys,
+`q` or Esc quits. Under the tree they stand in three groups, a line each:
+getting around, the voyages in the order of their lives with deleting last, and
+the rest. A group that is too long for the pane wraps within itself. While the
+screen has news of an update, `u` goes through it with Claude and Esc puts it
+away, see Updates. `n` starts a voyage at once, from the default base, without
+a name and with no letter for the admiral: it asks for nothing, as the admiral
+names the voyage when the user has said what it is for. A voyage is given a
+name from the start with `armada new <name>`. In Rex a new voyage is shown at
+once, as Enter would show it, with the admiral's pane focused; so is a resumed
+one. `p` asks first, "Pause <name>? Its agents stop.", and only `y` pauses. `d`
+asks too, with the question `armada rm` puts, and `a` with the one `armada
+archive` puts. A key on a voyage in the wrong state, such as `p` on an archived
+one, asks nothing: the line under the tree says which step comes first. `f`
+asks nothing, as forgetting loses nothing. One action runs at a time; the line
+under the tree says what is under way, and then how it went, with `✓` in front
+when it went well and `✗` when it did not, and an empty line before the keys.
+Quitting closes the agents' panes beside the tree, the governor's too, as they
+belong to it, and stops no session. Panes that `armada open` made from a shell
+stay until the user closes them.
 
 `?` explains the keys: the lines of keys under the tree become a list, a
 line or a few per key, of what it does, whether it asks first and what is
@@ -813,8 +846,9 @@ For the user:
 | `armada governor` | Makes sure the governor's session runs, see The governor. In Rex it then shows the governor to the right of the pane it is run in, in place of a voyage shown there, and focuses it; elsewhere it says how to attach. It says when the governor follows an old guide. `--end` ends the session. |
 | `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter does in the screen, and focuses the admiral. |
 | `armada pause <name>` | Pauses the voyage, see A voyage's life. With `--idle` it refuses, changes nothing and names the agents when one has a turn under way or about to start: one that works, one on a permission prompt or another question in the middle of a turn, and one that is about to start, see Letters. |
-| `armada resume <name>` | Brings a voyage back after a restart, or opens a paused one again, see A voyage's life, and says which agents it restarted. In Rex it then shows the voyage, as `armada open` does, unless the governor runs it: the voyage would take the governor's place. |
-| `armada rm <name>` | Deletes a paused voyage for good, see A voyage's life. It says what would be lost and asks; `--yes`, or `-y`, skips the question. |
+| `armada resume <name>` | Brings a voyage back after a restart, or opens a paused or archived one again, making its worktree again when it is missing, see A voyage's life, and says which agents it restarted. In Rex it then shows the voyage, as `armada open` does, unless the governor runs it: the voyage would take the governor's place. |
+| `armada archive <name>` | Archives a paused voyage, see A voyage's life. It says what would be lost and asks; `--yes`, or `-y`, skips the question. Without either, and with no answer, it archives nothing. |
+| `armada rm <name>` | Deletes a paused or archived voyage for good, see A voyage's life. It says what would be lost and asks; `--yes`, or `-y`, skips the question. |
 | `armada forget [name]` | Takes a paused or archived voyage off the tree, see A voyage's life. Without a name it lists the forgotten voyages. `--undo <name>` brings one back. |
 | `armada status` | Prints the tree, with the governor's line first once the governor has a session or an unread letter, then each worktree of Armada's that no voyage has. `--json` for scripts: the voyages but the forgotten ones, without the governor and those worktrees. There an agent on a permission prompt, or on another question in the middle of a turn, has `"onPrompt": true`. |
 
@@ -832,7 +866,7 @@ For the agents. Inside a voyage's worktree the worktree names the voyage:
 
 The governor, in the main checkout, runs `armada guide governor`, `armada
 inbox`, `armada send --voyage <name> admiral -`, and for the user `armada
-status`, `new`, `pause`, `resume` and `forget`.
+status`, `new`, `pause`, `archive`, `resume` and `forget`.
 
 ## State
 

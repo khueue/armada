@@ -16,7 +16,8 @@ const refreshEvery = 3 * time.Second
 type Loader func() (Fleet, error)
 
 // Actions is what the screen can do to voyages and to the governor. Each of
-// New, Pause, Resume, Remove, Forget and EndGovernor returns a line saying
+// New, Pause, Archive, Resume, Remove, Forget and EndGovernor returns a line
+// saying
 // what happened.
 type Actions struct {
 	// Open shows a voyage's panes and focuses the role's. It is nil
@@ -24,9 +25,13 @@ type Actions struct {
 	Open func(name, role string) error
 	// New starts a voyage and returns what it goes by: its id, until its
 	// admiral names it.
-	New    func() (created, said string, err error)
-	Pause  func(name string) (string, error)
-	Resume func(name string) (string, error)
+	New   func() (created, said string, err error)
+	Pause func(name string) (string, error)
+	// AskArchive returns the question to put before Archive, which removes
+	// a paused voyage's worktree, naming what is lost.
+	AskArchive func(name string) (string, error)
+	Archive    func(name string) (string, error)
+	Resume     func(name string) (string, error)
 	// Ask returns the question to put before Remove, which deletes a
 	// voyage, naming what is lost.
 	Ask    func(name string) (string, error)

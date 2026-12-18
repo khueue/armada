@@ -8,7 +8,7 @@
   <img src="assets/demo/full-view.png" alt="Armada in Rex: the tree of voyages on the left, and beside it the open voyage's admiral, implementor and reviewer, each in a pane">
 </p>
 
-Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the voyage's agents aligned. Beside the voyages sits a governor, who starts, pauses, resumes and forgets voyages, makes small changes and answers questions.
+Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the voyage's agents aligned. Beside the voyages sits a governor, who starts, pauses, archives, resumes and forgets voyages, makes small changes and answers questions.
 
 ## Why?
 
@@ -71,9 +71,10 @@ admiral from starting, `r` on the voyage, or `armada resume <name>`, starts it.
 | `g` | Opens the governor from anywhere in the tree. |
 | `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number works too. Enter keeps the filter, Esc clears it. |
 | `p` | Pauses the voyage: its agents stop and their panes close. Nothing is lost. Asks first. |
-| `r` | Resumes a voyage after a restart, or opens a paused one again. |
+| `a` | Archives a paused voyage: its worktree goes, and its branch and folder stay. Says what would be lost, such as changes that are not committed and ignored files, and asks first. |
+| `r` | Resumes a voyage after a restart, or opens a paused or archived one again: an archived one gets its worktree again, from its branch. |
 | `f` | Forgets a paused or archived voyage: it leaves the tree, and its folder and branch stay. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. |
-| `d` | Deletes a paused voyage: folder, worktree and local branch. Asks first. |
+| `d` | Deletes a paused or archived voyage: folder, worktree and local branch. Asks first. |
 | `c` | On the governor's line, ends the governor's session, so the next one starts anew. |
 | `?` | Lists the keys with what each does, and folds the list again. |
 | `q` | Quits. The agents keep running. Esc quits too, once there is no list, filter or news for it to put away. |
@@ -81,8 +82,9 @@ admiral from starting, `r` on the voyage, or `armada resume <name>`, starts it.
 A paused voyage keeps its place among the open ones, as one line that says
 `paused`. An archived one, whose worktree is gone, sits at the bottom, under
 ARCHIVED, the one that changed last first. Past nine they fold into one line,
-and Enter on it shows them. So a voyage ends with `p`, and then `f` takes it
-off the tree, `d` deletes it, or it stays.
+and Enter on it shows them. So a voyage ends with `p`, then `a` takes its
+worktree, `f` takes it off the tree, `d` deletes it, or it stays. Nothing
+happens by itself: no step is taken that you did not ask for.
 
 Open the admiral and tell it the change, and how you want it done: "just
 have this reviewed", "implement it, no review". No course is fixed. When
@@ -94,7 +96,7 @@ itself, merges or pauses the voyage only when you tell it to. Its line has a
 agent at work and no letter that came just now.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first letter>]`,
-`armada status`, `armada open|pause|resume|forget|rm <name>`. A name you give
+`armada status`, `armada open|pause|archive|resume|forget|rm <name>`. A name you give
 there stays.
 
 ## Letters
@@ -123,9 +125,10 @@ want started: "start a voyage on ticket 1234", or three tickets at once. It
 reads what you point at, names the voyage and starts it, with your words as
 the admiral's first letter.
 
-It also pauses, resumes and forgets voyages when you ask, by name or by a rule
-such as "pause every voyage that is finished and pushed": it checks each one
-first, and says which it left and why. It makes small changes in your own
+It also pauses, archives, resumes and forgets voyages when you ask, by name or
+by a rule such as "pause every voyage that is finished and pushed": it checks
+each one first, and says which it left and why. Before it archives one that
+would lose something, it shows you what, and waits for your yes. It makes small changes in your own
 checkout, as any Claude session does, and answers questions about the fleet.
 Deleting a voyage stays yours, and so does the go on a plan, which you give
 the admiral.

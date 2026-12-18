@@ -78,6 +78,16 @@ func (m *Model) key(key string) tea.Cmd {
 			m.mode = modeConfirm
 			m.ask = askMsg{"Pause " + name + "? Its agents stop.", "Pausing " + name + "…", func() (string, error) { return m.act.Pause(name) }}
 		}
+	case "a":
+		if name != "" && m.busy == "" && m.can(voyage.Archive) {
+			return func() tea.Msg {
+				question, err := m.act.AskArchive(name)
+				if err != nil {
+					return asideMsg{err}
+				}
+				return askMsg{question, "Archiving " + name + "…", func() (string, error) { return m.act.Archive(name) }}
+			}
+		}
 	case "f":
 		// Forgetting loses nothing, so it asks nothing.
 		if name != "" {
