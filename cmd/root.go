@@ -115,8 +115,9 @@ func screenActions(root string, inRex bool) ui.Actions {
 			}
 			return sessionID, err
 		},
-		Forget:      func(name string) (string, error) { return forgetVoyage(root, name) },
-		EndGovernor: func() (string, error) { return endGovernor(root) },
+		Forget:        func(name string) (string, error) { return forgetVoyage(root, name) },
+		PauseGovernor: func() (string, error) { return pauseGovernor(root) },
+		EndGovernor:   func() (string, error) { return endGovernor(root) },
 		SetUp: func() (string, error) {
 			_, err := setUp(root, true)
 			return "The fleet is ready in " + folder.Name + "/. n starts a voyage, and g opens the governor, who starts them on your word.", err

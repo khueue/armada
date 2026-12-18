@@ -102,7 +102,7 @@ Do this, in order, and leave out what does not apply:
 2. For a file that was merged, read the result as a whole. Say where something of mine now contradicts or repeats what is new, and propose the fix.
 3. For a file that waits, bring the new default's changes into my file with me. Keep what I changed, and ask me where the two clash. When we are done with a file, set its "default:" line to the new default's mark.
 4. Armada adds a section on reading and writing letters to the end of every guide but the admiral's and the governor's, so a role file that has such a section of its own gives its agent two: name those files, also the ones the build left alone, and propose to take the section out.
-5. Say whether the governor follows an old guide: "armada status" says "old guide" on its line when it does. It follows the new one once I tell it to run "armada guide governor" again, or once I end its session with c in the screen and open a new one with g. The agents of the voyages under way finish on the guides they started with: leave them be.
+5. Say whether the governor follows an old guide: "armada status" says "old guide" on its line when it does. It follows the new one once I tell it to run "armada guide governor" again, or once I pause it with p in the screen, end its session with d and open a new one with g. The agents of the voyages under way finish on the guides they started with: leave them be.
 
 Change a role file only with my yes. Write nothing outside %s, and nothing in the folders of the defaults and of the updates. Leave a "default:" line as it is, except where 3 says otherwise.`, roles)
 	return b.String()

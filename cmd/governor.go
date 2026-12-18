@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 
@@ -12,7 +13,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var governorEnd bool
+var governorPause, governorEnd bool
 
 var governorCmd = &cobra.Command{
 	Use:   "governor",
@@ -24,8 +25,12 @@ var governorCmd = &cobra.Command{
 			return err
 		}
 		out := cmd.OutOrStdout()
-		if governorEnd {
-			said, err := endGovernor(root)
+		if governorPause || governorEnd {
+			step := pauseGovernor
+			if governorEnd {
+				step = endGovernor
+			}
+			said, err := step(root)
 			if err != nil {
 				return err
 			}
@@ -105,10 +110,46 @@ func ensureGovernor(root string) (sessionID, said string, err error) {
 	return g.SessionID, "runs", nil
 }
 
-// endGovernor ends the governor's session and forgets it, and closes its
-// panes: the next governor starts anew, with nothing of the old
+// pauseGovernor stops the governor's session and closes its panes, and
+// keeps the record: opening the governor brings the session back, with its
 // conversation. A command that is starting it is waited for. It returns what
 // it did, in a sentence.
+func pauseGovernor(root string) (string, error) {
+	if err := voyage.NeedFleet(root); err != nil {
+		return "", err
+	}
+	unlock, err := governor.Lock(root)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	g, err := governor.Load(root)
+	if err != nil {
+		return "", err
+	}
+	if g.SessionID == "" {
+		return "The governor has no session to pause.", nil
+	}
+	sessions, err := claude.Sessions()
+	if err != nil {
+		return "", err
+	}
+	if !sessions[g.SessionID].Runs() {
+		return "The governor is paused already.", nil
+	}
+	if err := removeSession(sessions, g.SessionID); err != nil {
+		return "", err
+	}
+	if err := withRex(func() error { return closeGovernorPanes(root) }); err != nil {
+		return "", err
+	}
+	return "The governor is paused: opening it brings it back, with its conversation.", nil
+}
+
+// endGovernor ends a paused governor's session and forgets it, and closes
+// its panes: the next governor starts anew, with nothing of the old
+// conversation. One that runs is refused: pause it first. A command that is
+// starting it is waited for. It returns what it did, in a sentence.
 func endGovernor(root string) (string, error) {
 	if err := voyage.NeedFleet(root); err != nil {
 		return "", err
@@ -129,6 +170,9 @@ func endGovernor(root string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if sessions[g.SessionID].Runs() {
+		return "", errors.New("the governor runs: pause it first")
+	}
 	if err := removeSession(sessions, g.SessionID); err != nil {
 		return "", err
 	}
@@ -139,6 +183,8 @@ func endGovernor(root string) (string, error) {
 }
 
 func init() {
-	governorCmd.Flags().BoolVar(&governorEnd, "end", false, "end the governor's session, so that the next one starts anew")
+	governorCmd.Flags().BoolVar(&governorPause, "pause", false, "stop the governor's session: opening it brings it back, with its conversation")
+	governorCmd.Flags().BoolVar(&governorEnd, "end", false, "end a paused governor's session, so that the next one starts anew")
+	governorCmd.MarkFlagsMutuallyExclusive("pause", "end")
 	rootCmd.AddCommand(governorCmd)
 }

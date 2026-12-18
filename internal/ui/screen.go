@@ -16,9 +16,8 @@ const refreshEvery = 3 * time.Second
 type Loader func() (Fleet, error)
 
 // Actions is what the screen can do to voyages and to the governor. Each of
-// New, Pause, Archive, Resume, Delete, Forget and EndGovernor returns a line
-// saying
-// what happened.
+// New, Pause, Archive, Resume, Delete, Forget, PauseGovernor and
+// EndGovernor returns a line saying what happened.
 type Actions struct {
 	// Open shows a voyage's panes and focuses the role's. It is nil
 	// outside Rex, where Enter attaches this terminal instead.
@@ -43,8 +42,11 @@ type Actions struct {
 	// In Rex it shows the governor's pane too; elsewhere the screen
 	// attaches this terminal to the session.
 	Governor func() (sessionID string, err error)
-	// EndGovernor ends the governor's session, so that the next one starts
-	// anew.
+	// PauseGovernor stops the governor's session, and keeps it: opening
+	// the governor brings it back, with its conversation.
+	PauseGovernor func() (string, error)
+	// EndGovernor ends a paused governor's session, so that the next one
+	// starts anew.
 	EndGovernor func() (string, error)
 	// SetUp gives a repo without a fleet its fleet, and returns a line
 	// saying what to do next.

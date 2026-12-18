@@ -74,7 +74,7 @@ admiral from starting, Enter on the voyage, or `armada resume <name>`, starts it
 | `a` | Archives a paused voyage: its worktree goes, and its branch and folder stay. Says what would be lost, such as changes that are not committed and ignored files, and asks first. |
 | `f` | Forgets a paused or archived voyage: it leaves the tree, and its folder and branch stay. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. |
 | `d` | Deletes an archived voyage: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first. |
-| `c` | On the governor's line, ends the governor's session, so the next one starts anew. |
+| `p`, `d` on the governor | `p` pauses the governor: its session stops, and Enter brings it back with its conversation. `d` ends a paused governor's session, so the next one starts anew. Each asks first. |
 | `?` | Lists the keys with what each does, and folds the list again. |
 | `q` | Quits. The agents keep running. Esc quits too, once there is no list, filter or news for it to put away. |
 
@@ -135,11 +135,12 @@ the admiral.
 
 What it should know of your repo, such as how you name voyages, goes in
 `.armada/roles/governor.md`. When that file changes, its line says `old guide`:
-tell it to run `armada guide governor` again, or end its session with `c` and
-open a new one. Do that too when its conversation has grown long.
+tell it to run `armada guide governor` again, or pause it with `p`, end its
+session with `d` and open a new one. Do that too when its conversation has
+grown long.
 
-From a shell: `armada governor`, and `armada governor --end` to end its
-session.
+From a shell: `armada governor`, `armada governor --pause` to pause it, and
+`armada governor --end` to end a paused one's session.
 
 ## Roles
 

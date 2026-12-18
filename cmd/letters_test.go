@@ -165,7 +165,7 @@ func TestVoyageLife(t *testing.T) {
 	// beside it.
 	for name, want := range map[string]string{
 		"admiral":    "the admiral is the user's session",
-		"governor":   "the governor is no agent of a voyage: `armada governor --end` ends its session",
+		"governor":   "the governor is no agent of a voyage: `armada governor --pause` stops its session",
 		"nosuch":     `voyage group/one has no agent "nosuch": it has reviewer, implementor, tester`,
 		"challenger": `voyage group/one has no agent "challenger"`,
 		"../../evil": "invalid role name",

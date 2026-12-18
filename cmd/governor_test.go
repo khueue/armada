@@ -127,12 +127,34 @@ func TestGovernor(t *testing.T) {
 	if _, err := armada(t, dir, "governor"); err == nil {
 		t.Error("governor with Rex failing: no error")
 	}
-	if _, err := armada(t, dir, "governor", "--end"); err == nil || record() == "" {
-		t.Errorf("ending with Rex failing: %v, record %q", err, record())
+	if _, err := armada(t, dir, "governor", "--pause"); err == nil || record() == "" {
+		t.Errorf("pausing with Rex failing: %v, record %q", err, record())
 	}
 
-	// Ending it removes the session and closes its pane, and the record
-	// goes: the next governor is a new one.
+	// One that runs is not ended: it is paused first.
+	fakerex.SetTabs(t, beside("g="+pane, "a=admiral · one"))
+	refused(t, "the governor runs: pause it first", dir, "governor", "--end")
+	refused(t, "if any flags in the group [pause end] are set none of the others can be", dir, "governor", "--pause", "--end")
+
+	// Pausing it removes the session and closes its pane, and keeps the
+	// record: opening it brings the same session back.
+	rexCalls()
+	claudeCalls()
+	says(t, "The governor is paused: opening it brings it back, with its conversation.\n", dir, "governor", "--pause")
+	if got := claudeCalls(); !strings.Contains(got, "rm bbbbbbbb\n") {
+		t.Errorf("pausing the governor: %s", got)
+	}
+	if got := rexCalls(); !strings.Contains(got, "block close block:g\n") || strings.Contains(got, "block:a") {
+		t.Errorf("pausing the governor: %s", got)
+	}
+	if got := record(); got == "" {
+		t.Error("the record is gone after a pause")
+	}
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+ended)
+	says(t, "The governor is paused already.\n", dir, "governor", "--pause")
+
+	// Ending a paused one removes the session and closes its pane, and the
+	// record goes: the next governor is a new one.
 	fakerex.SetTabs(t, beside("g="+pane, "a=admiral · one"))
 	rexCalls()
 	claudeCalls()
@@ -153,14 +175,18 @@ func TestGovernor(t *testing.T) {
 	if got := record(); got != "" {
 		t.Errorf("the record after the end: %q", got)
 	}
+	says(t, "The governor has no session to pause.\n", dir, "governor", "--pause")
 	says(t, "The governor has no session to end.\n", dir, "governor", "--end")
 
-	// The screen's c ends one too, also one that no longer runs.
+	// The screen's p pauses one, and its d ends one that no longer runs.
 	fakerex.SetTabs(t, beside())
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "cccccccc "+done)
 	t.Setenv(fakeclaude.IDEnv, "cccccccc")
 	if id, err := act.Governor(); err != nil || id != "cccccccc-full" {
 		t.Errorf("a new governor: %q, %v", id, err)
+	}
+	if said, err := act.PauseGovernor(); err != nil || said != "The governor is paused: opening it brings it back, with its conversation." || record() == "" {
+		t.Errorf("the screen pausing the governor: %q, %v", said, err)
 	}
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
 	claudeCalls()

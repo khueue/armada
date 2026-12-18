@@ -8,7 +8,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/khueue/armada/internal/voyage"
 )
 
 // logo is Armada's name over the tree, in the FIGlet font Tmplr, and
@@ -183,29 +182,26 @@ func (m *Model) footer() string {
 	if !m.fresh && (m.filter != "" || m.news != "") {
 		quit = "q quit"
 	}
-	// The keys stand in groups, a line each: getting around, the voyages
-	// in the order of their lives, and the rest.
-	around := []string{"↑↓ move", "enter " + enter, "/ filter"}
+	// The keys stand in groups, a line each with its label: getting around,
+	// the governor's, and the voyages' in the order of their lives.
+	nav := []string{"↑↓ move", "enter " + enter, "/ filter"}
 	if m.filter != "" {
-		around = append(around, "esc clear")
+		nav = append(nav, "esc clear")
 	}
-	rest := []string{"? explain", quit}
+	groups := []keyGroup{{"nav", append(nav, "? explain", quit)}}
 	if m.governor != nil {
-		rest = slices.Insert(rest, 0, "g governor")
+		groups = append(groups, keyGroup{"governor", []string{"g open", "p pause", "d end"}})
 	}
-	if m.on(governorRow) && m.governor.State != voyage.NotStarted {
-		rest = slices.Insert(rest, 1, "c end")
-	}
-	groups := [][]string{around, {"n new", "p pause", "a archive", "f forget", "d delete"}, rest}
+	groups = append(groups, keyGroup{"voyage", []string{"n new", "p pause", "a archive", "f forget", "d delete"}})
 	switch {
 	case m.fresh:
-		groups = [][]string{{"enter set up", quit}}
+		groups = []keyGroup{{"", []string{"enter set up", quit}}}
 	case m.mode == modeFilter:
-		groups = [][]string{{"↑↓ move", "enter keep", "esc clear"}}
+		groups = []keyGroup{{"", []string{"↑↓ move", "enter keep", "esc clear"}}}
 	}
 	var legends []string
 	for _, group := range groups {
-		legends = append(legends, wrap(group, m.room()))
+		legends = append(legends, group.legend(m.room()))
 	}
 	legend := strings.Join(legends, "\n")
 	if m.explain && !m.fresh && m.mode == modeTree {
@@ -258,6 +254,12 @@ func (m *Model) keys() []keyHelp {
 	case m.act.Open != nil:
 		enter = "show the voyage's agents beside the tree. A paused or archived voyage, or one whose admiral does not run, is resumed first, without a question: resuming loses nothing"
 	}
+	pause := "pause the voyage: its agents stop and their panes close. Nothing is lost. Asks first"
+	del := "delete an archived voyage for good: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first"
+	if m.on(governorRow) {
+		pause = "pause the governor: its session stops and its pane closes. Enter brings it back, with its conversation. Asks first"
+		del = "end a paused governor's session: the next one starts anew, with nothing of this conversation. Asks first"
+	}
 	quit := "quit. The agents keep running"
 	if m.act.Open != nil {
 		quit = "quit, and close the agents' panes. The agents keep running"
@@ -267,16 +269,13 @@ func (m *Model) keys() []keyHelp {
 		{"enter", enter},
 		{"/", "show only the voyages that match what you type"},
 		{"n", "start a voyage: a branch, a worktree and an admiral to talk to"},
-		{"p", "pause the voyage: its agents stop and their panes close. Nothing is lost. Asks first"},
+		{"p", pause},
 		{"a", "archive a paused voyage: its worktree goes, with what is not committed and the files git ignores. The branch and the folder stay, and Enter makes the worktree again. Says what would be lost and asks first"},
 		{"f", "forget a paused or archived voyage: it leaves the tree and nothing is deleted. armada forget --undo brings it back"},
-		{"d", "delete an archived voyage for good: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first"},
+		{"d", del},
 	}
 	if m.governor != nil {
 		keys = append(keys, keyHelp{"g", "open the governor, who starts, pauses, archives, resumes and forgets voyages, makes small changes and answers questions"})
-	}
-	if m.on(governorRow) && m.governor.State != voyage.NotStarted {
-		keys = append(keys, keyHelp{"c", "end the governor's session: the next one starts anew. Asks first"})
 	}
 	return append(keys,
 		keyHelp{"?", "fold these keys again"},
@@ -334,6 +333,34 @@ func prose(text string, width int) string {
 			lines = append(lines, lead+part)
 			lead = strings.Repeat(" ", len(dash))
 		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// keyGroup is a line of keys under the tree, with its label.
+type keyGroup struct {
+	label string
+	keys  []string
+}
+
+// labelWidth is the column the keys of a labelled line start in: the
+// longest label, its colon and two spaces.
+const labelWidth = len("governor:  ")
+
+// legend is the group's line of keys. When the keys do not fit, they wrap
+// under their own first key, not under the label.
+func (g keyGroup) legend(width int) string {
+	if g.label == "" {
+		return wrap(g.keys, width)
+	}
+	if width > 0 {
+		width = max(width-labelWidth, 1)
+	}
+	lead := g.label + ":" + strings.Repeat(" ", labelWidth-len(g.label)-1)
+	var lines []string
+	for line := range strings.SplitSeq(wrap(g.keys, width), "\n") {
+		lines = append(lines, lead+line)
+		lead = strings.Repeat(" ", labelWidth)
 	}
 	return strings.Join(lines, "\n")
 }

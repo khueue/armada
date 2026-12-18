@@ -52,7 +52,7 @@ func stoppable(v voyage.Voyage, name string) error {
 	case name == role.Admiral:
 		return fmt.Errorf("the admiral is the user's session, and is not stopped: `armada pause` stops the voyage's agents")
 	case name == role.Governor:
-		return fmt.Errorf("the governor is no agent of a voyage: `armada governor --end` ends its session")
+		return fmt.Errorf("the governor is no agent of a voyage: `armada governor --pause` stops its session")
 	case slices.Contains(others, name):
 		return nil
 	case len(others) == 0:

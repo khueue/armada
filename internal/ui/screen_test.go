@@ -266,7 +266,7 @@ func TestNarrowPane(t *testing.T) {
 	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       …") || !strings.Contains(narrow, " ✓ Voyage solo") || !strings.Contains(narrow, "\n   paused, nothing") {
 		t.Errorf("a narrow pane cuts lines and wraps the message: %s", narrow)
 	}
-	if !strings.Contains(got, "/ filter\n n new · p pause · a archive\n f forget · d delete\n ? explain") || strings.Contains(got, "enter attach · / filter") {
+	if !strings.Contains(got, "\n nav:       ↑↓ move\n            enter attach\n") || !strings.Contains(got, "\n voyage:    n new · p pause\n            a archive · f forget\n            d delete") {
 		t.Errorf("narrow screen: %s", got)
 	}
 }
@@ -303,7 +303,8 @@ func TestRefreshKeepsGoing(t *testing.T) {
 }
 
 // The governor has a line of its own over the voyages. It is opened like
-// an agent, from its line or with g from anywhere, and c ends its session.
+// an agent, from its line or with g from anywhere; p pauses it, and d
+// ends a paused one's session.
 func TestGovernor(t *testing.T) {
 	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g-full"}
 	fleet := Fleet{Governor: &governor, Voyages: sample()}
@@ -330,6 +331,10 @@ func TestGovernor(t *testing.T) {
 			calls = append(calls, "open")
 			return "g-full", fail
 		},
+		PauseGovernor: func() (string, error) {
+			calls = append(calls, "pause")
+			return "The governor is paused.", nil
+		},
 		EndGovernor: func() (string, error) {
 			calls = append(calls, "end")
 			return "The governor's session is ended.", nil
@@ -352,7 +357,7 @@ func TestGovernor(t *testing.T) {
 	if name, _ := selection(m); name != "solo" || m.on(governorRow) {
 		t.Fatalf("first selection: %q, on the governor: %v", name, m.on(governorRow))
 	}
-	if got := ansi.Strip(m.View().Content); !strings.Contains(got, " / filter\n\n   governor         ○ idle\n\n OLDER\n   solo") || !strings.Contains(got, "f forget · d delete\n g governor · ? explain") {
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, " / filter\n\n   governor         ○ idle\n\n OLDER\n   solo") || !strings.Contains(got, "\n nav:       ↑↓ move · enter open · / filter · ? explain · q/esc quit\n governor:  g open · p pause · d end\n voyage:    n new · p pause") {
 		t.Errorf("view: %s", got)
 	}
 	press(m, "k")
@@ -360,9 +365,13 @@ func TestGovernor(t *testing.T) {
 	if name, role := selection(m); !m.on(governorRow) || name != "" || role != "" {
 		t.Fatalf("after going up: on the governor %v, %q %q", m.on(governorRow), name, role)
 	}
-	// The keys that are a voyage's do nothing there.
-	if press(m, "r") != nil || press(m, "d") != nil {
-		t.Error("r and d act on the governor")
+	// The keys that are a voyage's alone do nothing there, and d says that
+	// a governor that runs is paused first.
+	if press(m, "a") != nil || press(m, "f") != nil || press(m, "d") != nil || m.mode != modeTree {
+		t.Error("a, f or d act on the governor")
+	}
+	if got := shown(m); !strings.Contains(got, "Error: the governor runs: pause it first") {
+		t.Errorf("d on a governor that runs: %s", got)
 	}
 
 	// Enter opens it, and a refresh keeps the selection on it.
@@ -386,22 +395,37 @@ func TestGovernor(t *testing.T) {
 	}
 	fail = nil
 
-	// c asks first, and only y ends the session.
-	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "g governor · c end · ? explain") {
-		t.Errorf("c on the governor's line: %s", got)
-	}
-	press(m, "c")
-	if got := m.View().Content; !strings.Contains(got, "End the governor's session? The next one starts anew.") {
-		t.Errorf("confirm: %s", got)
+	// p asks first, and only y pauses it.
+	press(m, "p")
+	if got := shown(m); !strings.Contains(got, "Pause the governor? Its session stops, and Enter brings it back with its conversation.") {
+		t.Errorf("confirm the pause: %s", got)
 	}
 	if press(m, "x") != nil {
 		t.Error("any other key is a no")
 	}
-	press(m, "c")
+	press(m, "p")
 	do(press(m, "y"))
-	if got := m.View().Content; !strings.Contains(got, "The governor's session is ended.") || strings.Join(calls, " ") != "open open end" {
-		t.Errorf("after c: %v, %s", calls, got)
+	if got := shown(m); !strings.Contains(got, "The governor is paused.") || strings.Join(calls, " ") != "open open pause" {
+		t.Errorf("after p: %v, %s", calls, got)
 	}
+
+	// A paused one is not paused again, and d asks first, and only y ends
+	// its session.
+	governor.State = voyage.Stopped
+	m.Update(m.refresh())
+	if press(m, "p"); m.mode != modeTree || !strings.Contains(shown(m), "Error: the governor is paused already: Enter brings it back") {
+		t.Errorf("p on a paused governor: %s", shown(m))
+	}
+	press(m, "d")
+	if got := shown(m); !strings.Contains(got, "End the governor's session? The next one starts anew.") {
+		t.Errorf("confirm the end: %s", got)
+	}
+	do(press(m, "y"))
+	if got := shown(m); !strings.Contains(got, "The governor's session is ended.") || strings.Join(calls, " ") != "open open pause end" {
+		t.Errorf("after d: %v, %s", calls, got)
+	}
+	governor.State = voyage.Idle
+	m.Update(m.refresh())
 
 	// g opens it from anywhere, and takes the selection there.
 	press(m, "j")
@@ -410,7 +434,7 @@ func TestGovernor(t *testing.T) {
 		t.Fatalf("back in the tree: %q %q", name, role)
 	}
 	do(press(m, "g"))
-	if !m.on(governorRow) || strings.Join(calls, " ") != "open open end open" {
+	if !m.on(governorRow) || strings.Join(calls, " ") != "open open pause end open" {
 		t.Errorf("after g: on the governor %v, calls %v", m.on(governorRow), calls)
 	}
 
@@ -440,9 +464,10 @@ func TestGovernor(t *testing.T) {
 	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, " / filter\n\n   governor         ○ not started\n\n No voyages.\n") {
 		t.Errorf("not started: on the governor %v, %s", m.on(governorRow), got)
 	}
-	press(m, "c")
-	if m.mode != modeTree || strings.Contains(ansi.Strip(m.View().Content), "c end") {
-		t.Error("c asks about a governor that never started")
+	press(m, "p")
+	press(m, "d")
+	if m.mode != modeTree || strings.Contains(shown(m), "Error") {
+		t.Errorf("p or d asks about a governor that never started: %s", shown(m))
 	}
 
 	// Outside Rex the terminal attaches to the governor's session.
@@ -541,7 +566,7 @@ func TestWelcome(t *testing.T) {
 	fail = nil
 	do(press(m, "enter"))
 	if got := shown(m); m.fresh || !strings.Contains(got, " / filter\n\n   governor         ○ not started\n\n No voyages.\n\n ✓ The fleet is ready.\n\n") ||
-		!strings.Contains(got, "g governor · ? explain") {
+		!strings.Contains(got, "governor:  g open · p pause · d end") {
 		t.Errorf("after the set-up: %s", got)
 	}
 }
@@ -601,9 +626,9 @@ func TestExplainedKeys(t *testing.T) {
 			t.Errorf("wider than the pane: %q", line)
 		}
 	}
-	// Enter and c do other things on other lines.
+	// Enter, p and d do other things on other lines.
 	press(m, "up")
-	if got := shown(m); !m.on(governorRow) || !strings.Contains(got, "enter  show the governor") || !strings.Contains(got, "c      end the governor's session") {
+	if got := shown(m); !m.on(governorRow) || !strings.Contains(got, "enter  show the governor") || !strings.Contains(got, "p      pause the governor") || !strings.Contains(got, "d      end a paused governor's session") {
 		t.Errorf("on the governor: %s", got)
 	}
 	for range 5 {
