@@ -154,3 +154,42 @@ func TestOpenResumes(t *testing.T) {
 		t.Error("resumed outside Rex")
 	}
 }
+
+// Archive takes the sessions and panes a paused voyage still has, as one
+// whose admiral could not be stopped at pause, before the worktree goes.
+// When a session cannot be removed, nothing is.
+func TestArchiveTakesWhatIsLeft(t *testing.T) {
+	dir, worktree := started(t, "one")
+	t.Setenv(fakeclaude.FailEnv, "rm")
+	refused(t, "claude rm aaaaaaaa", dir, "pause", "one")
+	if find(t, dir, "one").State != voyage.Paused {
+		t.Fatal("the voyage is not paused")
+	}
+	refused(t, "voyage one stays paused, with its worktree: the admiral's session could not be removed", dir, "archive", "one", "--yes")
+	if !testkit.Exists(worktree) || find(t, dir, "one").State != voyage.Paused {
+		t.Error("archived with a session left")
+	}
+	t.Setenv(fakeclaude.FailEnv, "")
+	calls := fakeclaude.Install(t)
+	rexCalls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside("l=admiral · one", "n=my notes"))
+	must(t, dir, "archive", "one", "--yes")
+	if got := calls(); !strings.Contains(got, "rm aaaaaaaa\n") {
+		t.Errorf("claude calls: %s", got)
+	}
+	if got := rexCalls(); !strings.Contains(got, "block close block:l\n") {
+		t.Errorf("rex calls: %s", got)
+	}
+	if testkit.Exists(worktree) || find(t, dir, "one").State != voyage.Archived {
+		t.Error("not archived")
+	}
+
+	// A Rex that fails in Rex stops the archive too.
+	must(t, dir, "resume", "one")
+	must(t, dir, "pause", "one")
+	fakerex.SetWindows(t, "")
+	refused(t, "its panes could not be closed", dir, "archive", "one", "--yes")
+	if !testkit.Exists(worktree) {
+		t.Error("the worktree went")
+	}
+}

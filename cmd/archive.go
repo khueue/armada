@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
@@ -98,14 +99,29 @@ func worktreeLosses(worktree string) []string {
 	return lost
 }
 
-// archiveVoyage archives a paused voyage: it removes the worktree with
-// whatever is in it. The branch and the folder stay. A voyage whose worktree
+// archiveVoyage archives a paused voyage: it takes the sessions and panes
+// the voyage still has, as one whose admiral could not be stopped has, and
+// then removes the worktree with whatever is in it, so that no session runs
+// in a folder that is gone. When a session cannot be removed, nothing is.
+// The branch and the folder stay. A voyage whose worktree
 // is gone already is only marked archived. It returns what it did, in a
 // sentence.
 func archiveVoyage(root, name string) (string, error) {
 	v, err := stepVoyage(root, name, voyage.Archive)
 	if err != nil {
 		return "", err
+	}
+	sessions, err := claude.Sessions()
+	if err != nil {
+		return "", err
+	}
+	for _, agent := range v.Roles() {
+		if err := removeSession(sessions, v.Agents[agent].SessionID); err != nil {
+			return "", fmt.Errorf("voyage %s stays paused, with its worktree: the %s's session could not be removed: %w", name, agent, err)
+		}
+	}
+	if err := withRex(func() error { return closeVoyagePanes(name) }); err != nil {
+		return "", fmt.Errorf("voyage %s stays paused, with its worktree: its panes could not be closed: %w", name, err)
 	}
 	said := "its worktree is removed, and its branch and folder stay"
 	if _, err := os.Stat(v.WorktreePath(root)); err != nil {

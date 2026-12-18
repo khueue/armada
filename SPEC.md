@@ -203,8 +203,13 @@ Stays: the branch, and the voyage's folder with its letters. Resuming makes
 the worktree again from the branch, with what is committed.
 ```
 
-`--yes`, or `-y`, skips the question. On a paused voyage whose worktree is
-gone already, archiving only marks it archived. No step happens by itself:
+`--yes`, or `-y`, skips the question. Archiving first takes whatever sessions
+and panes the voyage still has, as one whose admiral could not be stopped at
+pause has, so that no session runs in a worktree that is gone. When a session
+cannot be removed, or in Rex the panes cannot be closed, it stops, removes
+nothing and says so. When Claude Code cannot list its sessions, it does
+nothing. On a paused voyage whose worktree is gone already, archiving only
+marks it archived. No step happens by itself:
 pausing never removes a worktree, and nothing archives a voyage that is done
 unasked.
 
