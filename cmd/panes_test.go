@@ -158,7 +158,7 @@ func TestCloseAndRemoveCloseThePanes(t *testing.T) {
 
 	// The voyage's panes close in whatever tab they are, and no others.
 	fakerex.SetTabs(t, fakerex.Tab("a", "l=admiral · one", "u=one", "n=my notes"), fakerex.Tab("b", "r=reviewer · one", "o=admiral · onefold"))
-	must(t, dir, "close", "one")
+	must(t, dir, "pause", "one")
 	if got := calls(); got != "window ls --json\nblock close block:l block:r\n" {
 		t.Errorf("close: %s", got)
 	}
@@ -194,12 +194,12 @@ func TestCloseAndRemoveCloseThePanes(t *testing.T) {
 
 	// In Rex, a Rex that fails stops the close before it is recorded.
 	fakerex.SetWindows(t, "")
-	if _, err := armada(t, dir, "close", "one"); err == nil || closed() {
+	if _, err := armada(t, dir, "pause", "one"); err == nil || closed() {
 		t.Errorf("close in Rex with Rex failing: %v, closed %v", err, closed())
 	}
 	// From a shell outside Rex it is no obstacle.
 	t.Setenv("REX_BLOCK", "")
-	if _, err := armada(t, dir, "close", "one"); err != nil || !closed() {
+	if _, err := armada(t, dir, "pause", "one"); err != nil || !closed() {
 		t.Errorf("close outside Rex with Rex failing: %v, closed %v", err, closed())
 	}
 

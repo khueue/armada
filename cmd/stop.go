@@ -50,7 +50,7 @@ func stoppable(v voyage.Voyage, name string) error {
 	others := v.Roles()[1:] // the admiral is the first
 	switch {
 	case name == role.Admiral:
-		return fmt.Errorf("the admiral is the user's session, and is not stopped: `armada close` ends the voyage")
+		return fmt.Errorf("the admiral is the user's session, and is not stopped: `armada pause` stops the voyage's agents")
 	case name == role.Governor:
 		return fmt.Errorf("the governor is no agent of a voyage: `armada governor --end` ends its session")
 	case slices.Contains(others, name):

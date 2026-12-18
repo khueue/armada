@@ -16,7 +16,7 @@ const refreshEvery = 3 * time.Second
 type Loader func() (Fleet, error)
 
 // Actions is what the screen can do to voyages and to the governor. Each of
-// New, Close, Resume, Remove, Forget and EndGovernor returns a line saying
+// New, Pause, Resume, Remove, Forget and EndGovernor returns a line saying
 // what happened.
 type Actions struct {
 	// Open shows a voyage's panes and focuses the role's. It is nil
@@ -25,14 +25,14 @@ type Actions struct {
 	// New starts a voyage and returns what it goes by: its id, until its
 	// admiral names it.
 	New    func() (created, said string, err error)
-	Close  func(name string) (string, error)
+	Pause  func(name string) (string, error)
 	Resume func(name string) (string, error)
 	// Ask returns the question to put before Remove, which deletes a
 	// voyage, naming what is lost.
 	Ask    func(name string) (string, error)
 	Remove func(name string) (string, error)
-	// Forget takes a closed voyage off the tree, and keeps everything of
-	// it.
+	// Forget takes a paused or archived voyage off the tree, and keeps
+	// everything of it.
 	Forget func(name string) (string, error)
 	// Governor makes sure the governor's session runs and returns its id.
 	// In Rex it shows the governor's pane too; elsewhere the screen

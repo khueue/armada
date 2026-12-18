@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/khueue/armada/internal/voyage"
 )
 
 // logo is Armada's name over the tree, in the FIGlet font Tmplr, and
@@ -192,7 +193,10 @@ func (m *Model) footer() string {
 	if m.governor != nil {
 		rest = slices.Insert(rest, 0, "g governor")
 	}
-	groups := [][]string{around, {"n new", "c close", "r resume", "f forget", "d delete"}, rest}
+	if m.on(governorRow) && m.governor.State != voyage.NotStarted {
+		rest = slices.Insert(rest, 1, "c end")
+	}
+	groups := [][]string{around, {"n new", "p pause", "r resume", "f forget", "d delete"}, rest}
 	switch {
 	case m.fresh:
 		groups = [][]string{{"enter set up", quit}}
@@ -254,10 +258,6 @@ func (m *Model) keys() []keyHelp {
 	case m.act.Open != nil:
 		enter = "show the voyage's agents beside the tree"
 	}
-	closes := "close the voyage: its agents stop. The worktree goes only when the PR is merged or closed and no work would be lost. Asks first"
-	if m.on(governorRow) {
-		closes = "end the governor's session: the next one starts anew. Asks first"
-	}
 	quit := "quit. The agents keep running"
 	if m.act.Open != nil {
 		quit = "quit, and close the agents' panes. The agents keep running"
@@ -267,13 +267,16 @@ func (m *Model) keys() []keyHelp {
 		{"enter", enter},
 		{"/", "show only the voyages that match what you type"},
 		{"n", "start a voyage: a branch, a worktree and an admiral to talk to"},
-		{"c", closes},
-		{"r", "resume a voyage after a restart, or open a closed one again"},
-		{"f", "forget a closed voyage: it leaves the tree and nothing is deleted. armada forget --undo brings it back"},
-		{"d", "delete a closed voyage for good: its folder, worktree and local branch. Says what would be lost and asks first"},
+		{"p", "pause the voyage: its agents stop and their panes close. Nothing is lost. Asks first"},
+		{"r", "resume a voyage after a restart, or open a paused or archived one again"},
+		{"f", "forget a paused or archived voyage: it leaves the tree and nothing is deleted. armada forget --undo brings it back"},
+		{"d", "delete a voyage for good: its folder, worktree and local branch. Says what would be lost and asks first"},
 	}
 	if m.governor != nil {
-		keys = append(keys, keyHelp{"g", "open the governor, who starts, closes, resumes and forgets voyages, makes small changes and answers questions"})
+		keys = append(keys, keyHelp{"g", "open the governor, who starts, pauses, resumes and forgets voyages, makes small changes and answers questions"})
+	}
+	if m.on(governorRow) && m.governor.State != voyage.NotStarted {
+		keys = append(keys, keyHelp{"c", "end the governor's session: the next one starts anew. Asks first"})
 	}
 	return append(keys,
 		keyHelp{"?", "fold these keys again"},

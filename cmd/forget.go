@@ -8,12 +8,12 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// forgetUndo brings a forgotten voyage back among the closed ones.
+// forgetUndo brings a forgotten voyage back to the tree.
 var forgetUndo bool
 
 var forgetCmd = &cobra.Command{
 	Use:   "forget [name]",
-	Short: "Take a closed voyage off the tree, keeping its folder and branch; without a name, list the forgotten ones",
+	Short: "Take a paused or archived voyage off the tree, keeping its folder and branch; without a name, list the forgotten ones",
 	Args:  cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
@@ -48,11 +48,11 @@ var forgetCmd = &cobra.Command{
 	},
 }
 
-// forgetVoyage takes a closed voyage off the tree. Nothing of it goes: its
+// forgetVoyage takes a paused or archived voyage off the tree. Nothing of it goes: its
 // folder, its branch and its PR stay, and "armada forget --undo" brings it
 // back. It returns what it did, in a sentence.
 func forgetVoyage(root, name string) (string, error) {
-	v, err := closedVoyage(root, name)
+	v, err := stepVoyage(root, name, voyage.Forget)
 	if err != nil {
 		return "", err
 	}
@@ -65,8 +65,8 @@ func forgetVoyage(root, name string) (string, error) {
 	return fmt.Sprintf("Voyage %s forgotten: `armada forget --undo %s` brings it back", name, name), nil
 }
 
-// unforgetVoyage brings a forgotten voyage back to the tree, among the
-// closed ones.
+// unforgetVoyage brings a forgotten voyage back to the tree, where its state
+// puts it.
 func unforgetVoyage(root, name string) (string, error) {
 	v, err := voyage.Find(root, name)
 	if err != nil {
@@ -78,7 +78,7 @@ func unforgetVoyage(root, name string) (string, error) {
 	if err := v.Change(func(v *voyage.Voyage) { v.Forgotten = false }); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("Voyage %s is back among the closed voyages", name), nil
+	return fmt.Sprintf("Voyage %s is back in the tree, %s", name, v.State), nil
 }
 
 // forgotten lists the forgotten voyages, a line each, with their pull
@@ -106,6 +106,6 @@ func forgotten(root string) (string, error) {
 }
 
 func init() {
-	forgetCmd.Flags().BoolVar(&forgetUndo, "undo", false, "bring a forgotten voyage back to the tree, among the closed ones")
+	forgetCmd.Flags().BoolVar(&forgetUndo, "undo", false, "bring a forgotten voyage back to the tree")
 	rootCmd.AddCommand(forgetCmd)
 }

@@ -168,7 +168,7 @@ func TestModelActions(t *testing.T) {
 				said, err := act("new")("")
 				return "261215-104230", said, err
 			},
-			Close: act("close"), Resume: act("resume"), Remove: act("remove"),
+			Pause: act("close"), Resume: act("resume"), Remove: act("remove"),
 			Ask: func(name string) (string, error) { return "Delete " + name + " for good? Lost: plan.md.", askFail },
 		})
 	m.Update(m.refresh())
@@ -201,14 +201,14 @@ func TestModelActions(t *testing.T) {
 	}
 
 	// Close asks first.
-	press(m, "c")
-	if got := m.View().Content; !strings.Contains(got, "Close 261215-104230?") {
+	press(m, "p")
+	if got := m.View().Content; !strings.Contains(got, "Pause 261215-104230?") {
 		t.Errorf("confirm: %s", got)
 	}
 	if press(m, "n") != nil {
 		t.Error("any other key is a no")
 	}
-	press(m, "c")
+	press(m, "p")
 	do(press(m, "y"))
 
 	// Remove asks what the action says, and only y removes.
@@ -256,11 +256,11 @@ func TestNarrowPane(t *testing.T) {
 		t.Errorf("lines that fit stay, longer ones are cut: %s", got)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 21, Height: 40})
-	m.Update(doneMsg{said: "Voyage solo closed, worktree kept"})
-	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       …") || !strings.Contains(narrow, " ✓ Voyage solo") || !strings.Contains(narrow, "\n   closed, worktree") {
+	m.Update(doneMsg{said: "Voyage solo paused, nothing lost"})
+	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       …") || !strings.Contains(narrow, " ✓ Voyage solo") || !strings.Contains(narrow, "\n   paused, nothing") {
 		t.Errorf("a narrow pane cuts lines and wraps the message: %s", narrow)
 	}
-	if !strings.Contains(got, "/ filter\n n new · c close · r resume\n") || !strings.Contains(got, " f forget · d delete\n ? explain") || strings.Contains(got, "enter attach · / filter") {
+	if !strings.Contains(got, "/ filter\n n new · p pause · r resume\n") || !strings.Contains(got, " f forget · d delete\n ? explain") || strings.Contains(got, "enter attach · / filter") {
 		t.Errorf("narrow screen: %s", got)
 	}
 }
@@ -381,6 +381,9 @@ func TestGovernor(t *testing.T) {
 	fail = nil
 
 	// c asks first, and only y ends the session.
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "g governor · c end · ? explain") {
+		t.Errorf("c on the governor's line: %s", got)
+	}
 	press(m, "c")
 	if got := m.View().Content; !strings.Contains(got, "End the governor's session? The next one starts anew.") {
 		t.Errorf("confirm: %s", got)
@@ -432,7 +435,7 @@ func TestGovernor(t *testing.T) {
 		t.Errorf("not started: on the governor %v, %s", m.on(governorRow), got)
 	}
 	press(m, "c")
-	if m.mode != modeTree {
+	if m.mode != modeTree || strings.Contains(ansi.Strip(m.View().Content), "c end") {
 		t.Error("c asks about a governor that never started")
 	}
 
@@ -543,11 +546,11 @@ func TestPaneDuringAnAction(t *testing.T) {
 	var fail error
 	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{
 		Open:  func(name, role string) error { return fail },
-		Close: func(name string) (string, error) { return "closed", nil },
+		Pause: func(name string) (string, error) { return "closed", nil },
 	})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
-	press(m, "c")
+	press(m, "p")
 	closing := press(m, "y")
 	m.Update(press(m, "enter")())
 	if m.busy == "" || press(m, "n") != nil {
@@ -582,7 +585,7 @@ func TestExplainedKeys(t *testing.T) {
 	}
 	press(m, "?")
 	got := shown(m)
-	for _, want := range []string{"\n d      delete a closed voyage for good: ", "\n enter  show the voyage's agents", "\n c      close the voyage: ", "\n ?      fold"} {
+	for _, want := range []string{"\n d      delete a voyage for good: ", "\n enter  show the voyage's agents", "\n p      pause the voyage: ", "\n ?      fold"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the explained keys lack %q: %s", want, got)
 		}
@@ -665,5 +668,32 @@ func TestAttachToAGoneSession(t *testing.T) {
 	m.Update(m.refresh())
 	if cmd := press(m, "enter"); cmd == nil {
 		t.Error("did not attach to a session that runs")
+	}
+}
+
+// p asks before it pauses, also a voyage that is paused already. On an
+// archived voyage it asks nothing, and the line under the tree says why.
+func TestPauseKey(t *testing.T) {
+	views := []voyage.View{
+		{ID: "p", Name: "p", State: voyage.Paused, Active: time.Now()},
+		{ID: "a", Name: "a", State: voyage.Archived},
+	}
+	var paused []string
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{
+		Pause: func(name string) (string, error) { paused = append(paused, name); return "paused", nil },
+	})
+	m.Update(m.refresh())
+	press(m, "p")
+	if got := shown(m); !strings.Contains(got, "Pause p? Its agents stop.") {
+		t.Errorf("p on a paused voyage: %s", got)
+	}
+	_, next := m.Update(press(m, "y")())
+	m.Update(next())
+	press(m, "j")
+	if press(m, "p") != nil || m.mode != modeTree || len(paused) != 1 {
+		t.Errorf("p on an archived voyage: %v", paused)
+	}
+	if got := shown(m); !strings.Contains(got, "✗ Error: voyage a is archived, and has nothing to pause") {
+		t.Errorf("p on an archived voyage: %s", got)
 	}
 }

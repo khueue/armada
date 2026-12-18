@@ -19,7 +19,7 @@ func TestOutsideARepoAndWithoutInit(t *testing.T) {
 		{"status"},
 		{"new", "x"},
 		{"open", "x"},
-		{"close", "x"},
+		{"pause", "x"},
 		{"resume", "x"},
 		{"rm", "x"},
 		{"send", "reviewer", "-"},

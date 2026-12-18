@@ -2,6 +2,7 @@
 package voyage
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"time"
@@ -25,6 +26,33 @@ const (
 	Paused   = "paused"
 	Archived = "archived"
 )
+
+// The steps of a voyage's life, each of which needs the one before.
+const (
+	Pause   = "pause"
+	Archive = "archive"
+	Delete  = "delete"
+	Forget  = "forget"
+)
+
+// CheckStep says why a voyage in the given state cannot take the step, and
+// which step comes first, or nil when it can. Forgetting takes a paused or
+// an archived voyage.
+func CheckStep(name, state, step string) error {
+	switch {
+	case step == Pause && state == Archived:
+		return fmt.Errorf("voyage %s is archived, and has nothing to pause: `armada resume %s` opens it again", name, name)
+	case step == Archive && state == Archived:
+		return fmt.Errorf("voyage %s is archived already", name)
+	case step == Delete && state == Paused:
+		return fmt.Errorf("voyage %s is paused: archive it first", name)
+	case step == Delete && state == Open:
+		return fmt.Errorf("voyage %s is open: pause it and archive it first", name)
+	case step != Pause && state == Open:
+		return fmt.Errorf("voyage %s is open: pause it first", name)
+	}
+	return nil
+}
 
 // Voyage is the content of voyage.json.
 type Voyage struct {

@@ -29,7 +29,7 @@ var sendCmd = &cobra.Command{
 			return err
 		}
 		if v.State != voyage.Open {
-			return fmt.Errorf("voyage %s is closed: `armada resume %s` opens it again", v.Name, v.Name)
+			return fmt.Errorf("voyage %s is %s: `armada resume %s` opens it again", v.Name, v.State, v.Name)
 		}
 		// A letter to nobody would wait for ever.
 		if to != role.Governor {

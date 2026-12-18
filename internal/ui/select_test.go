@@ -40,7 +40,7 @@ func TestFold(t *testing.T) {
 	var closed []string
 	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{
 		Open:  func(name, role string) error { return nil },
-		Close: func(name string) (string, error) { closed = append(closed, name); return "closed", nil },
+		Pause: func(name string) (string, error) { closed = append(closed, name); return "closed", nil },
 	})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
@@ -58,7 +58,7 @@ func TestFold(t *testing.T) {
 	if !m.on(foldRow) || !strings.Contains(shown(m), "enter show ·") {
 		t.Errorf("on the heading: %s", shown(m))
 	}
-	if press(m, "c") != nil || press(m, "r") != nil || press(m, "d") != nil || press(m, "f") != nil || m.mode != modeTree {
+	if press(m, "p") != nil || press(m, "r") != nil || press(m, "d") != nil || press(m, "f") != nil || m.mode != modeTree {
 		t.Error("a voyage's key does something on the heading")
 	}
 	if press(m, "enter") != nil {
@@ -100,7 +100,7 @@ func TestFold(t *testing.T) {
 	if name, _ := selection(m); name != "open" {
 		t.Fatalf("selected %q", name)
 	}
-	press(m, "c")
+	press(m, "p")
 	cmd := press(m, "y")
 	m.Update(cmd())
 	views[0].State, views[0].Active = voyage.Archived, now.Add(time.Hour)
@@ -167,7 +167,7 @@ func TestFilter(t *testing.T) {
 	next := "" // what the next voyage started goes by
 	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{
 		New:   func() (string, string, error) { return next, "started", nil },
-		Close: func(name string) (string, error) { return "closed", nil },
+		Pause: func(name string) (string, error) { return "closed", nil },
 	})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
@@ -227,8 +227,8 @@ func TestFilter(t *testing.T) {
 	if name, role := selection(m); name != "group/one" || role != "admiral" {
 		t.Errorf("j under a kept filter: %s %s", name, role)
 	}
-	press(m, "c")
-	if got := shown(); !strings.Contains(got, "Close group/one?") {
+	press(m, "p")
+	if got := shown(); !strings.Contains(got, "Pause group/one?") {
 		t.Errorf("c under a kept filter: %s", got)
 	}
 	press(m, "x")
@@ -290,7 +290,7 @@ func TestFilter(t *testing.T) {
 	press(m, "/")
 	typeIn("zzz")
 	press(m, "enter")
-	if press(m, "enter") != nil || press(m, "c") != nil || strings.Contains(shown(), "Close") {
+	if press(m, "enter") != nil || press(m, "p") != nil || strings.Contains(shown(), "Close") {
 		t.Errorf("keys with nothing left: %s", shown())
 	}
 	press(m, "esc")

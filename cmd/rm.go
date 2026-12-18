@@ -17,7 +17,7 @@ var rmYes bool
 
 var rmCmd = &cobra.Command{
 	Use:   "rm <name>",
-	Short: "Delete a closed voyage for good: its folder, worktree and local branch",
+	Short: "Delete a paused or archived voyage for good: its folder, worktree and local branch",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
@@ -47,9 +47,9 @@ var rmCmd = &cobra.Command{
 }
 
 // removeQuestion asks whether to delete the voyage, naming what would be
-// lost. Only a closed voyage can be deleted.
+// lost. An open voyage cannot be deleted.
 func removeQuestion(root, name string) (string, error) {
-	v, err := closedVoyage(root, name)
+	v, err := stepVoyage(root, name, voyage.Forget)
 	if err != nil {
 		return "", err
 	}
@@ -109,7 +109,7 @@ func losses(root string, v voyage.Voyage) []string {
 // remote branch and the PR are left alone. It returns what it did, in a
 // sentence.
 func removeVoyage(root, name string) (string, error) {
-	v, err := closedVoyage(root, name)
+	v, err := stepVoyage(root, name, voyage.Forget)
 	if err != nil {
 		return "", err
 	}

@@ -73,9 +73,10 @@ func (m *Model) key(key string) tea.Cmd {
 			m.mode = modeConfirm
 			m.ask = askMsg{"End the governor's session? The next one starts anew.", "Ending the governor's session…", m.act.EndGovernor}
 		}
-		if name != "" && m.busy == "" {
+	case "p":
+		if name != "" && m.busy == "" && m.can(voyage.Pause) {
 			m.mode = modeConfirm
-			m.ask = askMsg{"Close " + name + "? Its agents stop.", "Closing " + name + "…", func() (string, error) { return m.act.Close(name) }}
+			m.ask = askMsg{"Pause " + name + "? Its agents stop.", "Pausing " + name + "…", func() (string, error) { return m.act.Pause(name) }}
 		}
 	case "f":
 		// Forgetting loses nothing, so it asks nothing.
@@ -98,6 +99,17 @@ func (m *Model) key(key string) tea.Cmd {
 		}
 	}
 	return nil
+}
+
+// can says whether the selected voyage can take the step. When it cannot,
+// the line under the tree says why, and which step comes first.
+func (m *Model) can(step string) bool {
+	v := m.current().voyage
+	if err := voyage.CheckStep(v.Name, v.State, step); err != nil {
+		m.fail(err)
+		return false
+	}
+	return true
 }
 
 // typeFilter handles a key while the filter is typed. The tree follows

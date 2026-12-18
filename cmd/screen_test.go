@@ -39,16 +39,16 @@ func TestScreenActions(t *testing.T) {
 	must(t, dir, "new", "one")
 
 	// d: an open voyage is refused, by the question and by the removal.
-	if _, err := act.Ask("one"); err == nil || !strings.Contains(err.Error(), "close it first") {
+	if _, err := act.Ask("one"); err == nil || !strings.Contains(err.Error(), "pause it first") {
 		t.Errorf("ask about an open voyage: %v", err)
 	}
-	if _, err := act.Remove("one"); err == nil || !strings.Contains(err.Error(), "close it first") {
+	if _, err := act.Remove("one"); err == nil || !strings.Contains(err.Error(), "pause it first") {
 		t.Errorf("remove an open voyage: %v", err)
 	}
 
-	// c: the line says what became of the worktree.
-	if said, err := act.Close("one"); err != nil || said != "Voyage one closed, worktree kept: the branch has no PR" {
-		t.Errorf("close: %q, %v", said, err)
+	// p: the line says that nothing is lost.
+	if said, err := act.Pause("one"); err != nil || said != "Voyage one paused: its agents are stopped, and nothing is lost" {
+		t.Errorf("pause: %q, %v", said, err)
 	}
 
 	// d: the question names what is lost, and nothing when nothing is.
@@ -71,7 +71,7 @@ func TestScreenActions(t *testing.T) {
 		t.Errorf("resume: %q, %v", said, err)
 	}
 	if v = find(t, dir, "one"); v.State != voyage.Open {
-		t.Error("the resumed voyage is still closed")
+		t.Error("the resumed voyage is still paused")
 	}
 
 	// In Rex, Enter shows the voyage in panes and focuses the agent's, or
@@ -112,7 +112,7 @@ func TestScreenActions(t *testing.T) {
 
 	// d, after c: the voyage is gone.
 	fakerex.SetTabs(t, beside())
-	if _, err := act.Close("one"); err != nil {
+	if _, err := act.Pause("one"); err != nil {
 		t.Fatal(err)
 	}
 	if said, err := act.Remove("one"); err != nil || said != "Voyage one deleted" {

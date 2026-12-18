@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"fmt"
 	"os"
 
 	"github.com/khueue/armada/internal/git"
@@ -27,11 +26,12 @@ func currentVoyage() (string, voyage.Voyage, error) {
 	return root, v, err
 }
 
-// closedVoyage finds a voyage for what only a closed one allows.
-func closedVoyage(root, name string) (voyage.Voyage, error) {
+// stepVoyage finds a voyage for a step of its life, and refuses one that is
+// not ready for the step.
+func stepVoyage(root, name, step string) (voyage.Voyage, error) {
 	v, err := voyage.Find(root, name)
-	if err == nil && v.State == voyage.Open {
-		err = fmt.Errorf("voyage %s is open: close it first", name)
+	if err == nil {
+		err = voyage.CheckStep(v.Name, v.State, step)
 	}
 	return v, err
 }

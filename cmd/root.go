@@ -94,8 +94,8 @@ func screenActions(root string, inRex bool) ui.Actions {
 			}
 			return v.Name, "Voyage " + v.Name + " started on branch " + v.Branch, err
 		},
-		Close: func(name string) (string, error) {
-			return closeVoyage(root, name, false)
+		Pause: func(name string) (string, error) {
+			return pauseVoyage(root, name, false)
 		},
 		Resume: func(name string) (string, error) {
 			said, err := resumeVoyage(root, name)
