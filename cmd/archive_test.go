@@ -243,3 +243,27 @@ func TestClosedVoyageSteps(t *testing.T) {
 	closed()
 	says(t, "Voyage one deleted\n", dir, "delete", "one", "--yes")
 }
+
+// Enter on an agent's line, in Rex, resumes a paused voyage and shows that
+// agent, not the admiral.
+func TestOpenResumesOnTheAgent(t *testing.T) {
+	dir, worktree := started(t, "one")
+	calls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside())
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	// The reviewer's letter stays unread, so the reviewer comes back.
+	write(t, worktree, "reviewer")
+	must(t, dir, "pause", "one")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+ended, "bbbbbbbb "+ended)
+	calls()
+	if err := screenActions(dir, true).Open("one", "reviewer"); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls(); !strings.HasSuffix(got, "focus block:reviewer · one\n") {
+		t.Errorf("rex calls: %s", got)
+	}
+	if find(t, dir, "one").State != voyage.Open {
+		t.Error("not resumed")
+	}
+}

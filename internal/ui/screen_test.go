@@ -755,7 +755,8 @@ func trimmed(m *Model) string {
 
 // Enter resumes a voyage before it shows it when it is paused or archived,
 // or when its admiral, or an agent that a letter waits for, does not run.
-// r is no key any more.
+// In Rex, Open does both, and shows the selected agent; elsewhere Enter
+// resumes, and Enter again attaches. r is no key any more.
 func TestEnterResumes(t *testing.T) {
 	running := []voyage.AgentView{{Role: "admiral", State: voyage.Idle, SessionID: "a"}}
 	views := []voyage.View{
@@ -764,21 +765,33 @@ func TestEnterResumes(t *testing.T) {
 		{ID: "p", Name: "p", State: voyage.Paused, Active: time.Now(), Agents: running},
 	}
 	var calls []string
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{
-		Open:   func(name, role string) error { calls = append(calls, "open "+name); return nil },
+	act := Actions{
+		Open:   func(name, role string) error { calls = append(calls, "open "+name+" "+role); return nil },
 		Resume: func(name string) (string, error) { calls = append(calls, "resume "+name); return "resumed", nil },
-	})
-	m.Update(m.refresh())
-	if press(m, "r") != nil {
-		t.Error("r does something")
 	}
-	for _, name := range []string{"o", "w", "p"} {
-		for selected, _ := selection(m); selected != name; selected, _ = selection(m) {
-			press(m, "j")
+	enter := func(act Actions) string {
+		t.Helper()
+		calls = nil
+		m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, act)
+		m.Update(m.refresh())
+		if press(m, "r") != nil {
+			t.Error("r does something")
 		}
-		m.Update(press(m, "enter")())
+		for _, at := range []string{"o admiral", "w reviewer", "p "} {
+			for name, role := selection(m); name+" "+role != at; name, role = selection(m) {
+				press(m, "j")
+			}
+			if cmd := press(m, "enter"); cmd != nil {
+				m.Update(cmd())
+			}
+		}
+		return strings.Join(calls, ", ")
 	}
-	if got := strings.Join(calls, ", "); got != "open o, resume w, resume p" {
-		t.Errorf("calls: %s", got)
+	if got := enter(act); got != "open o admiral, open w reviewer, open p admiral" {
+		t.Errorf("in Rex: %s", got)
+	}
+	act.Open = nil
+	if got := enter(act); got != "resume w, resume p" {
+		t.Errorf("outside Rex: %s", got)
 	}
 }

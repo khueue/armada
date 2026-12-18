@@ -180,9 +180,9 @@ func (m *Model) openGovernor() tea.Cmd {
 // as a pane beside the tree, elsewhere in this terminal, coming back to the
 // tree when the user leaves the session. A voyage that is paused or archived,
 // or whose admiral or an agent with unread letters does not run, is resumed
-// first, and in Rex then shown. On the governor's line it shows the
-// governor, and on the heading of the archived voyages it folds them or
-// shows them.
+// first: in Rex the selected agent is then shown, and elsewhere Enter again
+// attaches. On the governor's line it shows the governor, and on the
+// heading of the archived voyages it folds them or shows them.
 func (m *Model) attach() tea.Cmd {
 	r := m.current()
 	agent := r.agent
@@ -198,12 +198,14 @@ func (m *Model) attach() tea.Cmd {
 	case voyageRow:
 		agent = r.voyage.Agents[0]
 	}
+	// In Rex, Open resumes a voyage that needs it, and shows the selected
+	// agent.
+	if m.act.Open != nil {
+		return func() tea.Msg { return asideMsg{m.act.Open(r.voyage.Name, agent.Role)} }
+	}
 	if stale(r.voyage) {
 		name := r.voyage.Name
 		return m.run("Resuming "+name+"…", func() (string, error) { return m.act.Resume(name) })
-	}
-	if m.act.Open != nil {
-		return func() tea.Msg { return asideMsg{m.act.Open(r.voyage.Name, agent.Role)} }
 	}
 	if agent.State == voyage.NotStarted || agent.State == voyage.Stopped {
 		return nil
