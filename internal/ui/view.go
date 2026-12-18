@@ -196,7 +196,7 @@ func (m *Model) footer() string {
 	if m.on(governorRow) && m.governor.State != voyage.NotStarted {
 		rest = slices.Insert(rest, 1, "c end")
 	}
-	groups := [][]string{around, {"n new", "p pause", "a archive", "r resume", "f forget", "d delete"}, rest}
+	groups := [][]string{around, {"n new", "p pause", "a archive", "f forget", "d delete"}, rest}
 	switch {
 	case m.fresh:
 		groups = [][]string{{"enter set up", quit}}
@@ -245,7 +245,7 @@ type keyHelp struct{ key, does string }
 // keys are the tree's keys with what each does, for the selected line where
 // that makes a difference.
 func (m *Model) keys() []keyHelp {
-	enter := "attach this terminal to the agent"
+	enter := "attach this terminal to the agent. A paused or archived voyage, or one whose admiral does not run, is resumed first"
 	switch {
 	case m.on(foldRow) && m.unfolded:
 		enter = "fold the archived voyages"
@@ -256,7 +256,7 @@ func (m *Model) keys() []keyHelp {
 	case m.on(governorRow):
 		enter = "attach this terminal to the governor"
 	case m.act.Open != nil:
-		enter = "show the voyage's agents beside the tree"
+		enter = "show the voyage's agents beside the tree. A paused or archived voyage, or one whose admiral does not run, is resumed first, without a question: resuming loses nothing"
 	}
 	quit := "quit. The agents keep running"
 	if m.act.Open != nil {
@@ -268,13 +268,12 @@ func (m *Model) keys() []keyHelp {
 		{"/", "show only the voyages that match what you type"},
 		{"n", "start a voyage: a branch, a worktree and an admiral to talk to"},
 		{"p", "pause the voyage: its agents stop and their panes close. Nothing is lost. Asks first"},
-		{"a", "archive a paused voyage: its worktree goes, with what is not committed and the files git ignores. The branch and the folder stay, and resuming makes the worktree again. Says what would be lost and asks first"},
-		{"r", "resume a voyage after a restart, or open a paused or archived one again"},
+		{"a", "archive a paused voyage: its worktree goes, with what is not committed and the files git ignores. The branch and the folder stay, and Enter makes the worktree again. Says what would be lost and asks first"},
 		{"f", "forget a paused or archived voyage: it leaves the tree and nothing is deleted. armada forget --undo brings it back"},
 		{"d", "delete an archived voyage for good: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first"},
 	}
 	if m.governor != nil {
-		keys = append(keys, keyHelp{"g", "open the governor, who starts, pauses, resumes and forgets voyages, makes small changes and answers questions"})
+		keys = append(keys, keyHelp{"g", "open the governor, who starts, pauses, archives, resumes and forgets voyages, makes small changes and answers questions"})
 	}
 	if m.on(governorRow) && m.governor.State != voyage.NotStarted {
 		keys = append(keys, keyHelp{"c", "end the governor's session: the next one starts anew. Asks first"})

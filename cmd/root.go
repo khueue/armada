@@ -126,7 +126,10 @@ func screenActions(root string, inRex bool) ui.Actions {
 		Read:    func() error { return update.Read(root) },
 	}
 	if inRex {
-		act.Open = func(name, role string) error { return openVoyage(root, name, role) }
+		act.Open = func(name, role string) error {
+			_, err := showVoyage(root, name, role)
+			return err
+		}
 	}
 	return act
 }

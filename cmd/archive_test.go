@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/khueue/armada/internal/fakeclaude"
+	"github.com/khueue/armada/internal/fakerex"
 	"github.com/khueue/armada/internal/testkit"
 	"github.com/khueue/armada/internal/voyage"
 )
@@ -103,4 +104,53 @@ func TestArchiveForgotten(t *testing.T) {
 	must(t, dir, "forget", "one")
 	must(t, dir, "archive", "one", "-y")
 	says(t, "Voyage one is back in the tree, archived\n", dir, "forget", "--undo", "one")
+}
+
+// open, and Enter in the screen in Rex, resume a voyage first that is paused
+// or archived, or whose admiral does not run, and ask nothing. One whose
+// agents run is only shown.
+func TestOpenResumes(t *testing.T) {
+	dir, worktree := started(t, "one")
+	calls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside())
+	act := screenActions(dir, true)
+
+	// Running: shown, and nothing restarted.
+	says(t, "", dir, "open", "one")
+	if got := calls(); strings.Contains(got, "resume") || !strings.HasSuffix(got, "focus block:admiral · one\n") {
+		t.Errorf("open: %s", got)
+	}
+
+	// Archived: the worktree is made again, the admiral restarted, and the
+	// voyage shown.
+	must(t, dir, "pause", "one")
+	must(t, dir, "archive", "one", "--yes")
+	// A session that Claude Code lists without a process does not run.
+	claudeCalls := fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+ended)
+	says(t, "Voyage one: made its worktree again, restarted admiral\n", dir, "open", "one")
+	if !testkit.Exists(worktree) || find(t, dir, "one").State != voyage.Open || !strings.Contains(claudeCalls(), "--resume aaaaaaaa-full") {
+		t.Error("open did not resume the archived voyage")
+	}
+
+	// Paused, from the screen.
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+	must(t, dir, "pause", "one")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+ended)
+	if err := act.Open("one", "admiral"); err != nil || find(t, dir, "one").State != voyage.Open {
+		t.Errorf("enter on a paused voyage: %v", err)
+	}
+	// An admiral that does not run is restarted too.
+	claudeCalls()
+	if err := act.Open("one", "admiral"); err != nil || !strings.Contains(claudeCalls(), "--resume aaaaaaaa-full") {
+		t.Errorf("enter with the admiral stopped: %v", err)
+	}
+
+	// Outside Rex nothing is resumed: there are no panes to show it in.
+	t.Setenv("REX_BLOCK", "")
+	must(t, dir, "pause", "one")
+	refused(t, "panes need Rex", dir, "open", "one")
+	if find(t, dir, "one").State != voyage.Paused {
+		t.Error("resumed outside Rex")
+	}
 }

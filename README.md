@@ -62,17 +62,16 @@ you are in the tree. `armada init` does the same from a shell, and
 
 No agent starts in a repo that Claude Code does not trust yet: run `claude`
 there once first, and say yes to its question. When that kept a voyage's
-admiral from starting, `r` on the voyage, or `armada resume <name>`, starts it.
+admiral from starting, Enter on the voyage, or `armada resume <name>`, starts it.
 
 | Key | Does |
 | --- | --- |
 | `n` | Starts a voyage at once: a branch, a worktree and an admiral. It asks for no name: the admiral names the voyage as soon as it knows the change. In Rex the new voyage opens at once, on the admiral's pane. |
-| Enter | Shows the voyage's agents in panes beside the tree, where a `▸` marks it. On the governor's line, shows the governor. |
+| Enter | Shows the voyage's agents in panes beside the tree, where a `▸` marks it. A paused or archived voyage, or one whose agents no longer run, as after a restart, is resumed first: an archived one gets its worktree again, from its branch. On the governor's line, shows the governor. |
 | `g` | Opens the governor from anywhere in the tree. |
 | `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number works too. Enter keeps the filter, Esc clears it. |
 | `p` | Pauses the voyage: its agents stop and their panes close. Nothing is lost. Asks first. |
 | `a` | Archives a paused voyage: its worktree goes, and its branch and folder stay. Says what would be lost, such as changes that are not committed and ignored files, and asks first. |
-| `r` | Resumes a voyage after a restart, or opens a paused or archived one again: an archived one gets its worktree again, from its branch. |
 | `f` | Forgets a paused or archived voyage: it leaves the tree, and its folder and branch stay. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. |
 | `d` | Deletes an archived voyage: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first. |
 | `c` | On the governor's line, ends the governor's session, so the next one starts anew. |

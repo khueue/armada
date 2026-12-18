@@ -236,12 +236,15 @@ func anyPane(shown map[string]string) string {
 	return ""
 }
 
+// errNeedRex says that panes are for Rex alone.
+var errNeedRex = errors.New("panes need Rex: start Armada in a Rex terminal")
+
 // openVoyage shows the voyage to the right of the pane Armada runs in, in
 // place of any other voyage there, and focuses the role's pane, or the
 // first pane there is.
 func openVoyage(root, name, agent string) error {
 	if rex.Self() == "" {
-		return fmt.Errorf("panes need Rex: start Armada in a Rex terminal")
+		return errNeedRex
 	}
 	v, err := voyage.Find(root, name)
 	if err != nil {

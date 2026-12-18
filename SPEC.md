@@ -522,7 +522,7 @@ request would stand, and nothing else, neither its agents nor its PR.
 
 **ARCHIVED** comes last, with the archived voyages, the one that changed last
 first: mostly the one archived last. An archived voyage is one dim line with
-its PR and without its agents; `r` on one resumes it. More than nine of them
+its PR and without its agents; Enter on one resumes it. More than nine of them
 fold into their heading, which says how many they are, such as `ARCHIVED (14)`.
 Enter on it shows them, and Enter again folds them. The screen starts with them
 folded, a filter shows those it lets through, and `armada status` shows them
@@ -606,7 +606,11 @@ What the rule does not show is a question that the admiral asks while a role
 works: the `◆` comes when the role is done.
 
 Enter shows the selected voyage beside the tree, in the same tab, and
-focuses the selected agent's pane:
+focuses the selected agent's pane. A voyage that is paused or archived, or
+whose admiral or an agent that owes a letter does not run, is resumed first, as
+`armada resume` does, and then shown. Enter asks nothing, also on an archived
+voyage: making the worktree again loses nothing. On a voyage whose agents run
+it only shows them:
 
 ```text
 ┌─────────────┬────────────────────┬──────────────┐
@@ -631,24 +635,24 @@ are closed: the user's own panes in the tab are left alone. On a voyage's
 line Enter focuses the admiral.
 
 Keys: up and down (or `k` and `j`) move, Enter as above, `/` filters, `n`
-starts a voyage, `p` pauses the selected one, `a` archives it, `r` resumes it,
-`f` forgets it, `d` deletes it, `g` opens the governor, `?` explains the keys,
-`q` or Esc quits. Under the tree they stand in three groups, a line each:
-getting around, the voyages in the order of their lives with deleting last, and
-the rest. A group that is too long for the pane wraps within itself. While the
-screen has news of an update, `u` goes through it with Claude and Esc puts it
-away, see Updates. `n` starts a voyage at once, from the default base, without
-a name and with no letter for the admiral: it asks for nothing, as the admiral
-names the voyage when the user has said what it is for. A voyage is given a
-name from the start with `armada new <name>`. In Rex a new voyage is shown at
-once, as Enter would show it, with the admiral's pane focused; so is a resumed
-one. `p` asks first, "Pause <name>? Its agents stop.", and only `y` pauses. `d`
-asks too, with the question `armada delete` puts, and `a` with the one `armada
-archive` puts. A key on a voyage in the wrong state, such as `p` on an archived
-one, asks nothing: the line under the tree says which step comes first. `f`
-asks nothing, as forgetting loses nothing. One action runs at a time; the line
-under the tree says what is under way, and then how it went, with `✓` in front
-when it went well and `✗` when it did not, and an empty line before the keys.
+starts a voyage, `p` pauses the selected one, `a` archives it, `f` forgets it,
+`d` deletes it, `g` opens the governor, `?` explains the keys, `q` or Esc
+quits. Under the tree they stand in three groups, a line each: getting around,
+the voyages in the order of their lives with deleting last, and the rest. A
+group that is too long for the pane wraps within itself. While the screen has
+news of an update, `u` goes through it with Claude and Esc puts it away, see
+Updates. `n` starts a voyage at once, from the default base, without a name and
+with no letter for the admiral: it asks for nothing, as the admiral names the
+voyage when the user has said what it is for. A voyage is given a name from the
+start with `armada new <name>`. In Rex a new voyage is shown at once, as Enter
+would show it, with the admiral's pane focused; so is a resumed one. `p` asks
+first, "Pause <name>? Its agents stop.", and only `y` pauses. `d` asks too,
+with the question `armada delete` puts, and `a` with the one `armada archive`
+puts. A key on a voyage in the wrong state, such as `p` on an archived one,
+asks nothing: the line under the tree says which step comes first. `f` asks
+nothing, as forgetting loses nothing. One action runs at a time; the line under
+the tree says what is under way, and then how it went, with `✓` in front when
+it went well and `✗` when it did not, and an empty line before the keys.
 Quitting closes the agents' panes beside the tree, the governor's too, as they
 belong to it, and stops no session. Panes that `armada open` made from a shell
 stay until the user closes them.
@@ -684,7 +688,8 @@ Armada is made for Rex, and Rex is what its users are told to run it in.
 Outside Rex it still starts, as a fallback nobody is promised: there are no
 panes, Enter attaches the terminal to the selected agent, or to the
 governor, with `claude attach`, and leaving the session returns to the
-tree.
+tree. A voyage that Enter resumes there is not attached: Enter again does
+that.
 
 ## Roles
 
@@ -859,7 +864,7 @@ For the user:
 | `armada role edit` | Opens Claude Code in the terminal, in the main checkout, to change, create, rename or remove a role with the user, see Roles. When the session ends Armada reads every role file. It names what is wrong with one, and a role without a description. When a file changed while a voyage is open it says that the agents under way keep the guide they have read, and when the governor's guide changed it says how the governor gets the new one. |
 | `armada new [name]` | Creates the voyage: worktree, folder, and the admiral. `--base` and `--branch` name another base and branch than those under State. Text after `--` is the voyage's first letter, to the admiral. More than one word before the `--`, and a `--` with no text after it, are refused. |
 | `armada governor` | Makes sure the governor's session runs, see The governor. In Rex it then shows the governor to the right of the pane it is run in, in place of a voyage shown there, and focuses it; elsewhere it says how to attach. It says when the governor follows an old guide. `--end` ends the session. |
-| `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter does in the screen, and focuses the admiral. |
+| `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter does in the screen, and focuses the admiral. A voyage that is paused or archived, or whose admiral or an agent that owes a letter does not run, it resumes first, without a question, and says what the resume did. Outside Rex it does nothing. |
 | `armada pause <name>` | Pauses the voyage, see A voyage's life. With `--idle` it refuses, changes nothing and names the agents when one has a turn under way or about to start: one that works, one on a permission prompt or another question in the middle of a turn, and one that is about to start, see Letters. |
 | `armada resume <name>` | Brings a voyage back after a restart, or opens a paused or archived one again, making its worktree again when it is missing, see A voyage's life, and says which agents it restarted. In Rex it then shows the voyage, as `armada open` does, unless the governor runs it: the voyage would take the governor's place. |
 | `armada archive <name>` | Archives a paused voyage, see A voyage's life. It says what would be lost and asks; `--yes`, or `-y`, skips the question. Without either, and with no answer, it archives nothing. |

@@ -88,9 +88,11 @@ func TestModel(t *testing.T) {
 	if name, role := selection(m); name != "group/two" || role != "admiral" {
 		t.Fatalf("at the bottom: %s %s", name, role)
 	}
-	if press(m, "enter") != nil {
-		t.Error("enter on a stopped agent does nothing")
+	// Enter on a voyage whose admiral does not run resumes it first.
+	if press(m, "enter") == nil || m.busy != "Resuming group/two…" {
+		t.Errorf("enter on a stopped admiral: %q", m.busy)
 	}
+	m.busy = ""
 
 	// A small window scrolls to the selection, and one too small for the
 	// tree still shows the selected line.
@@ -191,7 +193,7 @@ func TestModelActions(t *testing.T) {
 	if got := m.View().Content; !strings.Contains(got, "Starting a voyage…") {
 		t.Errorf("busy: %s", got)
 	}
-	if press(m, "r") != nil || press(m, "n") != nil {
+	if press(m, "p") != nil || press(m, "n") != nil {
 		t.Error("one action at a time")
 	}
 	do(cmd)
@@ -229,9 +231,11 @@ func TestModelActions(t *testing.T) {
 		t.Errorf("delete that cannot be asked: %s", got)
 	}
 
-	// Resume, and an action that fails.
+	// Enter on a paused voyage resumes it, and an action that fails.
+	views[0].State = voyage.Paused
+	m.Update(m.refresh())
 	fail = errors.New("boom")
-	do(press(m, "r"))
+	do(press(m, "enter"))
 	if got := m.View().Content; !strings.Contains(got, "Error: boom") {
 		t.Errorf("after a failure: %s", got)
 	}
@@ -262,7 +266,7 @@ func TestNarrowPane(t *testing.T) {
 	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       …") || !strings.Contains(narrow, " ✓ Voyage solo") || !strings.Contains(narrow, "\n   paused, nothing") {
 		t.Errorf("a narrow pane cuts lines and wraps the message: %s", narrow)
 	}
-	if !strings.Contains(got, "/ filter\n n new · p pause · a archive\n r resume · f forget · d delete\n ? explain") || strings.Contains(got, "enter attach · / filter") {
+	if !strings.Contains(got, "/ filter\n n new · p pause · a archive\n f forget · d delete\n ? explain") || strings.Contains(got, "enter attach · / filter") {
 		t.Errorf("narrow screen: %s", got)
 	}
 }
@@ -747,4 +751,34 @@ func trimmed(m *Model) string {
 		lines[i] = strings.TrimRight(line, " ")
 	}
 	return strings.Join(lines, "\n")
+}
+
+// Enter resumes a voyage before it shows it when it is paused or archived,
+// or when its admiral, or an agent that a letter waits for, does not run.
+// r is no key any more.
+func TestEnterResumes(t *testing.T) {
+	running := []voyage.AgentView{{Role: "admiral", State: voyage.Idle, SessionID: "a"}}
+	views := []voyage.View{
+		{ID: "o", Name: "o", State: voyage.Open, Active: time.Now(), Agents: running},
+		{ID: "w", Name: "w", State: voyage.Open, Active: time.Now(), Agents: append(running, voyage.AgentView{Role: "reviewer", State: voyage.Stopped, SessionID: "r", Unread: 1})},
+		{ID: "p", Name: "p", State: voyage.Paused, Active: time.Now(), Agents: running},
+	}
+	var calls []string
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{
+		Open:   func(name, role string) error { calls = append(calls, "open "+name); return nil },
+		Resume: func(name string) (string, error) { calls = append(calls, "resume "+name); return "resumed", nil },
+	})
+	m.Update(m.refresh())
+	if press(m, "r") != nil {
+		t.Error("r does something")
+	}
+	for _, name := range []string{"o", "w", "p"} {
+		for selected, _ := selection(m); selected != name; selected, _ = selection(m) {
+			press(m, "j")
+		}
+		m.Update(press(m, "enter")())
+	}
+	if got := strings.Join(calls, ", "); got != "open o, resume w, resume p" {
+		t.Errorf("calls: %s", got)
+	}
 }
