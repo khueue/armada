@@ -94,8 +94,8 @@ func screenActions(root string, inRex bool) ui.Actions {
 			}
 			return v.Name, "Voyage " + v.Name + " started on branch " + v.Branch, err
 		},
-		Close: func(name string) (string, error) {
-			return closeVoyage(root, name, false)
+		Pause: func(name string) (string, error) {
+			return pauseVoyage(root, name, false)
 		},
 		Resume: func(name string) (string, error) {
 			said, err := resumeVoyage(root, name)
@@ -104,10 +104,10 @@ func screenActions(root string, inRex bool) ui.Actions {
 			}
 			return said, err
 		},
-		Ask: func(name string) (string, error) { return removeQuestion(root, name) },
-		Remove: func(name string) (string, error) {
-			return removeVoyage(root, name)
-		},
+		AskArchive: func(name string) (string, error) { return archiveQuestion(root, name) },
+		Archive:    func(name string) (string, error) { return archiveVoyage(root, name) },
+		AskDelete:  func(name string) (string, error) { return deleteQuestion(root, name) },
+		Delete:     func(name string) (string, error) { return deleteVoyage(root, name) },
 		Governor: func() (string, error) {
 			sessionID, _, err := ensureGovernor(root)
 			if err == nil && inRex {
@@ -126,7 +126,10 @@ func screenActions(root string, inRex bool) ui.Actions {
 		Read:    func() error { return update.Read(root) },
 	}
 	if inRex {
-		act.Open = func(name, role string) error { return openVoyage(root, name, role) }
+		act.Open = func(name, role string) error {
+			_, err := showVoyage(root, name, role)
+			return err
+		}
 	}
 	return act
 }

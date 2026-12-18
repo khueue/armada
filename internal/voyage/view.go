@@ -16,7 +16,7 @@ type AgentView struct {
 	SessionID string `json:"sessionId,omitempty"`
 	// OnPrompt is set for an agent that waits for the user in the middle of
 	// a turn, on a permission prompt or a question. An admiral that waits
-	// between turns is not on one: closing its voyage cuts off no turn,
+	// between turns is not on one: pausing its voyage cuts off no turn,
 	// though it ends a command that the admiral runs in the background.
 	OnPrompt bool `json:"onPrompt,omitzero"`
 	// Since is when the agent was last told of a letter, set while it
@@ -35,7 +35,7 @@ type View struct {
 	ID     string      `json:"id"`
 	Name   string      `json:"name"`
 	PR     int         `json:"pr,omitzero"`
-	Closed bool        `json:"closed,omitzero"`
+	State  string      `json:"state"`
 	Active time.Time   `json:"active,omitzero"`
 	Agents []AgentView `json:"agents"`
 }
@@ -92,7 +92,7 @@ func (v Voyage) starting(a AgentView) bool {
 }
 
 // InTurn says which of the voyage's agents have a turn under way or about to
-// start, each in a few words: to close the voyage now would cut it off. An
+// start, each in a few words: to pause the voyage now would cut it off. An
 // admiral between turns is not one of them, though it may have a command
 // running in the background.
 func (v Voyage) InTurn(sessions map[string]claude.Session) []string {
@@ -112,7 +112,7 @@ func (v Voyage) InTurn(sessions map[string]claude.Session) []string {
 
 // View combines the voyage with Claude Code's sessions.
 func (v Voyage) View(sessions map[string]claude.Session) View {
-	view := View{ID: v.ID, Name: v.Name, PR: v.PR, Closed: v.Closed, Active: v.Active}
+	view := View{ID: v.ID, Name: v.Name, PR: v.PR, State: v.State, Active: v.Active}
 	for _, name := range v.Roles() {
 		view.Agents = append(view.Agents, v.agentView(name, sessions))
 	}

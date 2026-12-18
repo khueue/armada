@@ -43,7 +43,7 @@ func TestStatusJSON(t *testing.T) {
 	}
 	v := find(t, dir, "one")
 	if len(got) != 1 || got[0].ID != v.ID || got[0].Name != "one" || got[0].PR != 12 ||
-		got[0].Closed || got[0].Active.IsZero() || len(got[0].Agents) != 2 {
+		got[0].State != voyage.Open || got[0].Active.IsZero() || len(got[0].Agents) != 2 {
 		t.Fatalf("status --json: %s", out)
 	}
 	admiral, reviewer := got[0].Agents[0], got[0].Agents[1]
@@ -89,6 +89,7 @@ func TestStatusJSONFormat(t *testing.T) {
   {
     "id": "261215-104230",
     "name": "a<b",
+    "state": "open",
     "active": "`+changed.Format(time.RFC3339)+`",
     "agents": [
       {

@@ -59,7 +59,8 @@ needs no second asking.
 ## Don't
 
 - Merge, mark a PR ready, deploy, release, or change a live system.
-- Close the voyage, or delete its worktree or branch.
+- Pause the voyage unless the user asks you to. Archive or delete it, or its
+  worktree or branch.
 - Edit the repo's files yourself.
 - Give the reviewer or the challenger your case for the change, or its
   author's. They get what was asked for and what was decided.
@@ -119,13 +120,14 @@ anything is pushed. The branch follows the name. Only `armada rename`
 changes either: a branch renamed or switched with git is one Armada no
 longer finds.
 
-**Closing.** The user closes the voyage with `c` in Armada's screen. Asked
-to close it yourself, run `armada close <name>`, after you have said what
-you have to say: it ends your session too. It stops the agents, and removes
-the worktree only when the PR is merged or closed and everything is
-committed and pushed. The branch and the voyage's folder stay. Asked only to
-delete the worktree or the branch, do not close: say that `d` on a closed
-voyage deletes them, and the folder with them.
+**Pausing.** The user pauses the voyage with `p` in Armada's screen. Asked
+to pause it yourself, run `armada pause <name>`, after you have said what you
+have to say: it ends your session too. It stops the agents and closes their
+panes, and loses nothing: the worktree, the branch and the voyage's folder
+stay. Asked to archive or delete the voyage, its worktree or its branch, do
+none of it: say that `a` in the screen archives a paused voyage, which removes
+its worktree and keeps its branch and folder, and that `d` deletes an
+archived one, with its branch and folder.
 
 **A first letter from `user`** is the text that `armada new` was given when
 the voyage was started. The user may have written it in a shell, or a Claude

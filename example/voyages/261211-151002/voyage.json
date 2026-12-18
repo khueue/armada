@@ -1,0 +1,12 @@
+{
+  "name": "ci/go-cache",
+  "branch": "ci/go-cache",
+  "base": "origin/main",
+  "worktree": ".armada/worktrees/261211-151002",
+  "state": "paused",
+  "letters": 2,
+  "agents": {
+    "admiral": { "sessionId": "44444444-0000-0000-0000-000000000001", "read": 2, "countAtRead": 2, "told": 2, "toldAt": "2026-12-11T16:20:00Z" },
+    "implementor": { "sessionId": "44444444-0000-0000-0000-000000000002", "read": 1, "countAtRead": 1, "told": 1, "toldAt": "2026-12-11T15:30:00Z" }
+  }
+}

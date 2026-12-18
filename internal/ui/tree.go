@@ -81,7 +81,7 @@ const (
 	governorRow             // the governor
 	voyageRow               // a voyage
 	agentRow                // an agent of a voyage
-	foldRow                 // the heading of closed voyages that fold: Enter folds them or shows them
+	foldRow                 // the heading of archived voyages that fold: Enter folds them or shows them
 )
 
 // spot tells a line of the tree from the others, also after the tree has
@@ -108,11 +108,11 @@ func (r row) selectable() bool {
 	return r.kind != plainRow
 }
 
-// foldOver is how many closed voyages the screen shows before it folds
+// foldOver is how many archived voyages the screen shows before it folds
 // them into their heading.
 const foldOver = 9
 
-// folding is what becomes of more closed voyages than foldOver.
+// folding is what becomes of more archived voyages than foldOver.
 type folding int
 
 const (
@@ -197,26 +197,26 @@ func unread(a voyage.AgentView, l look) string {
 }
 
 // layout lays the fleet out as a tree: the governor's line when there is
-// one, then a line per voyage with its agents under it. The open voyages
-// that changed today come first, under "TODAY", and the other open ones
+// one, then a line per voyage with its agents under it. The open and paused
+// voyages that changed today come first, under "TODAY", and the other ones
 // under "OLDER", in the order they are given, parted by empty lines. The
-// closed voyages come last, under "CLOSED", a line each, the one closed last
-// first.
+// archived voyages come last, under "ARCHIVED", a line each, the one
+// archived last first.
 func layout(governor *voyage.AgentView, views []voyage.View, now time.Time, fold folding) []row {
 	nameWidth := 0
-	var today, older, closed []voyage.View
+	var today, older, archived []voyage.View
 	for _, v := range views {
 		nameWidth = max(nameWidth, len(v.Name))
 		switch {
-		case v.Closed:
-			closed = append(closed, v)
+		case v.State == voyage.Archived:
+			archived = append(archived, v)
 		case sameDay(v.Active, now):
 			today = append(today, v)
 		default:
 			older = append(older, v)
 		}
 	}
-	slices.SortStableFunc(closed, func(a, b voyage.View) int { return b.Active.Compare(a.Active) })
+	slices.SortStableFunc(archived, func(a, b voyage.View) int { return b.Active.Compare(a.Active) })
 
 	var rows []row
 	// add adds lines under an empty one, unless they are the first.
@@ -245,19 +245,19 @@ func layout(governor *voyage.AgentView, views []voyage.View, now time.Time, fold
 			add(lines...)
 		}
 	}
-	if len(closed) == 0 {
+	if len(archived) == 0 {
 		return rows
 	}
-	heading := row{text: dimStyle.Render("CLOSED")}
-	if fold != foldNever && len(closed) > foldOver {
-		title := fmt.Sprintf("CLOSED (%d)", len(closed))
+	heading := row{text: dimStyle.Render("ARCHIVED")}
+	if fold != foldNever && len(archived) > foldOver {
+		title := fmt.Sprintf("ARCHIVED (%d)", len(archived))
 		heading = row{kind: foldRow, text: treeLook.dim.Render(title), lit: barLook.dim.Render(title)}
 		if fold == foldShut {
-			closed = nil
+			archived = nil
 		}
 	}
 	add(heading)
-	for _, v := range closed {
+	for _, v := range archived {
 		rows = append(rows, voyageRows(v, nameWidth, now)...)
 	}
 	return rows
@@ -270,7 +270,7 @@ func sameDay(a, b time.Time) bool {
 	return ay == by && am == bm && ad == bd
 }
 
-// voyageRows are a voyage's line and, unless it is closed, the lines of its
+// voyageRows are a voyage's line and, while it is open, the lines of its
 // agents that have started, or that a letter waits for, which hang off it.
 func voyageRows(v voyage.View, nameWidth int, now time.Time) []row {
 	rows := []row{{
@@ -279,7 +279,7 @@ func voyageRows(v voyage.View, nameWidth int, now time.Time) []row {
 		lit:    voyageLine(v, nameWidth, barLook),
 		voyage: v,
 	}}
-	if v.Closed {
+	if v.State == voyage.Paused || v.State == voyage.Archived {
 		return rows
 	}
 	var agents []voyage.AgentView
@@ -304,19 +304,26 @@ func voyageRows(v voyage.View, nameWidth int, now time.Time) []row {
 	return rows
 }
 
-// voyageLine is a voyage's own line: its name, and its pull request in a
-// column when it has one. A closed voyage's is all dim.
+// voyageLine is a voyage's own line: its name, and in a column after it its
+// pull request when it has one. A paused voyage's says "paused" there
+// instead, and nothing else. An archived voyage's is all dim.
 func voyageLine(v voyage.View, nameWidth int, l look) string {
-	name, pr := v.Name, ""
-	if v.PR != 0 {
-		name, pr = fmt.Sprintf("%-*s", nameWidth, v.Name), "  "+prText(v.PR)
+	name, more := v.Name, ""
+	switch {
+	case v.State == voyage.Paused:
+		more = "  " + voyage.Paused
+	case v.PR != 0:
+		more = "  " + prText(v.PR)
 	}
-	if v.Closed {
-		return l.dim.Render(name + pr)
+	if more != "" {
+		name = fmt.Sprintf("%-*s", nameWidth, v.Name)
+	}
+	if v.State == voyage.Archived {
+		return l.dim.Render(name + more)
 	}
 	text := l.voyage.Render(name)
-	if pr != "" {
-		text += l.dim.Render(pr)
+	if more != "" {
+		text += l.dim.Render(more)
 	}
 	return text
 }

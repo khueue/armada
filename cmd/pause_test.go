@@ -13,7 +13,7 @@ import (
 	"github.com/khueue/armada/internal/voyage"
 )
 
-func TestCloseAndResume(t *testing.T) {
+func TestPauseAndResume(t *testing.T) {
 	dir := testkit.Repo(t)
 	testkit.Remote(t, dir, "main")
 	calls := fakeclaude.Install(t)
@@ -59,70 +59,45 @@ func TestCloseAndResume(t *testing.T) {
 		t.Error("want an error for a voyage that does not exist")
 	}
 
-	// Close: sessions go, and the worktree stays for each reason in turn.
-	closing := func(want string) {
-		t.Helper()
-		out, err := armada(t, dir, "close", "one")
-		if err != nil || !strings.Contains(out, want) {
-			t.Errorf("close: %q, %v, want %q", out, err, want)
-		}
-	}
+	// Pause: the sessions go, the admiral's last, as the admiral may be the
+	// one pausing. The worktree stays, whatever is in it.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
-	fakegh.Install(t, "")
-	closing("could not look up the PR")
-	// The admiral's session goes last: the admiral may be the one closing.
+	testkit.Write(t, filepath.Join(worktree, "new.txt"), "x")
+	says(t, "Voyage one paused: its agents are stopped, and nothing is lost\n", dir, "pause", "one")
 	if got := calls(); !strings.Contains(got, "rm bbbbbbbb\n") || !strings.HasSuffix(got, "rm aaaaaaaa\n") {
-		t.Errorf("close calls: %s", got)
+		t.Errorf("pause calls: %s", got)
 	}
-	if v = find(t, dir, "one"); !v.Closed {
+	if v = find(t, dir, "one"); v.State != voyage.Paused || !testkit.Exists(filepath.Join(worktree, "new.txt")) {
 		t.Errorf("voyage: %+v", v)
 	}
-	fakeclaude.SetSessions(t)
-	fakegh.Install(t, "[]")
-	closing("the branch has no PR")
-	fakegh.Install(t, `[{"number":7,"state":"OPEN"}]`)
-	closing("PR #7 is open")
-	fakegh.Install(t, `[{"number":7,"state":"MERGED"}]`)
-	testkit.Write(t, filepath.Join(worktree, "new.txt"), "x")
-	closing("changes that are not committed")
-	testkit.Git(t, worktree, "add", ".")
-	testkit.Git(t, worktree, "commit", "-q", "-m", "work")
-	closing("commits that are not pushed")
-	if v = find(t, dir, "one"); v.PR != 7 {
-		t.Errorf("PR: %+v", v)
+	// Paused again, it takes whatever is left.
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+	calls()
+	must(t, dir, "pause", "one")
+	if got := calls(); !strings.HasSuffix(got, "rm aaaaaaaa\n") {
+		t.Errorf("pause again: %s", got)
 	}
 
-	// Resuming a closed voyage opens it again.
+	// Resuming a paused voyage opens it again.
+	fakeclaude.SetSessions(t)
 	if _, err := armada(t, dir, "resume", "one"); err == nil {
 		t.Error("the admiral cannot restart here")
 	}
-	if v = find(t, dir, "one"); v.Closed {
-		t.Error("the voyage is still closed")
+	if v = find(t, dir, "one"); v.State != voyage.Open {
+		t.Error("the voyage is still paused")
 	}
 
-	// Pushed, clean and merged, but git will not let it go: it stays, with
-	// git's reason.
-	testkit.Git(t, worktree, "push", "-q", "origin", "one")
-	testkit.Git(t, dir, "worktree", "lock", worktree)
-	closing("worktree kept: git worktree remove")
-	testkit.Git(t, dir, "worktree", "unlock", worktree)
-
-	// Now the worktree goes, and the folder stays.
-	closing("worktree removed")
-	if testkit.Exists(worktree) {
-		t.Error("the worktree is still there")
+	// An archived voyage has nothing to pause.
+	if err := v.Change(func(v *voyage.Voyage) { v.State = voyage.Archived }); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := voyage.Find(dir, "one"); err != nil {
-		t.Errorf("the voyage's folder went: %v", err)
-	}
-	says(t, "Voyage one closed: its worktree was gone already\n", dir, "close", "one")
-	refused(t, "no worktree", dir, "resume", "one")
-	if _, err := armada(t, dir, "close", "missing"); err == nil {
+	refused(t, "voyage one is archived, and has nothing to pause: `armada resume one` opens it again", dir, "pause", "one")
+	if _, err := armada(t, dir, "pause", "missing"); err == nil {
 		t.Error("want an error for a voyage that does not exist")
 	}
 }
 
-func TestPRAndClosed(t *testing.T) {
+func TestPRAndPaused(t *testing.T) {
 	dir := testkit.Repo(t)
 	must(t, dir, "init")
 	fakeclaude.Install(t)
@@ -150,17 +125,17 @@ func TestPRAndClosed(t *testing.T) {
 		t.Error("want an error outside a voyage's worktree")
 	}
 
-	// A closed voyage is one line, under the open ones.
-	must(t, dir, "close", "a")
+	// A paused voyage is one line, in its place, without its PR.
+	must(t, dir, "pause", "a")
 	out, err := armada(t, dir, "status")
-	if err != nil || out != "TODAY\nb\n└─ admiral       ◆ awaiting you\n\nCLOSED\na  PR #34\n" {
+	if err != nil || out != "TODAY\na  paused\n\nb\n└─ admiral       ◆ awaiting you\n" {
 		t.Errorf("status: %q, %v", out, err)
 	}
 }
 
-// With --idle a voyage stays open, untouched, while one of its agents has a
+// With --idle a voyage stays as it is, untouched, while one of its agents has a
 // turn under way or about to start, and the agents are named.
-func TestCloseIdle(t *testing.T) {
+func TestPauseIdle(t *testing.T) {
 	dir, worktree := started(t, "one")
 	fakegh.Install(t, "[]")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
@@ -174,8 +149,8 @@ func TestCloseIdle(t *testing.T) {
 	}
 	open := func(want string) {
 		t.Helper()
-		refused(t, "voyage one stays open: "+want, dir, "close", "--idle", "one")
-		if v := find(t, dir, "one"); v.Closed || time.Since(v.Active) < 47*time.Hour || strings.Contains(calls(), "rm ") {
+		refused(t, "voyage one stays open: "+want, dir, "pause", "--idle", "one")
+		if v := find(t, dir, "one"); v.State != voyage.Open || time.Since(v.Active) < 47*time.Hour || strings.Contains(calls(), "rm ") {
 			t.Errorf("%s: it was touched: %+v", want, v)
 		}
 	}
@@ -186,16 +161,16 @@ func TestCloseIdle(t *testing.T) {
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
 	open("the reviewer is about to start on a letter")
 	voyage.Grace = 0
-	if out := must(t, dir, "close", "--idle", "one"); !strings.HasPrefix(out, "Voyage one closed") || !find(t, dir, "one").Closed {
-		t.Errorf("close: %q", out)
+	if out := must(t, dir, "pause", "--idle", "one"); !strings.HasPrefix(out, "Voyage one paused") || find(t, dir, "one").State == voyage.Open {
+		t.Errorf("pause: %q", out)
 	}
-	// A session that still works in a closed voyage is left alone too.
+	// A session that still works in a paused voyage is left alone too.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy)
-	refused(t, "voyage one is closed already, and is left as it is: the admiral works", dir, "close", "--idle", "one")
-	refused(t, `no voyage "nine"`, dir, "close", "--idle", "nine")
+	refused(t, "voyage one is paused already, and is left as it is: the admiral works", dir, "pause", "--idle", "one")
+	refused(t, `no voyage "nine"`, dir, "pause", "--idle", "nine")
 }
 
-// An agent stopped before its voyage is closed or deleted is still on
+// An agent stopped before its voyage is paused or deleted is still on
 // Claude Code's list, and is taken off it too.
 func TestStoppedAgentsAreRemoved(t *testing.T) {
 	dir, worktree := started(t, "one")
@@ -204,7 +179,7 @@ func TestStoppedAgentsAreRemoved(t *testing.T) {
 	write(t, worktree, "reviewer")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+stopped)
 	calls := fakeclaude.Install(t)
-	for _, args := range [][]string{{"close", "one"}, {"rm", "one", "--yes"}} {
+	for _, args := range [][]string{{"pause", "one"}} {
 		calls()
 		must(t, dir, args...)
 		if got := calls(); !strings.Contains(got, "rm bbbbbbbb\n") {
@@ -303,15 +278,15 @@ func TestResumeNoVoyage(t *testing.T) {
 	}
 }
 
-// A closed voyage can be taken off the tree with nothing of it lost, and
+// A paused voyage can be taken off the tree with nothing of it lost, and
 // brought back.
 func TestForget(t *testing.T) {
 	dir, _ := started(t, "one")
 	must(t, dir, "new", "two", "--base", "main")
 	folder := func() string { return find(t, dir, "one").Folder }()
 
-	// Only a closed voyage, and there is none to bring back yet.
-	refused(t, "voyage one is open: close it first", dir, "forget", "one")
+	// Only a paused or archived voyage, and there is none to bring back yet.
+	refused(t, "voyage one is open: pause it first", dir, "forget", "one")
 	refused(t, `no voyage "nine"`, dir, "forget", "nine")
 	says(t, "No voyage is forgotten.\n", dir, "forget")
 	refused(t, "--undo takes the name", dir, "forget", "--undo")
@@ -319,9 +294,9 @@ func TestForget(t *testing.T) {
 
 	// Forgotten, it is in neither the tree nor its JSON, and everything
 	// of it stays.
-	must(t, dir, "close", "one")
+	must(t, dir, "pause", "one")
 	says(t, "Voyage one forgotten: `armada forget --undo one` brings it back\n", dir, "forget", "one")
-	if out, err := armada(t, dir, "status"); err != nil || strings.Contains(out, "one") || strings.Contains(out, "CLOSED") {
+	if out, err := armada(t, dir, "status"); err != nil || strings.Contains(out, "one") || strings.Contains(out, "paused") {
 		t.Errorf("status after forgetting: %q, %v", out, err)
 	}
 	if out, err := armada(t, dir, "status", "--json"); err != nil || strings.Contains(out, `"one"`) || !strings.Contains(out, `"two"`) {
@@ -338,33 +313,34 @@ func TestForget(t *testing.T) {
 	// The list names it, and its name stays taken.
 	says(t, "one\n`armada forget --undo <name>` brings one back to the tree.\n", dir, "forget")
 	if _, err := armada(t, dir, "new", "one", "--base", "main"); err == nil ||
-		!strings.Contains(err.Error(), `voyage "one" exists already, forgotten: `+"`armada forget --undo one` brings it back, and `armada rm one` deletes it") {
+		!strings.Contains(err.Error(), `voyage "one" exists already, forgotten: `+"`armada forget --undo one` brings it back, and `armada delete one` deletes it once it is archived") {
 		t.Errorf("a new voyage by a forgotten one's name: %v", err)
 	}
 
-	// Brought back, it is among the closed voyages again.
-	says(t, "Voyage one is back among the closed voyages\n", dir, "forget", "--undo", "one")
-	if out, err := armada(t, dir, "status"); err != nil || !strings.HasSuffix(out, "\nCLOSED\none\n") {
+	// Brought back, it is paused in the tree again.
+	says(t, "Voyage one is back in the tree, paused\n", dir, "forget", "--undo", "one")
+	if out, err := armada(t, dir, "status"); err != nil || !strings.Contains(out, "\none  paused\n") {
 		t.Errorf("status after undo: %q, %v", out, err)
 	}
 
 	// Resuming a forgotten voyage brings it back open.
 	must(t, dir, "forget", "one")
 	must(t, dir, "resume", "one")
-	if v, err := voyage.Find(dir, "one"); err != nil || v.Closed || v.Forgotten {
+	if v, err := voyage.Find(dir, "one"); err != nil || v.State != voyage.Open || v.Forgotten {
 		t.Errorf("resumed: %+v, %v", v, err)
 	}
 
-	// A forgotten voyage can be deleted by its name.
-	must(t, dir, "close", "one")
+	// A forgotten voyage can be archived and deleted by its name.
+	must(t, dir, "pause", "one")
 	must(t, dir, "forget", "one")
-	must(t, dir, "rm", "one", "--yes")
+	must(t, dir, "archive", "one", "--yes")
+	must(t, dir, "delete", "one", "--yes")
 	if _, err := os.Stat(folder); !os.IsNotExist(err) {
-		t.Errorf("the folder after rm: %v", err)
+		t.Errorf("the folder after delete: %v", err)
 	}
 
 	// A record that cannot be written is said.
-	must(t, dir, "close", "two")
+	must(t, dir, "pause", "two")
 	two := find(t, dir, "two")
 	if err := os.Chmod(two.Folder, 0o555); err != nil {
 		t.Fatal(err)
@@ -395,80 +371,4 @@ func TestForget(t *testing.T) {
 			t.Errorf("%v without a fleet", args)
 		}
 	}
-}
-
-func TestRemove(t *testing.T) {
-	dir := testkit.Repo(t)
-	calls := fakeclaude.Install(t)
-	must(t, dir, "init")
-	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
-	fakegh.Install(t, "[]")
-	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
-	for _, name := range []string{"group/one", "two"} {
-		must(t, dir, "new", name, "--base", "main")
-	}
-	worktree := worktreeOf(t, dir, "group/one")
-	one := find(t, dir, "group/one")
-	folder := one.Folder
-
-	// Only a closed voyage can go.
-	refused(t, "close it first", dir, "rm", "group/one", "--yes")
-	if _, err := armada(t, dir, "rm", "missing"); err == nil {
-		t.Error("want an error for a voyage that does not exist")
-	}
-	must(t, dir, "close", "group/one")
-
-	// It says what is lost, and anything but y removes nothing.
-	for file, text := range map[string]string{
-		filepath.Join(folder, "plan.md"):                               "plan",
-		filepath.Join(folder, "shots", "a.txt"):                        "a picture",
-		filepath.Join(folder, "locks", "voyage"):                       "",
-		filepath.Join(folder, "letters", "admiral", "001-reviewer.md"): "fine",
-		filepath.Join(worktree, "new.txt"):                             "x",
-	} {
-		testkit.Write(t, file, text)
-	}
-	// The repo has no remote, so the first commit counts as not pushed too.
-	testkit.Git(t, worktree, "commit", "-q", "--allow-empty", "-m", "work")
-	out, err := armada(t, dir, "rm", "group/one")
-	want := "Delete group/one for good? Lost: changes that are not committed, 2 commits that are not pushed, plan.md, shots/, 1 letter. [y/N] Nothing deleted.\n"
-	if err != nil || out != want {
-		t.Errorf("rm without a yes: %q, %v", out, err)
-	}
-	if !testkit.Exists(worktree) {
-		t.Error("the worktree went without a yes")
-	}
-
-	// With a yes: the session, worktree, branch, folder and its group go.
-	calls()
-	stdin = "y\n"
-	if out, err := armada(t, dir, "rm", "group/one"); err != nil || !strings.HasSuffix(out, "Voyage group/one deleted\n") {
-		t.Errorf("rm: %q, %v", out, err)
-	}
-	if got := calls(); !strings.Contains(got, "rm aaaaaaaa\n") {
-		t.Errorf("rm calls: %s", got)
-	}
-	for _, gone := range []string{worktree, folder} {
-		if testkit.Exists(gone) {
-			t.Errorf("%s is still there", gone)
-		}
-	}
-	if out := testkit.Git(t, dir, "branch", "--list", "group/one"); out != "" {
-		t.Errorf("the branch is still there: %s", out)
-	}
-	if _, err := voyage.Find(dir, "two"); err != nil {
-		t.Errorf("the other voyage went: %v", err)
-	}
-
-	// A voyage whose worktree went at close is removed with --yes too.
-	fakeclaude.SetSessions(t)
-	must(t, dir, "close", "two")
-	testkit.Git(t, dir, "worktree", "remove", worktreeOf(t, dir, "two"))
-	says(t, "Voyage two deleted\n", dir, "rm", "two", "-y")
-
-	// status names Armada's worktrees that have no voyage, and only those.
-	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "x", filepath.Join(dir, ".armada", "worktrees", "lost"))
-	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "y", filepath.Join(dir, ".claude", "worktrees", "other"))
-	want = "No voyages.\nWorktree without a voyage: " + filepath.Join(".armada", "worktrees", "lost") + "\n"
-	says(t, want, dir, "status")
 }

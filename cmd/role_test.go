@@ -109,11 +109,11 @@ func TestRoleEditWithAVoyageOpen(t *testing.T) {
 	if out, err := armada(t, dir, "role", "edit"); err != nil || !strings.HasPrefix(out, "Roles: ") || !strings.Contains(out, note) {
 		t.Errorf("role edit that changed a role: %q, %v", out, err)
 	}
-	// A closed voyage has no agent to tell.
+	// A paused voyage has no agent to tell.
 	t.Setenv(fakeclaude.EditEnv, "")
-	must(t, dir, "close", "one")
+	must(t, dir, "pause", "one")
 	t.Setenv(fakeclaude.EditEnv, filepath.Join(dir, ".armada", "roles", "reviewer.md"))
 	if out, err := armada(t, dir, "role", "edit"); err != nil || strings.Contains(out, note) {
-		t.Errorf("role edit with every voyage closed: %q, %v", out, err)
+		t.Errorf("role edit with every voyage paused: %q, %v", out, err)
 	}
 }

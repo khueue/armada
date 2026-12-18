@@ -1,8 +1,11 @@
 package ui
 
 import (
+	"slices"
+
 	tea "charm.land/bubbletea/v2"
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -73,9 +76,20 @@ func (m *Model) key(key string) tea.Cmd {
 			m.mode = modeConfirm
 			m.ask = askMsg{"End the governor's session? The next one starts anew.", "Ending the governor's session…", m.act.EndGovernor}
 		}
-		if name != "" && m.busy == "" {
+	case "p":
+		if name != "" && m.busy == "" && m.can(voyage.Pause) {
 			m.mode = modeConfirm
-			m.ask = askMsg{"Close " + name + "? Its agents stop.", "Closing " + name + "…", func() (string, error) { return m.act.Close(name) }}
+			m.ask = askMsg{"Pause " + name + "? Its agents stop.", "Pausing " + name + "…", func() (string, error) { return m.act.Pause(name) }}
+		}
+	case "a":
+		if name != "" && m.busy == "" && m.can(voyage.Archive) {
+			return func() tea.Msg {
+				question, err := m.act.AskArchive(name)
+				if err != nil {
+					return asideMsg{err}
+				}
+				return askMsg{question, "Archiving " + name + "…", func() (string, error) { return m.act.Archive(name) }}
+			}
 		}
 	case "f":
 		// Forgetting loses nothing, so it asks nothing.
@@ -83,21 +97,28 @@ func (m *Model) key(key string) tea.Cmd {
 			return m.run("Forgetting "+name+"…", func() (string, error) { return m.act.Forget(name) })
 		}
 	case "d":
-		if name != "" && m.busy == "" {
+		if name != "" && m.busy == "" && m.can(voyage.Delete) {
 			return func() tea.Msg {
-				question, err := m.act.Ask(name)
+				question, err := m.act.AskDelete(name)
 				if err != nil {
 					return asideMsg{err}
 				}
-				return askMsg{question, "Deleting " + name + "…", func() (string, error) { return m.act.Remove(name) }}
+				return askMsg{question, "Deleting " + name + "…", func() (string, error) { return m.act.Delete(name) }}
 			}
-		}
-	case "r":
-		if name != "" {
-			return m.run("Resuming "+name+"…", func() (string, error) { return m.act.Resume(name) })
 		}
 	}
 	return nil
+}
+
+// can says whether the selected voyage can take the step. When it cannot,
+// the line under the tree says why, and which step comes first.
+func (m *Model) can(step string) bool {
+	v := m.current().voyage
+	if err := voyage.CheckStep(v.Name, v.State, step); err != nil {
+		m.fail(err)
+		return false
+	}
+	return true
 }
 
 // typeFilter handles a key while the filter is typed. The tree follows
@@ -157,9 +178,11 @@ func (m *Model) openGovernor() tea.Cmd {
 
 // attach shows the selected agent, or the admiral on a voyage's line: in Rex
 // as a pane beside the tree, elsewhere in this terminal, coming back to the
-// tree when the user leaves the session. On the governor's line it shows
-// the governor, and on the heading of the closed voyages it folds them or
-// shows them.
+// tree when the user leaves the session. A voyage that is paused or archived,
+// or whose admiral or an agent with unread letters does not run, is resumed
+// first: in Rex the selected agent is then shown, and elsewhere Enter again
+// attaches. On the governor's line it shows the governor, and on the
+// heading of the archived voyages it folds them or shows them.
 func (m *Model) attach() tea.Cmd {
 	r := m.current()
 	agent := r.agent
@@ -175,11 +198,30 @@ func (m *Model) attach() tea.Cmd {
 	case voyageRow:
 		agent = r.voyage.Agents[0]
 	}
+	// In Rex, Open resumes a voyage that needs it, and shows the selected
+	// agent.
 	if m.act.Open != nil {
 		return func() tea.Msg { return asideMsg{m.act.Open(r.voyage.Name, agent.Role)} }
+	}
+	if stale(r.voyage) {
+		name := r.voyage.Name
+		return m.run("Resuming "+name+"…", func() (string, error) { return m.act.Resume(name) })
 	}
 	if agent.State == voyage.NotStarted || agent.State == voyage.Stopped {
 		return nil
 	}
 	return tea.ExecProcess(claude.Attach(agent.SessionID), func(error) tea.Msg { return asideMsg{} })
+}
+
+// stale says whether the voyage is to be resumed before it is shown: it is
+// paused or archived, or its admiral, or an agent that a letter waits for,
+// does not run.
+func stale(v voyage.View) bool {
+	if v.State == voyage.Paused || v.State == voyage.Archived {
+		return true
+	}
+	return slices.ContainsFunc(v.Agents, func(a voyage.AgentView) bool {
+		gone := a.State == voyage.Stopped || a.State == voyage.NotStarted
+		return gone && (a.Role == role.Admiral || a.Unread > 0 && a.SessionID != "")
+	})
 }

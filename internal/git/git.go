@@ -57,6 +57,55 @@ func AddWorktree(root, path, branch, base string) error {
 	return err
 }
 
+// AddWorktreeOn creates a worktree at path, on a branch that exists. A
+// worktree that git still lists there, though its folder is gone, is
+// forgotten first.
+func AddWorktreeOn(root, path, branch string) error {
+	if _, err := run(root, "worktree", "prune"); err != nil {
+		return err
+	}
+	_, err := run(root, "worktree", "add", path, branch)
+	return err
+}
+
+// CheckedOut returns the worktree, the main checkout among them, that has
+// the branch checked out, or "" when none has.
+func CheckedOut(root, branch string) (string, error) {
+	if _, err := run(root, "worktree", "prune"); err != nil {
+		return "", err
+	}
+	out, err := run(root, "worktree", "list", "--porcelain")
+	if err != nil {
+		return "", err
+	}
+	path := ""
+	for line := range strings.SplitSeq(out, "\n") {
+		if p, ok := strings.CutPrefix(line, "worktree "); ok {
+			path = p
+		}
+		if line == "branch refs/heads/"+branch {
+			return path, nil
+		}
+	}
+	return "", nil
+}
+
+// IgnoredFiles lists what git ignores in the worktree, as git status does:
+// a folder that is ignored whole is one entry, with a "/" at its end.
+func IgnoredFiles(worktree string) ([]string, error) {
+	out, err := run(worktree, "status", "--porcelain", "--ignored")
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for line := range strings.SplitSeq(out, "\n") {
+		if file, ok := strings.CutPrefix(line, "!! "); ok {
+			files = append(files, file)
+		}
+	}
+	return files, nil
+}
+
 // run returns what git writes to standard output. Its warnings go to
 // standard error, and are no part of an answer.
 func run(dir string, args ...string) (string, error) {

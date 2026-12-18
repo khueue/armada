@@ -38,11 +38,11 @@ func (m *Model) show() {
 		}
 	}
 	var views []voyage.View
-	closed := false // the selected voyage is, and passes the filter
+	archived := false // the selected voyage is, and passes the filter
 	for _, v := range m.all {
 		if matches(v, m.filter) {
 			views = append(views, v)
-			closed = closed || v.Closed && v.ID == at.id
+			archived = archived || v.State == voyage.Archived && v.ID == at.id
 		}
 	}
 	fold := foldNever
@@ -59,9 +59,9 @@ func (m *Model) show() {
 	if m.selected < 0 {
 		m.selected = m.find(spot{kind: voyageRow, id: at.id})
 	}
-	// A voyage folded away, as one just closed, leaves the selection on
+	// A voyage folded away, as one just archived, leaves the selection on
 	// the heading it is folded into.
-	if m.selected < 0 && closed {
+	if m.selected < 0 && archived {
 		m.selected = m.find(spot{kind: foldRow})
 	}
 	if m.selected < 0 && gone {

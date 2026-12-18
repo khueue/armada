@@ -1,7 +1,7 @@
 // Package governor holds the repo's governor: the one agent that is no
 // part of a voyage. It stays in the main checkout, and on the user's word
-// starts, closes, resumes and forgets voyages, makes small changes and answers
-// questions. Armada keeps its session's id in .armada/governor.json, with the
+// starts, pauses, archives, resumes and forgets voyages, makes small changes
+// and answers questions. Armada keeps its session's id in .armada/governor.json, with the
 // guide that session has read.
 package governor
 

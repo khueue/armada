@@ -4,7 +4,7 @@
   "base": "origin/main",
   "worktree": ".armada/worktrees/261203-141526",
   "pr": 117,
-  "closed": true,
+  "state": "archived",
   "letters": 6,
   "agents": {
     "admiral": { "sessionId": "55555555-0000-0000-0000-000000000001", "read": 6, "countAtRead": 6, "told": 6, "toldAt": "2026-12-03T15:40:00Z" }

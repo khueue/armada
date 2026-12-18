@@ -221,9 +221,9 @@ func TestSendRefuses(t *testing.T) {
 	if v := find(t, dir, "one"); len(v.Letters) != 0 {
 		t.Errorf("letters: %+v", v.Letters)
 	}
-	// Nothing is sent in a voyage that is closed.
-	must(t, dir, "close", "one")
-	send("voyage one is closed: `armada resume one` opens it again", dir, "admiral", "-", "--voyage", "one")
+	// Nothing is sent in a voyage that is paused.
+	must(t, dir, "pause", "one")
+	send("voyage one is paused: `armada resume one` opens it again", dir, "admiral", "-", "--voyage", "one")
 }
 
 // When Claude Code does not take the prompt, an idle role is stopped and
@@ -512,20 +512,20 @@ func TestOneCommandAtATime(t *testing.T) {
 	if got := calls(); strings.Contains(got, "rm ") || strings.Contains(got, "--resume") {
 		t.Errorf("resume calls: %s", got)
 	}
-	// One that is started for the first time while its voyage closes goes too.
+	// One that is started for the first time while its voyage is paused goes too.
 	if err := v.Change(func(v *voyage.Voyage) { delete(v.Agents, "reviewer") }); err != nil {
 		t.Fatal(err)
 	}
 	meanwhile()
-	must(t, dir, "close", "one")
+	must(t, dir, "pause", "one")
 	if got := calls(); !strings.Contains(got, "rm bbbbbbbb\n") {
-		t.Errorf("close calls: %s", got)
+		t.Errorf("pause calls: %s", got)
 	}
 }
 
-// A letter that was filed just before its voyage was closed starts and
+// A letter that was filed just before its voyage was paused starts and
 // tells nobody in it.
-func TestReachInClosedVoyage(t *testing.T) {
+func TestReachInPausedVoyage(t *testing.T) {
 	dir, _ := started(t, "one")
 	if err := (governor.Governor{SessionID: "99999999-full"}).Save(dir); err != nil {
 		t.Fatal(err)
@@ -539,14 +539,14 @@ func TestReachInClosedVoyage(t *testing.T) {
 		}
 	}
 	other := stale
-	if err := other.Change(func(v *voyage.Voyage) { v.Closed = true }); err != nil {
+	if err := other.Change(func(v *voyage.Voyage) { v.State = voyage.Paused }); err != nil {
 		t.Fatal(err)
 	}
 	calls := fakeclaude.Install(t)
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "99999999 "+done)
 	for _, to := range []string{"reviewer", "admiral"} {
 		before := stale
-		if did, err := reach(dir, &before, to); err != nil || did.anew || did.said != "is not told, as the voyage is closed: the letter waits" {
+		if did, err := reach(dir, &before, to); err != nil || did.anew || did.said != "is not told, as the voyage is paused: the letter waits" {
 			t.Errorf("the %s: %+v, %v", to, did, err)
 		}
 	}
@@ -701,7 +701,7 @@ func TestWhenClaudeFails(t *testing.T) {
 	}{
 		{dir, []string{"status"}},
 		{dir, []string{"open", "one"}},
-		{dir, []string{"close", "one"}},
+		{dir, []string{"pause", "one"}},
 		{dir, []string{"resume", "one"}},
 		{worktree, []string{"stop", "reviewer"}},
 		{worktree, []string{"wait"}},
@@ -710,7 +710,7 @@ func TestWhenClaudeFails(t *testing.T) {
 		stdin = "More."
 		refused(t, "claude agents", c.dir, c.args...)
 	}
-	if v := one(); v.Closed || len(v.Letters) != 2 || v.Agents["reviewer"].Told != 1 {
+	if v := one(); v.State != voyage.Open || len(v.Letters) != 2 || v.Agents["reviewer"].Told != 1 {
 		t.Errorf("voyage: %+v", v)
 	}
 
@@ -724,40 +724,32 @@ func TestWhenClaudeFails(t *testing.T) {
 		t.Errorf("voyage: %+v", v)
 	}
 
-	// Close: an agent's session that cannot be removed stops it, and the
+	// Pause: an agent's session that cannot be removed stops it, and the
 	// voyage stays open.
-	if _, err := armada(t, dir, "close", "one"); err == nil || one().Closed {
-		t.Errorf("close: %v, closed %v", err, one().Closed)
+	if _, err := armada(t, dir, "pause", "one"); err == nil || one().State != voyage.Open {
+		t.Errorf("pause: %v, paused %v", err, one().State != voyage.Open)
 	}
-	// The admiral's goes last, after the close is recorded.
+	// The admiral's goes last, after the pause is recorded.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
-	if _, err := armada(t, dir, "close", "one"); err == nil || !one().Closed {
-		t.Errorf("close with only the admiral left: %v, closed %v", err, one().Closed)
+	if _, err := armada(t, dir, "pause", "one"); err == nil || one().State == voyage.Open {
+		t.Errorf("pause with only the admiral left: %v, paused %v", err, one().State != voyage.Open)
 	}
-
-	// Remove: nothing goes while a session cannot be removed.
-	refused(t, "claude rm aaaaaaaa", dir, "rm", "one", "--yes")
-	if !testkit.Exists(worktree) {
-		t.Error("the worktree went")
-	}
-	t.Setenv(fakeclaude.FailEnv, "")
-	says(t, "Voyage one deleted\n", dir, "rm", "one", "--yes")
 }
 
 // A voyage with only an admiral has no other agent whose end would fail
 // first: it stays open, and keeps its worktree, all the same.
-func TestCloseWhenSessionsCannotBeListed(t *testing.T) {
+func TestPauseWhenSessionsCannotBeListed(t *testing.T) {
 	dir, worktree := started(t, "one")
 	fakegh.Install(t, "[]")
 	fakerex.Install(t)
 	t.Setenv(fakeclaude.FailEnv, "agents")
-	refused(t, "claude agents", dir, "close", "one")
-	if find(t, dir, "one").Closed || !testkit.Exists(worktree) {
-		t.Error("the voyage is closed, or its worktree is gone")
+	refused(t, "claude agents", dir, "pause", "one")
+	if find(t, dir, "one").State != voyage.Open || !testkit.Exists(worktree) {
+		t.Error("the voyage is paused, or its worktree is gone")
 	}
 	t.Setenv(fakeclaude.FailEnv, "")
-	must(t, dir, "close", "one")
-	if !find(t, dir, "one").Closed {
+	must(t, dir, "pause", "one")
+	if find(t, dir, "one").State == voyage.Open {
 		t.Error("the voyage is still open")
 	}
 }

@@ -88,9 +88,11 @@ func TestModel(t *testing.T) {
 	if name, role := selection(m); name != "group/two" || role != "admiral" {
 		t.Fatalf("at the bottom: %s %s", name, role)
 	}
-	if press(m, "enter") != nil {
-		t.Error("enter on a stopped agent does nothing")
+	// Enter on a voyage whose admiral does not run resumes it first.
+	if press(m, "enter") == nil || m.busy != "Resuming group/two…" {
+		t.Errorf("enter on a stopped admiral: %q", m.busy)
 	}
+	m.busy = ""
 
 	// A small window scrolls to the selection, and one too small for the
 	// tree still shows the selected line.
@@ -168,8 +170,10 @@ func TestModelActions(t *testing.T) {
 				said, err := act("new")("")
 				return "261215-104230", said, err
 			},
-			Close: act("close"), Resume: act("resume"), Remove: act("remove"),
-			Ask: func(name string) (string, error) { return "Delete " + name + " for good? Lost: plan.md.", askFail },
+			Pause: act("pause"), Resume: act("resume"), Delete: act("delete"),
+			AskDelete: func(name string) (string, error) {
+				return "Delete " + name + " for good? This goes:\n  - plan.md\nStays: PR #3.", askFail
+			},
 		})
 	m.Update(m.refresh())
 	// do runs an action's command and the reload that follows it.
@@ -189,7 +193,7 @@ func TestModelActions(t *testing.T) {
 	if got := m.View().Content; !strings.Contains(got, "Starting a voyage…") {
 		t.Errorf("busy: %s", got)
 	}
-	if press(m, "r") != nil || press(m, "n") != nil {
+	if press(m, "p") != nil || press(m, "n") != nil {
 		t.Error("one action at a time")
 	}
 	do(cmd)
@@ -200,40 +204,42 @@ func TestModelActions(t *testing.T) {
 		t.Errorf("after new: %s", got)
 	}
 
-	// Close asks first.
-	press(m, "c")
-	if got := m.View().Content; !strings.Contains(got, "Close 261215-104230?") {
+	// Pause asks first.
+	press(m, "p")
+	if got := m.View().Content; !strings.Contains(got, "Pause 261215-104230?") {
 		t.Errorf("confirm: %s", got)
 	}
 	if press(m, "n") != nil {
 		t.Error("any other key is a no")
 	}
-	press(m, "c")
+	press(m, "p")
 	do(press(m, "y"))
 
-	// Remove asks what the action says, and only y removes.
+	// Delete asks what the action says, a line each, and only y deletes.
 	m.Update(press(m, "d")())
-	if got := m.View().Content; !strings.Contains(got, "Delete 261215-104230 for good? Lost: plan.md.") {
-		t.Errorf("remove question: %s", got)
+	if got := trimmed(m); !strings.Contains(got, " Delete 261215-104230 for good? This goes:\n   - plan.md\n Stays: PR #3.\n y yes") {
+		t.Errorf("delete question: %s", got)
 	}
 	if press(m, "x") != nil {
 		t.Error("any other key is a no")
 	}
 	m.Update(press(m, "d")())
 	do(press(m, "y"))
-	askFail = errors.New("not closed")
+	askFail = errors.New("not there")
 	do(press(m, "d"))
-	if got := m.View().Content; !strings.Contains(got, "Error: not closed") {
-		t.Errorf("remove that cannot be asked: %s", got)
+	if got := m.View().Content; !strings.Contains(got, "Error: not there") {
+		t.Errorf("delete that cannot be asked: %s", got)
 	}
 
-	// Resume, and an action that fails.
+	// Enter on a paused voyage resumes it, and an action that fails.
+	views[0].State = voyage.Paused
+	m.Update(m.refresh())
 	fail = errors.New("boom")
-	do(press(m, "r"))
+	do(press(m, "enter"))
 	if got := m.View().Content; !strings.Contains(got, "Error: boom") {
 		t.Errorf("after a failure: %s", got)
 	}
-	if got := strings.Join(calls, ", "); got != "new , close 261215-104230, remove 261215-104230, resume 261215-104230" {
+	if got := strings.Join(calls, ", "); got != "new , pause 261215-104230, delete 261215-104230, resume 261215-104230" {
 		t.Errorf("calls: %s", got)
 	}
 }
@@ -256,11 +262,11 @@ func TestNarrowPane(t *testing.T) {
 		t.Errorf("lines that fit stay, longer ones are cut: %s", got)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 21, Height: 40})
-	m.Update(doneMsg{said: "Voyage solo closed, worktree kept"})
-	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       …") || !strings.Contains(narrow, " ✓ Voyage solo") || !strings.Contains(narrow, "\n   closed, worktree") {
+	m.Update(doneMsg{said: "Voyage solo paused, nothing lost"})
+	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       …") || !strings.Contains(narrow, " ✓ Voyage solo") || !strings.Contains(narrow, "\n   paused, nothing") {
 		t.Errorf("a narrow pane cuts lines and wraps the message: %s", narrow)
 	}
-	if !strings.Contains(got, "/ filter\n n new · c close · r resume\n") || !strings.Contains(got, " f forget · d delete\n ? explain") || strings.Contains(got, "enter attach · / filter") {
+	if !strings.Contains(got, "/ filter\n n new · p pause · a archive\n f forget · d delete\n ? explain") || strings.Contains(got, "enter attach · / filter") {
 		t.Errorf("narrow screen: %s", got)
 	}
 }
@@ -381,6 +387,9 @@ func TestGovernor(t *testing.T) {
 	fail = nil
 
 	// c asks first, and only y ends the session.
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "g governor · c end · ? explain") {
+		t.Errorf("c on the governor's line: %s", got)
+	}
 	press(m, "c")
 	if got := m.View().Content; !strings.Contains(got, "End the governor's session? The next one starts anew.") {
 		t.Errorf("confirm: %s", got)
@@ -432,7 +441,7 @@ func TestGovernor(t *testing.T) {
 		t.Errorf("not started: on the governor %v, %s", m.on(governorRow), got)
 	}
 	press(m, "c")
-	if m.mode != modeTree {
+	if m.mode != modeTree || strings.Contains(ansi.Strip(m.View().Content), "c end") {
 		t.Error("c asks about a governor that never started")
 	}
 
@@ -543,11 +552,11 @@ func TestPaneDuringAnAction(t *testing.T) {
 	var fail error
 	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{
 		Open:  func(name, role string) error { return fail },
-		Close: func(name string) (string, error) { return "closed", nil },
+		Pause: func(name string) (string, error) { return "closed", nil },
 	})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
-	press(m, "c")
+	press(m, "p")
 	closing := press(m, "y")
 	m.Update(press(m, "enter")())
 	if m.busy == "" || press(m, "n") != nil {
@@ -582,7 +591,7 @@ func TestExplainedKeys(t *testing.T) {
 	}
 	press(m, "?")
 	got := shown(m)
-	for _, want := range []string{"\n d      delete a closed voyage for good: ", "\n enter  show the voyage's agents", "\n c      close the voyage: ", "\n ?      fold"} {
+	for _, want := range []string{"\n d      delete an archived voyage for good: ", "\n enter  show the voyage's agents", "\n p      pause the voyage: ", "\n ?      fold"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the explained keys lack %q: %s", want, got)
 		}
@@ -600,17 +609,17 @@ func TestExplainedKeys(t *testing.T) {
 	for range 5 {
 		press(m, "down")
 	}
-	if got := shown(m); !m.on(foldRow) || !strings.Contains(got, "enter  show the closed voyages") {
+	if got := shown(m); !m.on(foldRow) || !strings.Contains(got, "enter  show the archived voyages") {
 		t.Errorf("on the fold: %s", got)
 	}
 	press(m, "enter")
-	if got := shown(m); !strings.Contains(got, "enter  fold the closed voyages") {
+	if got := shown(m); !strings.Contains(got, "enter  fold the archived voyages") {
 		t.Errorf("on the open fold: %s", got)
 	}
 
 	// A low pane keeps the selected line, and is not overrun.
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 16})
-	if got := shown(m); strings.Count(got, "\n") >= 16 || !strings.Contains(got, "CLOSED (10)") || !strings.HasSuffix(strings.TrimRight(got, "\n"), "…") {
+	if got := shown(m); strings.Count(got, "\n") >= 16 || !strings.Contains(got, "ARCHIVED (10)") || !strings.HasSuffix(strings.TrimRight(got, "\n"), "…") {
 		t.Errorf("in a low pane: %s", got)
 	}
 
@@ -665,5 +674,124 @@ func TestAttachToAGoneSession(t *testing.T) {
 	m.Update(m.refresh())
 	if cmd := press(m, "enter"); cmd == nil {
 		t.Error("did not attach to a session that runs")
+	}
+}
+
+// p asks before it pauses, also a voyage that is paused already. On an
+// archived voyage it asks nothing, and the line under the tree says why.
+func TestPauseKey(t *testing.T) {
+	views := []voyage.View{
+		{ID: "p", Name: "p", State: voyage.Paused, Active: time.Now()},
+		{ID: "a", Name: "a", State: voyage.Archived},
+	}
+	var paused []string
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{
+		Pause: func(name string) (string, error) { paused = append(paused, name); return "paused", nil },
+	})
+	m.Update(m.refresh())
+	press(m, "p")
+	if got := shown(m); !strings.Contains(got, "Pause p? Its agents stop.") {
+		t.Errorf("p on a paused voyage: %s", got)
+	}
+	_, next := m.Update(press(m, "y")())
+	m.Update(next())
+	press(m, "j")
+	if press(m, "p") != nil || m.mode != modeTree || len(paused) != 1 {
+		t.Errorf("p on an archived voyage: %v", paused)
+	}
+	if got := shown(m); !strings.Contains(got, "✗ Error: voyage a is archived, and has nothing to pause") {
+		t.Errorf("p on an archived voyage: %s", got)
+	}
+}
+
+// a asks the question the action puts, and only y archives. On an open
+// voyage it asks nothing, and says that pausing comes first.
+func TestArchiveKey(t *testing.T) {
+	views := []voyage.View{
+		{ID: "o", Name: "o", State: voyage.Open, Active: time.Now()},
+		{ID: "p", Name: "p", State: voyage.Paused, Active: time.Now()},
+	}
+	var archived []string
+	var askFail error
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{
+		AskArchive: func(name string) (string, error) {
+			return "Archive " + name + "? This goes:\n  - changes that are not committed", askFail
+		},
+		Archive: func(name string) (string, error) { archived = append(archived, name); return "archived", nil },
+	})
+	m.Update(m.refresh())
+	if press(m, "a") != nil || m.mode != modeTree || !strings.Contains(shown(m), "✗ Error: voyage o is open: pause it first") {
+		t.Errorf("a on an open voyage: %s", shown(m))
+	}
+	press(m, "j")
+	m.Update(press(m, "a")())
+	if got := trimmed(m); !strings.Contains(got, "Archive p? This goes:\n   - changes that are not committed\n y yes") {
+		t.Errorf("the question: %s", got)
+	}
+	_, next := m.Update(press(m, "y")())
+	m.Update(next())
+	if strings.Join(archived, " ") != "p" {
+		t.Errorf("archived: %v", archived)
+	}
+	if press(m, "d") != nil || !strings.Contains(shown(m), "✗ Error: voyage p is paused: archive it first") {
+		t.Errorf("d on a paused voyage: %s", shown(m))
+	}
+	askFail = errors.New("no such voyage")
+	m.Update(press(m, "a")())
+	if got := shown(m); !strings.Contains(got, "Error: no such voyage") || m.mode != modeTree {
+		t.Errorf("a question that cannot be asked: %s", got)
+	}
+}
+
+// trimmed is the screen without colours, and without the spaces at the
+// ends of its lines.
+func trimmed(m *Model) string {
+	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
+	for i, line := range lines {
+		lines[i] = strings.TrimRight(line, " ")
+	}
+	return strings.Join(lines, "\n")
+}
+
+// Enter resumes a voyage before it shows it when it is paused or archived,
+// or when its admiral, or an agent that a letter waits for, does not run.
+// In Rex, Open does both, and shows the selected agent; elsewhere Enter
+// resumes, and Enter again attaches. r is no key any more.
+func TestEnterResumes(t *testing.T) {
+	running := []voyage.AgentView{{Role: "admiral", State: voyage.Idle, SessionID: "a"}}
+	views := []voyage.View{
+		{ID: "o", Name: "o", State: voyage.Open, Active: time.Now(), Agents: running},
+		{ID: "w", Name: "w", State: voyage.Open, Active: time.Now(), Agents: append(running, voyage.AgentView{Role: "reviewer", State: voyage.Stopped, SessionID: "r", Unread: 1})},
+		{ID: "p", Name: "p", State: voyage.Paused, Active: time.Now(), Agents: running},
+	}
+	var calls []string
+	act := Actions{
+		Open:   func(name, role string) error { calls = append(calls, "open "+name+" "+role); return nil },
+		Resume: func(name string) (string, error) { calls = append(calls, "resume "+name); return "resumed", nil },
+	}
+	enter := func(act Actions) string {
+		t.Helper()
+		calls = nil
+		m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, act)
+		m.Update(m.refresh())
+		if press(m, "r") != nil {
+			t.Error("r does something")
+		}
+		for _, at := range []string{"o admiral", "w reviewer", "p "} {
+			for name, role := selection(m); name+" "+role != at; name, role = selection(m) {
+				press(m, "j")
+			}
+			if cmd := press(m, "enter"); cmd != nil {
+				m.Update(cmd())
+			}
+		}
+		return strings.Join(calls, ", ")
+	}
+	if got := enter(act); got != "open o admiral, open w reviewer, open p admiral" {
+		t.Errorf("in Rex: %s", got)
+	}
+	act.Open = nil
+	if got := enter(act); got != "resume w, resume p" {
+		t.Errorf("outside Rex: %s", got)
 	}
 }

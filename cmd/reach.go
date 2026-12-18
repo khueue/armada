@@ -37,7 +37,7 @@ type outcome struct {
 // otherwise left alone, as anyone is who waits for the user. Nobody is told
 // twice of the same letter.
 //
-// In a voyage that has been closed meanwhile nobody is told but the
+// In a voyage that has been paused meanwhile, or archived, nobody is told but the
 // governor, who is no part of it.
 func reach(root string, v *voyage.Voyage, to string) (outcome, error) {
 	// Held to the end: two commands that start or continue one session at
@@ -47,8 +47,8 @@ func reach(root string, v *voyage.Voyage, to string) (outcome, error) {
 		return outcome{}, err
 	}
 	defer unlock()
-	if v.Closed && to != role.Governor {
-		return outcome{said: "is not told, as the voyage is closed: the letter waits"}, nil
+	if v.State != voyage.Open && to != role.Governor {
+		return outcome{said: "is not told, as the voyage is " + v.State + ": the letter waits"}, nil
 	}
 	if !v.Untold(to) {
 		return outcome{said: "knows of it already"}, nil

@@ -1,0 +1,269 @@
+package cmd
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/khueue/armada/internal/fakeclaude"
+	"github.com/khueue/armada/internal/fakerex"
+	"github.com/khueue/armada/internal/testkit"
+	"github.com/khueue/armada/internal/voyage"
+)
+
+// Archiving takes a paused voyage's worktree, after a question that names
+// what goes, and resuming makes it again from the branch, at the same path.
+func TestArchiveAndResume(t *testing.T) {
+	dir, worktree := started(t, "one")
+	state := func() string { return find(t, dir, "one").State }
+
+	// Only a paused voyage.
+	refused(t, "voyage one is open: pause it first", dir, "archive", "one")
+	refused(t, `no voyage "nine"`, dir, "archive", "nine")
+	must(t, dir, "pause", "one")
+
+	// Nothing to lose: one line, which says so.
+	says(t, "Archive one? Nothing is lost: the branch and the folder stay. [y/N] Nothing archived.\n", dir, "archive", "one")
+
+	// Changes and ignored files are named, and anything but y archives
+	// nothing.
+	testkit.Write(t, filepath.Join(worktree, ".gitignore"), "*.env\nbin/\n")
+	testkit.Git(t, worktree, "add", ".gitignore")
+	testkit.Git(t, worktree, "commit", "-q", "-m", "ignore")
+	for _, file := range []string{"a.env", "b.env", "bin/x", "c.env", "new.txt"} {
+		testkit.Write(t, filepath.Join(worktree, file), "x")
+	}
+	stdin = "n\n"
+	want := "Archive one? This goes:\n" +
+		"  - changes that are not committed\n" +
+		"  - 4 ignored files, such as a.env, b.env, bin/\n" +
+		"Stays: the branch, and the voyage's folder with its letters. Resuming makes the worktree again from the branch, with what is committed. [y/N] Nothing archived.\n"
+	says(t, want, dir, "archive", "one")
+	if !testkit.Exists(worktree) || state() != voyage.Paused {
+		t.Error("archived without a yes")
+	}
+	os.Remove(filepath.Join(worktree, "new.txt"))
+	os.RemoveAll(filepath.Join(worktree, "bin"))
+	os.Remove(filepath.Join(worktree, "b.env"))
+	os.Remove(filepath.Join(worktree, "c.env"))
+	if q, err := archiveQuestion(dir, "one"); err != nil || !strings.Contains(q, "\n  - 1 ignored file: a.env\n") || strings.Contains(q, "not committed") {
+		t.Errorf("one ignored file: %q, %v", q, err)
+	}
+
+	// With a yes the worktree goes, and the branch and the folder stay.
+	stdin = "y\n"
+	if out := must(t, dir, "archive", "one"); !strings.HasSuffix(out, "Voyage one archived: its worktree is removed, and its branch and folder stay\n") {
+		t.Errorf("archive: %q", out)
+	}
+	if testkit.Exists(worktree) || state() != voyage.Archived || testkit.Git(t, dir, "branch", "--list", "one") == "" {
+		t.Errorf("archived: the worktree %v, %s", testkit.Exists(worktree), state())
+	}
+	refused(t, "voyage one is archived already", dir, "archive", "one")
+	refused(t, "voyage one is archived, and has nothing to pause", dir, "pause", "one")
+	out, err := armada(t, dir, "status")
+	if err != nil || out != "ARCHIVED\none\n" {
+		t.Errorf("status: %q, %v", out, err)
+	}
+
+	// Resuming makes the worktree again, at the path voyage.json records,
+	// with what is committed, and the voyage is open again.
+	fakeclaude.SetSessions(t)
+	says(t, "Voyage one: made its worktree again, restarted admiral\n", dir, "resume", "one")
+	if !testkit.Exists(filepath.Join(worktree, ".gitignore")) || testkit.Exists(filepath.Join(worktree, "a.env")) || state() != voyage.Open {
+		t.Errorf("resumed: %s", state())
+	}
+	if got := testkit.Git(t, worktree, "branch", "--show-current"); got != "one" {
+		t.Errorf("the worktree is on %q", got)
+	}
+
+	// A paused voyage whose worktree is gone is only marked archived.
+	must(t, dir, "pause", "one")
+	testkit.Git(t, dir, "worktree", "remove", "--force", worktree)
+	says(t, "Voyage one archived: its worktree was gone already\n", dir, "archive", "one", "--yes")
+
+	// The branch checked out elsewhere, or gone, leaves nothing to make
+	// the worktree from: the voyage stays archived.
+	elsewhere, _ := filepath.EvalSymlinks(t.TempDir())
+	elsewhere = filepath.Join(elsewhere, "elsewhere")
+	testkit.Git(t, dir, "worktree", "add", "-q", elsewhere, "one")
+	refused(t, "voyage one has no worktree, and its branch one is checked out in "+elsewhere+": check out another branch there first", dir, "resume", "one")
+	testkit.Git(t, dir, "worktree", "remove", elsewhere)
+	testkit.Git(t, dir, "branch", "-q", "-D", "one")
+	refused(t, "voyage one has no worktree, and its branch one is gone", dir, "resume", "one")
+	if state() != voyage.Archived {
+		t.Errorf("after a failed resume: %s", state())
+	}
+}
+
+// A forgotten voyage is archived by its name, and comes back where its
+// state puts it.
+func TestArchiveForgotten(t *testing.T) {
+	dir, _ := started(t, "one")
+	must(t, dir, "pause", "one")
+	must(t, dir, "forget", "one")
+	must(t, dir, "archive", "one", "-y")
+	says(t, "Voyage one is back in the tree, archived\n", dir, "forget", "--undo", "one")
+}
+
+// open, and Enter in the screen in Rex, resume a voyage first that is paused
+// or archived, or whose admiral does not run, and ask nothing. One whose
+// agents run is only shown.
+func TestOpenResumes(t *testing.T) {
+	dir, worktree := started(t, "one")
+	calls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside())
+	act := screenActions(dir, true)
+
+	// Running: shown, and nothing restarted.
+	says(t, "", dir, "open", "one")
+	if got := calls(); strings.Contains(got, "resume") || !strings.HasSuffix(got, "focus block:admiral · one\n") {
+		t.Errorf("open: %s", got)
+	}
+
+	// Archived: the worktree is made again, the admiral restarted, and the
+	// voyage shown.
+	must(t, dir, "pause", "one")
+	must(t, dir, "archive", "one", "--yes")
+	// A session that Claude Code lists without a process does not run.
+	claudeCalls := fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+ended)
+	says(t, "Voyage one: made its worktree again, restarted admiral\n", dir, "open", "one")
+	if !testkit.Exists(worktree) || find(t, dir, "one").State != voyage.Open || !strings.Contains(claudeCalls(), "--resume aaaaaaaa-full") {
+		t.Error("open did not resume the archived voyage")
+	}
+
+	// Paused, from the screen.
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+	must(t, dir, "pause", "one")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+ended)
+	if err := act.Open("one", "admiral"); err != nil || find(t, dir, "one").State != voyage.Open {
+		t.Errorf("enter on a paused voyage: %v", err)
+	}
+	// An admiral that does not run is restarted too.
+	claudeCalls()
+	if err := act.Open("one", "admiral"); err != nil || !strings.Contains(claudeCalls(), "--resume aaaaaaaa-full") {
+		t.Errorf("enter with the admiral stopped: %v", err)
+	}
+
+	// Outside Rex nothing is resumed: there are no panes to show it in.
+	t.Setenv("REX_BLOCK", "")
+	must(t, dir, "pause", "one")
+	refused(t, "panes need Rex", dir, "open", "one")
+	if find(t, dir, "one").State != voyage.Paused {
+		t.Error("resumed outside Rex")
+	}
+}
+
+// Archive takes the sessions and panes a paused voyage still has, as one
+// whose admiral could not be stopped at pause, before the worktree goes.
+// When a session cannot be removed, nothing is.
+func TestArchiveTakesWhatIsLeft(t *testing.T) {
+	dir, worktree := started(t, "one")
+	t.Setenv(fakeclaude.FailEnv, "rm")
+	refused(t, "claude rm aaaaaaaa", dir, "pause", "one")
+	if find(t, dir, "one").State != voyage.Paused {
+		t.Fatal("the voyage is not paused")
+	}
+	refused(t, "voyage one stays paused, with its worktree: the admiral's session could not be removed", dir, "archive", "one", "--yes")
+	if !testkit.Exists(worktree) || find(t, dir, "one").State != voyage.Paused {
+		t.Error("archived with a session left")
+	}
+	t.Setenv(fakeclaude.FailEnv, "")
+	calls := fakeclaude.Install(t)
+	rexCalls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside("l=admiral · one", "n=my notes"))
+	must(t, dir, "archive", "one", "--yes")
+	if got := calls(); !strings.Contains(got, "rm aaaaaaaa\n") {
+		t.Errorf("claude calls: %s", got)
+	}
+	if got := rexCalls(); !strings.Contains(got, "block close block:l\n") {
+		t.Errorf("rex calls: %s", got)
+	}
+	if testkit.Exists(worktree) || find(t, dir, "one").State != voyage.Archived {
+		t.Error("not archived")
+	}
+
+	// A Rex that fails in Rex stops the archive too.
+	must(t, dir, "resume", "one")
+	must(t, dir, "pause", "one")
+	fakerex.SetWindows(t, "")
+	refused(t, "its panes could not be closed", dir, "archive", "one", "--yes")
+	if !testkit.Exists(worktree) {
+		t.Error("the worktree went")
+	}
+}
+
+// A voyage.json from before state says "closed". Each step that changes
+// such a voyage does it, and writes state, also when the step itself moves
+// the worktree that the stopgap reads the state from.
+func TestClosedVoyageSteps(t *testing.T) {
+	dir, worktree := started(t, "one")
+	must(t, dir, "pause", "one")
+	file := filepath.Join(find(t, dir, "one").Folder, "voyage.json")
+	// closed writes the record as one from before state.
+	closed := func() {
+		t.Helper()
+		s := strings.Replace(testkit.Read(t, file), `"state": "paused"`, `"closed": true`, 1)
+		s = strings.Replace(s, `"state": "archived"`, `"closed": true`, 1)
+		if !strings.Contains(s, `"closed": true`) {
+			t.Fatalf("no state to replace: %s", s)
+		}
+		testkit.Write(t, file, s)
+	}
+	written := func(step, want string) {
+		t.Helper()
+		if got := testkit.Read(t, file); strings.Contains(got, "closed") || !strings.Contains(got, `"state": "`+want+`"`) {
+			t.Errorf("after %s: %s", step, got)
+		}
+	}
+
+	closed()
+	must(t, dir, "pause", "one")
+	written("pause", voyage.Paused)
+
+	closed()
+	must(t, dir, "forget", "one")
+	written("forget", voyage.Paused)
+	must(t, dir, "forget", "--undo", "one")
+
+	closed()
+	says(t, "Voyage one archived: its worktree is removed, and its branch and folder stay\n", dir, "archive", "one", "--yes")
+	written("archive", voyage.Archived)
+
+	closed()
+	must(t, dir, "resume", "one")
+	written("resume", voyage.Open)
+	if !testkit.Exists(worktree) {
+		t.Error("resume made no worktree")
+	}
+
+	must(t, dir, "pause", "one")
+	must(t, dir, "archive", "one", "--yes")
+	closed()
+	says(t, "Voyage one deleted\n", dir, "delete", "one", "--yes")
+}
+
+// Enter on an agent's line, in Rex, resumes a paused voyage and shows that
+// agent, not the admiral.
+func TestOpenResumesOnTheAgent(t *testing.T) {
+	dir, worktree := started(t, "one")
+	calls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside())
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	// The reviewer's letter stays unread, so the reviewer comes back.
+	write(t, worktree, "reviewer")
+	must(t, dir, "pause", "one")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+ended, "bbbbbbbb "+ended)
+	calls()
+	if err := screenActions(dir, true).Open("one", "reviewer"); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls(); !strings.HasSuffix(got, "focus block:reviewer · one\n") {
+		t.Errorf("rex calls: %s", got)
+	}
+	if find(t, dir, "one").State != voyage.Open {
+		t.Error("not resumed")
+	}
+}

@@ -16,7 +16,8 @@ const refreshEvery = 3 * time.Second
 type Loader func() (Fleet, error)
 
 // Actions is what the screen can do to voyages and to the governor. Each of
-// New, Close, Resume, Remove, Forget and EndGovernor returns a line saying
+// New, Pause, Archive, Resume, Delete, Forget and EndGovernor returns a line
+// saying
 // what happened.
 type Actions struct {
 	// Open shows a voyage's panes and focuses the role's. It is nil
@@ -24,15 +25,19 @@ type Actions struct {
 	Open func(name, role string) error
 	// New starts a voyage and returns what it goes by: its id, until its
 	// admiral names it.
-	New    func() (created, said string, err error)
-	Close  func(name string) (string, error)
-	Resume func(name string) (string, error)
-	// Ask returns the question to put before Remove, which deletes a
-	// voyage, naming what is lost.
-	Ask    func(name string) (string, error)
-	Remove func(name string) (string, error)
-	// Forget takes a closed voyage off the tree, and keeps everything of
-	// it.
+	New   func() (created, said string, err error)
+	Pause func(name string) (string, error)
+	// AskArchive returns the question to put before Archive, which removes
+	// a paused voyage's worktree, naming what is lost.
+	AskArchive func(name string) (string, error)
+	Archive    func(name string) (string, error)
+	Resume     func(name string) (string, error)
+	// AskDelete returns the question to put before Delete, which deletes an
+	// archived voyage, naming what is lost.
+	AskDelete func(name string) (string, error)
+	Delete    func(name string) (string, error)
+	// Forget takes a paused or archived voyage off the tree, and keeps
+	// everything of it.
 	Forget func(name string) (string, error)
 	// Governor makes sure the governor's session runs and returns its id.
 	// In Rex it shows the governor's pane too; elsewhere the screen
@@ -113,7 +118,7 @@ type Model struct {
 	shown    int               // how many of them the filter lets through
 	rows     []row
 	selected int  // index into rows
-	unfolded bool // the closed voyages are shown, also when they fold
+	unfolded bool // the archived voyages are shown, also when they fold
 	explain  bool // the keys are listed with what each does
 	err      error
 	loaded   bool

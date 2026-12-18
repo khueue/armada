@@ -2,6 +2,7 @@
 package voyage
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"time"
@@ -18,6 +19,41 @@ const (
 	Stopped    = "stopped"
 )
 
+// A voyage's states, each a step from the one before: pausing stops its
+// agents, archiving removes its worktree. Deleting it leaves no state.
+const (
+	Open     = "open"
+	Paused   = "paused"
+	Archived = "archived"
+)
+
+// The steps of a voyage's life, each of which needs the one before.
+const (
+	Pause   = "pause"
+	Archive = "archive"
+	Delete  = "delete"
+	Forget  = "forget"
+)
+
+// CheckStep says why a voyage in the given state cannot take the step, and
+// which step comes first, or nil when it can. Forgetting takes a paused or
+// an archived voyage.
+func CheckStep(name, state, step string) error {
+	switch {
+	case step == Pause && state == Archived:
+		return fmt.Errorf("voyage %s is archived, and has nothing to pause: `armada resume %s` opens it again", name, name)
+	case step == Archive && state == Archived:
+		return fmt.Errorf("voyage %s is archived already", name)
+	case step == Delete && state == Paused:
+		return fmt.Errorf("voyage %s is paused: archive it first", name)
+	case step == Delete && state == Open:
+		return fmt.Errorf("voyage %s is open: pause it and archive it first", name)
+	case step != Pause && state == Open:
+		return fmt.Errorf("voyage %s is open: pause it first", name)
+	}
+	return nil
+}
+
 // Voyage is the content of voyage.json.
 type Voyage struct {
 	Name     string `json:"name"`
@@ -25,9 +61,16 @@ type Voyage struct {
 	Base     string `json:"base"`
 	Worktree string `json:"worktree"`
 	PR       int    `json:"pr,omitzero"`
-	Closed   bool   `json:"closed,omitzero"`
-	// Forgotten is set on a closed voyage that the user has taken off the
-	// tree. Nothing of it is gone.
+	// State is Open, Paused or Archived.
+	State string `json:"state,omitempty"`
+	// Closed is read from a voyage.json written before State, and never
+	// written: see read. A stopgap, to go when the upgrader comes.
+	Closed bool `json:"closed,omitzero"`
+	// fromClosed says that State was read from Closed, and so from whether
+	// the worktree is there.
+	fromClosed bool
+	// Forgotten is set on a paused or archived voyage that the user has
+	// taken off the tree. Nothing of it is gone.
 	Forgotten bool `json:"forgotten,omitzero"`
 	// Count is the number of the voyage's newest letter.
 	Count int `json:"letters,omitzero"`
@@ -45,7 +88,7 @@ type Voyage struct {
 	// Folder is the voyage's folder under .armada.
 	Folder string `json:"-"`
 	// Active is when the voyage last changed: when voyage.json was last
-	// written, which every letter and every close does.
+	// written, which every letter and every step of its life does.
 	Active time.Time `json:"-"`
 }
 

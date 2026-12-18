@@ -87,7 +87,7 @@ upgrade:
 # The screen over the example voyages and an example governor, with a
 # stand-in for claude: the tree of the spec's example. The copy is made anew
 # each time. In it the reviewer was told of its letter twelve minutes ago, and
-# the closed voyage last changed on an earlier day.
+# the paused and the archived voyage last changed on earlier days.
 # "make demo args=status" prints the tree instead.
 DEMO_DIR=$(CURDIR)/$(BUILD_DIR)/demo
 DEMO_VOYAGES=$(DEMO_DIR)/.armada/voyages
@@ -104,4 +104,5 @@ demo: build
 		told=$$(date -u -r $$t +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d @$$t +%Y-%m-%dT%H:%M:%SZ); \
 		sed "s/2026-12-14T22:00:00Z/$$told/" example/voyages/$(DEMO_REVIEW) > $(DEMO_VOYAGES)/$(DEMO_REVIEW)
 	@ touch -t 202612031600 $(DEMO_VOYAGES)/261203-141526/voyage.json
+	@ touch -t 202612111620 $(DEMO_VOYAGES)/261211-151002/voyage.json
 	@ cd $(DEMO_DIR) && PATH="$(CURDIR)/example:$$PATH" $(CURDIR)/$(BUILD_DIR)/$(BINARY_NAME) $(args)

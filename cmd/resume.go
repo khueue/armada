@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/rex"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
@@ -15,7 +16,7 @@ import (
 
 var resumeCmd = &cobra.Command{
 	Use:   "resume <name>",
-	Short: "Bring a voyage back after a restart, or open a closed one again",
+	Short: "Bring a voyage back after a restart, or open a paused or archived one again",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
@@ -38,8 +39,9 @@ var resumeCmd = &cobra.Command{
 	},
 }
 
-// resumeVoyage brings a voyage back: the admiral, and every agent that owes
-// a letter, are restarted from their transcripts when they no longer run.
+// resumeVoyage brings a voyage back: it makes the worktree again when it is
+// gone, and the admiral, and every agent that owes a letter, are restarted
+// from their transcripts when they no longer run.
 // They are told nothing: each comes back idle, with its conversation, and
 // waits for the user or the admiral. The others come back with their next
 // letter. An admiral that never started is started, as a new voyage's is. It
@@ -47,17 +49,23 @@ var resumeCmd = &cobra.Command{
 // not, with an error.
 func resumeVoyage(root, name string) (string, error) {
 	v, err := voyage.Find(root, name)
+	if err == nil {
+		err = v.KeepState()
+	}
 	if err != nil {
 		return "", err
-	}
-	if _, err := os.Stat(v.WorktreePath(root)); err != nil {
-		return "", fmt.Errorf("voyage %s has no worktree any more", name)
 	}
 	// Nothing is done when Claude Code cannot say what runs.
 	if _, err := claude.Sessions(); err != nil {
 		return "", err
 	}
 	var did []string
+	if _, err := os.Stat(v.WorktreePath(root)); err != nil {
+		if err := remakeWorktree(root, v); err != nil {
+			return "", err
+		}
+		did = append(did, "made its worktree again")
+	}
 	var restarted []string
 	var errs []error
 	for _, agent := range v.Roles() {
@@ -76,7 +84,7 @@ func resumeVoyage(root, name string) (string, error) {
 	}
 	// An open voyage is in the tree, whether it was forgotten or not. For one
 	// that was open the writing alone counts: it has changed today.
-	errs = append(errs, v.Change(func(v *voyage.Voyage) { v.Closed, v.Forgotten = false, false }))
+	errs = append(errs, v.Change(func(v *voyage.Voyage) { v.State, v.Forgotten = voyage.Open, false }))
 	err = errors.Join(errs...)
 	switch {
 	case len(did) > 0:
@@ -85,6 +93,23 @@ func resumeVoyage(root, name string) (string, error) {
 		return "", err
 	}
 	return "Voyage " + name + ": nothing to restart", nil
+}
+
+// remakeWorktree makes the voyage's worktree again from its branch, at the
+// path voyage.json records: Claude Code finds a session's transcript by the
+// folder it ran in.
+func remakeWorktree(root string, v voyage.Voyage) error {
+	if !git.HasBranch(root, v.Branch) {
+		return fmt.Errorf("voyage %s has no worktree, and its branch %s is gone: there is nothing to make it again from", v.Name, v.Branch)
+	}
+	at, err := git.CheckedOut(root, v.Branch)
+	if err != nil {
+		return err
+	}
+	if at != "" {
+		return fmt.Errorf("voyage %s has no worktree, and its branch %s is checked out in %s: check out another branch there first", v.Name, v.Branch, at)
+	}
+	return git.AddWorktreeOn(root, v.WorktreePath(root), v.Branch)
 }
 
 // What resumeAgent did with an agent.
