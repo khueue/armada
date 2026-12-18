@@ -2,7 +2,7 @@
   "name": "fix-login-redirect",
   "branch": "fix-login-redirect",
   "base": "origin/main",
-  "worktree": ".armada/worktrees/261203-141526",
+  "worktree": ".armada/voyages/261203-141526/worktree",
   "pr": 117,
   "state": "archived",
   "letters": 6,

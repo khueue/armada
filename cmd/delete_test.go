@@ -88,6 +88,11 @@ func TestDelete(t *testing.T) {
 	if q, err := deleteQuestion(dir, "two"); err != nil || q != "Delete two for good? Nothing is lost. Stays: the remote branch." {
 		t.Errorf("nothing lost: %q, %v", q, err)
 	}
+	// A worktree made again by hand in the folder keeps the folder: deleting
+	// it would take the worktree too.
+	testkit.Git(t, dir, "worktree", "add", "-q", two.WorktreePath(dir), "two")
+	refused(t, "voyage two still has its worktree, in its folder", dir, "delete", "two", "-y")
+	testkit.Git(t, dir, "worktree", "remove", two.WorktreePath(dir))
 	testkit.Git(t, dir, "branch", "-q", "-D", "two")
 	testkit.Git(t, dir, "branch", "-q", "-r", "-D", "origin/two")
 	if q, err := deleteQuestion(dir, "two"); err != nil || q != "Delete two for good? Nothing is lost." {
@@ -98,9 +103,13 @@ func TestDelete(t *testing.T) {
 		t.Error("the folder is still there")
 	}
 
-	// status names Armada's worktrees that have no voyage, and only those.
+	// status names Armada's worktrees that have no voyage, and only those:
+	// in a voyage's folder, and where older voyages have them.
 	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "x", filepath.Join(dir, ".armada", "worktrees", "lost"))
 	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "y", filepath.Join(dir, ".claude", "worktrees", "other"))
-	want = "No voyages.\nWorktree without a voyage: " + filepath.Join(".armada", "worktrees", "lost") + "\n"
+	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "z", filepath.Join(dir, ".armada", "voyages", "gone", "worktree"))
+	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "w", filepath.Join(dir, ".armada", "voyages", "gone", "other"))
+	want = "No voyages.\nWorktree without a voyage: " + filepath.Join(".armada", "voyages", "gone", "worktree") +
+		"\nWorktree without a voyage: " + filepath.Join(".armada", "worktrees", "lost") + "\n"
 	says(t, want, dir, "status")
 }

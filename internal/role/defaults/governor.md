@@ -121,8 +121,9 @@ PR and agents, and `--json` adds the ids and each voyage's `state`: `open`,
 archived ones are under ARCHIVED. When your own line says `old guide`, run
 `armada guide governor` again. A voyage's folder is `.armada/voyages/<id>/`:
 `voyage.json`, what the admiral wrote down, with `summary.md` once the course
-is done, and `letters/` with every letter, in a folder per reader. `locks/`
-there is Armada's own. What the user and an admiral said to each other is in no
+is done, `letters/` with every letter, in a folder per reader, and `worktree/`,
+the voyage's worktree, unless the voyage is older than that. `locks/` there is
+Armada's own. What the user and an admiral said to each other is in no
 file. `✉` and a number after an agent are its unread letters. An agent is:
 
 - `working`: in a turn, or with a command of its running.

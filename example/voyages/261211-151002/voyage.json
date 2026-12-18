@@ -2,7 +2,7 @@
   "name": "ci/go-cache",
   "branch": "ci/go-cache",
   "base": "origin/main",
-  "worktree": ".armada/worktrees/261211-151002",
+  "worktree": ".armada/voyages/261211-151002/worktree",
   "state": "paused",
   "letters": 2,
   "agents": {

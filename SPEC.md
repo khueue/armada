@@ -230,6 +230,9 @@ Stays: the remote branch and PR #8.
 
 What goes is the commits of the branch that no remote has, the files and
 folders in the voyage's folder by their names, and how many letters there are.
+A voyage whose worktree is in its folder, and still there, is refused, as
+deleting the folder would take the worktree along. Archiving removes it, so it
+is there only when it was made again by hand.
 The `Stays` line names only what there is: without a remote branch and a PR it
 is left out. With nothing to lose the question is one line, such as `Delete
 <name> for good? Nothing is lost. Stays: the remote branch.` `--yes`, or `-y`,
@@ -885,7 +888,7 @@ For the user:
 | `armada archive <name>` | Archives a paused voyage, see A voyage's life. It says what would be lost and asks; `--yes`, or `-y`, skips the question. Without either, and with no answer, it archives nothing. |
 | `armada delete <name>` | Deletes an archived voyage for good, see A voyage's life. It says what would be lost and asks; `--yes`, or `-y`, skips the question. |
 | `armada forget [name]` | Takes a paused or archived voyage off the tree, see A voyage's life. Without a name it lists the forgotten voyages. `--undo <name>` brings one back. |
-| `armada status` | Prints the tree, with the governor's line first once the governor has a session or an unread letter, then each worktree of Armada's that no voyage has. `--json` for scripts: the voyages but the forgotten ones, without the governor and those worktrees. There an agent on a permission prompt, or on another question in the middle of a turn, has `"onPrompt": true`. |
+| `armada status` | Prints the tree, with the governor's line first once the governor has a session or an unread letter, then each worktree of Armada's that no voyage has, in a voyage's folder or in `.armada/worktrees/`. `--json` for scripts: the voyages but the forgotten ones, without the governor and those worktrees. There an agent on a permission prompt, or on another question in the middle of a turn, has `"onPrompt": true`. |
 
 For the agents. Inside a voyage's worktree the worktree names the voyage:
 
@@ -929,8 +932,9 @@ status`, `new`, `pause`, `archive`, `resume` and `forget`.
         <to>/         # an agent's inbox, the governor's among them
           <number>-<from>.md   # a letter, put here by "armada send"
       locks/          # Armada's own: the locks of the voyage and its agents
+      worktree/       # the voyage's git worktree, where its agents work
   worktrees/
-    <id>/             # the voyage's git worktree, where its agents work
+    <id>/             # an older voyage's git worktree
 ```
 
 Armada belongs to one repo and always behaves as if started in its root,
@@ -967,8 +971,12 @@ and resume, writes the `state` it read before it makes or removes the worktree,
 so that the step does not change what it reads. This is a stopgap, to go when
 the upgrader comes, see Not in version one.
 
-The worktree is `.armada/worktrees/<id>`, on the voyage's branch, and
-`voyage.json` records the path. Every worktree in that folder is Armada's.
+The worktree is `.armada/voyages/<id>/worktree/`, on the voyage's branch, and
+`voyage.json` records the path. So a voyage is one folder and a branch. An
+older voyage may still have `.armada/worktrees/<id>`: it keeps the path its
+`voyage.json` records, and nothing moves it. Every worktree in either place is
+Armada's, and a new voyage takes no id that a worktree left behind in
+`.armada/worktrees/` has.
 Neither the worktree nor the folder carries the name, so a rename moves
 nothing an agent was told about: Claude Code ties a session to the folder
 it runs in, and a moved worktree could not be resumed.
@@ -1027,9 +1035,11 @@ start and every resume. No voyage's agent gets it.
 `claude --bg` refuses to start in a folder Claude Code does not trust yet,
 and says to run `claude` there once. Armada passes that message on. Trust
 follows the repo, not the path: a session starts without a question in a
-worktree of a trusted repo, under `.armada/worktrees/` or outside the repo. A
-new repo below trusted folders is refused, in its `.claude/worktrees/` too.
-Last seen on 2026-12-15.
+worktree of a trusted repo, in the voyage's folder at
+`.armada/voyages/<id>/worktree/`, under `.armada/worktrees/` or outside the
+repo. A new repo below trusted folders is refused, in its `.claude/worktrees/`
+too. Last seen on 2026-12-18 in the voyage's folder, and on 2026-12-15 for the
+rest.
 
 Armada never starts a Rex server: it calls `rex` with `--autostart=false`.
 `armada send` asks Rex about panes whenever there is a `rex` to ask. The
@@ -1150,11 +1160,6 @@ Follow-ups:
   run in order, each safe to run twice, keeping what it changes as an update
   keeps role files, and told in the news. A step never moves what a running
   session holds, such as a worktree an agent was started in.
-- **The worktree in the voyage's folder:** `.armada/voyages/<id>/worktree/` in
-  place of `.armada/worktrees/<id>`, for new voyages, so that a voyage is one
-  folder and a branch. `armada status` would look for stray worktrees in both
-  places. Whether Claude Code starts a session there without a question is
-  not tried.
 - **Scrolling a tall tree:** moving up keeps the selected line at the bottom
   of the pane, as nothing remembers where the view stood, and nothing marks
   the lines above or below the view.

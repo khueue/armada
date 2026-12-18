@@ -27,7 +27,7 @@ func TestUnnamedAndRename(t *testing.T) {
 		t.Fatalf("voyages: %+v", voyages)
 	}
 	v := voyages[0]
-	if !v.Unnamed() || v.Branch != "armada/"+v.ID || v.Worktree != filepath.Join(".armada", "worktrees", v.ID) ||
+	if !v.Unnamed() || v.Branch != "armada/"+v.ID || v.Worktree != filepath.Join(".armada", "voyages", v.ID, "worktree") ||
 		v.Folder != filepath.Join(dir, ".armada", "voyages", v.ID) {
 		t.Errorf("unnamed voyage: %+v", v)
 	}

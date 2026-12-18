@@ -379,7 +379,7 @@ func TestNewID(t *testing.T) {
 	}
 
 	// The time to the second; a letter more when a voyage's folder, or a
-	// worktree a voyage left behind, has it.
+	// worktree an older voyage left behind in .armada/worktrees, has it.
 	if got := NewID(root, now); got != "261215-104230" {
 		t.Errorf("a free second: %s", got)
 	}
@@ -387,7 +387,7 @@ func TestNewID(t *testing.T) {
 	if got := NewID(root, now); got != "261215-104230a" {
 		t.Errorf("with the second taken: %s", got)
 	}
-	taken(filepath.Join(root, WorktreeOf("261215-104230a")))
+	taken(filepath.Join(root, OldWorktreeOf("261215-104230a")))
 	if got := NewID(root, now); got != "261215-104230b" {
 		t.Errorf("with a worktree in the way: %s", got)
 	}
@@ -663,5 +663,21 @@ func TestClosedIsRead(t *testing.T) {
 	}
 	if got := testkit.Read(t, filepath.Join(base, "a", "voyage.json")); strings.Contains(got, "closed") || !strings.Contains(got, `"state": "paused"`) {
 		t.Errorf("written again: %s", got)
+	}
+}
+
+func TestIsWorktree(t *testing.T) {
+	for rel, want := range map[string]bool{
+		WorktreeOf("261215-104230"):                               true,
+		OldWorktreeOf("261215-104230"):                            true,
+		filepath.Join(".armada", "voyages", "261215-104230", "x"): false,
+		filepath.Join(".armada", "voyages", "worktree"):           false,
+		filepath.Join(".claude", "worktrees", "261215-104230"):    false,
+		filepath.Join(".armada", "voyages", "a", "b", "worktree"): false,
+		"worktree": false,
+	} {
+		if got := IsWorktree(rel); got != want {
+			t.Errorf("IsWorktree(%s) = %v", rel, got)
+		}
 	}
 }
