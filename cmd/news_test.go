@@ -173,16 +173,22 @@ func TestUpdate(t *testing.T) {
 
 // A role Armada renamed: the screen's update moves the file to its new
 // name, the news and the session say so, and the old name is no role.
-func TestUpdateRenames(t *testing.T) {
-	dir := testkit.Repo(t)
+// beforeRename sets a repo up as a build from before the rename left it:
+// the mutineer's file under its old name, with the old name in it, and
+// changed by change when it is not nil. It returns the old default.
+func beforeRename(t *testing.T, change func(string) string) (dir, old string) {
+	t.Helper()
+	dir = testkit.Repo(t)
 	if _, err := armada(t, dir, "init"); err != nil {
 		t.Fatal(err)
 	}
-	// The repo as a build from before the rename left it: the
-	// mutineer's file under its old name, with the old name in it.
-	old := strings.ReplaceAll(mustDefault(t, "mutineer"), "mutineer", "challenger")
+	old = strings.ReplaceAll(mustDefault(t, "mutineer"), "mutineer", "challenger")
 	os.Remove(role.File(dir, "mutineer"))
-	testkit.Write(t, role.File(dir, "challenger"), role.Mark(old))
+	text := role.Mark(old)
+	if change != nil {
+		text = change(text)
+	}
+	testkit.Write(t, role.File(dir, "challenger"), text)
 	testkit.Write(t, update.Original(dir, role.Hash(old)), old)
 	rec, _, err := update.Load(dir)
 	if err != nil {
@@ -193,6 +199,11 @@ func TestUpdateRenames(t *testing.T) {
 	data, _ := json.Marshal(rec)
 	testkit.Write(t, filepath.Join(dir, ".armada", "armada.json"), string(data))
 
+	return dir, old
+}
+
+func TestUpdateRenames(t *testing.T) {
+	dir, old := beforeRename(t, nil)
 	act := screenActions(dir, false)
 	line, err := act.News()
 	if err != nil || line != "This build of Armada renamed challenger.md to mutineer.md and replaced mutineer.md with its new default." {
@@ -203,4 +214,29 @@ func TestUpdateRenames(t *testing.T) {
 		t.Errorf("the session: %v\n%s", err, session.Args[1])
 	}
 	refused(t, `no role "challenger": .armada/roles/challenger.md does not exist: the roles are admiral, governor, mutineer, shipwright, surveyor`, dir, "guide", "challenger")
+}
+
+// A renamed file that does not merge waits under its new name. The brief
+// says that the build renamed it, and not that its default changed: it
+// keeps its old mark.
+func TestUpdateRenamesConflict(t *testing.T) {
+	dir, old := beforeRename(t, func(text string) string {
+		return strings.Replace(text, "# Armada: the challenger", "# Armada: the doubter", 1)
+	})
+	act := screenActions(dir, false)
+	line, err := act.News()
+	if err != nil || line != "This build of Armada renamed challenger.md to mutineer.md. mutineer.md has a new default that does not merge with your changes." {
+		t.Fatalf("news: %q, %v", line, err)
+	}
+	session, err := act.Discuss()
+	if err != nil {
+		t.Fatal(err)
+	}
+	brief := session.Args[1]
+	fresh := role.Hash(mustDefault(t, "mutineer"))
+	if !strings.Contains(brief, "- .armada/roles/mutineer.md: the build renamed it from challenger.md, and left it as it was.\n") ||
+		strings.Contains(brief, "mutineer.md: its default is now") ||
+		!strings.Contains(brief, "- .armada/roles/mutineer.md has changes of mine where its default changed too. The default it started from is .armada/defaults/"+role.Hash(old)+".md, and the new default is .armada/defaults/"+fresh+".md") {
+		t.Errorf("the brief:\n%s", brief)
+	}
 }
