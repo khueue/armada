@@ -110,7 +110,7 @@ func TestBeforeRemoval(t *testing.T) {
 	}
 	unpushed := func() int {
 		t.Helper()
-		n, err := Unpushed(dir, "work")
+		n, err := OnlyOn(dir, "work")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -143,7 +143,7 @@ func TestBeforeRemoval(t *testing.T) {
 	if unpushed() != 0 || !Pushed(dir, "work") {
 		t.Errorf("pushed: unpushed %d, pushed %v", unpushed(), Pushed(dir, "work"))
 	}
-	if _, err := Unpushed(dir, "missing"); err == nil {
+	if _, err := OnlyOn(dir, "missing"); err == nil {
 		t.Error("want an error for a branch that does not exist")
 	}
 	if _, err := Dirty(filepath.Join(dir, "missing")); err == nil {
@@ -285,16 +285,84 @@ func TestMergeFile(t *testing.T) {
 
 // A tag with the branch's name makes git warn and take the bare name for
 // the tag. The count is the branch's all the same.
-func TestUnpushedWithATagOfTheSameName(t *testing.T) {
+func TestOnlyOnWithATagOfTheSameName(t *testing.T) {
 	dir := testkit.Repo(t)
 	testkit.Remote(t, dir, "main")
 	testkit.Git(t, dir, "checkout", "-q", "-b", "one")
 	testkit.Git(t, dir, "tag", "one")
-	if n, err := Unpushed(dir, "one"); err != nil || n != 0 {
-		t.Errorf("nothing unpushed: %d, %v", n, err)
+	if n, err := OnlyOn(dir, "one"); err != nil || n != 0 {
+		t.Errorf("nothing of its own: %d, %v", n, err)
 	}
 	testkit.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "more")
-	if n, err := Unpushed(dir, "one"); err != nil || n != 1 {
-		t.Errorf("one unpushed: %d, %v", n, err)
+	if n, err := OnlyOn(dir, "one"); err != nil || n != 1 {
+		t.Errorf("one of its own: %d, %v", n, err)
+	}
+}
+
+// Without a remote, what counts is the commits that no other branch or tag
+// has, not the whole history.
+func TestOnlyOnWithoutARemote(t *testing.T) {
+	dir := testkit.Repo(t)
+	count := func(branch string) int {
+		t.Helper()
+		n, err := OnlyOn(dir, branch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	commit := func(branch, message string) {
+		t.Helper()
+		testkit.Git(t, dir, "checkout", "-q", branch)
+		testkit.Git(t, dir, "commit", "-q", "--allow-empty", "-m", message)
+	}
+
+	// A new branch at main's tip has nothing of its own.
+	testkit.Git(t, dir, "branch", "work")
+	if n := count("work"); n != 0 {
+		t.Errorf("at main's tip: %d", n)
+	}
+
+	// Two commits past main count, not main's.
+	commit("work", "one")
+	commit("work", "two")
+	if n := count("work"); n != 2 {
+		t.Errorf("2 commits past main: %d", n)
+	}
+
+	// Merged into main by fast-forward: nothing of its own.
+	testkit.Git(t, dir, "checkout", "-q", "main")
+	testkit.Git(t, dir, "merge", "-q", "--ff-only", "work")
+	if n := count("work"); n != 0 {
+		t.Errorf("fast-forwarded into main: %d", n)
+	}
+
+	// Merged into main by a merge commit: nothing of its own.
+	commit("main", "on main")
+	commit("work", "three")
+	testkit.Git(t, dir, "checkout", "-q", "main")
+	testkit.Git(t, dir, "merge", "-q", "--no-ff", "-m", "merge", "work")
+	if n := count("work"); n != 0 {
+		t.Errorf("merged into main: %d", n)
+	}
+
+	// A branch whose name is a prefix of another's counts only its own.
+	testkit.Git(t, dir, "branch", "fe")
+	testkit.Git(t, dir, "branch", "feat")
+	commit("feat", "feat")
+	commit("fe", "fe")
+	if fe, feat := count("fe"), count("feat"); fe != 1 || feat != 1 {
+		t.Errorf("fe and feat: %d and %d", fe, feat)
+	}
+
+	// A commit that only a tag keeps is not counted: a tag on the tip keeps
+	// all of the branch's commits.
+	commit("fe", "tagged")
+	if n := count("fe"); n != 2 {
+		t.Errorf("before the tag: %d", n)
+	}
+	testkit.Git(t, dir, "tag", "kept")
+	if n := count("fe"); n != 0 {
+		t.Errorf("tagged: %d", n)
 	}
 }

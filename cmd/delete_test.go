@@ -29,8 +29,10 @@ func TestDelete(t *testing.T) {
 	refused(t, "voyage group/one is paused: archive it first", dir, "delete", "group/one", "--yes")
 	refused(t, `no voyage "missing"`, dir, "delete", "missing")
 
-	// The repo has no remote, so the first commit counts as not pushed too.
+	// The repo has no remote: only the commits that main does not have
+	// count, not the whole history.
 	testkit.Git(t, worktree, "commit", "-q", "--allow-empty", "-m", "work")
+	testkit.Git(t, worktree, "commit", "-q", "--allow-empty", "-m", "more")
 	must(t, dir, "archive", "group/one", "--yes")
 
 	// It says what is lost, a line each, and anything but y deletes
@@ -43,7 +45,7 @@ func TestDelete(t *testing.T) {
 	} {
 		testkit.Write(t, file, text)
 	}
-	want := "Delete group/one for good? This goes:\n  - 2 commits that no remote has\n  - plan.md, shots/\n  - 1 letter [y/N] Nothing deleted.\n"
+	want := "Delete group/one for good? This goes:\n  - 2 commits that no other branch or tag has\n  - plan.md, shots/\n  - 1 letter [y/N] Nothing deleted.\n"
 	says(t, want, dir, "delete", "group/one")
 	if !testkit.Exists(folder) {
 		t.Error("the folder went without a yes")
@@ -81,7 +83,7 @@ func TestDelete(t *testing.T) {
 	must(t, dir, "pause", "two")
 	must(t, dir, "archive", "two", "-y")
 	two := find(t, dir, "two")
-	if q, err := deleteQuestion(dir, "two"); err != nil || q != "Delete two for good? This goes:\n  - 1 commit that no remote has" {
+	if q, err := deleteQuestion(dir, "two"); err != nil || q != "Delete two for good? This goes:\n  - 1 commit that no other branch or tag has" {
 		t.Errorf("one commit: %q, %v", q, err)
 	}
 	testkit.Git(t, dir, "push", "-q", "origin", "two")
