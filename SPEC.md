@@ -957,7 +957,9 @@ user has read the news.
 **The news.** `armada.json` holds the last update that changed files until the
 user has read it. While it does, and while a file waits, the screen says in a
 line over its keys what the build did, such as "This build of Armada replaced
-admiral.md with its new default and merged a new default into surveyor.md." `u`
+admiral.md with its new default and merged a new default into surveyor.md."
+Of a role new to the repo it says that it wrote the file: "This build of
+Armada wrote lookout.md, scribe.md, swabbie.md and watch.md." `u`
 opens Claude Code in the screen's terminal, in the main checkout, to go through
 it: what is new in each default, whether a merged file still reads well, the
 files that wait, which it merges with the user, which files have a section on
@@ -1272,9 +1274,10 @@ Stopgaps:
 Follow-ups:
 
 - **A watch keeps its voyage at work:** while it waits, `armada wait` cannot
-  tell that another role's session died without a letter, and the admiral
-  checks `armada status` itself (see When the admiral waits). A way for
-  `armada wait` to leave a waiting watch out would settle it.
+  tell that another role's session died without a letter, so the admiral
+  checks `armada status` itself, and `armada pause --idle` leaves the voyage
+  open for the life of the PR (see When the admiral waits). A way to leave a
+  waiting watch out of what counts as at work would settle both.
 
 - **An upgrader:** numbered steps from one layout of `.armada/` to the next,
   run in order, each safe to run twice, keeping what it changes as an update

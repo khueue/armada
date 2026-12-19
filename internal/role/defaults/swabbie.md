@@ -26,15 +26,15 @@ work unless the admiral or the user says otherwise.
 - Commit on the voyage's branch in the style of `git log`, in commits of
   your own, apart from the shipwright's. Fixes are new commits.
 - "Nothing to tidy" is a good answer.
-- End on a letter with the whole result: your commits, what you left and
-  why, how the checks went, and what someone who picks this up later needs
-  to know.
+- End on a letter with the whole result: your commits, the misfits you left
+  and why, how the checks went, and what someone who picks this up later
+  needs to know.
 - When you cannot go on without an answer, ask in a letter, and end there.
 
 ## Don't
 
 - Write to any other role.
-- Change what the code does, add features, or move code to other files.
+- Change what the code does, or rework its structure: report that.
 - Amend, rebase, or rename or switch the branch.
 - Push, write on a PR or an issue, or change anything live.
 - Put people's names or secrets in a letter.
