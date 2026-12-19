@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/khueue/armada/internal/testkit"
 )
@@ -307,11 +308,24 @@ func TestWorkIn(t *testing.T) {
 			t.Errorf("got %+v, %v, want %+v", got, err, want)
 		}
 	}
-	// Without a remote nothing is pushed: each commit counts.
+	// Without a remote the commits are left out: each would count.
 	testkit.Write(t, filepath.Join(dir, "a.txt"), "a")
 	testkit.Git(t, dir, "add", "a.txt")
 	testkit.Git(t, dir, "commit", "-q", "-m", "more")
-	work(Work{Unpushed: 2, Pushed: true})
+	work(Work{})
+
+	// The status leaves the index alone, though its record of a file is
+	// out of date: it takes no lock that an agent's git add would meet.
+	index := filepath.Join(dir, ".git", "index")
+	before, _ := os.Stat(index)
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(filepath.Join(dir, "a.txt"), later, later); err != nil {
+		t.Fatal(err)
+	}
+	work(Work{})
+	if after, _ := os.Stat(index); !after.ModTime().Equal(before.ModTime()) {
+		t.Error("the status wrote the index")
+	}
 
 	// A branch without an upstream counts what no remote has, and one with
 	// it what is ahead of it. Changed and new files count alike.
@@ -329,5 +343,11 @@ func TestWorkIn(t *testing.T) {
 
 	if _, err := WorkIn(filepath.Join(dir, "missing")); err == nil {
 		t.Error("a folder that is not there")
+	}
+	// git that takes too long is given up.
+	workLimit = time.Nanosecond
+	t.Cleanup(func() { workLimit = 10 * time.Second })
+	if _, err := WorkIn(dir); err == nil {
+		t.Error("no time limit")
 	}
 }

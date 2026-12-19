@@ -131,11 +131,12 @@ func between(a voyage.AgentView) bool {
 }
 
 // fetch asks, off the screen's thread, for what verbose mode shows and does
-// not have, or has had for too long: each worktree's work at every refresh,
-// each pull request's state about once a minute until it is merged or
-// closed, and once for each agent found in its state at the first load,
-// when that state started. An answer that is under way is not asked for again. Nothing is asked for
-// while verbose mode is off.
+// not have, or has had for too long, of the voyages whose lines are shown:
+// not of those folded away or filtered out. It asks for each worktree's
+// work at every refresh, for each pull request's state about once a minute
+// until it is merged or closed, and once for each agent found in its state
+// at the first load, when that state started. An answer that is under way
+// is not asked for again. Nothing is asked for while verbose mode is off.
 func (m *Model) fetch() tea.Cmd {
 	if !m.verbose {
 		return nil
@@ -151,8 +152,11 @@ func (m *Model) fetch() tea.Cmd {
 			cmds = append(cmds, cmd)
 		}
 	}
-	for _, v := range m.all {
-		id, path, number := v.ID, v.Worktree, v.PR
+	for _, r := range m.rows {
+		if r.kind != voyageRow {
+			continue
+		}
+		id, path, number := r.voyage.ID, r.voyage.Worktree, r.voyage.PR
 		if path != "" && m.act.Work != nil {
 			ask("work "+id, func() tea.Msg {
 				w, err := m.act.Work(path)

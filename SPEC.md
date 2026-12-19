@@ -699,7 +699,8 @@ The first line is the voyage's age, from the time in its id, and its pull
 request's state, draft, open, merged or closed, with its checks: pass, fail
 or running. The second is what its worktree holds that is not committed, and
 how many of its commits no remote has: ahead of its upstream, or, without
-one, not on any remote. With nothing of either it reads `clean, all pushed`.
+one, not on any remote, and nothing in a repo without a remote, where that
+would be the whole history. With nothing of either it reads `clean, all pushed`.
 What is not known is left out, never guessed and never an error: a voyage
 without a pull request has no PR part, an archived one no second line, and
 the PR part waits for `gh`'s answer, and stays out when `gh` is missing or
@@ -719,11 +720,16 @@ it, the short lines of keys in its place. The screen starts without
 verbose mode, and `armada status` never shows it.
 
 Verbose mode costs the refresh nothing it waits for, and nothing at all
-while it is off. Each refresh asks, off the screen's thread, for one
-`git status` per voyage with a worktree; `gh` is asked once per pull request,
-and again about once a minute until it is merged or closed; a transcript is
-looked into once for each agent found in its state at the start. Until an answer comes, the screen shows the last one, or
-nothing.
+while it is off. It asks only about the voyages whose lines are shown, not
+those folded away or filtered out; one that comes into view is asked about
+at the next refresh. Each refresh asks, off the screen's thread, for one
+`git status` per voyage with a worktree, without git's optional locks, so an
+agent's `git add` or `git commit` there does not fail on the index's lock.
+`gh` is asked once per pull request, and again about once a minute until it
+is merged or closed. A transcript is looked into once for each agent found
+in its state at the start. git is given up after 10 seconds and `gh` after
+20, and asked again in their time. Until an answer comes, the screen shows
+the last one, or nothing.
 
 The tree refreshes from `claude agents --json` and the voyages' files every 3
 seconds, in Rex also from its list of panes, and keeps the selection on the
@@ -1086,7 +1092,7 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | Restart a session | `claude rm <id>`, then `claude --bg --resume <session id>`, with no prompt | Listed again as idle, with its conversation and no new turn. | |
 | A branch's PR | `gh pr list --head <branch> --state all --json number,state` | An empty list for a branch without one. | |
 | A PR's state and checks | `gh pr view <number> --json state,isDraft,statusCheckRollup` | `state` is `OPEN`, `MERGED` or `CLOSED`, and `isDraft` tells a draft. Each check run has a `status`, `COMPLETED` when done, and then a `conclusion`; a status context has a `state` instead. gh writes hints to standard error, which is no part of the answer. | 2026-12-19, gh 2.107.0 |
-| A worktree's work | `git status --porcelain=v2 --branch` | One command: a line for each changed or new file, and `# branch.ab +<ahead> -<behind>` when the branch has an upstream. Without one, `git rev-list --count <branch> --not --remotes` counts what no remote has. | 2026-12-19 |
+| A worktree's work | `git --no-optional-locks status --porcelain=v2 --branch` | One command: a line for each changed or new file, and `# branch.ab +<ahead> -<behind>` when the branch has an upstream. Without one, `git --no-optional-locks rev-list --count <branch> --not --remotes` counts what no remote has. A plain `git status` refreshes the index and takes `.git/index.lock` to do it: every 3 seconds that made one in six of an agent's `git add` fail. | 2026-12-19 |
 | When a session's last turn ended | The time `projects/<folder>/<session id>.jsonl` under Claude Code's folder was last written | Claude Code writes the transcript as the session works. Not made for others to read: when it is not found, the time is left out. | 2026-12-19, 2.1.353 |
 | When a session's turn started | The last line of that transcript with `"type":"user"`, no `isMeta`, and text for its `message.content`, as a string or in blocks of type `text` | A tool's result is a user's line too, with blocks of type `tool_result`. A letter handed to a session is a prompt like any other. Armada reads the last 8 MB: a turn that started before them has no time. | 2026-12-19, 2.1.353 |
 | Whether a session has a process | `claude agents --json --all` | One with a process has a `pid` and a `status`; one that is `done` and has none has neither. So a session runs when it has a status. | 2026-12-17, 2.1.351 |

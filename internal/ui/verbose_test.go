@@ -278,3 +278,39 @@ func TestVerboseInALowPane(t *testing.T) {
 		t.Errorf("in 28 lines:\n%s", got)
 	}
 }
+
+// Only the voyages whose lines are shown are asked about: not the archived
+// ones folded away, nor those the filter hides.
+func TestVerboseAsksForShownVoyages(t *testing.T) {
+	views := closedViews(10)
+	views[0].PR, views[0].Worktree = 1, "/wt/open"
+	for i := range views[1:] {
+		views[i+1].PR = 100 + i
+	}
+	views = append(views, voyage.View{ID: "other", Name: "other", PR: 2, Active: now, Worktree: "/wt/other"})
+	var mu sync.Mutex
+	asked := map[string]int{}
+	add := func(what string) {
+		mu.Lock()
+		defer mu.Unlock()
+		asked[what]++
+	}
+	m := NewModel("infra", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{
+		Work: func(path string) (git.Work, error) { add(path); return git.Work{}, nil },
+		PR:   func(n int) (gh.Status, error) { add(prText(n)); return gh.Status{State: "open"}, nil },
+	})
+	m.filter = "open"
+	load(m)
+	answer(m, press(m, "v"))
+	if len(asked) != 2 || asked["/wt/open"] != 1 || asked["PR #1"] != 1 {
+		t.Errorf("under a filter, with the archived folded: %v", asked)
+	}
+	// Once shown, the others are asked about at the next refresh.
+	m.filter = ""
+	m.unfolded = true
+	m.show()
+	load(m)
+	if asked["/wt/other"] != 1 || asked["PR #2"] != 1 || asked["PR #109"] != 1 || asked["PR #1"] != 1 {
+		t.Errorf("all shown: %v", asked)
+	}
+}

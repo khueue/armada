@@ -2,6 +2,7 @@
 package git
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // MainCheckout returns the root of the repo's main checkout, whatever folder
@@ -109,7 +111,12 @@ func IgnoredFiles(worktree string) ([]string, error) {
 // run returns what git writes to standard output. Its warnings go to
 // standard error, and are no part of an answer.
 func run(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
+	return runIn(context.Background(), dir, args...)
+}
+
+// runIn is run, given up when the context ends.
+func runIn(ctx context.Context, dir string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -261,13 +268,21 @@ type Work struct {
 	Pushed      bool
 }
 
+// workLimit is how long WorkIn waits for git.
+var workLimit = 10 * time.Second
+
 // WorkIn reads a worktree's work with one status command. A branch with an
 // upstream counts its commits ahead of it. A branch without one counts its
 // commits that no remote has, with a second command, which the status says
-// nothing of. A branch on no commit, or a detached head, leaves the commits
-// out.
+// nothing of; in a repo without a remote that would be its whole history,
+// so the commits are left out, as they are for a branch on no commit or a
+// detached head. Neither command takes git's optional locks, so an agent's
+// git add or commit at the same time does not fail on the index's lock.
+// Each gives up after a while.
 func WorkIn(worktree string) (Work, error) {
-	out, err := run(worktree, "status", "--porcelain=v2", "--branch")
+	ctx, cancel := context.WithTimeout(context.Background(), workLimit)
+	defer cancel()
+	out, err := runIn(ctx, worktree, "--no-optional-locks", "status", "--porcelain=v2", "--branch")
 	if err != nil {
 		return Work{}, err
 	}
@@ -293,7 +308,11 @@ func WorkIn(worktree string) (Work, error) {
 	if upstream || head == "" || head == "(detached)" {
 		return w, nil
 	}
-	if n, err := Unpushed(worktree, head); err == nil {
+	if remotes, err := runIn(ctx, worktree, "remote"); err != nil || remotes == "" {
+		return w, nil
+	}
+	out, err = runIn(ctx, worktree, "--no-optional-locks", "rev-list", "--count", "refs/heads/"+head, "--not", "--remotes")
+	if n, convErr := strconv.Atoi(out); err == nil && convErr == nil {
 		w.Unpushed, w.Pushed = n, true
 	}
 	return w, nil

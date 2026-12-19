@@ -3,10 +3,12 @@ package gh
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/khueue/armada/internal/jsonfmt"
 )
@@ -51,9 +53,15 @@ func (s Status) Done() bool {
 	return s.State == "merged" || s.State == "closed"
 }
 
-// StatusOf returns the pull request's state and its checks' in one call.
+// statusLimit is how long StatusOf waits for gh.
+var statusLimit = 20 * time.Second
+
+// StatusOf returns the pull request's state and its checks' in one call,
+// and gives up after a while.
 func StatusOf(dir string, number int) (Status, error) {
-	cmd := exec.Command("gh", "pr", "view", strconv.Itoa(number), "--json", "state,isDraft,statusCheckRollup")
+	ctx, cancel := context.WithTimeout(context.Background(), statusLimit)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "gh", "pr", "view", strconv.Itoa(number), "--json", "state,isDraft,statusCheckRollup")
 	cmd.Dir = dir
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
