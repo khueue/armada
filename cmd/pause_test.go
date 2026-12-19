@@ -53,6 +53,20 @@ func TestPauseAndResume(t *testing.T) {
 		!strings.Contains(got, "--bg --resume bbbbbbbb-full --tools Read,Edit,Write,Bash,Grep,Glob\n") || strings.Contains(got, "cccccccc") {
 		t.Errorf("resume calls: %s", got)
 	}
+	// An agent whose role is gone, as one of a role Armada renamed is,
+	// does not hold the others back: they restart, and the error names it.
+	shipwright := filepath.Join(dir, ".armada", "roles", "shipwright.md")
+	kept := testkit.Read(t, shipwright)
+	os.Remove(shipwright)
+	calls()
+	out, err := armada(t, dir, "resume", "one")
+	if err == nil || !strings.Contains(err.Error(), `shipwright: no role "shipwright"`) || !strings.Contains(out, "Voyage one: restarted admiral\n") {
+		t.Errorf("resume without a role: %q, %v", out, err)
+	}
+	if got := calls(); !strings.Contains(got, "--bg --resume aaaaaaaa-full\n") || strings.Contains(got, "bbbbbbbb") {
+		t.Errorf("resume without a role calls: %s", got)
+	}
+	testkit.Write(t, shipwright, kept)
 	t.Setenv(fakeclaude.IDEnv, "")
 	refused(t, "admiral:", dir, "resume", "one")
 	if _, err := armada(t, dir, "resume", "missing"); err == nil {

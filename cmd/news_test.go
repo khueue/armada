@@ -202,4 +202,5 @@ func TestUpdateRenames(t *testing.T) {
 	if err != nil || !strings.Contains(session.Args[1], "- .armada/roles/mutineer.md: its default is now .armada/defaults/"+role.Hash(mustDefault(t, "mutineer"))+".md. The one before it is .armada/defaults/"+role.Hash(old)+".md. It was challenger.md, and the build renamed it.\n") {
 		t.Errorf("the session: %v\n%s", err, session.Args[1])
 	}
+	refused(t, `no role "challenger": .armada/roles/challenger.md does not exist: the roles are admiral, governor, mutineer, shipwright, surveyor`, dir, "guide", "challenger")
 }

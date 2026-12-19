@@ -182,9 +182,30 @@ func Find(root, name string) (Role, error) {
 	}
 	r, err := read(File(root, name))
 	if os.IsNotExist(err) {
-		return Role{}, fmt.Errorf("no role %q: %s does not exist (`armada init` writes the roles Armada comes with)", name, folder.Rel(root, File(root, name)))
+		missing := fmt.Sprintf("no role %q: %s does not exist", name, folder.Rel(root, File(root, name)))
+		// init writes again a role Armada comes with, and no other: for
+		// another name, such as one a role had before, the roles that are
+		// there say what to use instead.
+		if slices.Contains(Defaults(), name) {
+			return Role{}, fmt.Errorf("%s (`armada init` writes the roles Armada comes with)", missing)
+		}
+		names, err := names(root)
+		if err != nil || len(names) == 0 {
+			return Role{}, fmt.Errorf("%s, and %s has no roles", missing, Folder)
+		}
+		return Role{}, fmt.Errorf("%s: the roles are %s", missing, strings.Join(names, ", "))
 	}
 	return r, err
+}
+
+// names returns the names of the repo's role files, by name.
+func names(root string) ([]string, error) {
+	files, err := filepath.Glob(filepath.Join(Dir(root), "*.md"))
+	var names []string
+	for _, file := range files {
+		names = append(names, strings.TrimSuffix(filepath.Base(file), ".md"))
+	}
+	return names, err
 }
 
 func read(file string) (Role, error) {

@@ -751,6 +751,8 @@ its `model` line commented out with a `#`, so they run on the user's default
 until the user removes the `#`. From then on the files are the user's. A file
 that is removed is a role that is gone, and without `admiral.md` no voyage
 starts. `armada init` writes a deleted one again, as that is asking for it.
+Asked for a role that has no file, Armada says so: for one it comes with, that
+`armada init` writes it again, and for any other, the roles there are.
 
 One of the five is `governor.md`, the governor's guide. It is a role file in
 its form, and may name a model and tools, but it is no role of a voyage: it
@@ -861,7 +863,9 @@ The entry for a file that moved has `"was"`, its old name, and the news says
 it: "This build of Armada renamed challenger.md to mutineer.md and replaced
 mutineer.md with its new default." Nothing changes in the voyages: an agent
 started under an old name runs on and writes letters as before, and
-`armada send` to an old name fails as to any role that is not there. This is a stopgap, see Known issues and follow-ups.
+`armada send` to an old name fails as to any role that is not there, with a
+list of the roles that are. `armada resume` restarts the others and names the
+one whose role is gone. This is a stopgap, see Known issues and follow-ups.
 
 **When.** The screen updates when it starts, before its first load, and `armada
 init` updates when it is run. No other command does, so no agent changes a role

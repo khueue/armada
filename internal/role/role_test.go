@@ -272,8 +272,16 @@ func TestLoadAndFind(t *testing.T) {
 
 	// A role that is not there is said with its file, from the repo's root.
 	_, err = Find(root, "captain")
-	if err == nil || !strings.Contains(err.Error(), `no role "captain": `+filepath.Join(".armada", "roles", "captain.md")+" does not exist") {
+	if err == nil || err.Error() != `no role "captain": `+filepath.Join(".armada", "roles", "captain.md")+" does not exist: the roles are aaa, admiral, zeta" {
 		t.Errorf("a role without a file: %v", err)
+	}
+	// One Armada comes with is written again by init, which the error says.
+	if _, err := Find(root, "governor"); err == nil || !strings.HasSuffix(err.Error(), "(`armada init` writes the roles Armada comes with)") {
+		t.Errorf("a default without a file: %v", err)
+	}
+	empty := t.TempDir()
+	if _, err := Find(empty, "captain"); err == nil || !strings.HasSuffix(err.Error(), "does not exist, and "+Folder+" has no roles") {
+		t.Errorf("a repo without roles: %v", err)
 	}
 	if _, err := Find(root, "../admiral"); err == nil || !strings.Contains(err.Error(), "invalid role name") {
 		t.Errorf("a name that is a path: %v", err)
