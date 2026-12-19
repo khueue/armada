@@ -129,10 +129,13 @@ func Dirty(worktree string) (bool, error) {
 	return out != "", err
 }
 
-// Unpushed counts the branch's commits that no remote has. The branch is
-// named in full, as git takes a bare name for a tag when there is one.
-func Unpushed(root, branch string) (int, error) {
-	out, err := run(root, "rev-list", "--count", "refs/heads/"+branch, "--not", "--remotes")
+// OnlyOn counts the commits that the branch has and no other branch, remote
+// branch or tag has: what deleting the branch would lose. The branch is
+// named in full, as git takes a bare name for a tag when there is one. The
+// exclude takes the short name, as --branches matches it against that.
+func OnlyOn(root, branch string) (int, error) {
+	out, err := run(root, "rev-list", "--count", "refs/heads/"+branch,
+		"--not", "--exclude="+branch, "--branches", "--remotes", "--tags")
 	if err != nil {
 		return 0, err
 	}
