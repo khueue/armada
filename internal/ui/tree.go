@@ -178,9 +178,12 @@ const oldGuide = "old guide"
 
 // governorLine is the governor's line: its name stands where a voyage's
 // does, and its state lines up with the agents'.
-func governorLine(g voyage.AgentView, l look) string {
+func governorLine(g voyage.AgentView, d *details, now time.Time, l look) string {
 	text := l.voyage.Render(fmt.Sprintf("%-15s  ", governorTitle)) +
 		l.state(g.State).Render(mark(g.State)+" "+g.State)
+	if in, ok := d.since(governorKey, now); ok {
+		text += l.dim.Render("  " + age(in))
+	}
 	if g.OldGuide {
 		text += l.plain.Render("  " + oldGuide)
 	}
@@ -197,12 +200,13 @@ func unread(a voyage.AgentView, l look) string {
 }
 
 // layout lays the fleet out as a tree: the governor's line when there is
-// one, then a line per voyage with its agents under it. The open and paused
+// one, then a line per voyage with its agents under it, and in verbose mode
+// its details between them. The open and paused
 // voyages that changed today come first, under "TODAY", and the other ones
 // under "OLDER", in the order they are given, parted by empty lines. The
 // archived voyages come last, under "ARCHIVED", a line each, the one
 // archived last first.
-func layout(governor *voyage.AgentView, views []voyage.View, now time.Time, fold folding) []row {
+func layout(governor *voyage.AgentView, views []voyage.View, d *details, now time.Time, fold folding) []row {
 	nameWidth := 0
 	var today, older, archived []voyage.View
 	for _, v := range views {
@@ -229,8 +233,8 @@ func layout(governor *voyage.AgentView, views []voyage.View, now time.Time, fold
 	if governor != nil {
 		add(row{
 			kind: governorRow,
-			text: governorLine(*governor, treeLook),
-			lit:  governorLine(*governor, barLook),
+			text: governorLine(*governor, d, now, treeLook),
+			lit:  governorLine(*governor, d, now, barLook),
 		})
 	}
 	for _, section := range []struct {
@@ -238,7 +242,7 @@ func layout(governor *voyage.AgentView, views []voyage.View, now time.Time, fold
 		voyages []voyage.View
 	}{{"TODAY", today}, {"OLDER", older}} {
 		for i, v := range section.voyages {
-			lines := voyageRows(v, nameWidth, now)
+			lines := voyageRows(v, nameWidth, d, now)
 			if i == 0 {
 				lines = slices.Insert(lines, 0, row{text: dimStyle.Render(section.title)})
 			}
@@ -258,7 +262,7 @@ func layout(governor *voyage.AgentView, views []voyage.View, now time.Time, fold
 	}
 	add(heading)
 	for _, v := range archived {
-		rows = append(rows, voyageRows(v, nameWidth, now)...)
+		rows = append(rows, voyageRows(v, nameWidth, d, now)...)
 	}
 	return rows
 }
@@ -270,24 +274,25 @@ func sameDay(a, b time.Time) bool {
 	return ay == by && am == bm && ad == bd
 }
 
-// voyageRows are a voyage's line and, while it is open, the lines of its
-// agents that have started, or that a letter waits for, which hang off it.
-func voyageRows(v voyage.View, nameWidth int, now time.Time) []row {
+// voyageRows are a voyage's line, its details in verbose mode and, while it
+// is open, the lines of its agents that have started, or that a letter waits
+// for, which hang off it.
+func voyageRows(v voyage.View, nameWidth int, d *details, now time.Time) []row {
 	rows := []row{{
 		kind: voyageRow, id: v.ID,
 		text:   voyageLine(v, nameWidth, treeLook),
 		lit:    voyageLine(v, nameWidth, barLook),
 		voyage: v,
 	}}
-	if v.State == voyage.Paused || v.State == voyage.Archived {
-		return rows
-	}
 	var agents []voyage.AgentView
-	for _, a := range v.Agents {
-		if a.State != voyage.NotStarted || a.Unread > 0 {
-			agents = append(agents, a)
+	if v.State != voyage.Paused && v.State != voyage.Archived {
+		for _, a := range v.Agents {
+			if a.State != voyage.NotStarted || a.Unread > 0 {
+				agents = append(agents, a)
+			}
 		}
 	}
+	rows = append(rows, detailRows(v, d, len(agents) > 0, now)...)
 	for i, a := range agents {
 		branch := "├─ "
 		if i == len(agents)-1 {
@@ -295,8 +300,8 @@ func voyageRows(v voyage.View, nameWidth int, now time.Time) []row {
 		}
 		rows = append(rows, row{
 			kind: agentRow, id: v.ID, role: a.Role,
-			text:   branchLine(a, branch, now, treeLook),
-			lit:    branchLine(a, branch, now, barLook),
+			text:   branchLine(a, branch, d, agentKey(v.ID, a.Role), now, treeLook),
+			lit:    branchLine(a, branch, d, agentKey(v.ID, a.Role), now, barLook),
 			voyage: v,
 			agent:  a,
 		})
@@ -328,11 +333,15 @@ func voyageLine(v voyage.View, nameWidth int, l look) string {
 	return text
 }
 
-// branchLine is an agent's line, on its branch off the voyage's.
-func branchLine(a voyage.AgentView, branch string, now time.Time, l look) string {
+// branchLine is an agent's line, on its branch off the voyage's. An agent
+// at work says for how long; in verbose mode every agent says how long it
+// has been in its state, where that is known.
+func branchLine(a voyage.AgentView, branch string, d *details, key string, now time.Time, l look) string {
 	text := l.dim.Render(branch) + l.plain.Render(fmt.Sprintf("%-12s  ", a.Role)) +
 		l.state(a.State).Render(mark(a.State)+" "+a.State)
-	if !a.Since.IsZero() {
+	if in, ok := d.since(key, now); ok {
+		text += l.dim.Render("  " + age(in))
+	} else if !a.Since.IsZero() {
 		text += l.dim.Render("  " + age(now.Sub(a.Since)))
 	}
 	return text + unread(a, l)
@@ -342,7 +351,7 @@ func branchLine(a voyage.AgentView, branch string, now time.Time, l look) string
 // the gutter, as nothing is shown beside it.
 func Plain(f Fleet, now time.Time) string {
 	var b strings.Builder
-	for _, r := range layout(f.Governor, f.Voyages, now, foldNever) {
+	for _, r := range layout(f.Governor, f.Voyages, nil, now, foldNever) {
 		b.WriteString(r.text)
 		b.WriteString("\n")
 	}

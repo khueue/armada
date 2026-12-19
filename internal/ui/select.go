@@ -53,7 +53,7 @@ func (m *Model) show() {
 	default:
 		fold = foldShut
 	}
-	m.shown, m.rows = len(views), layout(m.governor, views, time.Now(), fold)
+	m.shown, m.rows = len(views), layout(m.governor, views, m.details(), time.Now(), fold)
 
 	m.selected = m.find(at)
 	if m.selected < 0 {

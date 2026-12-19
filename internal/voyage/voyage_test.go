@@ -666,6 +666,23 @@ func TestClosedIsRead(t *testing.T) {
 	}
 }
 
+func TestCreatedAt(t *testing.T) {
+	want := time.Date(2026, 12, 15, 10, 42, 30, 0, time.Local)
+	for _, id := range []string{"261215-104230", "261215-104230a", "261215-104230-xyz"} {
+		if got, ok := CreatedAt(id); !ok || !got.Equal(want) {
+			t.Errorf("%s: %v, %v", id, got, ok)
+		}
+		if got := (Voyage{ID: id}).View(nil).Created; !got.Equal(want) {
+			t.Errorf("the view of %s: %v", id, got)
+		}
+	}
+	for _, id := range []string{"", "x", "261315-104230", "my-voyage-name"} {
+		if got, ok := CreatedAt(id); ok || !got.IsZero() {
+			t.Errorf("%q: %v, %v", id, got, ok)
+		}
+	}
+}
+
 func TestIsWorktree(t *testing.T) {
 	for rel, want := range map[string]bool{
 		WorktreeOf("261215-104230"):                               true,

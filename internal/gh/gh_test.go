@@ -39,3 +39,30 @@ func TestForBranch(t *testing.T) {
 		t.Errorf("output that is not JSON: %v, %v", has, err)
 	}
 }
+
+func TestStatusOf(t *testing.T) {
+	dir := t.TempDir()
+	for answer, want := range map[string]gh.Status{
+		`{"state":"MERGED","isDraft":false,"statusCheckRollup":[{"status":"COMPLETED","conclusion":"SUCCESS"},{"state":"SUCCESS"}]}`: {State: "merged", Checks: "pass"},
+		`{"state":"OPEN","isDraft":true,"statusCheckRollup":[]}`:                                                                     {State: "draft"},
+		`{"state":"OPEN","statusCheckRollup":[{"status":"COMPLETED","conclusion":"SKIPPED"},{"status":"IN_PROGRESS"}]}`:              {State: "open", Checks: "running"},
+		`{"state":"OPEN","statusCheckRollup":[{"status":"IN_PROGRESS"},{"status":"COMPLETED","conclusion":"FAILURE"}]}`:              {State: "open", Checks: "fail"},
+		`{"state":"CLOSED","statusCheckRollup":[{"state":"PENDING"},{"state":"ERROR"}]}`:                                             {State: "closed", Checks: "fail"},
+	} {
+		fakegh.Install(t, answer)
+		if got, err := gh.StatusOf(dir, 8); err != nil || got != want {
+			t.Errorf("%s: %+v, %v, want %+v", answer, got, err, want)
+		}
+	}
+	if s := (gh.Status{State: "merged"}); !s.Done() || (gh.Status{State: "draft"}).Done() {
+		t.Error("only a merged or closed pull request is done")
+	}
+
+	// A gh that fails says why, and so does output without a state.
+	for _, answer := range []string{"", "not json", "{}"} {
+		fakegh.Install(t, answer)
+		if _, err := gh.StatusOf(dir, 8); err == nil || !strings.HasPrefix(err.Error(), "gh pr view: ") {
+			t.Errorf("%q: %v", answer, err)
+		}
+	}
+}
