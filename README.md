@@ -5,7 +5,7 @@
 <p align="center">Tiny Rex-native TUI for Claude orchestration.</p>
 
 <p align="center">
-  <img src="assets/demo/full-view.png" alt="Armada in Rex: the tree of voyages on the left, and beside it the open voyage's admiral, implementor and reviewer, each in a pane">
+  <img src="assets/demo/full-view.png" alt="Armada in Rex: the tree of voyages on the left, and beside it the open voyage's admiral, mutineer, shipwright, surveyor, lookout, watch, swabbie and scribe, each in a pane">
 </p>
 
 Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the voyage's agents aligned. Beside the voyages sits a governor, who starts, pauses, archives, resumes and forgets voyages, makes small changes and answers questions.
