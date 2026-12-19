@@ -97,9 +97,11 @@ func (m *Model) key(key string) tea.Cmd {
 			}
 		}
 	case "f":
-		// Forgetting loses nothing, so it asks nothing.
-		if name != "" {
-			return m.run("Forgetting "+name+"…", func() (string, error) { return m.act.Forget(name) })
+		// Forgetting loses nothing, but the voyage leaves the tree: it asks
+		// first, as a slip of the key would be hard to see.
+		if name != "" && m.busy == "" && m.can(voyage.Forget) {
+			m.mode = modeConfirm
+			m.ask = askMsg{"Forget " + name + "? It leaves the tree, and nothing is deleted: armada forget --undo brings it back.", "Forgetting " + name + "…", func() (string, error) { return m.act.Forget(name) }}
 		}
 	case "d":
 		if m.on(governorRow) && m.busy == "" && m.governorCan(voyage.Delete) {
@@ -226,9 +228,19 @@ func (m *Model) attach() tea.Cmd {
 		agent = r.voyage.Agents[0]
 	}
 	// In Rex, Open resumes a voyage that needs it, and shows the selected
-	// agent.
+	// agent. It runs beside the actions, so that one voyage can be looked at
+	// while another is paused, and says what it does meanwhile, as a resume
+	// takes seconds. One voyage is shown at a time.
 	if m.act.Open != nil {
-		return func() tea.Msg { return asideMsg{m.act.Open(r.voyage.Name, agent.Role)} }
+		if m.aside != "" {
+			return nil
+		}
+		name := r.voyage.Name
+		m.aside = "Opening " + name + "…"
+		if stale(r.voyage) {
+			m.aside = "Resuming " + name + "…"
+		}
+		return func() tea.Msg { return openedMsg{m.act.Open(name, agent.Role)} }
 	}
 	if stale(r.voyage) {
 		name := r.voyage.Name

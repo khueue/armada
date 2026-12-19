@@ -64,12 +64,12 @@ func TestView(t *testing.T) {
 		Name: "m",
 		PR:   7,
 		Agents: map[string]Agent{
-			"admiral":     {SessionID: "admiral", Read: 3},
-			"challenger":  {SessionID: "challenger", Read: 1},
-			"implementor": {SessionID: "implementor", Read: 2, ToldAt: told},
-			"governor":    {Read: 1},
+			"admiral":    {SessionID: "admiral", Read: 3},
+			"mutineer":   {SessionID: "mutineer", Read: 1},
+			"shipwright": {SessionID: "shipwright", Read: 2, ToldAt: told},
+			"governor":   {Read: 1},
 		},
-		Letters: mail("challenger", "implementor", "admiral", "implementor", "implementor", "governor"),
+		Letters: mail("mutineer", "shipwright", "admiral", "shipwright", "shipwright", "governor"),
 	}
 	view := func(sessions map[string]claude.Session, role string) AgentView {
 		for _, a := range v.View(sessions).Agents {
@@ -83,12 +83,12 @@ func TestView(t *testing.T) {
 
 	// The admiral comes first, then the roles as they got their first
 	// letter. The governor is none of the voyage's.
-	if got := strings.Join(v.Roles(), " "); got != "admiral challenger implementor" {
+	if got := strings.Join(v.Roles(), " "); got != "admiral mutineer shipwright" {
 		t.Errorf("roles: %s", got)
 	}
 	// Then come the agents without a letter, by name.
-	more := Voyage{Letters: mail("reviewer"), Agents: map[string]Agent{"zeta": {}, "beta": {}, "reviewer": {}}}
-	if got := strings.Join(more.Roles(), " "); got != "admiral reviewer beta zeta" {
+	more := Voyage{Letters: mail("surveyor"), Agents: map[string]Agent{"zeta": {}, "beta": {}, "surveyor": {}}}
+	if got := strings.Join(more.Roles(), " "); got != "admiral surveyor beta zeta" {
 		t.Errorf("roles without letters: %s", got)
 	}
 
@@ -106,7 +106,7 @@ func TestView(t *testing.T) {
 		{claude.Session{State: "done"}, Stopped}, // listed, without a process
 		{claude.Session{}, Stopped},
 	} {
-		got := view(map[string]claude.Session{"implementor": c.session}, "implementor")
+		got := view(map[string]claude.Session{"shipwright": c.session}, "shipwright")
 		if got.State != c.want || got.Unread != 2 || got.OnPrompt != (c.want == Waiting) {
 			t.Errorf("%+v: got %+v, want %s", c.session, got, c.want)
 		}
@@ -115,8 +115,8 @@ func TestView(t *testing.T) {
 			t.Errorf("%+v: since %v", c.session, got.Since)
 		}
 	}
-	if got := view(nil, "challenger").Unread; got != 0 {
-		t.Errorf("a challenger that has read its letter: %d unread", got)
+	if got := view(nil, "mutineer").Unread; got != 0 {
+		t.Errorf("a mutineer that has read its letter: %d unread", got)
 	}
 
 	// The admiral works only while it takes a turn. A session is busy
@@ -157,8 +157,8 @@ func TestView(t *testing.T) {
 	works := claude.Session{Status: "busy", State: "working"}
 	prompt := claude.Session{Status: "waiting", State: "blocked"}
 	for _, c := range []struct {
-		admiral, implementor claude.Session
-		want                 string
+		admiral, shipwright claude.Session
+		want                string
 	}{
 		{between, works, Idle},
 		{claude.Session{Status: "busy", State: "working", Tempo: "idle"}, works, Idle},
@@ -172,9 +172,9 @@ func TestView(t *testing.T) {
 		{between, claude.Session{}, Waiting},
 		{works, between, Working},
 	} {
-		sessions := map[string]claude.Session{"admiral": c.admiral, "implementor": c.implementor}
+		sessions := map[string]claude.Session{"admiral": c.admiral, "shipwright": c.shipwright}
 		if got := view(sessions, "admiral").State; got != c.want {
-			t.Errorf("admiral %+v, implementor %+v: got %s, want %s", c.admiral, c.implementor, got, c.want)
+			t.Errorf("admiral %+v, shipwright %+v: got %s, want %s", c.admiral, c.shipwright, got, c.want)
 		}
 	}
 
@@ -183,19 +183,19 @@ func TestView(t *testing.T) {
 	// a permission prompt meanwhile waits for the user, and so does the
 	// admiral. After the grace only the session counts.
 	for _, c := range []struct {
-		ago         time.Duration
-		implementor claude.Session
-		want        string
+		ago        time.Duration
+		shipwright claude.Session
+		want       string
 	}{
 		{Grace / 2, between, Idle},
 		{Grace / 2, claude.Session{}, Idle},
 		{Grace / 2, prompt, Waiting},
 		{2 * Grace, between, Waiting},
 	} {
-		v.Agents["implementor"] = Agent{SessionID: "implementor", Read: 2, ToldAt: time.Now().Add(-c.ago)}
-		sessions := map[string]claude.Session{"admiral": between, "implementor": c.implementor}
+		v.Agents["shipwright"] = Agent{SessionID: "shipwright", Read: 2, ToldAt: time.Now().Add(-c.ago)}
+		sessions := map[string]claude.Session{"admiral": between, "shipwright": c.shipwright}
 		if got := view(sessions, "admiral").State; got != c.want {
-			t.Errorf("told %v ago, implementor %+v: the admiral is %s, want %s", c.ago, c.implementor, got, c.want)
+			t.Errorf("told %v ago, shipwright %+v: the admiral is %s, want %s", c.ago, c.shipwright, got, c.want)
 		}
 	}
 
@@ -224,7 +224,7 @@ func TestView(t *testing.T) {
 
 	// A letter it was never told of counts from when it was filed. One it
 	// was told of does not, nor one whose file is gone.
-	file := filepath.Join(t.TempDir(), "003-implementor.md")
+	file := filepath.Join(t.TempDir(), "003-shipwright.md")
 	testkit.Write(t, file, "Done.")
 	v.Letters[2].Path = file
 	for _, c := range []struct {
@@ -247,10 +247,10 @@ func TestView(t *testing.T) {
 	}
 	// Of more than one it is the newest that counts, as an older one may
 	// have been missed long ago.
-	newer := filepath.Join(filepath.Dir(file), "007-implementor.md")
+	newer := filepath.Join(filepath.Dir(file), "007-shipwright.md")
 	testkit.Write(t, newer, "And the tests.")
 	one := v.Letters
-	v.Letters = append(slices.Clone(one), Letter{Number: 7, To: "admiral", From: "implementor", Path: newer})
+	v.Letters = append(slices.Clone(one), Letter{Number: 7, To: "admiral", From: "shipwright", Path: newer})
 	v.Agents["admiral"] = Agent{SessionID: "admiral"}
 	for _, c := range []struct {
 		older, newer time.Duration
@@ -277,8 +277,8 @@ func TestView(t *testing.T) {
 	}
 
 	// A role whose agent did not start has a letter and no session.
-	v.Agents["implementor"] = Agent{}
-	if got := view(nil, "implementor"); got.State != NotStarted || got.Unread != 3 {
+	v.Agents["shipwright"] = Agent{}
+	if got := view(nil, "shipwright"); got.State != NotStarted || got.Unread != 3 {
 		t.Errorf("an agent that never started: %+v", got)
 	}
 }
@@ -316,14 +316,14 @@ func TestInTurn(t *testing.T) {
 		session claude.Session
 		want    bool
 	}{
-		{"a role just told", "implementor", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, between, true},
-		{"a role that has read it already", "implementor", Agent{SessionID: "s", Read: 1, Told: 1, ToldAt: lately}, long, between, true},
-		{"a role that is brought back", "implementor", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, claude.Session{}, true},
-		{"a role about to be told", "implementor", Agent{SessionID: "s"}, lately, between, true},
-		{"a role about to be started", "implementor", Agent{}, lately, claude.Session{}, true},
-		{"a role told long ago", "implementor", Agent{SessionID: "s", Told: 1, ToldAt: long}, long, between, false},
-		{"a role at work", "implementor", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, works, false},
-		{"a role on a prompt", "implementor", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, prompt, false},
+		{"a role just told", "shipwright", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, between, true},
+		{"a role that has read it already", "shipwright", Agent{SessionID: "s", Read: 1, Told: 1, ToldAt: lately}, long, between, true},
+		{"a role that is brought back", "shipwright", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, claude.Session{}, true},
+		{"a role about to be told", "shipwright", Agent{SessionID: "s"}, lately, between, true},
+		{"a role about to be started", "shipwright", Agent{}, lately, claude.Session{}, true},
+		{"a role told long ago", "shipwright", Agent{SessionID: "s", Told: 1, ToldAt: long}, long, between, false},
+		{"a role at work", "shipwright", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, works, false},
+		{"a role on a prompt", "shipwright", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, prompt, false},
 		{"an admiral just told", "admiral", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, between, true},
 		{"an admiral that asked", "admiral", Agent{SessionID: "s", Told: 1, ToldAt: lately}, long, blocked, true},
 		{"an admiral that has read it", "admiral", Agent{SessionID: "s", Read: 1, Told: 1, ToldAt: lately}, long, between, false},
@@ -379,7 +379,7 @@ func TestNewID(t *testing.T) {
 	}
 
 	// The time to the second; a letter more when a voyage's folder, or a
-	// worktree a voyage left behind, has it.
+	// worktree an older voyage left behind in .armada/worktrees, has it.
 	if got := NewID(root, now); got != "261215-104230" {
 		t.Errorf("a free second: %s", got)
 	}
@@ -387,7 +387,7 @@ func TestNewID(t *testing.T) {
 	if got := NewID(root, now); got != "261215-104230a" {
 		t.Errorf("with the second taken: %s", got)
 	}
-	taken(filepath.Join(root, WorktreeOf("261215-104230a")))
+	taken(filepath.Join(root, OldWorktreeOf("261215-104230a")))
 	if got := NewID(root, now); got != "261215-104230b" {
 		t.Errorf("with a worktree in the way: %s", got)
 	}
@@ -535,9 +535,9 @@ func TestFormat(t *testing.T) {
 	}
 
 	v.PR, v.State, v.Forgotten = 7, Archived, true
-	v.Agents = map[string]Agent{"reviewer": {SessionID: "r"}, "admiral": {SessionID: "a"}, "governor": {Read: 1, CountAtRead: 2}}
+	v.Agents = map[string]Agent{"surveyor": {SessionID: "r"}, "admiral": {SessionID: "a"}, "governor": {Read: 1, CountAtRead: 2}}
 	v.Count = 3
-	v.MarkTold("reviewer", 3, time.Date(2026, 12, 15, 11, 42, 30, 500, time.FixedZone("east", 3600)))
+	v.MarkTold("surveyor", 3, time.Date(2026, 12, 15, 11, 42, 30, 500, time.FixedZone("east", 3600)))
 	want := `{
   "name": "x",
   "branch": "a<b>&c",
@@ -555,7 +555,7 @@ func TestFormat(t *testing.T) {
       "read": 1,
       "countAtRead": 2
     },
-    "reviewer": {
+    "surveyor": {
       "sessionId": "r",
       "told": 3,
       "toldAt": "2026-12-15T10:42:30Z"
@@ -603,7 +603,7 @@ func TestChange(t *testing.T) {
 	for range writers {
 		mine := v
 		group.Go(func() {
-			if _, err := mine.Post("reviewer", "admiral", []byte("Hello.\n")); err != nil {
+			if _, err := mine.Post("surveyor", "admiral", []byte("Hello.\n")); err != nil {
 				t.Error(err)
 			}
 		})
@@ -679,6 +679,22 @@ func TestCreatedAt(t *testing.T) {
 	for _, id := range []string{"", "x", "261315-104230", "my-voyage-name"} {
 		if got, ok := CreatedAt(id); ok || !got.IsZero() {
 			t.Errorf("%q: %v, %v", id, got, ok)
+		}
+	}
+}
+
+func TestIsWorktree(t *testing.T) {
+	for rel, want := range map[string]bool{
+		WorktreeOf("261215-104230"):                               true,
+		OldWorktreeOf("261215-104230"):                            true,
+		filepath.Join(".armada", "voyages", "261215-104230", "x"): false,
+		filepath.Join(".armada", "voyages", "worktree"):           false,
+		filepath.Join(".claude", "worktrees", "261215-104230"):    false,
+		filepath.Join(".armada", "voyages", "a", "b", "worktree"): false,
+		"worktree": false,
+	} {
+		if got := IsWorktree(rel); got != want {
+			t.Errorf("IsWorktree(%s) = %v", rel, got)
 		}
 	}
 }

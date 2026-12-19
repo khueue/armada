@@ -52,7 +52,7 @@ func TestModel(t *testing.T) {
 	}
 	press(m, "j")
 	press(m, "j")
-	if name, role := selection(m); name != "group/one" || role != "reviewer" {
+	if name, role := selection(m); name != "group/one" || role != "surveyor" {
 		t.Fatalf("after four steps: %s %s", name, role)
 	}
 	if press(m, "enter") == nil {
@@ -62,7 +62,7 @@ func TestModel(t *testing.T) {
 	// A refresh keeps the selection, also when lines are added above it.
 	views[0].Agents[1].State = voyage.Idle
 	m.Update(m.refresh())
-	if name, role := selection(m); name != "group/one" || role != "reviewer" {
+	if name, role := selection(m); name != "group/one" || role != "surveyor" {
 		t.Fatalf("after a refresh: %s %s", name, role)
 	}
 	// The logo's lines go from light to deep blue.
@@ -70,7 +70,7 @@ func TestModel(t *testing.T) {
 		!strings.Contains(top[1], "38;5;75") || !strings.Contains(top[2], "38;5;69") {
 		t.Errorf("the logo's colours: %q", top[:3])
 	}
-	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "reviewer      ● working") ||
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "surveyor      ● working") ||
 		!strings.HasPrefix(got, "           ┓\n ┏┓┏┓┏┳┓┏┓┏┫┏┓\n ┗┻┛ ┛┗┗┗┻┗┻┗┻\n repo: repo\n\n") {
 		t.Errorf("view: %s", got)
 	}
@@ -503,7 +503,7 @@ func TestWelcome(t *testing.T) {
 	governor := voyage.AgentView{Role: "governor", State: voyage.NotStarted}
 	m := NewModel("repo", func() (Fleet, error) {
 		if !set {
-			return Fleet{Fresh: true, Welcome: "This repo has no fleet yet. Enter sets one up:\n\n- Makes the folder.\n- Writes a file for each role, yours to edit: admiral, challenger and reviewer.\n\nNothing else changes."}, nil
+			return Fleet{Fresh: true, Welcome: "This repo has no fleet yet. Enter sets one up:\n\n- Makes the folder.\n- Writes a file for each role, yours to edit: admiral, mutineer and surveyor.\n\nNothing else changes."}, nil
 		}
 		return Fleet{Governor: &governor}, nil
 	}, Actions{SetUp: func() (string, error) {
@@ -519,7 +519,7 @@ func TestWelcome(t *testing.T) {
 	if got := shown(m); !strings.Contains(got, " f9ef119+  ┓\n ┏┓┏┓┏┳┓┏┓┏┫┏┓\n ┗┻┛ ┛┗┗┗┻┗┻┗┻\n repo: repo\n\n This repo has no fleet yet. Enter sets one up:\n\n"+
 		" - Makes the folder.\n"+
 		" - Writes a file for each role, yours to edit: admiral,\n"+
-		"   challenger and reviewer.\n\n"+
+		"   mutineer and surveyor.\n\n"+
 		" Nothing else changes.\n\n enter set up · q/esc quit") ||
 		strings.Contains(got, "/ filter") {
 		t.Errorf("welcome: %s", got)
@@ -581,10 +581,25 @@ func TestPaneDuringAnAction(t *testing.T) {
 	})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+	// Enter says what it does while it does it, and one voyage is shown at
+	// a time.
+	opening := press(m, "enter")
+	if got := shown(m); !strings.Contains(got, "\n Opening solo…") || press(m, "enter") != nil {
+		t.Errorf("enter says nothing, or runs twice: %s", got)
+	}
+	m.Update(opening())
+	if got := shown(m); strings.Contains(got, "Opening") || !strings.Contains(got, "nav:") {
+		t.Errorf("after the opening: %s", got)
+	}
+	// Beside an action, both are said.
 	press(m, "p")
 	closing := press(m, "y")
-	m.Update(press(m, "enter")())
-	if m.busy == "" || press(m, "n") != nil {
+	opening = press(m, "enter")
+	if got := shown(m); !strings.Contains(got, "\n Pausing solo…\n Opening solo…") {
+		t.Errorf("an opening beside an action: %s", got)
+	}
+	m.Update(opening())
+	if m.busy == "" || press(m, "n") != nil || strings.Contains(shown(m), "Opening") {
 		t.Errorf("the action is forgotten: %s", shown(m))
 	}
 	m.Update(closing())
@@ -679,7 +694,7 @@ func TestExplainedKeys(t *testing.T) {
 // Outside Rex there is nothing to attach to for an agent whose session is
 // gone.
 func TestAttachToAGoneSession(t *testing.T) {
-	agent := voyage.AgentView{Role: "reviewer", State: voyage.Stopped, SessionID: "r"}
+	agent := voyage.AgentView{Role: "surveyor", State: voyage.Stopped, SessionID: "r"}
 	load := func() (Fleet, error) {
 		return Fleet{Voyages: []voyage.View{{ID: "one", Name: "one", Active: time.Now(), Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Idle, SessionID: "a"}, agent,
@@ -689,7 +704,7 @@ func TestAttachToAGoneSession(t *testing.T) {
 	m.Update(m.refresh())
 	press(m, "down")
 	press(m, "down")
-	if m.current().role != "reviewer" {
+	if m.current().role != "surveyor" {
 		t.Fatalf("selected: %+v", m.current().spot)
 	}
 	if cmd := press(m, "enter"); cmd != nil {
@@ -786,7 +801,7 @@ func TestEnterResumes(t *testing.T) {
 	running := []voyage.AgentView{{Role: "admiral", State: voyage.Idle, SessionID: "a"}}
 	views := []voyage.View{
 		{ID: "o", Name: "o", State: voyage.Open, Active: time.Now(), Agents: running},
-		{ID: "w", Name: "w", State: voyage.Open, Active: time.Now(), Agents: append(running, voyage.AgentView{Role: "reviewer", State: voyage.Stopped, SessionID: "r", Unread: 1})},
+		{ID: "w", Name: "w", State: voyage.Open, Active: time.Now(), Agents: append(running, voyage.AgentView{Role: "surveyor", State: voyage.Stopped, SessionID: "r", Unread: 1})},
 		{ID: "p", Name: "p", State: voyage.Paused, Active: time.Now(), Agents: running},
 	}
 	var calls []string
@@ -802,7 +817,7 @@ func TestEnterResumes(t *testing.T) {
 		if press(m, "r") != nil {
 			t.Error("r does something")
 		}
-		for _, at := range []string{"o admiral", "w reviewer", "p "} {
+		for _, at := range []string{"o admiral", "w surveyor", "p "} {
 			for name, role := selection(m); name+" "+role != at; name, role = selection(m) {
 				press(m, "j")
 			}
@@ -812,7 +827,7 @@ func TestEnterResumes(t *testing.T) {
 		}
 		return strings.Join(calls, ", ")
 	}
-	if got := enter(act); got != "open o admiral, open w reviewer, open p admiral" {
+	if got := enter(act); got != "open o admiral, open w surveyor, open p admiral" {
 		t.Errorf("in Rex: %s", got)
 	}
 	act.Open = nil

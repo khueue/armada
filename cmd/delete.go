@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -43,7 +44,7 @@ var deleteCmd = &cobra.Command{
 // lost, and what stays: the remote branch and the PR, when there are. Only
 // an archived voyage can be deleted.
 func deleteQuestion(root, name string) (string, error) {
-	v, err := stepVoyage(root, name, voyage.Delete)
+	v, err := deletable(root, name)
 	if err != nil {
 		return "", err
 	}
@@ -111,11 +112,28 @@ func losses(root string, v voyage.Voyage) []string {
 	return lost
 }
 
+// deletable finds the voyage to delete, which must be archived. One whose
+// worktree is in its folder, and still there, is refused: deleting the
+// folder would take the worktree with it, and whatever in it is not
+// committed. Archiving removes the worktree, so it is there only when it
+// was made again by hand.
+func deletable(root, name string) (voyage.Voyage, error) {
+	v, err := stepVoyage(root, name, voyage.Delete)
+	if err != nil {
+		return v, err
+	}
+	worktree := v.WorktreePath(root)
+	if _, err := os.Stat(worktree); err == nil && strings.HasPrefix(worktree, v.Folder+string(filepath.Separator)) {
+		return v, fmt.Errorf("voyage %s still has its worktree, in its folder: remove it with `git worktree remove %s` first", name, worktree)
+	}
+	return v, nil
+}
+
 // deleteVoyage deletes an archived voyage: its local branch and its folder.
 // The remote branch and the PR are left alone. It returns what it did, in a
 // sentence.
 func deleteVoyage(root, name string) (string, error) {
-	v, err := stepVoyage(root, name, voyage.Delete)
+	v, err := deletable(root, name)
 	if err != nil {
 		return "", err
 	}

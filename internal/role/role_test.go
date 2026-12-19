@@ -50,12 +50,12 @@ func TestParse(t *testing.T) {
 }
 
 func TestCheckName(t *testing.T) {
-	for _, name := range []string{"reviewer", "a", "db-migrator", "tester2"} {
+	for _, name := range []string{"surveyor", "a", "db-migrator", "tester2"} {
 		if err := CheckName(name); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	for _, name := range []string{"", "Reviewer", "2fast", "-x", "a_b", "a b", "a/b", "../x", "a.md"} {
+	for _, name := range []string{"", "Surveyor", "2fast", "-x", "a_b", "a b", "a/b", "../x", "a.md"} {
 		if err := CheckName(name); err == nil {
 			t.Errorf("want an error for %q", name)
 		}
@@ -66,7 +66,7 @@ func TestDefaults(t *testing.T) {
 	// The files Armada comes with, written as a set-up writes them: each
 	// with its mark.
 	root := t.TempDir()
-	if got := Defaults(); !slices.Equal(got, []string{"admiral", "challenger", "governor", "implementor", "reviewer"}) {
+	if got := Defaults(); !slices.Equal(got, []string{"admiral", "governor", "mutineer", "shipwright", "surveyor"}) {
 		t.Fatalf("defaults: %v", got)
 	}
 	if err := os.MkdirAll(Dir(root), 0o755); err != nil {
@@ -188,21 +188,21 @@ func TestDefaults(t *testing.T) {
 	for _, r := range roles {
 		tools[r.Name] = r.Tools
 	}
-	for _, name := range []string{"challenger", "reviewer"} {
+	for _, name := range []string{"mutineer", "surveyor"} {
 		if len(tools[name]) == 0 || slices.Contains(tools[name], "Edit") || slices.Contains(tools[name], "Write") {
 			t.Errorf("%s can edit: %v", name, tools[name])
 		}
 	}
-	if !slices.Contains(tools["implementor"], "Edit") || !slices.Contains(tools["implementor"], "Write") {
-		t.Errorf("the implementor cannot edit: %v", tools["implementor"])
+	if !slices.Contains(tools["shipwright"], "Edit") || !slices.Contains(tools["shipwright"], "Write") {
+		t.Errorf("the shipwright cannot edit: %v", tools["shipwright"])
 	}
 	if len(tools[Admiral]) != 0 {
 		t.Errorf("the admiral's tools: %v", tools[Admiral])
 	}
 
 	// A file of the user's own reads as before.
-	testkit.Write(t, File(root, "reviewer"), "Mine.\n")
-	if r, err := Find(root, "reviewer"); err != nil || r.Guide != "Mine.\n" || r.Name != "reviewer" || r.Default != "" {
+	testkit.Write(t, File(root, "surveyor"), "Mine.\n")
+	if r, err := Find(root, "surveyor"); err != nil || r.Guide != "Mine.\n" || r.Name != "surveyor" || r.Default != "" {
 		t.Errorf("the edited role: %+v, %v", r, err)
 	}
 }
@@ -272,8 +272,16 @@ func TestLoadAndFind(t *testing.T) {
 
 	// A role that is not there is said with its file, from the repo's root.
 	_, err = Find(root, "captain")
-	if err == nil || !strings.Contains(err.Error(), `no role "captain": `+filepath.Join(".armada", "roles", "captain.md")+" does not exist") {
+	if err == nil || err.Error() != `no role "captain": `+filepath.Join(".armada", "roles", "captain.md")+" does not exist: the roles are aaa, admiral, zeta" {
 		t.Errorf("a role without a file: %v", err)
+	}
+	// One Armada comes with is written again by init, which the error says.
+	if _, err := Find(root, "governor"); err == nil || !strings.HasSuffix(err.Error(), "(`armada init` writes the roles Armada comes with)") {
+		t.Errorf("a default without a file: %v", err)
+	}
+	empty := t.TempDir()
+	if _, err := Find(empty, "captain"); err == nil || !strings.HasSuffix(err.Error(), "does not exist, and "+Folder+" has no roles") {
+		t.Errorf("a repo without roles: %v", err)
 	}
 	if _, err := Find(root, "../admiral"); err == nil || !strings.Contains(err.Error(), "invalid role name") {
 		t.Errorf("a name that is a path: %v", err)

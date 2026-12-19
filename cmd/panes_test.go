@@ -43,7 +43,7 @@ func TestPanes(t *testing.T) {
 	show()
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy, "cccccccc "+busy)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
-	write(t, worktree, "implementor")
+	write(t, worktree, "shipwright")
 	if got := calls(); got != "window ls --json\n" {
 		t.Errorf("start with the voyage not shown: %s", got)
 	}
@@ -56,17 +56,17 @@ func TestPanes(t *testing.T) {
 	must(t, dir, "open", "one")
 	want := "window ls --json\n" +
 		split("block:test", "right", 80, "admiral", "aaaaaaaa") +
-		split("block:admiral · one", "right", 50, "implementor", "bbbbbbbb") +
+		split("block:admiral · one", "right", 50, "shipwright", "bbbbbbbb") +
 		"focus block:admiral · one\n"
 	if got := calls(); got != want {
 		t.Errorf("open:\n%s\nwant:\n%s", got, want)
 	}
 
 	// With the voyage shown, a start adds the agent's pane below the last.
-	show("l=admiral · one", "i=implementor · one")
+	show("l=admiral · one", "i=shipwright · one")
 	t.Setenv(fakeclaude.IDEnv, "cccccccc")
-	write(t, worktree, "reviewer")
-	want = "window ls --json\n" + split("block:i", "below", 50, "reviewer", "cccccccc")
+	write(t, worktree, "surveyor")
+	want = "window ls --json\n" + split("block:i", "below", 50, "surveyor", "cccccccc")
 	if got := calls(); got != want {
 		t.Errorf("start with the voyage shown:\n%s\nwant:\n%s", got, want)
 	}
@@ -78,8 +78,8 @@ func TestPanes(t *testing.T) {
 		t.Fatal(err)
 	}
 	// lost admiral comes back on the left, and the asked-for pane is focused.
-	show("i=implementor · one", "r=reviewer · one", "o1=admiral · two", "o2=reviewer · two", "u=my notes")
-	if err := openVoyage(dir, "one", "reviewer"); err != nil {
+	show("i=shipwright · one", "r=surveyor · one", "o1=admiral · two", "o2=surveyor · two", "u=my notes")
+	if err := openVoyage(dir, "one", "surveyor"); err != nil {
 		t.Fatal(err)
 	}
 	want = "window ls --json\nblock close block:o1 block:o2\n" + split("block:i", "left", 50, "admiral", "aaaaaaaa") + "focus block:r\n"
@@ -88,11 +88,11 @@ func TestPanes(t *testing.T) {
 	}
 
 	// A pane that went comes back above the one that was below it.
-	show("l=admiral · one", "r=reviewer · one")
-	if err := openVoyage(dir, "one", "implementor"); err != nil {
+	show("l=admiral · one", "r=surveyor · one")
+	if err := openVoyage(dir, "one", "shipwright"); err != nil {
 		t.Fatal(err)
 	}
-	want = "window ls --json\n" + split("block:r", "above", 50, "implementor", "bbbbbbbb") + "focus block:implementor · one\n"
+	want = "window ls --json\n" + split("block:r", "above", 50, "shipwright", "bbbbbbbb") + "focus block:shipwright · one\n"
 	if got := calls(); got != want {
 		t.Errorf("open with a pane gone:\n%s\nwant:\n%s", got, want)
 	}
@@ -100,10 +100,10 @@ func TestPanes(t *testing.T) {
 	// A session that Rex cannot place, as the admiral's is, looks in every
 	// Rex session for the tab that shows the voyage.
 	t.Setenv(fakerex.LostEnv, "1")
-	show("l=admiral · one", "i=implementor · one")
+	show("l=admiral · one", "i=shipwright · one")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy, "cccccccc "+ended)
-	write(t, worktree, "reviewer")
-	want = "window ls --json\nls --json\nwindow ls -s session:s1 --json\n" + split("block:i", "below", 50, "reviewer", "cccccccc")
+	write(t, worktree, "surveyor")
+	want = "window ls --json\nls --json\nwindow ls -s session:s1 --json\n" + split("block:i", "below", 50, "surveyor", "cccccccc")
 	if got := calls(); got != want {
 		t.Errorf("start from a lost session:\n%s\nwant:\n%s", got, want)
 	}
@@ -111,14 +111,14 @@ func TestPanes(t *testing.T) {
 
 	// One that runs keeps the pane it has or lacks: a knock opens none.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy, "cccccccc "+busy)
-	write(t, worktree, "reviewer")
+	write(t, worktree, "surveyor")
 	if got := calls(); got != "" {
 		t.Errorf("a knock: %s", got)
 	}
 
 	// Leaving the screen closes the agents' panes in its tab, of any
 	// voyage, and nothing else.
-	show("l=admiral · one", "o=reviewer · two", "u=my notes")
+	show("l=admiral · one", "o=surveyor · two", "u=my notes")
 	if err := closePanes(dir); err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestPauseClosesThePanes(t *testing.T) {
 	paused := func() bool { return find(t, dir, "one").State != voyage.Open }
 
 	// The voyage's panes close in whatever tab they are, and no others.
-	fakerex.SetTabs(t, fakerex.Tab("a", "l=admiral · one", "u=one", "n=my notes"), fakerex.Tab("b", "r=reviewer · one", "o=admiral · onefold"))
+	fakerex.SetTabs(t, fakerex.Tab("a", "l=admiral · one", "u=one", "n=my notes"), fakerex.Tab("b", "r=surveyor · one", "o=admiral · onefold"))
 	must(t, dir, "pause", "one")
 	if got := calls(); got != "window ls --json\nblock close block:l block:r\n" {
 		t.Errorf("pause: %s", got)
@@ -205,7 +205,7 @@ func TestPauseClosesThePanes(t *testing.T) {
 }
 
 func TestPlace(t *testing.T) {
-	roles := []string{"admiral", "challenger", "implementor", "reviewer"}
+	roles := []string{"admiral", "mutineer", "shipwright", "surveyor"}
 	for _, c := range []struct {
 		about             string
 		shown             map[string]string
@@ -214,11 +214,11 @@ func TestPlace(t *testing.T) {
 		ratio             int
 	}{
 		{"the first pane opens beside the tree and takes most of its width", nil, "admiral", "", "tree", "right", treeShare},
-		{"an admiral that went comes back on the left", map[string]string{"implementor": "i", "reviewer": "r"}, "admiral", "r", "i", "left", 50},
-		{"an agent goes below the newest", map[string]string{"admiral": "a", "challenger": "c"}, "implementor", "c", "c", "below", 50},
-		{"a pane that went comes back above the next", map[string]string{"admiral": "a", "reviewer": "r"}, "challenger", "", "r", "above", 50},
-		{"the first agent goes right of the admiral", map[string]string{"admiral": "a"}, "challenger", "", "a", "right", 50},
-		{"beside whatever pane there is, when it is none of the above", map[string]string{"scout": "s"}, "reviewer", "", "s", "right", 50},
+		{"an admiral that went comes back on the left", map[string]string{"shipwright": "i", "surveyor": "r"}, "admiral", "r", "i", "left", 50},
+		{"an agent goes below the newest", map[string]string{"admiral": "a", "mutineer": "c"}, "shipwright", "c", "c", "below", 50},
+		{"a pane that went comes back above the next", map[string]string{"admiral": "a", "surveyor": "r"}, "mutineer", "", "r", "above", 50},
+		{"the first agent goes right of the admiral", map[string]string{"admiral": "a"}, "mutineer", "", "a", "right", 50},
+		{"beside whatever pane there is, when it is none of the above", map[string]string{"scout": "s"}, "surveyor", "", "s", "right", 50},
 	} {
 		anchor, direction, ratio := place(c.shown, roles, c.role, c.last, "tree")
 		if anchor != c.anchor || direction != c.direction || ratio != c.ratio {
@@ -256,9 +256,9 @@ func TestBesideTheTree(t *testing.T) {
 	}{
 		{nil, ui.Beside{}},
 		{[]string{"n=my notes", "z=admiral · of-another-repo", "y=governor · of-another-repo"}, ui.Beside{}},
-		{[]string{"l=admiral · one", "r=reviewer · one"}, ui.Beside{Voyages: one}},
+		{[]string{"l=admiral · one", "r=surveyor · one"}, ui.Beside{Voyages: one}},
 		// The user closed the admiral's pane: the voyage is still shown.
-		{[]string{"r=reviewer · one"}, ui.Beside{Voyages: one}},
+		{[]string{"r=surveyor · one"}, ui.Beside{Voyages: one}},
 		{[]string{governs}, ui.Beside{Governor: true}},
 	} {
 		fakerex.SetTabs(t, other, beside(c.panes...))

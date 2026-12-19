@@ -85,17 +85,17 @@ func TestExitCodes(t *testing.T) {
 	if len(folders) != 1 {
 		t.Fatalf("voyages: %v", folders)
 	}
-	worktree := filepath.Join(dir, ".armada", "worktrees", filepath.Base(folders[0]))
+	worktree := filepath.Join(folders[0], "worktree")
 	letter := filepath.Join(t.TempDir(), "letter.md")
 	testkit.Write(t, letter, "do it")
 	t.Setenv(claude.SessionEnv, "aaaaaaaa-full")
 	fakeclaude.SetSessions(t, admiral, "bbbbbbbb "+fakeclaude.Waiting)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	inbox := filepath.Join(folders[0], "letters")
-	if code, out, said := armada(t, worktree, "send", "reviewer", letter); code != 0 || out != "Letter 1: "+filepath.Join(inbox, "reviewer", "001-admiral.md")+"\nThe reviewer is started.\n" {
+	if code, out, said := armada(t, worktree, "send", "surveyor", letter); code != 0 || out != "Letter 1: "+filepath.Join(inbox, "surveyor", "001-admiral.md")+"\nThe surveyor is started.\n" {
 		t.Fatalf("send: %d, %q, %q", code, out, said)
 	}
-	if code, out, said := armada(t, worktree, "wait"); code != 0 || out != "An agent waits for the user in the middle of a turn: tell the user which.\nreviewer: waits on a permission prompt\n" || said != "" {
+	if code, out, said := armada(t, worktree, "wait"); code != 0 || out != "An agent waits for the user in the middle of a turn: tell the user which.\nsurveyor: waits on a permission prompt\n" || said != "" {
 		t.Errorf("wait on a prompt: %d, %q, %q", code, out, said)
 	}
 	// An agent that was just told of a letter has a moment to show that it
@@ -104,12 +104,12 @@ func TestExitCodes(t *testing.T) {
 	text := testkit.Read(t, record)
 	testkit.Write(t, record, regexp.MustCompile(`"toldAt": "[^"]*"`).ReplaceAllString(text, `"toldAt": "2026-12-14T09:00:00Z"`))
 	fakeclaude.SetSessions(t, admiral)
-	if code, out, said := armada(t, worktree, "wait"); code != 0 || out != "Nobody is at work: write to those that owe a letter, or go on.\nThese owe a letter: reviewer\n" || said != "" {
+	if code, out, said := armada(t, worktree, "wait"); code != 0 || out != "Nobody is at work: write to those that owe a letter, or go on.\nThese owe a letter: surveyor\n" || said != "" {
 		t.Errorf("wait with the session gone: %d, %q, %q", code, out, said)
 	}
-	answer := filepath.Join(inbox, "admiral", "002-reviewer.md")
+	answer := filepath.Join(inbox, "admiral", "002-surveyor.md")
 	testkit.Write(t, answer, "pass")
-	if code, out, said := armada(t, worktree, "wait"); code != 0 || out != "You have unread letters: `armada inbox` prints them and marks them read.\nreviewer (not at work): "+answer+"\n" || said != "" {
+	if code, out, said := armada(t, worktree, "wait"); code != 0 || out != "You have unread letters: `armada inbox` prints them and marks them read.\nsurveyor (not at work): "+answer+"\n" || said != "" {
 		t.Errorf("wait with a letter: %d, %q, %q", code, out, said)
 	}
 	if code, out, said := armada(t, worktree, "wait", "long"); code != 1 || !strings.HasPrefix(said, "Error: ") || out != "" {

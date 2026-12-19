@@ -55,7 +55,7 @@ var statusCmd = &cobra.Command{
 }
 
 // orphans lists Armada's worktrees that no voyage has, relative to the
-// main checkout.
+// main checkout, sorted.
 func orphans(root string) ([]string, error) {
 	voyages, err := voyage.Load(root)
 	if err != nil {
@@ -68,13 +68,14 @@ func orphans(root string) ([]string, error) {
 	var found []string
 	for _, path := range paths {
 		rel, err := filepath.Rel(root, path)
-		if err != nil || filepath.Dir(rel) != voyage.Worktrees {
+		if err != nil || !voyage.IsWorktree(rel) {
 			continue
 		}
 		if !slices.ContainsFunc(voyages, func(v voyage.Voyage) bool { return filepath.Clean(v.Worktree) == rel }) {
 			found = append(found, rel)
 		}
 	}
+	slices.Sort(found)
 	return found, nil
 }
 

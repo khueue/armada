@@ -123,9 +123,17 @@ func TestForget(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
 	press(m, "j")
 	press(m, "j")
-	cmd := press(m, "f")
-	if cmd == nil || m.mode != modeTree || !strings.Contains(shown(m), "Forgetting c00…") {
+	// f asks first, and only y forgets.
+	if press(m, "f") != nil || m.mode != modeConfirm || !strings.Contains(shown(m), "Forget c00? It leaves the tree, and nothing is deleted") {
 		t.Fatalf("f: %s", shown(m))
+	}
+	if press(m, "x") != nil || len(forgot) != 0 {
+		t.Error("any other key is a no")
+	}
+	press(m, "f")
+	cmd := press(m, "y")
+	if cmd == nil || !strings.Contains(shown(m), "Forgetting c00…") {
+		t.Fatalf("y: %s", shown(m))
 	}
 	m.Update(cmd())
 	if len(forgot) != 1 || forgot[0] != "c00" || !strings.Contains(shown(m), "Voyage c00 forgotten") {
@@ -402,7 +410,7 @@ func TestBeside(t *testing.T) {
 		return strings.ReplaceAll("\n"+text, "\n ", "\n")
 	}
 	none := "\n  governor         ○ idle\n\nOLDER\n  solo\n  └─ admiral       ◆ awaiting you\n\n" +
-		"  group/one  PR #12\n  ├─ admiral       ○ idle\n  └─ reviewer      ● working"
+		"  group/one  PR #12\n  ├─ admiral       ○ idle\n  └─ surveyor      ● working"
 	if got := tree(); !strings.HasPrefix(got, none) || !strings.Contains(got, "\n\nARCHIVED\n  old") || strings.Contains(got, "▸") {
 		t.Errorf("nothing shown:%s", got)
 	}

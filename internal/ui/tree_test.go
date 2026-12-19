@@ -16,11 +16,11 @@ func sample() []voyage.View {
 	return []voyage.View{
 		{ID: "solo", Name: "solo", Active: now, Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Waiting, SessionID: "s1"},
-			{Role: "challenger", State: voyage.NotStarted},
+			{Role: "mutineer", State: voyage.NotStarted},
 		}},
 		{ID: "group/one", Name: "group/one", PR: 12, Active: now.Add(-time.Hour), Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Idle, SessionID: "s2"},
-			{Role: "reviewer", State: voyage.Working, SessionID: "s3", Since: now.Add(-12 * time.Minute)},
+			{Role: "surveyor", State: voyage.Working, SessionID: "s3", Since: now.Add(-12 * time.Minute)},
 		}},
 		{ID: "group/two", Name: "group/two", Active: now.Add(-48 * time.Hour), Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Stopped, SessionID: "s4"},
@@ -57,7 +57,7 @@ func TestPlain(t *testing.T) {
 		"",
 		"group/one  PR #12",
 		"├─ admiral       ○ idle",
-		"└─ reviewer      ● working  12m",
+		"└─ surveyor      ● working  12m",
 		"",
 		"OLDER",
 		"group/two",
@@ -106,11 +106,11 @@ func TestArchivedVoyage(t *testing.T) {
 		voyage.View{ID: "older", Name: "older", State: voyage.Archived, Active: now},
 		voyage.View{ID: "open", Name: "open", Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Idle, SessionID: "a", Unread: 1},
-			{Role: "implementor", State: voyage.NotStarted, Unread: 2},
-			{Role: "challenger", State: voyage.NotStarted},
-			{Role: "reviewer", State: voyage.Working, SessionID: "b", Since: now.Add(-time.Minute), Unread: 12},
+			{Role: "shipwright", State: voyage.NotStarted, Unread: 2},
+			{Role: "mutineer", State: voyage.NotStarted},
+			{Role: "surveyor", State: voyage.Working, SessionID: "b", Since: now.Add(-time.Minute), Unread: 12},
 		}})
-	want := "OLDER\nopen\n├─ admiral       ○ idle  ✉ 1\n├─ implementor   ○ not started  ✉ 2\n└─ reviewer      ● working  1m  ✉ 12\n\nARCHIVED\nolder\nold    PR #5\n"
+	want := "OLDER\nopen\n├─ admiral       ○ idle  ✉ 1\n├─ shipwright    ○ not started  ✉ 2\n└─ surveyor      ● working  1m  ✉ 12\n\nARCHIVED\nolder\nold    PR #5\n"
 	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
@@ -145,7 +145,7 @@ func TestSections(t *testing.T) {
 		t.Errorf("after five steps: %s %s", name, role)
 	}
 	press(m, "k")
-	if name, role := selection(m); name != "group/one" || role != "reviewer" {
+	if name, role := selection(m); name != "group/one" || role != "surveyor" {
 		t.Errorf("back up: %s %s", name, role)
 	}
 }

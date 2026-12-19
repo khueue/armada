@@ -51,7 +51,7 @@ func TestUpdate(t *testing.T) {
 	if line, err := act.News(); err != nil || line != "" || hasFleet(dir) {
 		t.Errorf("news without a fleet: %q, %v", line, err)
 	}
-	if out, err := armada(t, dir, "init"); err != nil || !strings.HasSuffix(out, "Roles written to .armada/roles: admiral, challenger, governor, implementor, reviewer\n") {
+	if out, err := armada(t, dir, "init"); err != nil || !strings.HasSuffix(out, "Roles written to .armada/roles: admiral, governor, mutineer, shipwright, surveyor\n") {
 		t.Fatalf("init: %q, %v", out, err)
 	}
 	if line, err := act.News(); err != nil || line != "" {
@@ -66,20 +66,20 @@ func TestUpdate(t *testing.T) {
 	}
 
 	// The build's defaults are newer than the admiral's and the
-	// reviewer's files. Nobody changed the admiral's, and the user gave
-	// the reviewer's a description of their own, where the default
+	// surveyor's files. Nobody changed the admiral's, and the user gave
+	// the surveyor's a description of their own, where the default
 	// changed too.
 	earlier(t, dir, "admiral", nil)
-	earlier(t, dir, "reviewer", func(text string) string {
+	earlier(t, dir, "surveyor", func(text string) string {
 		return strings.Replace(text, "description: An earlier wording. ", "description: Mine. ", 1)
 	})
-	if out, err := armada(t, dir, "role", "ls"); err != nil || !strings.Contains(out, "reviewer\n  model: default\n  tools: Read, Bash, Grep, Glob\n  default: changed\n") {
+	if out, err := armada(t, dir, "role", "ls"); err != nil || !strings.Contains(out, "surveyor\n  model: default\n  tools: Read, Bash, Grep, Glob\n  default: changed\n") {
 		t.Errorf("role ls with a changed file: %q, %v", out, err)
 	}
 	// The screen updates the files when it starts, and says what it did
 	// and what waits, with a session on offer.
 	line, err := act.News()
-	want := "This build of Armada replaced admiral.md with its new default. reviewer.md has a new default that does not merge with your changes."
+	want := "This build of Armada replaced admiral.md with its new default. surveyor.md has a new default that does not merge with your changes."
 	if err != nil || line != want {
 		t.Fatalf("news: %q, %v", line, err)
 	}
@@ -97,11 +97,11 @@ func TestUpdate(t *testing.T) {
 	if err != nil || session.Dir != dir || len(session.Args) != 2 || session.Args[0] != "claude" {
 		t.Fatalf("the session: %+v, %v", session, err)
 	}
-	old := role.Hash(strings.Replace(mustDefault(t, "reviewer"), "description: ", "description: An earlier wording. ", 1))
+	old := role.Hash(strings.Replace(mustDefault(t, "surveyor"), "description: ", "description: An earlier wording. ", 1))
 	for _, part := range []string{
 		"What the build did: This build of Armada replaced admiral.md with its new default. The files as they were are in .armada/updates/" + rec.Unread.ID + "/before.\n\n" +
 			"- .armada/roles/admiral.md: its default is now .armada/defaults/" + role.Hash(fresh) + ".md. The one before it is .armada/defaults/" + rec.Unread.Entries[0].From + ".md.\n",
-		"- .armada/roles/reviewer.md has changes of mine where its default changed too. The default it started from is .armada/defaults/" + old + ".md, and the new default is .armada/defaults/" + role.Hash(mustDefault(t, "reviewer")) + ".md, with the mark " + role.Hash(mustDefault(t, "reviewer")) + ".",
+		"- .armada/roles/surveyor.md has changes of mine where its default changed too. The default it started from is .armada/defaults/" + old + ".md, and the new default is .armada/defaults/" + role.Hash(mustDefault(t, "surveyor")) + ".md, with the mark " + role.Hash(mustDefault(t, "surveyor")) + ".",
 		"a role file that has such a section of its own gives its agent two",
 		"Change a role file only with my yes. Write nothing outside .armada/roles,",
 	} {
@@ -114,7 +114,7 @@ func TestUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	line, err = act.News()
-	if err != nil || line != "reviewer.md has a new default that does not merge with your changes." {
+	if err != nil || line != "surveyor.md has a new default that does not merge with your changes." {
 		t.Errorf("news after reading: %q, %v", line, err)
 	}
 	if session, err := act.Discuss(); err != nil || strings.Contains(session.Args[1], "What the build did") || !strings.Contains(session.Args[1], "These files wait for us") {
@@ -128,24 +128,24 @@ func TestUpdate(t *testing.T) {
 	}
 
 	// armada init updates too, and says what it did and where that is.
-	earlier(t, dir, "implementor", nil)
+	earlier(t, dir, "shipwright", nil)
 	out, err := armada(t, dir, "init")
 	rec, _, _ = update.Load(dir)
-	if err != nil || rec.Unread == nil || !strings.HasSuffix(out, "This build of Armada replaced implementor.md with its new default. reviewer.md has a new default that does not merge with your changes. governor.md is marked with a default this repo has no copy of.\n"+
+	if err != nil || rec.Unread == nil || !strings.HasSuffix(out, "This build of Armada replaced shipwright.md with its new default. surveyor.md has a new default that does not merge with your changes. governor.md is marked with a default this repo has no copy of.\n"+
 		"The files as they were are in .armada/updates/"+rec.Unread.ID+"/before.\nIn the screen, u goes through it with Claude.\n") {
 		t.Errorf("init as an update: %q, %v", out, err)
 	}
 	// It writes again a default the user deleted, which the screen's own
 	// update leaves deleted.
-	os.Remove(role.File(dir, "challenger"))
+	os.Remove(role.File(dir, "mutineer"))
 	if _, err := act.News(); err != nil {
 		t.Fatal(err)
 	}
-	if testkit.Exists(role.File(dir, "challenger")) {
+	if testkit.Exists(role.File(dir, "mutineer")) {
 		t.Error("the screen brought a deleted role back")
 	}
 	must(t, dir, "init")
-	if !testkit.Exists(role.File(dir, "challenger")) {
+	if !testkit.Exists(role.File(dir, "mutineer")) {
 		t.Error("init did not bring the deleted role back")
 	}
 
@@ -168,5 +168,75 @@ func TestUpdate(t *testing.T) {
 	testkit.Write(t, filepath.Join(dir, ".armada", "armada.json"), "{")
 	if _, err := act.News(); err == nil {
 		t.Error("news with a broken record: no error")
+	}
+}
+
+// A role Armada renamed: the screen's update moves the file to its new
+// name, the news and the session say so, and the old name is no role.
+// beforeRename sets a repo up as a build from before the rename left it:
+// the mutineer's file under its old name, with the old name in it, and
+// changed by change when it is not nil. It returns the old default.
+func beforeRename(t *testing.T, change func(string) string) (dir, old string) {
+	t.Helper()
+	dir = testkit.Repo(t)
+	if _, err := armada(t, dir, "init"); err != nil {
+		t.Fatal(err)
+	}
+	old = strings.ReplaceAll(mustDefault(t, "mutineer"), "mutineer", "challenger")
+	os.Remove(role.File(dir, "mutineer"))
+	text := role.Mark(old)
+	if change != nil {
+		text = change(text)
+	}
+	testkit.Write(t, role.File(dir, "challenger"), text)
+	testkit.Write(t, update.Original(dir, role.Hash(old)), old)
+	rec, _, err := update.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(rec.Defaults, "mutineer")
+	rec.Defaults["challenger"] = []string{role.Hash(old)}
+	data, _ := json.Marshal(rec)
+	testkit.Write(t, filepath.Join(dir, ".armada", "armada.json"), string(data))
+
+	return dir, old
+}
+
+func TestUpdateRenames(t *testing.T) {
+	dir, old := beforeRename(t, nil)
+	act := screenActions(dir, false)
+	line, err := act.News()
+	if err != nil || line != "This build of Armada renamed challenger.md to mutineer.md and replaced mutineer.md with its new default." {
+		t.Fatalf("news: %q, %v", line, err)
+	}
+	session, err := act.Discuss()
+	if err != nil || !strings.Contains(session.Args[1], "- .armada/roles/mutineer.md: its default is now .armada/defaults/"+role.Hash(mustDefault(t, "mutineer"))+".md. The one before it is .armada/defaults/"+role.Hash(old)+".md. It was challenger.md, and the build renamed it.\n") {
+		t.Errorf("the session: %v\n%s", err, session.Args[1])
+	}
+	refused(t, `no role "challenger": .armada/roles/challenger.md does not exist: the roles are admiral, governor, mutineer, shipwright, surveyor`, dir, "guide", "challenger")
+}
+
+// A renamed file that does not merge waits under its new name. The brief
+// says that the build renamed it, and not that its default changed: it
+// keeps its old mark.
+func TestUpdateRenamesConflict(t *testing.T) {
+	dir, old := beforeRename(t, func(text string) string {
+		return strings.Replace(text, "# Armada: the challenger", "# Armada: the doubter", 1)
+	})
+	act := screenActions(dir, false)
+	line, err := act.News()
+	if err != nil || line != "This build of Armada renamed challenger.md to mutineer.md. mutineer.md has a new default that does not merge with your changes." {
+		t.Fatalf("news: %q, %v", line, err)
+	}
+	session, err := act.Discuss()
+	if err != nil {
+		t.Fatal(err)
+	}
+	brief := session.Args[1]
+	fresh := role.Hash(mustDefault(t, "mutineer"))
+	if !strings.Contains(brief, "- .armada/roles/mutineer.md: the build renamed it from challenger.md, and left it as it was.\n") ||
+		strings.Contains(brief, "mutineer.md: its default is now") ||
+		!strings.Contains(brief, "- .armada/roles/mutineer.md has changes of mine where its default changed too. The default it started from is .armada/defaults/"+role.Hash(old)+".md, and the new default is .armada/defaults/"+fresh+".md") {
+		t.Errorf("the brief:\n%s", brief)
 	}
 }

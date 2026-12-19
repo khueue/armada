@@ -98,6 +98,9 @@ type doneMsg struct {
 // An action under way goes on.
 type asideMsg struct{ err error }
 
+// openedMsg ends Enter's showing of a voyage beside the tree.
+type openedMsg struct{ err error }
+
 // askMsg puts a question that only "y" answers with yes.
 type askMsg struct {
 	question string
@@ -149,6 +152,7 @@ type Model struct {
 	filter string // what the shown voyages must hold
 	want   string // the id of the voyage to select after the next load
 	busy   string // the action under way
+	aside  string // what Enter is showing beside the tree, while it does
 	said   string // how the last action went
 	failed bool
 }
@@ -233,6 +237,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.ExecProcess(claude.Attach(msg.attach), func(error) tea.Msg { return asideMsg{} })
 		}
 		return m, m.reload
+	case openedMsg:
+		m.aside = ""
+		return m.Update(asideMsg(msg))
 	case asideMsg:
 		switch {
 		case msg.err != nil:

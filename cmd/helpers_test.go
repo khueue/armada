@@ -3,7 +3,6 @@ package cmd
 import (
 	"bytes"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakegh"
 	"github.com/khueue/armada/internal/fakerex"
+	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/testkit"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
@@ -143,7 +143,11 @@ func started(t *testing.T, name string) (dir, worktree string) {
 // returns what Armada did with the one it is to.
 func write(t *testing.T, worktree, to string) string {
 	t.Helper()
-	v, err := voyage.ForWorktree(filepath.Join(worktree, "..", "..", ".."), worktree)
+	root, err := git.MainCheckout(worktree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := voyage.ForWorktree(root, worktree)
 	if err != nil {
 		t.Fatal(err)
 	}

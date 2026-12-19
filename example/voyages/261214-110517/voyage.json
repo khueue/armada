@@ -2,11 +2,11 @@
   "name": "api/pagination",
   "branch": "api/pagination",
   "base": "origin/main",
-  "worktree": ".armada/worktrees/261214-110517",
+  "worktree": ".armada/voyages/261214-110517/worktree",
   "letters": 4,
   "agents": {
     "admiral": { "sessionId": "22222222-0000-0000-0000-000000000001", "read": 2, "countAtRead": 2, "told": 4, "toldAt": "2026-12-14T12:10:00Z" },
-    "challenger": { "sessionId": "22222222-0000-0000-0000-000000000002", "read": 1, "countAtRead": 1, "told": 1, "toldAt": "2026-12-14T11:10:00Z" },
-    "implementor": { "sessionId": "22222222-0000-0000-0000-000000000003", "read": 3, "countAtRead": 3, "told": 3, "toldAt": "2026-12-14T11:40:00Z" }
+    "mutineer": { "sessionId": "22222222-0000-0000-0000-000000000002", "read": 1, "countAtRead": 1, "told": 1, "toldAt": "2026-12-14T11:10:00Z" },
+    "shipwright": { "sessionId": "22222222-0000-0000-0000-000000000003", "read": 3, "countAtRead": 3, "told": 3, "toldAt": "2026-12-14T11:40:00Z" }
   }
 }

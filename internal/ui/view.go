@@ -165,8 +165,10 @@ func (m *Model) footer() string {
 	case m.mode == modeConfirm:
 		return lipgloss.NewStyle().Width(m.room()).Inherit(needsStyle).Render(m.ask.question) +
 			"\n" + dimStyle.Render("y yes · any other key no")
-	case m.busy != "":
-		return workingStyle.Render(m.busy)
+	case m.busy != "" && m.aside != "":
+		return workingStyle.Render(m.busy + "\n" + m.aside)
+	case m.busy != "" || m.aside != "":
+		return workingStyle.Render(m.busy + m.aside)
 	}
 	enter := "attach"
 	switch {
@@ -271,7 +273,7 @@ func (m *Model) keys() []keyHelp {
 		{"n", "start a voyage: a branch, a worktree and an admiral to talk to"},
 		{"p", pause},
 		{"a", "archive a paused voyage: its worktree goes, with what is not committed and the files git ignores. The branch and the folder stay, and Enter makes the worktree again. Says what would be lost and asks first"},
-		{"f", "forget a paused or archived voyage: it leaves the tree and nothing is deleted. armada forget --undo brings it back"},
+		{"f", "forget a paused or archived voyage: it leaves the tree and nothing is deleted. armada forget --undo brings it back. Asks first"},
 		{"d", del},
 	}
 	if m.governor != nil {

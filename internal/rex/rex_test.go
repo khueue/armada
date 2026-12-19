@@ -89,11 +89,11 @@ func TestTabsWithHalfAnEmoji(t *testing.T) {
 
 func TestPanes(t *testing.T) {
 	calls := fakerex.Install(t)
-	pane, err := rex.Split("block:a", "below", 50, "reviewer · one", "/work", "claude", "attach", "abc")
-	if err != nil || pane != "block:reviewer · one" {
+	pane, err := rex.Split("block:a", "below", 50, "surveyor · one", "/work", "claude", "attach", "abc")
+	if err != nil || pane != "block:surveyor · one" {
 		t.Fatalf("split: %q, %v", pane, err)
 	}
-	if err := rex.Relabel(pane, "reviewer · two"); err != nil {
+	if err := rex.Relabel(pane, "surveyor · two"); err != nil {
 		t.Errorf("relabel: %v", err)
 	}
 	if err := rex.Focus(pane); err != nil {
@@ -106,9 +106,9 @@ func TestPanes(t *testing.T) {
 	if err := rex.Close(); err != nil {
 		t.Errorf("close nothing: %v", err)
 	}
-	want := "split -b block:a --split=below --ratio 50 --label reviewer · one --focus=false -c /work --json -- claude attach abc\n" +
-		"block rename block:reviewer · one reviewer · two\n" +
-		"focus block:reviewer · one\n" +
+	want := "split -b block:a --split=below --ratio 50 --label surveyor · one --focus=false -c /work --json -- claude attach abc\n" +
+		"block rename block:surveyor · one surveyor · two\n" +
+		"focus block:surveyor · one\n" +
 		"block close block:x block:y\n"
 	if got := calls(); got != want {
 		t.Errorf("calls:\n%s\nwant:\n%s", got, want)
