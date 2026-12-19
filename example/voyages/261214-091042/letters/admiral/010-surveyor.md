@@ -1,1 +1,1 @@
-Result: no findings. CI passes on PR 128.
+Result: no findings. The checks pass.

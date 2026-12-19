@@ -1241,8 +1241,11 @@ tests only:
 - A session on an update that leaves a file waiting, and one in a repo
   with running agents.
 - A role file from another repo.
-- The guides of the lookout, the swabbie, the scribe and the watch, on a real
-  voyage and a real PR.
+- The guides of the swabbie and the scribe.
+- The watch on a real event: a review, a comment, a push or a merge. It has
+  run on a real agent on a PR without checks, waited on a background poll,
+  and shown as working in the tree meanwhile. The lookout has run on a real
+  agent and answered a question.
 
 Undecided:
 
