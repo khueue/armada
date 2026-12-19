@@ -509,9 +509,9 @@ d4213a5   ┓
 ┗┻┛ ┛┗┗┗┻┗┻┗┻
 repo: infra
 
-/ filter
-
   governor         ○ idle
+
+/ filter
 
 TODAY
   api/pagination
@@ -590,7 +590,9 @@ that runs, ask nothing, and the line under the tree says why. The other keys
 of a voyage do nothing there. The tree opens with the first voyage
 selected, and with the governor when there is no voyage.
 
-`/` starts the filter, and the tree follows every key typed. It keeps the
+The filter's line stands under the governor's, over the voyages, as it filters
+them and not the governor. `/` starts the filter, and the tree follows every
+key typed. It keeps the
 voyages whose name holds the filter's letters in their order, though not side
 by side, in either case: `apr` finds `api/rate-limit`. A pull request is found
 by a piece of it as it stands: `128`. A space parts the text, and each part
@@ -680,7 +682,10 @@ it only shows them:
 The tree keeps a fifth of its pane when the first pane opens, and the border
 is the user's to drag from there. The tree fits whatever width it has: a
 line that is too long is cut with an ellipsis, and the keys and messages
-under the tree wrap. A tree taller than its pane scrolls to the selection.
+under the tree wrap. A tree taller than its pane scrolls to the selection: the voyages do, under
+the governor's line and the filter, which stay where they are. In a pane too
+low for those and a voyage's line, the governor's line scrolls with the
+voyages, under the filter.
 The admiral has the left of the rest, and the other agents share the right,
 top to bottom. One voyage is shown at a time: Enter on another voyage closes
 the panes of the one shown and opens the new one's. The governor takes a

@@ -405,11 +405,11 @@ func TestBeside(t *testing.T) {
 	tree := func() string {
 		t.Helper()
 		m.Update(m.reload())
-		_, text, _ := strings.Cut(ansi.Strip(m.View().Content), "/ filter\n\n")
+		_, text, _ := strings.Cut(ansi.Strip(m.View().Content), "repo: repo\n")
 		text, _, _ = strings.Cut(text, "\n\n ↑↓")
 		return strings.ReplaceAll("\n"+text, "\n ", "\n")
 	}
-	none := "\n  governor         ○ idle\n\nOLDER\n  solo\n  └─ admiral       ◆ awaiting you\n\n" +
+	none := "\n\n  governor         ○ idle\n\n/ filter\n\nOLDER\n  solo\n  └─ admiral       ◆ awaiting you\n\n" +
 		"  group/one  PR #12\n  ├─ admiral       ○ idle\n  └─ surveyor      ● working"
 	if got := tree(); !strings.HasPrefix(got, none) || !strings.Contains(got, "\n\nARCHIVED\n  old") || strings.Contains(got, "▸") {
 		t.Errorf("nothing shown:%s", got)
