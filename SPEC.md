@@ -598,7 +598,8 @@ must be found: `apr 128`. The voyages kept have all their agents and keep
 their order, and the line says how many are left: `/ api  2 of 4`. When none is
 left the tree says so. While the filter is typed the letters are text, so only
 the arrows move; Enter keeps the filter and gives the keys back to the tree,
-and Esc clears it. Under a kept filter Esc clears it before it quits. A
+and Esc clears it. Under a kept filter Esc clears it before it quits, and
+before that the line that says how the last action went, see below. A
 refresh keeps the filter. A voyage started with `n` that the filter would hide
 takes the filter away, so it is shown. The governor's line stays whatever the
 filter says. `armada status` has no filter.
@@ -712,7 +713,9 @@ too, "Forget <name>? It leaves the tree, and nothing is deleted: armada forget
 --undo brings it back.", though forgetting loses nothing: a voyage that leaves
 the tree by a slip of the key is hard to see. One action runs at a time; the line under
 the tree says what is under way, and then how it went, with `✓` in front when
-it went well and `✗` when it did not, and an empty line before the keys.
+it went well and `✗` when it did not, and an empty line before the keys. Esc
+takes that line away, before it clears a filter, hides the news or quits, and
+while the line is there the keys say `esc clear` and `q quit`.
 Quitting closes the agents' panes beside the tree, the governor's too, as they
 belong to it, and stops no session. Panes that `armada open` made from a shell
 stay until the user closes them.
@@ -1292,6 +1295,21 @@ Follow-ups:
 - **Scrolling a tall tree:** moving up keeps the selected line at the bottom
   of the pane, as nothing remembers where the view stood, and nothing marks
   the lines above or below the view.
+- **Local by default:** Armada assumes no forge and no ticket system, and a
+  repo opts into them. A voyage then ends on a branch that is ready, with its
+  commits named, for the user to merge. Where the assumption is today:
+  - In the code, little: `internal/gh` alone calls `gh`, for `armada pr` and
+    for a PR's state in verbose mode, and `voyage.json` has a `pr` number that
+    the tree shows. The base already falls back to the local branch in a repo
+    without `origin`.
+  - In the guides, most of it: the admiral's course goes on to push, a draft
+    PR, CI and PR comments; the surveyor reads CI's results; the mutineer
+    challenges "a plan or a PR"; a voyage's name has the ticket first.
+
+  Undecided is where the opting in lives: Armada detects a remote and a
+  working `gh`; a setting in `armada.json`; or the defaults say nothing of
+  PRs and CI, and a repo says so in its own guides. With it goes whether the
+  tree's PR column stays GitHub's, or becomes a label the admiral sets.
 
 Not tried for real since pause, archive and delete came (#9):
 

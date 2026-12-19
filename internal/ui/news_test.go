@@ -79,8 +79,15 @@ func TestNews(t *testing.T) {
 		t.Errorf("a session that cannot start: %s", shown(m))
 	}
 
-	// Esc takes a filter away first, then the news, and then quits.
+	// Esc takes away how the last action went first, then a filter, then
+	// the news, and then quits.
 	m.filter = "solo"
+	if got := shown(m); !strings.Contains(got, "esc clear") || strings.Contains(got, "q/esc") {
+		t.Errorf("the keys under a notice: %s", got)
+	}
+	if press(m, "esc") != nil || m.said != "" || m.failed || m.filter == "" || strings.Contains(shown(m), "Error: ") {
+		t.Errorf("esc with a notice: said %q, filter %q", m.said, m.filter)
+	}
 	press(m, "esc")
 	if m.filter != "" || m.news == "" {
 		t.Errorf("esc with a filter: filter %q, news %q", m.filter, m.news)

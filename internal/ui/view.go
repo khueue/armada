@@ -191,13 +191,13 @@ func (m *Model) footer(explain bool) string {
 	}
 	// Esc quits too, when it has nothing to clear or hide first.
 	quit := "q/esc quit"
-	if !m.fresh && (m.filter != "" || m.news != "") {
+	if !m.fresh && (m.said != "" || m.filter != "" || m.news != "") {
 		quit = "q quit"
 	}
 	// The keys stand in groups, a line each with its label: getting around,
 	// the governor's, and the voyages' in the order of their lives.
 	nav := []string{"↑↓ move", "enter " + enter, "/ filter"}
-	if m.filter != "" {
+	if m.said != "" || m.filter != "" {
 		nav = append(nav, "esc clear")
 	}
 	groups := []keyGroup{{"nav", append(nav, "v verbose", quit)}}
@@ -292,7 +292,7 @@ func (m *Model) keys() []keyHelp {
 	return append(keys,
 		keyHelp{"v", "leave verbose mode: fold these keys, and the details of the voyages and the agents"},
 		keyHelp{"q", quit},
-		keyHelp{"esc", "step back: clear the filter, hide the news of a build, and with none of those left quit"},
+		keyHelp{"esc", "step back: clear how the last action went, clear the filter, hide the news of a build, and with none of those left quit"},
 	)
 }
 
