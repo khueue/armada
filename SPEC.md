@@ -6,8 +6,8 @@ here is what gets built. What is undecided is under Open questions.
 ## Purpose
 
 Armada takes a change to a repo through a few Claude Code agents: an admiral
-the user talks to, and the roles the admiral directs: a mutineer, a
-shipwright and a surveyor to begin with. It shows every voyage and every agent
+the user talks to, and the roles the admiral directs: a lookout, a mutineer,
+a shipwright, a surveyor and a watch to begin with. It shows every voyage and every agent
 at a glance, and puts each agent in a pane of the Rex terminal so the user can
 watch it work. Beside the voyages sits a governor, an agent the user talks to
 about the fleet as a whole.
@@ -33,8 +33,8 @@ The name is Armada in prose and `armada` as the command.
 - **Fleet:** everything Armada has in a repo: the governor and all voyages,
   with their agents.
 - **Role:** what an agent is for, and its settings: one file in
-  `.armada/roles/`. A repo starts with admiral, mutineer, shipwright and
-  surveyor, and the user edits, adds and removes roles there. The admiral is
+  `.armada/roles/`. A repo starts with admiral, lookout, mutineer, shipwright,
+  surveyor and watch, and the user edits, adds and removes roles there. The admiral is
   the one role every voyage has.
 - **Governor:** the one agent of a repo that is no part of a voyage. It stays
   in the main checkout, beside the tree, and its guide is the role file
@@ -86,7 +86,7 @@ The name is Armada in prose and `armada` as the command.
    is the user's to say. Armada's code knows the admiral, the governor,
    `voyage.json`, `letters/` and `locks/`, and nothing else by name: the
    other roles and the files an admiral writes are what the role files say.
-   Armada comes with the admiral, three roles for it to hand work to, the
+   Armada comes with the admiral, five roles for it to hand work to, the
    governor and a course it suggests, and all of them are files the user
    edits.
 9. **The governor acts on voyages as wholes, and commands none.** On the user's
@@ -156,10 +156,18 @@ user is open, and the knock gives it a turn. It deals with the letter and ends
 on the question again, so that the user finds it last in the pane. The governor
 does the same, and for it the tree depends on it, see The screen.
 
-**A large change.** What the admiral's guide suggests: a plan, a challenge of
-it, the user's yes, the implementation, a draft PR and a review. The admiral
-pushes, opens the draft PR, records it with `armada pr` and sees that CI
-passes. The surveyor reads CI's results when there is a PR. What tests cannot
+**A large change.** What the admiral's guide suggests: the lookout's report on
+how things stand, a plan, a challenge of it, the user's yes, the
+implementation, a review, a push and a draft PR, and the watch. The lookout
+finds out how the code works now and what exists already, and judges nothing:
+it gets the question, not the admiral's answer. The admiral pushes, opens the
+draft PR, records it with `armada pr` and sends the watch, which stays with
+the PR until it is merged or closed. It writes when CI fails, when a review or
+a comment comes in, when CI passes after a failure or a push, and when the PR
+ends, and changes nothing. A CI failure goes to the shipwright and the admiral
+pushes the fix. Review comments go to the user first. Without a watch the
+admiral sees that CI passes itself. The surveyor reads CI's results when there
+is a PR. What tests cannot
 show, such as a text an agent follows, the admiral tries for real. Merging,
 marking a PR ready, deploying and releasing happen on the user's word.
 
@@ -499,7 +507,8 @@ TODAY
   ├─ admiral       ○ idle
   ├─ mutineer      ○ idle
   ├─ shipwright    ○ idle
-  └─ surveyor      ● working  12m
+  ├─ surveyor      ○ idle
+  └─ watch         ● working  12m
 
   docs-install-guide
   └─ admiral       ◆ awaiting you
@@ -619,6 +628,13 @@ work, so with no other at work both it and the admiral wait for the user.
 
 What the rule does not show is a question that the admiral asks while a role
 works: the `◆` comes when the role is done.
+
+A watch, see A large change, waits on a background command of its own, so it
+is at work for as long as it waits for its PR, which may be days. All that
+time the admiral shows `○ idle`, `armada wait` never ends on "Nobody is at
+work", and `armada pause --idle` refuses, naming the watch. That is so on
+purpose: the voyage is not done while its PR is watched. `armada stop watch`
+ends the watch, and a merged or closed PR ends it by itself.
 
 Enter shows the selected voyage beside the tree, in the same tab, and
 focuses the selected agent's pane. A voyage that is paused or archived, or
@@ -795,7 +811,7 @@ settings line that starts with `#` is a comment. A line that is not `name:
 value`, or a setting Armada does not know, is an error that names the file and
 the line. A role's name is its file's: lower case letters, digits and `-`.
 
-The files are the roles: Armada has no others. A set-up writes five, each with
+The files are the roles: Armada has no others. A set-up writes seven, each with
 its `model` line commented out with a `#`, so they run on the user's default
 until the user removes the `#`. From then on the files are the user's. A file
 that is removed is a role that is gone, and without `admiral.md` no voyage
@@ -803,7 +819,7 @@ starts. `armada init` writes a deleted one again, as that is asking for it.
 Asked for a role that has no file, Armada says so: for one it comes with, that
 `armada init` writes it again, and for any other, the roles there are.
 
-One of the five is `governor.md`, the governor's guide. It is a role file in
+One of the seven is `governor.md`, the governor's guide. It is a role file in
 its form, and may name a model and tools, but it is no role of a voyage: it
 gets no work from an admiral, and the admiral's list leaves it out. Without
 it the governor does not start, and Armada says that `armada init` writes it
@@ -842,8 +858,8 @@ course gets a step for the role, what a letter to it holds, what the admiral
 does with its result, and that no guide names a role that is gone.
 
 **Permissions.** Every agent starts in the user's default permission mode,
-with its role's tool list as the fence: the surveyor and mutineer Armada
-comes with have no Edit or Write. An agent that stops on a prompt shows it
+with its role's tool list as the fence: the lookout, mutineer, surveyor and
+watch Armada comes with have no Edit or Write. An agent that stops on a prompt shows it
 in its pane, and the tree marks it. The guides' rules against changing live
 systems are not enforced. The tool list covers Claude Code's built-in tools
 only: an agent still has the user's MCP tools, and one with Bash can write
@@ -1211,6 +1227,7 @@ tests only:
 - A session on an update that leaves a file waiting, and one in a repo
   with running agents.
 - A role file from another repo.
+- The lookout's and the watch's guides, on a real voyage and a real PR.
 
 Undecided:
 
@@ -1240,6 +1257,11 @@ Stopgaps:
   `internal/update/rename.go`). It goes when the upgrader comes.
 
 Follow-ups:
+
+- **A watch keeps its voyage at work:** while it waits, `armada wait` cannot
+  tell that another role's session died without a letter, and the admiral
+  checks `armada status` itself (see When the admiral waits). A way for
+  `armada wait` to leave a waiting watch out would settle it.
 
 - **An upgrader:** numbered steps from one layout of `.armada/` to the next,
   run in order, each safe to run twice, keeping what it changes as an update
