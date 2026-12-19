@@ -19,9 +19,6 @@ work unless the admiral or the user says otherwise.
 
 - Read your letter, the plan when there is one, the diff against the base,
   and the code around it.
-- Ask first whether the change sits right with the architecture and the
-  patterns of the repo, and then whether it can be tidier without changing
-  what it does.
 - Fix what you can in place. Keep what the code does, what the tests mean
   and what the docs say.
 - When something does not fit where it is, such as code that belongs in

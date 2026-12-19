@@ -161,25 +161,30 @@ does the same, and for it the tree depends on it, see The screen.
 **A large change.** What the admiral's guide suggests: the lookout's report on
 how things stand, a plan, a challenge of it, the user's yes, the
 implementation, the swabbie's step back, the scribe's docs, a review, a push
-and a draft PR, and the watch. The lookout finds out how the code works now and
-what exists already, and judges nothing: it gets the question, not the
-admiral's answer. The swabbie steps back from the change: does it sit right
+and a draft PR, and the watch. What tests cannot show, such as a text an agent
+follows, the admiral tries for real. Merging, marking a PR ready, deploying and
+releasing happen on the user's word.
+
+**Before the plan.** The lookout finds out how the code works now and what
+exists already, and judges nothing: it gets the question, not the admiral's
+answer.
+
+**After the build.** The swabbie steps back from the change: does it sit right
 with the architecture and the patterns of the repo, and can it be tidier
 without changing what it does? What it cannot fix in place it reports, and the
 admiral, or the user, decides whether the shipwright reworks it. The scribe
 brings the docs in step and edits nothing else. Where a repo wants docs in the
 same commit as the code, the shipwright writes them and the scribe fills the
 gaps in commits of its own. Both commit apart from the shipwright. After fixes,
-the admiral sends them again only where the fixes touch what they look at. The
-admiral pushes, opens the draft PR, records it with `armada pr` and sends the
-watch, which stays with the PR until it is merged or closed. It writes when CI
-fails, when a review or a comment comes in, when CI passes after a failure or a
-push, and when the PR ends, and changes nothing. A CI failure goes to the
-shipwright and the admiral pushes the fix. Review comments go to the user
-first. Without a watch the admiral sees that CI passes itself. The surveyor
-reads CI's results when there is a PR. What tests cannot show, such as a text
-an agent follows, the admiral tries for real. Merging, marking a PR ready,
-deploying and releasing happen on the user's word.
+the admiral sends them again only where the fixes touch what they look at.
+
+**The PR.** The admiral pushes, opens the draft PR, records it with `armada pr`
+and sends the watch, which stays with the PR until it is merged or closed. It
+writes when CI fails, when a review or a comment comes in, when CI passes after
+a failure or a push, and when the PR ends, and changes nothing. A CI failure
+goes to the shipwright and the admiral pushes the fix. Review comments go to
+the user first. Without a watch the admiral sees that CI passes itself. The
+surveyor reads CI's results when there is a PR.
 
 **The summary.** When the course is done the admiral writes `summary.md` in
 the voyage's folder: what was asked for, what the user decided, what changed
@@ -188,9 +193,10 @@ is left for the user. It tells the user the same, shorter. `notes.md` is for
 what it writes down along the way, and for what the roles say that a later
 reader needs.
 
-**Comments.** Armada does not look for PR comments. When the user says that
-some have come in, the admiral shows the user what it would fix, what it would
-answer and the replies. It posts them on the user's yes.
+**Comments.** Armada does not look for PR comments: a watch does, when the
+admiral has sent one. When the user or the watch says that some have come in,
+the admiral shows the user what it would fix, what it would answer and the
+replies. It posts them on the user's yes.
 
 **Pause.** The user pauses a voyage, with `p` in the screen or with `armada
 pause`. The admiral runs `armada pause` only when the user asks it to pause the
@@ -641,10 +647,10 @@ work, so with no other at work both it and the admiral wait for the user.
 What the rule does not show is a question that the admiral asks while a role
 works: the `◆` comes when the role is done.
 
-A watch, see A large change, waits on a background command of its own, so it
-is at work for as long as it waits for its PR, which may be days. All that
-time the admiral shows `○ idle`, `armada wait` never ends on "Nobody is at
-work", and `armada pause --idle` refuses, naming the watch. That is so on
+A watch, see The PR under A voyage's life, waits on a background command of
+its own, so it is at work for as long as it waits for its PR, which may be
+days. All that time the admiral shows `○ idle`, `armada wait` never ends on
+"Nobody is at work", and `armada pause --idle` refuses, naming the watch. That is so on
 purpose: the voyage is not done while its PR is watched. `armada stop watch`
 ends the watch, and a merged or closed PR ends it by itself.
 
@@ -1241,11 +1247,8 @@ tests only:
 - A session on an update that leaves a file waiting, and one in a repo
   with running agents.
 - A role file from another repo.
-- The guides of the swabbie and the scribe.
-- The watch on a real event: a review, a comment, a push or a merge. It has
-  run on a real agent on a PR without checks, waited on a background poll,
-  and shown as working in the tree meanwhile. The lookout has run on a real
-  agent and answered a question.
+- The watch on a real event: a review, a comment, a push, a merge or a
+  close.
 
 Undecided:
 
