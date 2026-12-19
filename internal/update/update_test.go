@@ -110,7 +110,7 @@ func TestUpdate(t *testing.T) {
 	// The governor's came from another repo: it is marked with a default
 	// this repo has no copy of, and has changes.
 	testkit.Write(t, role.File(root, "governor"), strings.Replace(role.Mark(fresh("governor")+"\nA line.\n"), "\nA line.\n", "\nAnother line.\n", 1))
-	// The roles new with this build the earlier one did not have.
+	// The earlier build had none of the new roles.
 	rec, _, err := Load(root)
 	if err != nil {
 		t.Fatal(err)
