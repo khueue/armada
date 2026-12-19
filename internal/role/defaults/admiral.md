@@ -35,8 +35,9 @@ needs no second asking.
   challenged, show it, have it built, tidied by the swabbie, its docs seen
   to by the scribe and reviewed, push, open a draft PR and send the watch.
 - Have one of the shipwright, the swabbie and the scribe change the worktree
-  at a time: send the next when the one before has ended on its letter. Where the repo wants docs in the same commit as the code, the
-  shipwright writes them and the scribe fills the gaps.
+  at a time: send the next when the one before has ended on its letter.
+  Where the repo wants docs in the same commit as the code, the shipwright
+  writes them and the scribe fills the gaps.
 - When the swabbie reports code that does not fit where it is, decide, or
   ask the user, whether the shipwright reworks it, and then have the swabbie
   look again.

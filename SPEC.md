@@ -7,10 +7,10 @@ here is what gets built. What is undecided is under Open questions.
 
 Armada takes a change to a repo through a few Claude Code agents: an admiral
 the user talks to, and the roles the admiral directs: a lookout, a mutineer,
-a shipwright, a swabbie, a scribe, a surveyor and a watch to begin with. It shows every voyage and every agent
-at a glance, and puts each agent in a pane of the Rex terminal so the user can
-watch it work. Beside the voyages sits a governor, an agent the user talks to
-about the fleet as a whole.
+a shipwright, a swabbie, a scribe, a surveyor and a watch to begin with. It
+shows every voyage and every agent at a glance, and puts each agent in a pane
+of the Rex terminal so the user can watch it work. Beside the voyages sits a
+governor, an agent the user talks to about the fleet as a whole.
 
 It is one Go binary. The user runs it to see and manage voyages, and so does
 the governor, on the user's word. The agents run it to write to each other and
@@ -34,8 +34,8 @@ The name is Armada in prose and `armada` as the command.
   with their agents.
 - **Role:** what an agent is for, and its settings: one file in
   `.armada/roles/`. A repo starts with admiral, lookout, mutineer, scribe,
-  shipwright, surveyor, swabbie and watch, and the user edits, adds and removes roles there. The admiral is
-  the one role every voyage has.
+  shipwright, surveyor, swabbie and watch, and the user edits, adds and
+  removes roles there. The admiral is the one role every voyage has.
 - **Governor:** the one agent of a repo that is no part of a voyage. It stays
   in the main checkout, beside the tree, and its guide is the role file
   `governor.md`. See The governor.
@@ -160,26 +160,26 @@ does the same, and for it the tree depends on it, see The screen.
 
 **A large change.** What the admiral's guide suggests: the lookout's report on
 how things stand, a plan, a challenge of it, the user's yes, the
-implementation, the swabbie's tidying, the scribe's docs, a review, a push and
-a draft PR, and the watch. The lookout
-finds out how the code works now and what exists already, and judges nothing:
-it gets the question, not the admiral's answer. The swabbie makes the change
-fit the code around it and keeps what it does. What it cannot fix in place it
-reports, and the admiral, or the user, decides whether the shipwright reworks
-it. The scribe brings the docs in step and edits nothing else. Where a repo
-wants docs in the same commit as the code, the shipwright writes them and the
-scribe fills the gaps in commits of its own. Both commit apart from the
-shipwright. After fixes, the admiral sends them again only where the fixes
-touch what they look at. The admiral pushes, opens the
-draft PR, records it with `armada pr` and sends the watch, which stays with
-the PR until it is merged or closed. It writes when CI fails, when a review or
-a comment comes in, when CI passes after a failure or a push, and when the PR
-ends, and changes nothing. A CI failure goes to the shipwright and the admiral
-pushes the fix. Review comments go to the user first. Without a watch the
-admiral sees that CI passes itself. The surveyor reads CI's results when there
-is a PR. What tests cannot
-show, such as a text an agent follows, the admiral tries for real. Merging,
-marking a PR ready, deploying and releasing happen on the user's word.
+implementation, the swabbie's step back, the scribe's docs, a review, a push
+and a draft PR, and the watch. The lookout finds out how the code works now and
+what exists already, and judges nothing: it gets the question, not the
+admiral's answer. The swabbie steps back from the change: does it sit right
+with the architecture and the patterns of the repo, and can it be tidier
+without changing what it does? What it cannot fix in place it reports, and the
+admiral, or the user, decides whether the shipwright reworks it. The scribe
+brings the docs in step and edits nothing else. Where a repo wants docs in the
+same commit as the code, the shipwright writes them and the scribe fills the
+gaps in commits of its own. Both commit apart from the shipwright. After fixes,
+the admiral sends them again only where the fixes touch what they look at. The
+admiral pushes, opens the draft PR, records it with `armada pr` and sends the
+watch, which stays with the PR until it is merged or closed. It writes when CI
+fails, when a review or a comment comes in, when CI passes after a failure or a
+push, and when the PR ends, and changes nothing. A CI failure goes to the
+shipwright and the admiral pushes the fix. Review comments go to the user
+first. Without a watch the admiral sees that CI passes itself. The surveyor
+reads CI's results when there is a PR. What tests cannot show, such as a text
+an agent follows, the admiral tries for real. Merging, marking a PR ready,
+deploying and releasing happen on the user's word.
 
 **The summary.** When the course is done the admiral writes `summary.md` in
 the voyage's folder: what was asked for, what the user decided, what changed
@@ -869,14 +869,14 @@ settles with the user how the other files follow: whether the suggested
 course gets a step for the role, what a letter to it holds, what the admiral
 does with its result, and that no guide names a role that is gone.
 
-**Permissions.** Every agent starts in the user's default permission mode,
-with its role's tool list as the fence: the lookout, mutineer, surveyor and
-watch Armada comes with have no Edit or Write. An agent that stops on a prompt shows it
-in its pane, and the tree marks it. The guides' rules against changing live
+**Permissions.** Every agent starts in the user's default permission mode, with
+its role's tool list as the fence: the lookout, mutineer, surveyor and watch
+Armada comes with have no Edit or Write. An agent that stops on a prompt shows
+it in its pane, and the tree marks it. The guides' rules against changing live
 systems are not enforced. The tool list covers Claude Code's built-in tools
 only: an agent still has the user's MCP tools, and one with Bash can write
-files whatever the list says. The governor has no tool list, and is let
-edit in the main checkout, see What Armada relies on.
+files whatever the list says. The governor has no tool list, and is let edit in
+the main checkout, see What Armada relies on.
 
 ## Updates
 

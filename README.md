@@ -87,13 +87,13 @@ it off the tree, or it stays. Nothing
 happens by itself: no step is taken that you did not ask for.
 
 Open the admiral and tell it the change, and how you want it done: "just
-have this reviewed", "implement it, no review". No course is fixed. When
-you do not say, the admiral proposes one that fits the change and waits for
-your yes: for a large change that is a look at how things stand, a plan, a
-challenge of it, your go, the implementation, a tidy, the docs, a review, a
-draft PR and a watch on it. The admiral edits the repo
-itself, merges or pauses the voyage only when you tell it to. Its line has a
-`◆` when it waits for you: on a permission prompt, or between turns with no
+have this reviewed", "implement it, no review". No course is fixed. When you
+do not say, the admiral proposes one that fits the change and waits for your
+yes: for a large change that is a look at how things stand, a plan, a
+challenge of it, your go, the implementation, a step back, the docs, a
+review, a draft PR and a watch on it. The admiral edits the repo itself,
+merges or pauses the voyage only when you tell it to. Its line has a `◆`
+when it waits for you: on a permission prompt, or between turns with no
 agent at work and no letter that came just now.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first letter>]`,
@@ -152,10 +152,12 @@ the governor. The roles it comes with:
 - `lookout`: finds out how the code works now and what exists already.
 - `mutineer`: challenges a plan or a PR.
 - `shipwright`: builds it and commits.
-- `swabbie`: tidies the change so it fits the code around it.
+- `swabbie`: steps back to see that the change sits right with the
+  architecture and the patterns, and tidies it.
 - `scribe`: brings the docs in step with the change.
 - `surveyor`: reviews the change.
-- `watch`: stays with the pushed PR, and says when CI fails or a review comes in.
+- `watch`: stays with the pushed PR, and says when CI fails or a review
+  comes in.
 
 While a watch waits for its PR, the admiral shows idle rather than `◆`.
 Edit the files, add your own, or remove one:
