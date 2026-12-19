@@ -64,11 +64,13 @@ type Actions struct {
 
 	// What verbose mode shows, each read off the screen's thread. Work
 	// reads the work in a voyage's worktree, PR the state and checks of a
-	// pull request, and LastWrite when a session's transcript was last
-	// written to. Each that is nil leaves its part out.
+	// pull request, LastWrite when a session's transcript was last written
+	// to, and TurnStart when its last turn started. Each that is nil leaves
+	// its part out.
 	Work      func(worktree string) (git.Work, error)
 	PR        func(number int) (gh.Status, error)
 	LastWrite func(sessionID string) (time.Time, bool)
+	TurnStart func(sessionID string) (time.Time, bool)
 }
 
 type loadedMsg struct {

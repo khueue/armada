@@ -130,6 +130,7 @@ func screenActions(root string, inRex bool) ui.Actions {
 		Work:      git.WorkIn,
 		PR:        func(number int) (gh.Status, error) { return gh.StatusOf(root, number) },
 		LastWrite: claude.LastWrite,
+		TurnStart: claude.TurnStart,
 	}
 	if inRex {
 		act.Open = func(name, role string) error {

@@ -23,15 +23,24 @@ var (
 )
 
 func (m *Model) View() tea.View {
-	head, foot := m.head(), m.footer()
-	// The keys of verbose mode can be more than a low pane holds: the tree
-	// keeps its selected line, and the last keys are cut.
-	if room := m.height - strings.Count(head, "\n") - 2; m.verbose && m.height > 0 && lipgloss.Height(foot) > room {
-		foot = strings.Join(append(strings.Split(foot, "\n")[:max(room-1, 0)], dimStyle.Render("…")), "\n")
+	head := m.head()
+	room := m.height - strings.Count(head, "\n") - 1 // the tree and the footer, under an empty line
+	foot := m.footer(m.verbose)
+	// In verbose mode the tree takes the room first, as it does with the
+	// short keys, and the keys' list gets what is left: cut, with a line
+	// that says so, or the short keys in its place when even that is too
+	// much.
+	if short := m.footer(false); m.verbose && m.height > 0 && foot != short {
+		tree := strings.Count(m.body(room-lipgloss.Height(short)), "\n")
+		switch left := room - tree; {
+		case lipgloss.Height(foot) <= left:
+		case left > lipgloss.Height(short):
+			foot = strings.Join(append(strings.Split(foot, "\n")[:left-1], dimStyle.Render("…")), "\n")
+		default:
+			foot = short
+		}
 	}
-	// The body gets the lines that the head, the footer and the empty line
-	// between them leave.
-	body := m.body(m.height - strings.Count(head, "\n") - 1 - lipgloss.Height(foot))
+	body := m.body(room - lipgloss.Height(foot))
 	return tea.View{AltScreen: true, Content: m.margin(head + body + "\n" + foot)}
 }
 
@@ -159,8 +168,9 @@ func (m *Model) margin(content string) string {
 }
 
 // footer is the line under the tree: a question, what is going on, or how
-// the last action went above the keys.
-func (m *Model) footer() string {
+// the last action went above the keys. With explain the keys are listed
+// with what each does, as verbose mode has them.
+func (m *Model) footer(explain bool) string {
 	switch {
 	case m.mode == modeConfirm:
 		return lipgloss.NewStyle().Width(m.room()).Inherit(needsStyle).Render(m.ask.question) +
@@ -206,7 +216,7 @@ func (m *Model) footer() string {
 		legends = append(legends, group.legend(m.room()))
 	}
 	legend := strings.Join(legends, "\n")
-	if m.verbose && !m.fresh && m.mode == modeTree {
+	if explain && !m.fresh && m.mode == modeTree {
 		legend = explained(m.keys(), m.room())
 	}
 	// A line at a time, or the short ones are filled out to the longest.

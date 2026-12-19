@@ -4,11 +4,13 @@ package claude
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -98,25 +100,102 @@ func configDir() string {
 	return filepath.Join(home, ".claude")
 }
 
-// LastWrite returns when the session's transcript was last written to: for a
-// session between turns, when its last turn ended. Claude Code keeps the
-// transcript in projects/<its folder>/<session id>.jsonl in its own folder.
-// That is not made for others to read either, so a transcript that is not
-// found gives false.
-func LastWrite(sessionID string) (time.Time, bool) {
+// transcript returns the path of the session's transcript: Claude Code
+// keeps it in projects/<its folder>/<session id>.jsonl in its own folder.
+// It is not made for others to read either, so "" when it is not found.
+func transcript(sessionID string) string {
 	dir := configDir()
 	if dir == "" || sessionID == "" || strings.ContainsAny(sessionID, `/\*?[`) {
-		return time.Time{}, false
+		return ""
 	}
 	paths, err := filepath.Glob(filepath.Join(dir, "projects", "*", sessionID+".jsonl"))
 	if err != nil || len(paths) != 1 {
-		return time.Time{}, false
+		return ""
 	}
-	file, err := os.Stat(paths[0])
+	return paths[0]
+}
+
+// LastWrite returns when the session's transcript was last written to: for a
+// session between turns, when its last turn ended. A transcript that is not
+// found gives false.
+func LastWrite(sessionID string) (time.Time, bool) {
+	file, err := os.Stat(transcript(sessionID))
 	if err != nil {
 		return time.Time{}, false
 	}
 	return file.ModTime(), true
+}
+
+// turnLook is how much of a transcript's end TurnStart reads.
+var turnLook int64 = 8 << 20
+
+// TurnStart returns when the session's last turn started: the time of the
+// last prompt in its transcript, an entry of the user's that holds text
+// rather than a tool's result. Only the transcript's last megabytes are
+// read; a turn that started before them, or a transcript that is not found
+// or not as expected, gives false.
+func TurnStart(sessionID string) (time.Time, bool) {
+	file, err := os.Open(transcript(sessionID))
+	if err != nil {
+		return time.Time{}, false
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return time.Time{}, false
+	}
+	from := max(info.Size()-turnLook, 0)
+	data := make([]byte, info.Size()-from)
+	if _, err := file.ReadAt(data, from); err != nil {
+		return time.Time{}, false
+	}
+	lines := strings.Split(string(data), "\n")
+	if from > 0 {
+		lines = lines[1:] // cut in the middle
+	}
+	for _, line := range slices.Backward(lines) {
+		var entry struct {
+			Type      string    `json:"type"`
+			IsMeta    bool      `json:"isMeta"`
+			Timestamp time.Time `json:"timestamp"`
+			Message   struct {
+				Content json.RawMessage `json:"content"`
+			} `json:"message"`
+		}
+		if !strings.Contains(line, `"user"`) || jsonfmt.UnmarshalLenient([]byte(line), &entry) != nil ||
+			entry.Type != "user" || entry.IsMeta || entry.Timestamp.IsZero() {
+			continue
+		}
+		if prompt(entry.Message.Content) {
+			return entry.Timestamp, true
+		}
+	}
+	return time.Time{}, false
+}
+
+// prompt says whether a user's entry in a transcript is a prompt: text, as
+// a string or in blocks, and no tool's result.
+func prompt(content json.RawMessage) bool {
+	var text string
+	if json.Unmarshal(content, &text) == nil {
+		return text != ""
+	}
+	var blocks []struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(content, &blocks) != nil {
+		return false
+	}
+	has := false
+	for _, b := range blocks {
+		switch b.Type {
+		case "text":
+			has = true
+		case "tool_result":
+			return false
+		}
+	}
+	return has
 }
 
 // tempo reads a session's tempo from the record Claude Code keeps of it:

@@ -657,9 +657,17 @@ func TestExplainedKeys(t *testing.T) {
 		t.Errorf("on the open fold: %s", got)
 	}
 
-	// A low pane keeps the selected line, and is not overrun.
+	// The tree takes the room first, as with the short keys, and the list
+	// gets what is left, cut with a line that says so.
+	m.Update(tea.WindowSizeMsg{Width: 40, Height: 40})
+	if got := shown(m); strings.Count(got, "\n") >= 40 || !strings.Contains(got, "\n   open\n") || !strings.Contains(got, "c09") ||
+		!strings.Contains(got, "\n ↑↓     move") || !strings.HasSuffix(strings.TrimRight(got, "\n"), "…") {
+		t.Errorf("in a pane too low for the list: %s", got)
+	}
+	// With no room left for the list, the short keys stand in its place,
+	// and the tree keeps its selected line.
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 16})
-	if got := shown(m); strings.Count(got, "\n") >= 16 || !strings.Contains(got, "ARCHIVED (10)") || !strings.HasSuffix(strings.TrimRight(got, "\n"), "…") {
+	if got := shown(m); strings.Count(got, "\n") >= 16 || !strings.Contains(got, "ARCHIVED (10)") || !strings.Contains(got, "v verbose") || strings.Contains(got, "…") {
 		t.Errorf("in a low pane: %s", got)
 	}
 

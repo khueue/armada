@@ -30,8 +30,9 @@ type stateMark struct {
 	state, session string
 	since          time.Time
 	// between says that the agent is between turns, so that its state
-	// started when its transcript was last written to.
-	between bool
+	// started when its transcript was last written to. working says that
+	// it is in a turn, which started at its last prompt.
+	between, working bool
 }
 
 // prSeen is the state of a voyage's pull request as verbose mode last asked
@@ -76,9 +77,9 @@ type (
 		err    error
 	}
 	wroteMsg struct {
-		key, session string
-		at           time.Time
-		ok           bool
+		key, session, state string
+		at                  time.Time
+		ok                  bool
 	}
 )
 
@@ -93,14 +94,14 @@ func (m *Model) details() *details {
 // track notes each agent's state, and since when it has been in it: since
 // the screen saw it change, or saw the agent come, and for an agent at work
 // since it was told of its letter. What was there at the first load is not
-// known, but for the agents between turns, whose transcripts say when their
-// last turn ended.
+// known, but for the agents whose transcripts say it: when the last turn of
+// one between turns ended, and when the turn of one at work started.
 func (m *Model) track(fleet Fleet, now time.Time) {
 	first := m.marks == nil
 	marks := map[string]stateMark{}
-	note := func(key string, a voyage.AgentView, between bool) {
+	note := func(key string, a voyage.AgentView) {
 		old, had := m.marks[key]
-		mark := stateMark{state: a.State, session: a.SessionID, between: between}
+		mark := stateMark{state: a.State, session: a.SessionID, between: between(a), working: a.State == voyage.Working}
 		switch {
 		case had && old.state == a.State && old.session == a.SessionID:
 			mark.since = old.since
@@ -113,11 +114,11 @@ func (m *Model) track(fleet Fleet, now time.Time) {
 		marks[key] = mark
 	}
 	if g := fleet.Governor; g != nil {
-		note(governorKey, *g, between(*g))
+		note(governorKey, *g)
 	}
 	for _, v := range fleet.Voyages {
 		for _, a := range v.Agents {
-			note(agentKey(v.ID, a.Role), a, between(a))
+			note(agentKey(v.ID, a.Role), a)
 		}
 	}
 	m.marks = marks
@@ -132,8 +133,8 @@ func between(a voyage.AgentView) bool {
 // fetch asks, off the screen's thread, for what verbose mode shows and does
 // not have, or has had for too long: each worktree's work at every refresh,
 // each pull request's state about once a minute until it is merged or
-// closed, and once for each agent between turns when its state started. An
-// answer that is under way is not asked for again. Nothing is asked for
+// closed, and once for each agent found in its state at the first load,
+// when that state started. An answer that is under way is not asked for again. Nothing is asked for
 // while verbose mode is off.
 func (m *Model) fetch() tea.Cmd {
 	if !m.verbose {
@@ -168,11 +169,21 @@ func (m *Model) fetch() tea.Cmd {
 		}
 	}
 	for key, mark := range m.marks {
-		if mark.between && mark.since.IsZero() && mark.session != "" && m.act.LastWrite != nil {
-			session := mark.session
-			ask("wrote "+session, func() tea.Msg {
-				at, ok := m.act.LastWrite(session)
-				return wroteMsg{key: key, session: session, at: at, ok: ok}
+		if !mark.since.IsZero() || mark.session == "" {
+			continue
+		}
+		session, state := mark.session, mark.state
+		look, kind := m.act.LastWrite, "wrote "
+		switch {
+		case mark.working:
+			look, kind = m.act.TurnStart, "turn "
+		case !mark.between:
+			continue
+		}
+		if look != nil {
+			ask(kind+session, func() tea.Msg {
+				at, ok := look(session)
+				return wroteMsg{key: key, session: session, state: state, at: at, ok: ok}
 			})
 		}
 	}
@@ -203,8 +214,8 @@ func (m *Model) took(msg tea.Msg) {
 		m.prs[msg.id] = seen
 	case wroteMsg:
 		// The question stays asked: a session's transcript is looked for
-		// once.
-		if mark, ok := m.marks[msg.key]; ok && msg.ok && mark.session == msg.session && mark.between && mark.since.IsZero() {
+		// once for each.
+		if mark, ok := m.marks[msg.key]; ok && msg.ok && mark.session == msg.session && mark.state == msg.state && mark.since.IsZero() {
 			mark.since = msg.at
 			m.marks[msg.key] = mark
 		}

@@ -218,3 +218,63 @@ func TestOldness(t *testing.T) {
 		}
 	}
 }
+
+// An agent found at work when the screen starts has its time from its last
+// prompt; one between turns from its transcript's last write. Before v
+// neither is looked for.
+func TestVerboseTimeAtStart(t *testing.T) {
+	now := time.Now()
+	v := voyage.View{ID: "x", Name: "x", Active: now, Agents: []voyage.AgentView{
+		{Role: "admiral", State: voyage.Working, SessionID: "w"},
+		{Role: "shipwright", State: voyage.Idle, SessionID: "i"},
+	}}
+	var asked []string
+	var mu sync.Mutex
+	look := func(kind string, ago time.Duration) func(string) (time.Time, bool) {
+		return func(session string) (time.Time, bool) {
+			mu.Lock()
+			defer mu.Unlock()
+			asked = append(asked, kind+" "+session)
+			return now.Add(-ago), true
+		}
+	}
+	m := NewModel("infra", func() (Fleet, error) { return Fleet{Voyages: []voyage.View{v}}, nil },
+		Actions{TurnStart: look("turn", 35*time.Second), LastWrite: look("wrote", 5*time.Minute)})
+	load(m)
+	if got := shown(m); strings.Contains(got, "35s") || len(asked) > 0 {
+		t.Errorf("before v: %v\n%s", asked, got)
+	}
+	answer(m, press(m, "v"))
+	got := shown(m)
+	if !strings.Contains(got, "├─ admiral       ● working  35s") || !strings.Contains(got, "└─ shipwright    ○ idle  5m") {
+		t.Errorf("after v:\n%s", got)
+	}
+	load(m)
+	if len(asked) != 2 {
+		t.Errorf("asked: %v", asked)
+	}
+}
+
+// In a pane of 28 lines the voyage's details are seen, and the list of
+// keys gets what the tree leaves.
+func TestVerboseInALowPane(t *testing.T) {
+	now := time.Now()
+	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
+	v := voyage.View{ID: now.Add(-50 * time.Hour).Format("060102-150405"), Name: "step-back", Active: now, Worktree: "/wt", Agents: []voyage.AgentView{
+		{Role: "admiral", State: voyage.Waiting, SessionID: "a"},
+		{Role: "shipwright", State: voyage.Working, SessionID: "s"},
+		{Role: "surveyor", State: voyage.Idle, SessionID: "r"},
+	}}
+	v.Created, _ = voyage.CreatedAt(v.ID)
+	views := append([]voyage.View{v}, closedViews(10)[1:]...)
+	m := NewModel("infra", func() (Fleet, error) { return Fleet{Governor: &governor, Voyages: views}, nil },
+		Actions{Work: func(string) (git.Work, error) { return git.Work{Pushed: true}, nil }})
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 28})
+	load(m)
+	answer(m, press(m, "v"))
+	got := shown(m)
+	if strings.Count(got, "\n") >= 28 || !strings.Contains(got, "│  2 days old\n") || !strings.Contains(got, "│  clean, all pushed\n") ||
+		!strings.Contains(got, "└─ surveyor") || !strings.Contains(got, "ARCHIVED (10)") || !strings.HasSuffix(strings.TrimRight(got, "\n"), "…") {
+		t.Errorf("in 28 lines:\n%s", got)
+	}
+}
