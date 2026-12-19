@@ -419,3 +419,20 @@ func TestWorkIn(t *testing.T) {
 		t.Error("no time limit")
 	}
 }
+
+// A branch without an upstream counts the commits no remote has, also those
+// another local branch has: they are not pushed, though deleting the branch
+// would not lose them.
+func TestWorkInCountsWhatNoRemoteHas(t *testing.T) {
+	dir := testkit.Repo(t)
+	testkit.Remote(t, dir, "main")
+	testkit.Git(t, dir, "checkout", "-q", "-b", "work")
+	testkit.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "mine")
+	testkit.Git(t, dir, "branch", "copy")
+	if got, err := WorkIn(dir); err != nil || got != (Work{Unpushed: 1, Pushed: true}) {
+		t.Errorf("work: %+v, %v", got, err)
+	}
+	if n, err := OnlyOn(dir, "work"); err != nil || n != 0 {
+		t.Errorf("only on the branch: %d, %v", n, err)
+	}
+}

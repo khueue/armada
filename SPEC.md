@@ -701,8 +701,10 @@ The first line is the voyage's age, from the time in its id, and its pull
 request's state, draft, open, merged or closed, with its checks: pass, fail
 or running. The second is what its worktree holds that is not committed, and
 how many of its commits no remote has: ahead of its upstream, or, without
-one, not on any remote, and nothing in a repo without a remote, where that
-would be the whole history. With nothing of either it reads `clean, all pushed`.
+one, not on any remote, also when another local branch or a tag has them,
+and nothing in a repo without a remote, where that would be the whole
+history. That is not what delete counts: it counts what no other branch,
+remote branch or tag has. With nothing of either it reads `clean, all pushed`.
 What is not known is left out, never guessed and never an error: a voyage
 without a pull request has no PR part, an archived one no second line, and
 the PR part waits for `gh`'s answer, and stays out when `gh` is missing or

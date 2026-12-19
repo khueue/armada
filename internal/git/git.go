@@ -314,9 +314,20 @@ func WorkIn(worktree string) (Work, error) {
 	if remotes, err := runIn(ctx, worktree, "remote"); err != nil || remotes == "" {
 		return w, nil
 	}
-	out, err = runIn(ctx, worktree, "--no-optional-locks", "rev-list", "--count", "refs/heads/"+head, "--not", "--remotes")
-	if n, convErr := strconv.Atoi(out); err == nil && convErr == nil {
+	if n, err := onNoRemote(ctx, worktree, head); err == nil {
 		w.Unpushed, w.Pushed = n, true
 	}
 	return w, nil
+}
+
+// onNoRemote counts the branch's commits that no remote has, whatever other
+// local branches or tags have them: what is not pushed. OnlyOn counts what
+// deleting the branch loses, which is another thing. It takes none of git's
+// optional locks.
+func onNoRemote(ctx context.Context, worktree, branch string) (int, error) {
+	out, err := runIn(ctx, worktree, "--no-optional-locks", "rev-list", "--count", "refs/heads/"+branch, "--not", "--remotes")
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(out)
 }
