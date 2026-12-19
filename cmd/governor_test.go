@@ -216,10 +216,10 @@ func TestOnlyTheGovernorEditsInPlace(t *testing.T) {
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	must(t, dir, "new", "two", "--base", "main")
 	none("an admiral that starts", 1)
-	write(t, worktree, "implementor")
+	write(t, worktree, "shipwright")
 	none("a role that starts", 1)
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+stopped)
-	write(t, worktree, "implementor")
+	write(t, worktree, "shipwright")
 	none("a role that continues", 1)
 	fakeclaude.SetSessions(t)
 	must(t, dir, "resume", "one")
@@ -313,7 +313,7 @@ func TestGovernorGuide(t *testing.T) {
 
 	// A session on the roles says it when it is the governor's file that
 	// it changed, and not when it is another's.
-	t.Setenv(fakeclaude.EditEnv, filepath.Join(dir, ".armada", "roles", "reviewer.md"))
+	t.Setenv(fakeclaude.EditEnv, filepath.Join(dir, ".armada", "roles", "surveyor.md"))
 	if out, err := armada(t, dir, "role", "edit"); err != nil || strings.Contains(out, note) {
 		t.Errorf("role edit of another role: %q, %v", out, err)
 	}
@@ -330,8 +330,8 @@ func TestGovernorGuide(t *testing.T) {
 
 	// A guide of another role is nobody's to note, and without the role's
 	// file nothing is said of the governor.
-	if _, err := armada(t, dir, "guide", "reviewer"); err != nil || noted() != second {
-		t.Errorf("after the reviewer's guide: %q, %v", noted(), err)
+	if _, err := armada(t, dir, "guide", "surveyor"); err != nil || noted() != second {
+		t.Errorf("after the surveyor's guide: %q, %v", noted(), err)
 	}
 	whole := testkit.Read(t, file)
 	if err := os.Remove(file); err != nil {

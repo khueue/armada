@@ -25,7 +25,7 @@ func TestStatusJSON(t *testing.T) {
 	must(t, dir, "new", "one", "--base", "main")
 	worktree := worktreeOf(t, dir, "one")
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
-	write(t, worktree, "reviewer")
+	write(t, worktree, "surveyor")
 	must(t, worktree, "pr", "12")
 	// A worktree without a voyage is in the plain tree only.
 	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "x", filepath.Join(dir, ".armada", "worktrees", "lost"))
@@ -46,12 +46,12 @@ func TestStatusJSON(t *testing.T) {
 		got[0].State != voyage.Open || got[0].Active.IsZero() || len(got[0].Agents) != 2 {
 		t.Fatalf("status --json: %s", out)
 	}
-	admiral, reviewer := got[0].Agents[0], got[0].Agents[1]
+	admiral, surveyor := got[0].Agents[0], got[0].Agents[1]
 	if admiral.Role != "admiral" || admiral.State != voyage.Idle || admiral.SessionID != "aaaaaaaa-full" || !admiral.Since.IsZero() {
 		t.Errorf("admiral: %+v", admiral)
 	}
-	if reviewer.Role != "reviewer" || reviewer.State != voyage.Working || reviewer.SessionID != "bbbbbbbb-full" || reviewer.Since.IsZero() || reviewer.Unread != 1 {
-		t.Errorf("reviewer: %+v", reviewer)
+	if surveyor.Role != "surveyor" || surveyor.State != voyage.Working || surveyor.SessionID != "bbbbbbbb-full" || surveyor.Since.IsZero() || surveyor.Unread != 1 {
+		t.Errorf("surveyor: %+v", surveyor)
 	}
 	// A script tells an admiral on a permission prompt from one that waits
 	// between turns.

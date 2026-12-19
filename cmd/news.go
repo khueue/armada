@@ -74,9 +74,18 @@ Armada runs a few Claude Code agents per change to a repo. A role is one file in
 		}
 		b.WriteString("\n\n")
 		for _, e := range unread.Entries {
+			// A file renamed that waits keeps its old mark: the build did
+			// nothing to it but the rename, and it is listed below.
+			if !e.Changes() {
+				fmt.Fprintf(&b, "- %s: the build renamed it from %s.md, and left it as it was.\n", rel(role.File(root, e.Role)), e.Was)
+				continue
+			}
 			fmt.Fprintf(&b, "- %s: its default is now %s.", rel(role.File(root, e.Role)), rel(update.Original(root, e.To)))
 			if e.From != "" {
 				fmt.Fprintf(&b, " The one before it is %s.", rel(update.Original(root, e.From)))
+			}
+			if e.Was != "" {
+				fmt.Fprintf(&b, " It was %s.md, and the build renamed it.", e.Was)
 			}
 			b.WriteString("\n")
 		}

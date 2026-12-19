@@ -23,14 +23,14 @@ func TestPauseAndResume(t *testing.T) {
 	must(t, dir, "new", "one")
 	worktree := worktreeOf(t, dir, "one")
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
-	for _, role := range []string{"implementor", "challenger"} {
+	for _, role := range []string{"shipwright", "mutineer"} {
 		write(t, worktree, role)
 	}
 	v := find(t, dir, "one")
-	if err := v.Change(func(v *voyage.Voyage) { v.Agents["challenger"] = voyage.Agent{SessionID: "cccccccc-full"} }); err != nil {
+	if err := v.Change(func(v *voyage.Voyage) { v.Agents["mutineer"] = voyage.Agent{SessionID: "cccccccc-full"} }); err != nil {
 		t.Fatal(err)
 	}
-	// The challenger reads its letter and answers.
+	// The mutineer reads its letter and answers.
 	by(t, "cccccccc")
 	must(t, worktree, "inbox")
 	stdin = "Go."
@@ -46,13 +46,27 @@ func TestPauseAndResume(t *testing.T) {
 	// without a process does not run.
 	fakeclaude.SetSessions(t, "bbbbbbbb "+ended)
 	calls()
-	says(t, "Voyage one: restarted admiral, implementor\n", dir, "resume", "one")
+	says(t, "Voyage one: restarted admiral, shipwright\n", dir, "resume", "one")
 	// They are told nothing: no prompt follows. The role's settings are
 	// given again, as a resumed session does not keep its limit on tools.
 	if got := calls(); !strings.Contains(got, "--bg --resume aaaaaaaa-full\n") ||
 		!strings.Contains(got, "--bg --resume bbbbbbbb-full --tools Read,Edit,Write,Bash,Grep,Glob\n") || strings.Contains(got, "cccccccc") {
 		t.Errorf("resume calls: %s", got)
 	}
+	// An agent whose role is gone, as one of a role Armada renamed is,
+	// does not hold the others back: they restart, and the error names it.
+	shipwright := filepath.Join(dir, ".armada", "roles", "shipwright.md")
+	kept := testkit.Read(t, shipwright)
+	os.Remove(shipwright)
+	calls()
+	out, err := armada(t, dir, "resume", "one")
+	if err == nil || !strings.Contains(err.Error(), `shipwright: no role "shipwright"`) || !strings.Contains(out, "Voyage one: restarted admiral\n") {
+		t.Errorf("resume without a role: %q, %v", out, err)
+	}
+	if got := calls(); !strings.Contains(got, "--bg --resume aaaaaaaa-full\n") || strings.Contains(got, "bbbbbbbb") {
+		t.Errorf("resume without a role calls: %s", got)
+	}
+	testkit.Write(t, shipwright, kept)
 	t.Setenv(fakeclaude.IDEnv, "")
 	refused(t, "admiral:", dir, "resume", "one")
 	if _, err := armada(t, dir, "resume", "missing"); err == nil {
@@ -140,7 +154,7 @@ func TestPauseIdle(t *testing.T) {
 	fakegh.Install(t, "[]")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
-	write(t, worktree, "reviewer")
+	write(t, worktree, "surveyor")
 	calls := fakeclaude.Install(t)
 	file := filepath.Join(find(t, dir, "one").Folder, "voyage.json")
 	old := time.Now().Add(-48 * time.Hour)
@@ -155,11 +169,11 @@ func TestPauseIdle(t *testing.T) {
 		}
 	}
 	fakeclaude.SetSessions(t, "aaaaaaaa "+waiting, "bbbbbbbb "+busy)
-	open("the admiral waits for the user in the middle of a turn, the reviewer works")
+	open("the admiral waits for the user in the middle of a turn, the surveyor works")
 	voyage.Grace = time.Hour
 	t.Cleanup(func() { voyage.Grace = 0 })
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
-	open("the reviewer is about to start on a letter")
+	open("the surveyor is about to start on a letter")
 	voyage.Grace = 0
 	if out := must(t, dir, "pause", "--idle", "one"); !strings.HasPrefix(out, "Voyage one paused") || find(t, dir, "one").State == voyage.Open {
 		t.Errorf("pause: %q", out)
@@ -176,7 +190,7 @@ func TestStoppedAgentsAreRemoved(t *testing.T) {
 	dir, worktree := started(t, "one")
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
-	write(t, worktree, "reviewer")
+	write(t, worktree, "surveyor")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+stopped)
 	calls := fakeclaude.Install(t)
 	for _, args := range [][]string{{"pause", "one"}} {
@@ -242,14 +256,14 @@ func TestResumeStartsTheAdmiral(t *testing.T) {
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	fakeclaude.SetSessions(t, "bbbbbbbb "+busy)
 	stdin = "Do it."
-	must(t, worktreeOf(t, dir, "one"), "send", "implementor", "-")
+	must(t, worktreeOf(t, dir, "one"), "send", "shipwright", "-")
 	v := find(t, dir, "one")
 	if err := v.Change(func(v *voyage.Voyage) { delete(v.Agents, "admiral") }); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
-	says(t, "Voyage one: started admiral, restarted implementor\n", dir, "resume", "one")
+	says(t, "Voyage one: started admiral, restarted shipwright\n", dir, "resume", "one")
 }
 
 // Resuming an open voyage is a change to it: it is under TODAY again, also
