@@ -69,18 +69,18 @@ func deleteQuestion(root, name string) (string, error) {
 }
 
 // losses lists what deleting the voyage destroys that exists nowhere else:
-// the commits that no remote has, what the admiral wrote in the voyage's
-// folder, and its letters.
+// the commits that no other branch or tag has, what the admiral wrote in the
+// voyage's folder, and its letters.
 func losses(root string, v voyage.Voyage) []string {
 	var lost []string
 	if git.HasBranch(root, v.Branch) {
-		switch n, err := git.Unpushed(root, v.Branch); {
+		switch n, err := git.OnlyOn(root, v.Branch); {
 		case err != nil:
-			lost = append(lost, "commits that a remote may not have")
+			lost = append(lost, "commits that may be on no other branch or tag")
 		case n == 1:
-			lost = append(lost, "1 commit that no remote has")
+			lost = append(lost, "1 commit that no other branch or tag has")
 		case n > 1:
-			lost = append(lost, fmt.Sprintf("%d commits that no remote has", n))
+			lost = append(lost, fmt.Sprintf("%d commits that no other branch or tag has", n))
 		}
 	}
 	// What the admiral keeps in the voyage's folder, such as a plan, notes or

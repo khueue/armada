@@ -222,14 +222,16 @@ deleting, it names what goes, a line each, and what stays:
 
 ```text
 Delete <name> for good? This goes:
-  - 2 commits that no remote has
+  - 2 commits that no other branch or tag has
   - plan.md, notes.md, summary.md
   - 7 letters
 Stays: the remote branch and PR #8.
 ```
 
-What goes is the commits of the branch that no remote has, the files and
-folders in the voyage's folder by their names, and how many letters there are.
+What goes is the commits of the branch that no other branch, remote branch or
+tag has, the files and folders in the voyage's folder by their names, and how
+many letters there are. So a branch merged into another, pushed, or tagged
+loses no commits, with a remote or without.
 A voyage whose worktree is in its folder, and still there, is refused, as
 deleting the folder would take the worktree along. Archiving removes it, so it
 is there only when it was made again by hand.
@@ -1222,8 +1224,6 @@ is to come. A change that settles one takes it out in the same commit.
 
 Bugs:
 
-- **Delete without a remote:** in a repo with no remote, `armada delete` counts
-  every commit of the branch as lost.
 - **Resume from a background session in Rex:** `armada resume` ends on "no tab
   holds the pane Armada runs in" after it has resumed the voyage.
 
