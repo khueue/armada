@@ -78,6 +78,9 @@ Armada runs a few Claude Code agents per change to a repo. A role is one file in
 			if e.From != "" {
 				fmt.Fprintf(&b, " The one before it is %s.", rel(update.Original(root, e.From)))
 			}
+			if e.Was != "" {
+				fmt.Fprintf(&b, " It was %s.md, and the build renamed it.", e.Was)
+			}
 			b.WriteString("\n")
 		}
 	}

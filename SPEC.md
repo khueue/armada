@@ -840,6 +840,29 @@ than one that has been there. It leaves that role's file alone, so going
 back to an older build undoes nothing. The price is that a default changed
 back to an earlier wording does not reach a repo that has had both.
 
+**Renamed roles.** Three roles Armada comes with had other names before:
+the mutineer was `challenger`, the shipwright `implementor` and the surveyor
+`reviewer`. Before it looks at a renamed role, an update brings what the repo
+has under the old name to the new one, when `armada.json` has marks for the
+old name and none for the new:
+
+- The marks move to the new name.
+- A file with a mark moves to `roles/<new>.md`, and is kept as it was in
+  `before/` under its old name. The update then goes on as for any role: it
+  replaces the file when nobody changed it, merges into it when the user did,
+  and leaves it as it is, under its new name, on a conflict or a mark with no
+  copy.
+- A file without a mark is the user's and stays where it is. The new default
+  is written beside it, as a role new to the repo.
+- A file the user deleted stays deleted, as the marks moved.
+- When `roles/<new>.md` is there already, nothing moves.
+
+The entry for a file that moved has `"was"`, its old name, and the news says
+it: "This build of Armada renamed challenger.md to mutineer.md and replaced
+mutineer.md with its new default." Nothing changes in the voyages: an agent
+started under an old name runs on and writes letters as before, and
+`armada send` to an old name fails as to any role that is not there. This is a stopgap, see Known issues and follow-ups.
+
 **When.** The screen updates when it starts, before its first load, and `armada
 init` updates when it is run. No other command does, so no agent changes a role
 file by calling Armada. For the agents that run, an update is as any change to
@@ -1158,6 +1181,9 @@ Stopgaps:
   paused while its worktree is there, and as archived when it is gone (see
   State, and `read` in `internal/voyage/store.go`). It goes when the upgrader
   comes.
+- **Renamed roles:** an update moves `challenger.md`, `implementor.md` and
+  `reviewer.md` with their marks to their new names (see Updates, and
+  `internal/update/rename.go`). It goes when the upgrader comes.
 
 Follow-ups:
 

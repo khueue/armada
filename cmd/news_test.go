@@ -170,3 +170,36 @@ func TestUpdate(t *testing.T) {
 		t.Error("news with a broken record: no error")
 	}
 }
+
+// A role Armada renamed: the screen's update moves the file to its new
+// name, the news and the session say so, and the old name is no role.
+func TestUpdateRenames(t *testing.T) {
+	dir := testkit.Repo(t)
+	if _, err := armada(t, dir, "init"); err != nil {
+		t.Fatal(err)
+	}
+	// The repo as a build from before the rename left it: the
+	// mutineer's file under its old name, with the old name in it.
+	old := strings.ReplaceAll(mustDefault(t, "mutineer"), "mutineer", "challenger")
+	os.Remove(role.File(dir, "mutineer"))
+	testkit.Write(t, role.File(dir, "challenger"), role.Mark(old))
+	testkit.Write(t, update.Original(dir, role.Hash(old)), old)
+	rec, _, err := update.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(rec.Defaults, "mutineer")
+	rec.Defaults["challenger"] = []string{role.Hash(old)}
+	data, _ := json.Marshal(rec)
+	testkit.Write(t, filepath.Join(dir, ".armada", "armada.json"), string(data))
+
+	act := screenActions(dir, false)
+	line, err := act.News()
+	if err != nil || line != "This build of Armada renamed challenger.md to mutineer.md and replaced mutineer.md with its new default." {
+		t.Fatalf("news: %q, %v", line, err)
+	}
+	session, err := act.Discuss()
+	if err != nil || !strings.Contains(session.Args[1], "- .armada/roles/mutineer.md: its default is now .armada/defaults/"+role.Hash(mustDefault(t, "mutineer"))+".md. The one before it is .armada/defaults/"+role.Hash(old)+".md. It was challenger.md, and the build renamed it.\n") {
+		t.Errorf("the session: %v\n%s", err, session.Args[1])
+	}
+}
