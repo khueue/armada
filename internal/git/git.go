@@ -2,6 +2,7 @@
 package git
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // MainCheckout returns the root of the repo's main checkout, whatever folder
@@ -109,7 +111,12 @@ func IgnoredFiles(worktree string) ([]string, error) {
 // run returns what git writes to standard output. Its warnings go to
 // standard error, and are no part of an answer.
 func run(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
+	return runIn(context.Background(), dir, args...)
+}
+
+// runIn is run, given up when the context ends.
+func runIn(ctx context.Context, dir string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -253,4 +260,74 @@ func MergeFile(ours, original, theirs string) (merged string, clean bool, err er
 		return "", false, err
 	}
 	return string(out), true, nil
+}
+
+// Work is the state of a worktree's work: how many files have changes that
+// are not committed, and how many of its branch's commits are not pushed.
+// Pushed says whether the second is known.
+type Work struct {
+	Uncommitted int
+	Unpushed    int
+	Pushed      bool
+}
+
+// workLimit is how long WorkIn waits for git.
+var workLimit = 10 * time.Second
+
+// WorkIn reads a worktree's work with one status command. A branch with an
+// upstream counts its commits ahead of it. A branch without one counts its
+// commits that no remote has, with a second command, which the status says
+// nothing of; in a repo without a remote that would be its whole history,
+// so the commits are left out, as they are for a branch on no commit or a
+// detached head. Neither command takes git's optional locks, so an agent's
+// git add or commit at the same time does not fail on the index's lock.
+// Each gives up after a while.
+func WorkIn(worktree string) (Work, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), workLimit)
+	defer cancel()
+	out, err := runIn(ctx, worktree, "--no-optional-locks", "status", "--porcelain=v2", "--branch")
+	if err != nil {
+		return Work{}, err
+	}
+	var w Work
+	head, upstream := "", false
+	for line := range strings.SplitSeq(out, "\n") {
+		switch {
+		case line == "":
+		case strings.HasPrefix(line, "# branch.head "):
+			head = strings.TrimPrefix(line, "# branch.head ")
+		case strings.HasPrefix(line, "# branch.upstream "):
+			upstream = true
+		case strings.HasPrefix(line, "# branch.ab "):
+			var ahead, behind int
+			if _, err := fmt.Sscanf(line, "# branch.ab +%d -%d", &ahead, &behind); err == nil {
+				w.Unpushed, w.Pushed = ahead, true
+			}
+		case strings.HasPrefix(line, "#"):
+		default:
+			w.Uncommitted++
+		}
+	}
+	if upstream || head == "" || head == "(detached)" {
+		return w, nil
+	}
+	if remotes, err := runIn(ctx, worktree, "remote"); err != nil || remotes == "" {
+		return w, nil
+	}
+	if n, err := onNoRemote(ctx, worktree, head); err == nil {
+		w.Unpushed, w.Pushed = n, true
+	}
+	return w, nil
+}
+
+// onNoRemote counts the branch's commits that no remote has, whatever other
+// local branches or tags have them: what is not pushed. OnlyOn counts what
+// deleting the branch loses, which is another thing. It takes none of git's
+// optional locks.
+func onNoRemote(ctx context.Context, worktree, branch string) (int, error) {
+	out, err := runIn(ctx, worktree, "--no-optional-locks", "rev-list", "--count", "refs/heads/"+branch, "--not", "--remotes")
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(out)
 }

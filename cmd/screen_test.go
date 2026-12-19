@@ -218,3 +218,49 @@ func TestReplacedBuild(t *testing.T) {
 		t.Error("a missing file, or this build, counts as replaced")
 	}
 }
+
+// What verbose mode shows comes from the voyage's worktree, gh and Claude
+// Code's folder. An archived voyage has no worktree.
+func TestVerboseActions(t *testing.T) {
+	dir := testkit.Repo(t)
+	testkit.Remote(t, dir, "main")
+	must(t, dir, "init")
+	fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
+	must(t, dir, "new", "one")
+	must(t, dir, "new", "two")
+	must(t, dir, "pause", "two")
+	if _, err := archiveVoyage(dir, "two"); err != nil {
+		t.Fatal(err)
+	}
+
+	fleet, err := screenLoader(dir, false, func() bool { return false })()
+	if err != nil {
+		t.Fatal(err)
+	}
+	worktrees := map[string]string{}
+	for _, v := range fleet.Voyages {
+		worktrees[v.Name] = v.Worktree
+		if v.Created.IsZero() {
+			t.Errorf("%s has no time it was started", v.Name)
+		}
+	}
+	if one := find(t, dir, "one"); worktrees["one"] != one.WorktreePath(dir) || worktrees["two"] != "" {
+		t.Errorf("worktrees: %v", worktrees)
+	}
+
+	act := screenActions(dir, false)
+	testkit.Write(t, filepath.Join(worktrees["one"], "new.txt"), "x")
+	if w, err := act.Work(worktrees["one"]); err != nil || w.Uncommitted != 1 || !w.Pushed || w.Unpushed != 0 {
+		t.Errorf("work: %+v, %v", w, err)
+	}
+	fakegh.Install(t, `{"state":"OPEN","isDraft":true}`)
+	if s, err := act.PR(3); err != nil || s.State != "draft" {
+		t.Errorf("pull request: %+v, %v", s, err)
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	if _, ok := act.TurnEnd("none"); ok {
+		t.Error("a session without a transcript")
+	}
+}

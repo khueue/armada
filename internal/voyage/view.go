@@ -38,6 +38,24 @@ type View struct {
 	State  string      `json:"state"`
 	Active time.Time   `json:"active,omitzero"`
 	Agents []AgentView `json:"agents"`
+
+	// Created is when the voyage was started, read from its id. Zero when
+	// the id does not say.
+	Created time.Time `json:"-"`
+	// Worktree is the path of the voyage's worktree, while it has one: not
+	// when it is archived. Empty when the loader does not say.
+	Worktree string `json:"-"`
+}
+
+// CreatedAt reads when a voyage was started from its id, which is the date
+// and time it was started, here, to the second.
+func CreatedAt(id string) (time.Time, bool) {
+	const layout = "060102-150405"
+	if len(id) < len(layout) {
+		return time.Time{}, false
+	}
+	t, err := time.ParseInLocation(layout, id[:len(layout)], time.Local)
+	return t, err == nil
 }
 
 // Grace is how long after an agent was told of a letter its session may look
@@ -113,6 +131,7 @@ func (v Voyage) InTurn(sessions map[string]claude.Session) []string {
 // View combines the voyage with Claude Code's sessions.
 func (v Voyage) View(sessions map[string]claude.Session) View {
 	view := View{ID: v.ID, Name: v.Name, PR: v.PR, State: v.State, Active: v.Active}
+	view.Created, _ = CreatedAt(v.ID)
 	for _, name := range v.Roles() {
 		view.Agents = append(view.Agents, v.agentView(name, sessions))
 	}

@@ -37,7 +37,7 @@ Required:
 
 Optional:
 
-- `gh`, for pull requests: `armada pr` looks a voyage's PR up with it.
+- `gh`, for pull requests: `armada pr` looks a voyage's PR up with it, and verbose mode shows the PR's state and checks.
 
 ## Install
 
@@ -75,8 +75,8 @@ admiral from starting, Enter on the voyage, or `armada resume <name>`, starts it
 | `f` | Forgets a paused or archived voyage: it leaves the tree, and its folder and branch stay. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. Asks first. |
 | `d` | Deletes an archived voyage: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first. |
 | `p`, `d` on the governor | `p` pauses the governor: its session stops, and Enter brings it back with its conversation. `d` ends a paused governor's session, so the next one starts anew. Each asks first. |
-| `?` | Lists the keys with what each does, and folds the list again. |
-| `q` | Quits. The agents keep running. Esc quits too, once there is no list, filter or news for it to put away. |
+| `v` | Verbose mode: lists the keys with what each does, and shows more about each voyage: its age, its PR's state and checks, what is not committed or not pushed, and how long each agent has been in its state. `v` again leaves it. |
+| `q` | Quits. The agents keep running. Esc quits too, once there is no filter or news for it to put away, also in verbose mode. |
 
 A paused voyage keeps its place among the open ones, as one line that says
 `paused`. An archived one, whose worktree is gone, sits at the bottom, under

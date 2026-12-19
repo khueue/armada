@@ -4,12 +4,15 @@ package claude
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/khueue/armada/internal/jsonfmt"
 )
@@ -84,18 +87,155 @@ func Sessions() (map[string]Session, error) {
 	return sessions, nil
 }
 
+// configDir is Claude Code's folder: CLAUDE_CONFIG_DIR, or .claude in the
+// home folder. "" when neither is known.
+func configDir() string {
+	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
+		return dir
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".claude")
+}
+
+// transcript returns the path of the session's transcript: Claude Code
+// keeps it in projects/<its folder>/<session id>.jsonl in its own folder.
+// It is not made for others to read either, so "" when it is not found.
+func transcript(sessionID string) string {
+	dir := configDir()
+	if dir == "" || sessionID == "" || strings.ContainsAny(sessionID, `/\*?[`) {
+		return ""
+	}
+	paths, err := filepath.Glob(filepath.Join(dir, "projects", "*", sessionID+".jsonl"))
+	if err != nil || len(paths) != 1 {
+		return ""
+	}
+	return paths[0]
+}
+
+// turnLook is how much of a transcript's end TurnStart and TurnEnd read.
+var turnLook int64 = 8 << 20
+
+// entry is a line of a transcript, as far as Armada reads it.
+type entry struct {
+	Type      string    `json:"type"`
+	Subtype   string    `json:"subtype"`
+	IsMeta    bool      `json:"isMeta"`
+	Timestamp time.Time `json:"timestamp"`
+	Message   struct {
+		Content json.RawMessage `json:"content"`
+	} `json:"message"`
+}
+
+// turnEnded says whether the entry is the one Claude Code writes when a
+// turn ends.
+func (e entry) turnEnded() bool {
+	return e.Type == "system" && e.Subtype == "turn_duration"
+}
+
+// started says whether the entry is a prompt, which starts a turn: an
+// entry of the user's that holds text rather than a tool's result.
+func (e entry) started() bool {
+	return e.Type == "user" && !e.IsMeta && prompt(e.Message.Content)
+}
+
+// lastTurn finds the last prompt or end of a turn in the session's
+// transcript, whichever is later. Only the transcript's last megabytes are
+// read. ok is false when neither is found there, or the transcript is not.
+func lastTurn(sessionID string) (last entry, ok bool) {
+	file, err := os.Open(transcript(sessionID))
+	if err != nil {
+		return entry{}, false
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return entry{}, false
+	}
+	from := max(info.Size()-turnLook, 0)
+	data := make([]byte, info.Size()-from)
+	if _, err := file.ReadAt(data, from); err != nil {
+		return entry{}, false
+	}
+	lines := strings.Split(string(data), "\n")
+	if from > 0 {
+		lines = lines[1:] // cut in the middle
+	}
+	for _, line := range slices.Backward(lines) {
+		if !strings.Contains(line, `"user"`) && !strings.Contains(line, `"turn_duration"`) {
+			continue
+		}
+		var e entry
+		if jsonfmt.UnmarshalLenient([]byte(line), &e) != nil || e.Timestamp.IsZero() {
+			continue
+		}
+		if e.turnEnded() || e.started() {
+			return e, true
+		}
+	}
+	return entry{}, false
+}
+
+// TurnStart returns when the session's turn started, for a session in one:
+// the time of the last prompt in its transcript, when no end of a turn came
+// after it. Claude Code keeps the transcript in projects/<its folder>/<session
+// id>.jsonl in its own folder, and it is not made for others to read either:
+// a transcript that is not found or not as expected gives false.
+func TurnStart(sessionID string) (time.Time, bool) {
+	last, ok := lastTurn(sessionID)
+	if !ok || !last.started() {
+		return time.Time{}, false
+	}
+	return last.Timestamp, true
+}
+
+// TurnEnd returns when the session's last turn ended, for a session between
+// turns: the time of the entry Claude Code writes then, when no prompt came
+// after it. The transcript's file keeps being written after a turn, so the
+// time of its last change says nothing.
+func TurnEnd(sessionID string) (time.Time, bool) {
+	last, ok := lastTurn(sessionID)
+	if !ok || !last.turnEnded() {
+		return time.Time{}, false
+	}
+	return last.Timestamp, true
+}
+
+// prompt says whether a user's entry in a transcript is a prompt: text, as
+// a string or in blocks, and no tool's result.
+func prompt(content json.RawMessage) bool {
+	var text string
+	if json.Unmarshal(content, &text) == nil {
+		return text != ""
+	}
+	var blocks []struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(content, &blocks) != nil {
+		return false
+	}
+	has := false
+	for _, b := range blocks {
+		switch b.Type {
+		case "text":
+			has = true
+		case "tool_result":
+			return false
+		}
+	}
+	return has
+}
+
 // tempo reads a session's tempo from the record Claude Code keeps of it:
 // jobs/<id>/state.json in Claude Code's folder. The record is not made
 // for others to read, so one that is missing, or not as expected, gives
 // "": the session is then taken at the list's word.
 func tempo(id string) string {
-	dir := os.Getenv("CLAUDE_CONFIG_DIR")
+	dir := configDir()
 	if dir == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return ""
-		}
-		dir = filepath.Join(home, ".claude")
+		return ""
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "jobs", id, "state.json"))
 	if err != nil {

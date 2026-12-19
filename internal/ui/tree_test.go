@@ -43,7 +43,7 @@ func closedViews(n int) []voyage.View {
 // drawn is the tree of the voyages, as the screen folds them.
 func drawn(views []voyage.View, fold folding) string {
 	var text strings.Builder
-	for _, r := range layout(nil, views, now, fold) {
+	for _, r := range layout(nil, views, nil, now, fold) {
 		text.WriteString(r.text + "\n")
 	}
 	return text.String()

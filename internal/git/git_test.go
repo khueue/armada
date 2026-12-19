@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/khueue/armada/internal/testkit"
 )
@@ -364,5 +365,74 @@ func TestOnlyOnWithoutARemote(t *testing.T) {
 	testkit.Git(t, dir, "tag", "kept")
 	if n := count("fe"); n != 0 {
 		t.Errorf("tagged: %d", n)
+	}
+}
+
+func TestWorkIn(t *testing.T) {
+	dir := testkit.Repo(t)
+	work := func(want Work) {
+		t.Helper()
+		if got, err := WorkIn(dir); err != nil || got != want {
+			t.Errorf("got %+v, %v, want %+v", got, err, want)
+		}
+	}
+	// Without a remote the commits are left out: each would count.
+	testkit.Write(t, filepath.Join(dir, "a.txt"), "a")
+	testkit.Git(t, dir, "add", "a.txt")
+	testkit.Git(t, dir, "commit", "-q", "-m", "more")
+	work(Work{})
+
+	// The status leaves the index alone, though its record of a file is
+	// out of date: it takes no lock that an agent's git add would meet.
+	index := filepath.Join(dir, ".git", "index")
+	before, _ := os.Stat(index)
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(filepath.Join(dir, "a.txt"), later, later); err != nil {
+		t.Fatal(err)
+	}
+	work(Work{})
+	if after, _ := os.Stat(index); !after.ModTime().Equal(before.ModTime()) {
+		t.Error("the status wrote the index")
+	}
+
+	// A branch without an upstream counts what no remote has, and one with
+	// it what is ahead of it. Changed and new files count alike.
+	testkit.Remote(t, dir, "main")
+	work(Work{Pushed: true})
+	testkit.Write(t, filepath.Join(dir, "new.txt"), "new")
+	testkit.Write(t, filepath.Join(dir, "a.txt"), "changed")
+	testkit.Git(t, dir, "branch", "-q", "--set-upstream-to", "origin/main")
+	testkit.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "ahead")
+	work(Work{Uncommitted: 2, Unpushed: 1, Pushed: true})
+
+	// A detached head leaves the commits out.
+	testkit.Git(t, dir, "checkout", "-q", "--detach")
+	work(Work{Uncommitted: 2})
+
+	if _, err := WorkIn(filepath.Join(dir, "missing")); err == nil {
+		t.Error("a folder that is not there")
+	}
+	// git that takes too long is given up.
+	workLimit = time.Nanosecond
+	t.Cleanup(func() { workLimit = 10 * time.Second })
+	if _, err := WorkIn(dir); err == nil {
+		t.Error("no time limit")
+	}
+}
+
+// A branch without an upstream counts the commits no remote has, also those
+// another local branch has: they are not pushed, though deleting the branch
+// would not lose them.
+func TestWorkInCountsWhatNoRemoteHas(t *testing.T) {
+	dir := testkit.Repo(t)
+	testkit.Remote(t, dir, "main")
+	testkit.Git(t, dir, "checkout", "-q", "-b", "work")
+	testkit.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "mine")
+	testkit.Git(t, dir, "branch", "copy")
+	if got, err := WorkIn(dir); err != nil || got != (Work{Unpushed: 1, Pushed: true}) {
+		t.Errorf("work: %+v, %v", got, err)
+	}
+	if n, err := OnlyOn(dir, "work"); err != nil || n != 0 {
+		t.Errorf("only on the branch: %d, %v", n, err)
 	}
 }
