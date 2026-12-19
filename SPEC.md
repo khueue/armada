@@ -1310,6 +1310,21 @@ Follow-ups:
   working `gh`; a setting in `armada.json`; or the defaults say nothing of
   PRs and CI, and a repo says so in its own guides. With it goes whether the
   tree's PR column stays GitHub's, or becomes a label the admiral sets.
+- **A stowaway:** a session in a voyage's worktree that is not one of its
+  agents, which the tree hides today. Claude Code's list has each session's
+  folder, so Armada could show one under its voyage. It could also be put
+  aboard on purpose: a session the user starts on a voyage, that the admiral
+  does not write to and that answers only to the user. Pausing and archiving
+  would have to stop it or name it first.
+- **More roles:** a pilot, which tries the build for real and edits nothing;
+  a surgeon, which finds and proves a bug's cause and does not fix it; a
+  navigator, which writes the plan so that the admiral only relays and
+  decides.
+- **Where the PR stands in the tree:** two columns after the longest name of
+  any voyage, so a short name's PR stands far from it. It could stand in the
+  states' column, with a longer name pushing only its own.
+- **`armada forget` asks nothing:** the `f` key asks first, and the command
+  does not.
 
 Not tried for real since pause, archive and delete came (#9):
 
