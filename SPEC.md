@@ -650,9 +650,10 @@ works: the `◆` comes when the role is done.
 A watch, see The PR under A voyage's life, waits on a background command of
 its own, so it is at work for as long as it waits for its PR, which may be
 days. All that time the admiral shows `○ idle`, `armada wait` never ends on
-"Nobody is at work", and `armada pause --idle` refuses, naming the watch. That is so on
-purpose: the voyage is not done while its PR is watched. `armada stop watch`
-ends the watch, and a merged or closed PR ends it by itself.
+"Nobody is at work", and `armada pause --idle` refuses, naming the watch.
+That is so on purpose: the voyage is not done while its PR is watched.
+`armada stop watch` ends the watch, and a merged or closed PR ends it by
+itself.
 
 Enter shows the selected voyage beside the tree, in the same tab, and
 focuses the selected agent's pane. A voyage that is paused or archived, or
@@ -1247,8 +1248,7 @@ tests only:
 - A session on an update that leaves a file waiting, and one in a repo
   with running agents.
 - A role file from another repo.
-- The watch on a real event: a review, a comment, a push, a merge or a
-  close.
+- The watch on a real event: a review, a comment, a merge or a close.
 
 Undecided:
 
