@@ -671,14 +671,14 @@ func TestExplainedKeys(t *testing.T) {
 		t.Errorf("in a low pane: %s", got)
 	}
 
-	// Esc folds the keys before it does anything else.
-	if cmd := press(m, "esc"); cmd != nil || strings.Contains(shown(m), "for good") || !strings.Contains(shown(m), "v verbose") {
-		t.Errorf("after esc: %s", shown(m))
+	// Esc leaves verbose mode on: with nothing to clear or hide it quits,
+	// and only v folds the keys.
+	if cmd := press(m, "esc"); cmd == nil || !m.verbose {
+		t.Errorf("esc in verbose mode: %v, %v", cmd, m.verbose)
 	}
 	press(m, "v")
-	press(m, "v")
-	if m.verbose {
-		t.Error("v did not leave verbose mode")
+	if m.verbose || strings.Contains(shown(m), "for good") || !strings.Contains(shown(m), "v verbose") {
+		t.Errorf("after v: %s", shown(m))
 	}
 
 	// Outside Rex Enter attaches, and a filter is cleared with Esc.
@@ -690,7 +690,7 @@ func TestExplainedKeys(t *testing.T) {
 		t.Errorf("under a filter: %s", got)
 	}
 	press(m, "v")
-	if got := shown(m); !strings.Contains(got, "enter  attach this terminal to the agent") || !strings.Contains(got, "esc    step back: leave verbose mode, clear the filter") {
+	if got := shown(m); !strings.Contains(got, "enter  attach this terminal to the agent") || !strings.Contains(got, "esc    step back: clear the filter, hide the news") {
 		t.Errorf("outside Rex: %s", got)
 	}
 	press(m, "up")

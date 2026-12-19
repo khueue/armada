@@ -29,12 +29,9 @@ func (m *Model) key(key string) tea.Cmd {
 	case "ctrl+c", "q":
 		return tea.Quit
 	case "esc":
-		// Esc folds verbose mode, takes a filter away, and then the news,
-		// before it quits.
+		// Esc takes a filter away, and then the news, before it quits. It
+		// leaves verbose mode on: only v turns it off.
 		switch {
-		case m.verbose:
-			m.verbose = false
-			m.show()
 		case m.filter != "":
 			m.filter = ""
 			m.show()

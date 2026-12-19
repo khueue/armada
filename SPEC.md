@@ -712,7 +712,8 @@ work from when it was told of its letter.
 A stopped agent shows its time once the screen has seen it stop. Without
 verbose mode only a role at work says for how long, as before. The governor
 gets its time in its state and nothing more. The detail lines cannot be
-selected, and the filter works as before. `v` or Esc leaves verbose mode,
+selected, and the filter works as before. Only `v` leaves verbose mode: Esc does
+as it does without it, clearing a filter, putting news away or quitting,
 and `?` does nothing. The tree takes the room first, as it does with the
 short lines of keys, and the list of keys gets what is left: cut where it
 ends, with a last line `…` that says so, or, when that leaves no line of

@@ -162,12 +162,12 @@ func TestVerbose(t *testing.T) {
 		t.Errorf("after a change:\n%s", got)
 	}
 
-	// Esc leaves verbose mode, which then asks for nothing.
-	press(m, "esc")
+	// v leaves verbose mode, which then asks for nothing.
+	press(m, "v")
 	before := c.total(c.work) + c.total(c.pr) + c.total(c.wrote)
 	load(m)
 	if got := shown(m); m.verbose || strings.Contains(got, "days old") || strings.Contains(got, "0s") || c.total(c.work)+c.total(c.pr)+c.total(c.wrote) != before {
-		t.Errorf("after esc: %v %v %v\n%s", c.work, c.pr, c.wrote, got)
+		t.Errorf("after v: %v %v %v\n%s", c.work, c.pr, c.wrote, got)
 	}
 
 	// ? does nothing now.

@@ -292,7 +292,7 @@ func (m *Model) keys() []keyHelp {
 	return append(keys,
 		keyHelp{"v", "leave verbose mode: fold these keys, and the details of the voyages and the agents"},
 		keyHelp{"q", quit},
-		keyHelp{"esc", "step back: leave verbose mode, clear the filter, hide the news of a build, and with none of those left quit"},
+		keyHelp{"esc", "step back: clear the filter, hide the news of a build, and with none of those left quit"},
 	)
 }
 
