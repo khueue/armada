@@ -14,7 +14,7 @@ import (
 func TestGuideAndRoles(t *testing.T) {
 	dir := testkit.Repo(t)
 	refused(t, "armada init", dir, "guide")
-	if out, err := armada(t, dir, "init"); err != nil || !strings.Contains(out, "Roles written to .armada/roles: admiral, governor, lookout, mutineer, shipwright, surveyor, watch\n") {
+	if out, err := armada(t, dir, "init"); err != nil || !strings.Contains(out, "Roles written to .armada/roles: admiral, governor, lookout, mutineer, scribe, shipwright, surveyor, swabbie, watch\n") {
 		t.Errorf("init: %q, %v", out, err)
 	}
 	file := func(role string) string { return filepath.Join(dir, ".armada", "roles", role+".md") }
@@ -37,7 +37,7 @@ func TestGuideAndRoles(t *testing.T) {
 	// governor is not one: it is no part of a voyage.
 	out, err := armada(t, dir, "guide")
 	if err != nil || !strings.Contains(out, "# Armada: the admiral") || strings.Contains(out, "description:") ||
-		!strings.Contains(out, "- `planner`: Reads plans.\n- `shipwright`: ") || !strings.Contains(out, "- `surveyor`: Reads plans.\n- `watch`: ") ||
+		!strings.Contains(out, "- `planner`: Reads plans.\n- `scribe`: ") || !strings.Contains(out, "- `surveyor`: Reads plans.\n- `swabbie`: ") ||
 		strings.Contains(out, "- `admiral`") || strings.Contains(out, "- `governor`") || strings.Contains(out, role.Letters) {
 		t.Errorf("guide: %q, %v", out, err)
 	}
@@ -73,7 +73,7 @@ func TestGuideAndRoles(t *testing.T) {
 	// role edit hands Claude the job, in the main checkout.
 	calls := fakeclaude.Install(t)
 	fakeclaude.SetSessions(t)
-	says(t, "Roles: admiral, governor, lookout, mutineer, shipwright, surveyor, watch\n", dir, "role", "edit")
+	says(t, "Roles: admiral, governor, lookout, mutineer, scribe, shipwright, surveyor, swabbie, watch\n", dir, "role", "edit")
 	if got := calls(); !strings.HasPrefix(got, "Help me work on the Armada roles") || !strings.Contains(got, "governor.md") {
 		t.Errorf("role edit calls: %s", got)
 	}
@@ -84,7 +84,7 @@ func TestGuideAndRoles(t *testing.T) {
 	// nothing to say of it.
 	testkit.Write(t, file("planner"), "Just a guide.\n")
 	if out, err := armada(t, dir, "role", "edit"); err != nil ||
-		out != "Roles: admiral, governor, lookout, mutineer, planner, shipwright, surveyor, watch\nplanner has no description: the admiral has nothing to choose it by.\n" {
+		out != "Roles: admiral, governor, lookout, mutineer, planner, scribe, shipwright, surveyor, swabbie, watch\nplanner has no description: the admiral has nothing to choose it by.\n" {
 		t.Errorf("role edit with a role without a description: %q, %v", out, err)
 	}
 	// A file that came out broken is said at once.

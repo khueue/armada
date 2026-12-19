@@ -26,7 +26,7 @@ func older(t *testing.T, name string) string {
 }
 
 // newRoles are the roles this build comes with and the one before did not.
-var newRoles = []string{"lookout", "watch"}
+var newRoles = []string{"lookout", "scribe", "swabbie", "watch"}
 
 // actions returns what the report says of each role, as "role action".
 func actions(r Report) []string {
@@ -129,7 +129,7 @@ func TestUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"admiral replaced", "governor unknown", "lookout written", "shipwright conflict", "surveyor merged", "watch written"}
+	want := []string{"admiral replaced", "governor unknown", "lookout written", "scribe written", "shipwright conflict", "surveyor merged", "swabbie written", "watch written"}
 	if got := actions(report); !slices.Equal(got, want) || report.ID == "" || report.SetUp {
 		t.Fatalf("report: %v, id %q", got, report.ID)
 	}
@@ -165,7 +165,7 @@ func TestUpdate(t *testing.T) {
 	// it is found again at every run.
 	rec, _, err = Load(root)
 	if err != nil || rec.Unread == nil || rec.Unread.ID != report.ID || rec.Version != "v2" ||
-		!slices.Equal(actions(*rec.Unread), []string{"admiral replaced", "lookout written", "surveyor merged", "watch written"}) {
+		!slices.Equal(actions(*rec.Unread), []string{"admiral replaced", "lookout written", "scribe written", "surveyor merged", "swabbie written", "watch written"}) {
 		t.Errorf("record: %+v, %v", rec, err)
 	}
 	if got := actions(Report{Entries: report.Waiting()}); !slices.Equal(got, []string{"governor unknown", "shipwright conflict"}) {
@@ -253,7 +253,7 @@ func TestNoRecord(t *testing.T) {
 	testkit.Write(t, role.File(root, "admiral"), fresh)
 	testkit.Write(t, role.File(root, "surveyor"), mine)
 	report, err := Run(root, "v2", false)
-	want := []string{"governor written", "lookout written", "mutineer written", "shipwright written", "watch written"}
+	want := []string{"governor written", "lookout written", "mutineer written", "scribe written", "shipwright written", "swabbie written", "watch written"}
 	if err != nil || !slices.Equal(actions(report), want) || report.SetUp {
 		t.Fatalf("report: %v, %v", actions(report), err)
 	}

@@ -7,7 +7,7 @@ here is what gets built. What is undecided is under Open questions.
 
 Armada takes a change to a repo through a few Claude Code agents: an admiral
 the user talks to, and the roles the admiral directs: a lookout, a mutineer,
-a shipwright, a surveyor and a watch to begin with. It shows every voyage and every agent
+a shipwright, a swabbie, a scribe, a surveyor and a watch to begin with. It shows every voyage and every agent
 at a glance, and puts each agent in a pane of the Rex terminal so the user can
 watch it work. Beside the voyages sits a governor, an agent the user talks to
 about the fleet as a whole.
@@ -33,8 +33,8 @@ The name is Armada in prose and `armada` as the command.
 - **Fleet:** everything Armada has in a repo: the governor and all voyages,
   with their agents.
 - **Role:** what an agent is for, and its settings: one file in
-  `.armada/roles/`. A repo starts with admiral, lookout, mutineer, shipwright,
-  surveyor and watch, and the user edits, adds and removes roles there. The admiral is
+  `.armada/roles/`. A repo starts with admiral, lookout, mutineer, scribe,
+  shipwright, surveyor, swabbie and watch, and the user edits, adds and removes roles there. The admiral is
   the one role every voyage has.
 - **Governor:** the one agent of a repo that is no part of a voyage. It stays
   in the main checkout, beside the tree, and its guide is the role file
@@ -72,8 +72,10 @@ The name is Armada in prose and `armada` as the command.
    agent needs to know nothing about another agent's session, and letters,
    inboxes and numbers know nothing of Claude Code.
 5. **One worktree per voyage.** Every agent of a voyage works in the same
-   git worktree, which Armada creates and removes. One shipwright per
-   voyage: work that splits is two voyages.
+   git worktree, which Armada creates and removes. One role changes it at a
+   time: the shipwright, the swabbie and the scribe take turns, as the
+   admiral's guide says, and nothing else enforces it. Work that splits is
+   two voyages.
 6. **Only documented interfaces**, with one exception. Armada reads Claude
    Code's and Rex's command output, and the variable in which each says where a
    command runs. The exception is one field of the record Claude Code keeps of
@@ -86,7 +88,7 @@ The name is Armada in prose and `armada` as the command.
    is the user's to say. Armada's code knows the admiral, the governor,
    `voyage.json`, `letters/` and `locks/`, and nothing else by name: the
    other roles and the files an admiral writes are what the role files say.
-   Armada comes with the admiral, five roles for it to hand work to, the
+   Armada comes with the admiral, seven roles for it to hand work to, the
    governor and a course it suggests, and all of them are files the user
    edits.
 9. **The governor acts on voyages as wholes, and commands none.** On the user's
@@ -158,9 +160,17 @@ does the same, and for it the tree depends on it, see The screen.
 
 **A large change.** What the admiral's guide suggests: the lookout's report on
 how things stand, a plan, a challenge of it, the user's yes, the
-implementation, a review, a push and a draft PR, and the watch. The lookout
+implementation, the swabbie's tidying, the scribe's docs, a review, a push and
+a draft PR, and the watch. The lookout
 finds out how the code works now and what exists already, and judges nothing:
-it gets the question, not the admiral's answer. The admiral pushes, opens the
+it gets the question, not the admiral's answer. The swabbie makes the change
+fit the code around it and keeps what it does. What it cannot fix in place it
+reports, and the admiral, or the user, decides whether the shipwright reworks
+it. The scribe brings the docs in step and edits nothing else. Where a repo
+wants docs in the same commit as the code, the shipwright writes them and the
+scribe fills the gaps in commits of its own. Both commit apart from the
+shipwright. After fixes, the admiral sends them again only where the fixes
+touch what they look at. The admiral pushes, opens the
 draft PR, records it with `armada pr` and sends the watch, which stays with
 the PR until it is merged or closed. It writes when CI fails, when a review or
 a comment comes in, when CI passes after a failure or a push, and when the PR
@@ -507,6 +517,8 @@ TODAY
   ├─ admiral       ○ idle
   ├─ mutineer      ○ idle
   ├─ shipwright    ○ idle
+  ├─ swabbie       ○ idle
+  ├─ scribe        ○ idle
   ├─ surveyor      ○ idle
   └─ watch         ● working  12m
 
@@ -811,7 +823,7 @@ settings line that starts with `#` is a comment. A line that is not `name:
 value`, or a setting Armada does not know, is an error that names the file and
 the line. A role's name is its file's: lower case letters, digits and `-`.
 
-The files are the roles: Armada has no others. A set-up writes seven, each with
+The files are the roles: Armada has no others. A set-up writes nine, each with
 its `model` line commented out with a `#`, so they run on the user's default
 until the user removes the `#`. From then on the files are the user's. A file
 that is removed is a role that is gone, and without `admiral.md` no voyage
@@ -819,7 +831,7 @@ starts. `armada init` writes a deleted one again, as that is asking for it.
 Asked for a role that has no file, Armada says so: for one it comes with, that
 `armada init` writes it again, and for any other, the roles there are.
 
-One of the seven is `governor.md`, the governor's guide. It is a role file in
+One of the nine is `governor.md`, the governor's guide. It is a role file in
 its form, and may name a model and tools, but it is no role of a voyage: it
 gets no work from an admiral, and the admiral's list leaves it out. Without
 it the governor does not start, and Armada says that `armada init` writes it
@@ -1227,7 +1239,8 @@ tests only:
 - A session on an update that leaves a file waiting, and one in a repo
   with running agents.
 - A role file from another repo.
-- The lookout's and the watch's guides, on a real voyage and a real PR.
+- The guides of the lookout, the swabbie, the scribe and the watch, on a real
+  voyage and a real PR.
 
 Undecided:
 

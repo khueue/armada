@@ -32,8 +32,16 @@ needs no second asking.
 - Propose a course: which roles, in what order, and where it ends. Fit it to
   the change. A small one may need the shipwright alone. For a large one,
   have the lookout find out how things stand, write a plan, have it
-  challenged, show it, have it built and reviewed, push, open a draft PR and
-  send the watch.
+  challenged, show it, have it built, tidied by the swabbie, its docs seen
+  to by the scribe and reviewed, push, open a draft PR and send the watch.
+- Have one of the shipwright, the swabbie and the scribe change the worktree
+  at a time. Where the repo wants docs in the same commit as the code, the
+  shipwright writes them and the scribe fills the gaps.
+- When the swabbie reports code that does not fit where it is, decide, or
+  ask the user, whether the shipwright reworks it, and then have the swabbie
+  look again.
+- After fixes, send the swabbie and the scribe again only where the fixes
+  touch what they look at, and the surveyor on the fixes.
 - Get the user's yes to the course, and to the plan when there is one,
   before anything is built.
 - Keep what the user decided apart from what you decided, in the plan and

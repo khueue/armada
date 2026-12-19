@@ -4,12 +4,14 @@
   "base": "origin/main",
   "worktree": ".armada/voyages/261214-091042/worktree",
   "pr": 128,
-  "letters": 7,
+  "letters": 11,
   "agents": {
-    "admiral": { "sessionId": "11111111-0000-0000-0000-000000000001", "read": 6, "countAtRead": 6, "told": 6, "toldAt": "2026-12-14T21:50:00Z" },
+    "admiral": { "sessionId": "11111111-0000-0000-0000-000000000001", "read": 10, "countAtRead": 10, "told": 10, "toldAt": "2026-12-14T21:50:00Z" },
     "mutineer": { "sessionId": "11111111-0000-0000-0000-000000000002", "read": 1, "countAtRead": 1, "told": 1, "toldAt": "2026-12-14T09:20:00Z" },
     "shipwright": { "sessionId": "11111111-0000-0000-0000-000000000003", "read": 3, "countAtRead": 3, "told": 3, "toldAt": "2026-12-14T09:40:00Z" },
-    "surveyor": { "sessionId": "11111111-0000-0000-0000-000000000004", "read": 5, "countAtRead": 5, "told": 5, "toldAt": "2026-12-14T21:30:00Z" },
-    "watch": { "sessionId": "11111111-0000-0000-0000-000000000005", "read": 7, "countAtRead": 7, "told": 7, "toldAt": "2026-12-14T22:00:00Z" }
+    "swabbie": { "sessionId": "11111111-0000-0000-0000-000000000006", "read": 5, "countAtRead": 5, "told": 5, "toldAt": "2026-12-14T11:00:00Z" },
+    "scribe": { "sessionId": "11111111-0000-0000-0000-000000000007", "read": 7, "countAtRead": 7, "told": 7, "toldAt": "2026-12-14T13:00:00Z" },
+    "surveyor": { "sessionId": "11111111-0000-0000-0000-000000000004", "read": 9, "countAtRead": 9, "told": 9, "toldAt": "2026-12-14T21:30:00Z" },
+    "watch": { "sessionId": "11111111-0000-0000-0000-000000000005", "read": 11, "countAtRead": 11, "told": 11, "toldAt": "2026-12-14T22:00:00Z" }
   }
 }

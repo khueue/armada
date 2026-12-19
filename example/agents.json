@@ -3,6 +3,8 @@
   { "id": "11111112", "sessionId": "11111111-0000-0000-0000-000000000002", "kind": "background", "status": "idle", "state": "done" },
   { "id": "11111113", "sessionId": "11111111-0000-0000-0000-000000000003", "kind": "background", "status": "idle", "state": "done" },
   { "id": "11111114", "sessionId": "11111111-0000-0000-0000-000000000004", "kind": "background", "status": "idle", "state": "done" },
+  { "id": "11111116", "sessionId": "11111111-0000-0000-0000-000000000006", "kind": "background", "status": "idle", "state": "done" },
+  { "id": "11111117", "sessionId": "11111111-0000-0000-0000-000000000007", "kind": "background", "status": "idle", "state": "done" },
   { "id": "11111115", "sessionId": "11111111-0000-0000-0000-000000000005", "kind": "background", "status": "busy", "state": "working" },
   { "id": "22222221", "sessionId": "22222222-0000-0000-0000-000000000001", "kind": "background", "status": "idle", "state": "done" },
   { "id": "22222223", "sessionId": "22222222-0000-0000-0000-000000000003", "kind": "background", "status": "idle", "state": "blocked" },
