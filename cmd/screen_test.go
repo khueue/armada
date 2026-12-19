@@ -69,7 +69,7 @@ func TestScreenActions(t *testing.T) {
 	v := find(t, dir, "one")
 	// What the admiral wrote in the folder is named file by file, whatever
 	// it is called; a hidden file is not.
-	for _, file := range []string{"plan.md", "notes.md", ".DS_Store", "letters/reviewer/001-admiral.md", "letters/admiral/002-reviewer.md"} {
+	for _, file := range []string{"plan.md", "notes.md", ".DS_Store", "letters/surveyor/001-admiral.md", "letters/admiral/002-surveyor.md"} {
 		testkit.Write(t, filepath.Join(v.Folder, file), "x")
 	}
 	if question, err := act.AskDelete("one"); err != nil || question != "Delete one for good? This goes:\n  - notes.md, plan.md\n  - 2 letters" {
@@ -94,7 +94,7 @@ func TestScreenActions(t *testing.T) {
 	if act.Open == nil {
 		t.Fatal("the screen opens no panes in Rex")
 	}
-	if err := act.Open("one", "reviewer"); err != nil {
+	if err := act.Open("one", "surveyor"); err != nil {
 		t.Errorf("open: %v", err)
 	}
 	if got := calls(); !strings.Contains(got, " --label admiral · one ") || !strings.HasSuffix(got, "focus block:admiral · one\n") {
@@ -144,7 +144,7 @@ func TestFirstRun(t *testing.T) {
 	fresh, err := load()
 	want := "This repo has no fleet yet. Enter sets one up:\n\n" +
 		"- Makes the folder .armada/ here.\n" +
-		"- Writes a file for each role to .armada/roles/, yours to edit: admiral, challenger, governor, implementor and reviewer.\n" +
+		"- Writes a file for each role to .armada/roles/, yours to edit: admiral, governor, mutineer, shipwright and surveyor.\n" +
 		"- Adds .armada/ to .gitignore.\n\n" +
 		"Nothing else in the repo changes."
 	if err != nil || !fresh.Fresh || fresh.Stale || fresh.Welcome != want || hasFleet(dir) {
@@ -154,7 +154,7 @@ func TestFirstRun(t *testing.T) {
 	// the welcome says so.
 	other := testkit.Repo(t)
 	testkit.Write(t, filepath.Join(other, ".git", "info", "exclude"), ".armada/\n")
-	if got := welcome(other); !strings.HasSuffix(got, "reviewer.\n- Leaves .gitignore as it is: git ignores the folder already.\n\nNothing else in the repo changes.") {
+	if got := welcome(other); !strings.HasSuffix(got, "surveyor.\n- Leaves .gitignore as it is: git ignores the folder already.\n\nNothing else in the repo changes.") {
 		t.Errorf("welcome in a repo that ignores the folder: %q", got)
 	}
 

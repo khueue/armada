@@ -6,8 +6,8 @@ here is what gets built. What is undecided is under Open questions.
 ## Purpose
 
 Armada takes a change to a repo through a few Claude Code agents: an admiral
-the user talks to, and the roles the admiral directs: a challenger, an
-implementor and a reviewer to begin with. It shows every voyage and every agent
+the user talks to, and the roles the admiral directs: a mutineer, a
+shipwright and a surveyor to begin with. It shows every voyage and every agent
 at a glance, and puts each agent in a pane of the Rex terminal so the user can
 watch it work. Beside the voyages sits a governor, an agent the user talks to
 about the fleet as a whole.
@@ -33,8 +33,8 @@ The name is Armada in prose and `armada` as the command.
 - **Fleet:** everything Armada has in a repo: the governor and all voyages,
   with their agents.
 - **Role:** what an agent is for, and its settings: one file in
-  `.armada/roles/`. A repo starts with admiral, challenger, implementor and
-  reviewer, and the user edits, adds and removes roles there. The admiral is
+  `.armada/roles/`. A repo starts with admiral, mutineer, shipwright and
+  surveyor, and the user edits, adds and removes roles there. The admiral is
   the one role every voyage has.
 - **Governor:** the one agent of a repo that is no part of a voyage. It stays
   in the main checkout, beside the tree, and its guide is the role file
@@ -72,7 +72,7 @@ The name is Armada in prose and `armada` as the command.
    agent needs to know nothing about another agent's session, and letters,
    inboxes and numbers know nothing of Claude Code.
 5. **One worktree per voyage.** Every agent of a voyage works in the same
-   git worktree, which Armada creates and removes. One implementor per
+   git worktree, which Armada creates and removes. One shipwright per
    voyage: work that splits is two voyages.
 6. **Only documented interfaces**, with one exception. Armada reads Claude
    Code's and Rex's command output, and the variable in which each says where a
@@ -142,13 +142,13 @@ its turn. Armada tells it when a letter comes for it. It reads the letter,
 judges it, and hands out what follows in new letters. A letter that asks for
 work points to the plan when there is one, and otherwise holds what the plan
 would. One that asks for a review names the PR or the commits, and the base.
-The implementor commits on the voyage's branch, also where the repo's
+The shipwright commits on the voyage's branch, also where the repo's
 instructions say not to, as the worktree is the voyage's own: one commit for
 each part that stands by itself and passes the checks, so that a reader can
 review them one at a time. A role ends on a letter with its result. It writes
 along the way when something changes what the admiral would do: a blocker, a
 question, a finding that cannot wait, or a plan that turns out wrong. The
-implementor then goes on with what does not depend on the answer. Several
+shipwright then goes on with what does not depend on the answer. Several
 letters may be written before any is answered.
 
 **An open question.** A letter can reach the admiral while its question to the
@@ -159,7 +159,7 @@ does the same, and for it the tree depends on it, see The screen.
 **A large change.** What the admiral's guide suggests: a plan, a challenge of
 it, the user's yes, the implementation, a draft PR and a review. The admiral
 pushes, opens the draft PR, records it with `armada pr` and sees that CI
-passes. The reviewer reads CI's results when there is a PR. What tests cannot
+passes. The surveyor reads CI's results when there is a PR. What tests cannot
 show, such as a text an agent follows, the admiral tries for real. Merging,
 marking a PR ready, deploying and releasing happen on the user's word.
 
@@ -279,7 +279,7 @@ names the cause, and the voyage stays as it was.
 
 **A letter** is a file in the inbox of the one it is to:
 `letters/<to>/<number>-<from>.md` in the voyage's folder, such as
-`letters/admiral/004-reviewer.md`. The numbers are one count for the whole
+`letters/admiral/004-surveyor.md`. The numbers are one count for the whole
 voyage, so they say in what order its letters were written. The number is
 taken and the file put in place whole while no other command changes the
 voyage. The governor's letters are kept in the voyage they are about.
@@ -490,14 +490,14 @@ repo: infra
 TODAY
   api/pagination
   ├─ admiral       ◆ awaiting you  ✉ 1
-  ├─ challenger    ■ stopped
-  └─ implementor   ○ idle
+  ├─ mutineer      ■ stopped
+  └─ shipwright    ○ idle
 
 ▸ api/rate-limit      PR #128
   ├─ admiral       ○ idle
-  ├─ challenger    ○ idle
-  ├─ implementor   ○ idle
-  └─ reviewer      ● working  12m
+  ├─ mutineer      ○ idle
+  ├─ shipwright    ○ idle
+  └─ surveyor      ● working  12m
 
   docs-install-guide
   └─ admiral       ◆ awaiting you
@@ -632,9 +632,9 @@ it only shows them:
 
 ```text
 ┌─────────────┬────────────────────┬──────────────┐
-│ armada tree │ admiral            │ challenger   │
+│ armada tree │ admiral            │ mutineer     │
 │             │                    ├──────────────┤
-│ ▸ voyage a  │                    │ reviewer     │
+│ ▸ voyage a  │                    │ surveyor     │
 │   voyage b  │                    │              │
 └─────────────┴────────────────────┴──────────────┘
 ```
@@ -791,7 +791,7 @@ course gets a step for the role, what a letter to it holds, what the admiral
 does with its result, and that no guide names a role that is gone.
 
 **Permissions.** Every agent starts in the user's default permission mode,
-with its role's tool list as the fence: the reviewer and challenger Armada
+with its role's tool list as the fence: the surveyor and mutineer Armada
 comes with have no Edit or Write. An agent that stops on a prompt shows it
 in its pane, and the tree marks it. The guides' rules against changing live
 systems are not enforced. The tool list covers Claude Code's built-in tools
@@ -853,7 +853,7 @@ user has read the news.
 **The news.** `armada.json` holds the last update that changed files until the
 user has read it. While it does, and while a file waits, the screen says in a
 line over its keys what the build did, such as "This build of Armada replaced
-admiral.md with its new default and merged a new default into reviewer.md." `u`
+admiral.md with its new default and merged a new default into surveyor.md." `u`
 opens Claude Code in the screen's terminal, in the main checkout, to go through
 it: what is new in each default, whether a merged file still reads well, the
 files that wait, which it merges with the user, which files have a section on
@@ -902,7 +902,7 @@ For the agents. Inside a voyage's worktree the worktree names the voyage:
 | `armada guide [role]` | Prints a role's guide from its file, followed by how letters are read and written. Without a role it prints the admiral's, followed by the roles it can write to and their descriptions: every role but itself and the governor. The governor's is printed as it is. When the governor's own session asks for the governor's guide, Armada notes which guide it read, see The governor. |
 | `armada send <to> <file>` | Files a letter to a role, the admiral or the governor, and tells it so, see Letters. `-` reads the letter from stdin. `--voyage <name>` names the voyage from outside its worktree. It prints the letter's number, where it is and what was done with its reader. If a role does not start or continue, the letter stays in the inbox and Armada says so. A role that is started gets its pane where a tab shows the voyage; continuing closes the pane an agent had, so Armada opens it again in the same place. |
 | `armada inbox` | Prints how many unread letters the caller has, and then the letters, each with its number, its writer and where it is, and marks them read, see Letters. With none it says so. |
-| `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the admiral's guide says to change the name and the branch with this command only, and the implementor's and reviewer's guides leave the branch alone. |
+| `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the admiral's guide says to change the name and the branch with this command only, and the shipwright's and surveyor's guides leave the branch alone. |
 | `armada pr [number]` | Records the voyage's pull request, so the tree shows it. Without a number it looks up the branch's PR with `gh`. |
 | `armada stop <role>...` | Stops the named agents in the middle of their work, for when the user calls something off. The next letter to one continues the same conversation. A name that is no agent of the voyage is refused, and so are the admiral and the governor: none of those named is stopped then. |
 | `armada wait` | Returns when the caller has unread letters, when an agent waits on a permission prompt, or when nobody else is at work, see Letters. |

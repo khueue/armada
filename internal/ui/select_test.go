@@ -410,7 +410,7 @@ func TestBeside(t *testing.T) {
 		return strings.ReplaceAll("\n"+text, "\n ", "\n")
 	}
 	none := "\n  governor         ○ idle\n\nOLDER\n  solo\n  └─ admiral       ◆ awaiting you\n\n" +
-		"  group/one  PR #12\n  ├─ admiral       ○ idle\n  └─ reviewer      ● working"
+		"  group/one  PR #12\n  ├─ admiral       ○ idle\n  └─ surveyor      ● working"
 	if got := tree(); !strings.HasPrefix(got, none) || !strings.Contains(got, "\n\nARCHIVED\n  old") || strings.Contains(got, "▸") {
 		t.Errorf("nothing shown:%s", got)
 	}

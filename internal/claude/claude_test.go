@@ -165,11 +165,11 @@ func TestStart(t *testing.T) {
 
 	// The session id is that of the session claude answers with, and the
 	// role's settings go along.
-	id, err := claude.Start(dir, "one reviewer", claude.Options{Model: "opus", Tools: []string{"Read", "Grep"}}, "Your letter")
+	id, err := claude.Start(dir, "one surveyor", claude.Options{Model: "opus", Tools: []string{"Read", "Grep"}}, "Your letter")
 	if err != nil || id != "aaaaaaaa-1111" {
 		t.Fatalf("start: %q, %v", id, err)
 	}
-	if got := calls(); got != "--bg -n one reviewer --model opus --tools Read,Grep -- Your letter\nagents --json --all\n" {
+	if got := calls(); got != "--bg -n one surveyor --model opus --tools Read,Grep -- Your letter\nagents --json --all\n" {
 		t.Errorf("calls: %s", got)
 	}
 	// Without settings the session gets claude's own.

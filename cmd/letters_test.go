@@ -72,24 +72,24 @@ func TestVoyageLife(t *testing.T) {
 	// tools of the role's file.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
-	roleFile := filepath.Join(dir, ".armada", "roles", "reviewer.md")
+	roleFile := filepath.Join(dir, ".armada", "roles", "surveyor.md")
 	testkit.Write(t, roleFile, strings.Replace(testkit.Read(t, roleFile), "---\n", "---\nmodel: haiku\n", 1))
 	letter := filepath.Join(t.TempDir(), "letter.md")
 	testkit.Write(t, letter, "Review it.\n")
 	calls()
-	second := filepath.Join(v.Inbox("reviewer"), "002-admiral.md")
-	says(t, "Letter 2: "+second+"\nThe reviewer is started.\n", worktree, "send", "reviewer", letter)
+	second := filepath.Join(v.Inbox("surveyor"), "002-admiral.md")
+	says(t, "Letter 2: "+second+"\nThe surveyor is started.\n", worktree, "send", "surveyor", letter)
 	if got := testkit.Read(t, second); got != "Review it.\n" || !testkit.Exists(letter) {
 		t.Errorf("the letter: %q, and the file it was read from stays: %v", got, testkit.Exists(letter))
 	}
-	if got := calls(); !strings.Contains(got, "--bg -n group/one reviewer --model haiku --tools Read,Bash,Grep,Glob -- You are the reviewer of the Armada voyage \"group/one\". "+
-		"Run `armada guide reviewer` and follow it. You have a letter: run `armada inbox`.\n") {
+	if got := calls(); !strings.Contains(got, "--bg -n group/one surveyor --model haiku --tools Read,Bash,Grep,Glob -- You are the surveyor of the Armada voyage \"group/one\". "+
+		"Run `armada guide surveyor` and follow it. You have a letter: run `armada inbox`.\n") {
 		t.Errorf("calls: %s", got)
 	}
-	if v = one(); v.Agents["reviewer"].SessionID != "bbbbbbbb-full" || v.Agents["reviewer"].Told != 2 || v.Agents["reviewer"].ToldAt.IsZero() {
-		t.Errorf("the reviewer: %+v", v.Agents["reviewer"])
+	if v = one(); v.Agents["surveyor"].SessionID != "bbbbbbbb-full" || v.Agents["surveyor"].Told != 2 || v.Agents["surveyor"].ToldAt.IsZero() {
+		t.Errorf("the surveyor: %+v", v.Agents["surveyor"])
 	}
-	if out, _ := armada(t, dir, "status"); !regexp.MustCompile(`reviewer      ● working  \d+s  ✉ 1`).MatchString(out) {
+	if out, _ := armada(t, dir, "status"); !regexp.MustCompile(`surveyor      ● working  \d+s  ✉ 1`).MatchString(out) {
 		t.Errorf("status: %s", out)
 	}
 
@@ -98,7 +98,7 @@ func TestVoyageLife(t *testing.T) {
 	for _, state := range []string{busy, done, asking} {
 		fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+state)
 		calls()
-		if got := write(t, worktree, "reviewer"); got != "The reviewer is told.\n" {
+		if got := write(t, worktree, "surveyor"); got != "The surveyor is told.\n" {
 			t.Errorf("a letter to one that is %s: %q", state, got)
 		}
 		if got := calls(); !strings.Contains(got, knock("bbbbbbbb")) || strings.Contains(got, "--bg") || strings.Contains(got, "rm ") {
@@ -108,7 +108,7 @@ func TestVoyageLife(t *testing.T) {
 	by(t, "bbbbbbbb")
 	// Letters are printed whole, the oldest first. When one cannot be read
 	// none is marked read.
-	fifth := filepath.Join(v.Inbox("reviewer"), "005-admiral.md")
+	fifth := filepath.Join(v.Inbox("surveyor"), "005-admiral.md")
 	testkit.Write(t, fifth, "# Two things\n\n- one\n- two\n")
 	if err := os.Chmod(fifth, 0); err != nil {
 		t.Fatal(err)
@@ -118,11 +118,11 @@ func TestVoyageLife(t *testing.T) {
 		t.Fatal(err)
 	}
 	says(t, "4 unread letters:\n\n"+inboxed(t, second, "")+
-		inboxed(t, filepath.Join(v.Inbox("reviewer"), "003-admiral.md"), "")+
-		inboxed(t, filepath.Join(v.Inbox("reviewer"), "004-admiral.md"), "")+
+		inboxed(t, filepath.Join(v.Inbox("surveyor"), "003-admiral.md"), "")+
+		inboxed(t, filepath.Join(v.Inbox("surveyor"), "004-admiral.md"), "")+
 		"--- Letter 5 from admiral: "+fifth+"\n\n# Two things\n\n- one\n- two\n\n", worktree, "inbox")
 	stdin = "Pass.\n"
-	sixth := filepath.Join(v.Inbox("admiral"), "006-reviewer.md")
+	sixth := filepath.Join(v.Inbox("admiral"), "006-surveyor.md")
 	calls()
 	says(t, "Letter 6: "+sixth+"\nThe admiral is told.\n", worktree, "send", "admiral", "-")
 	if got := calls(); !strings.Contains(got, knock("aaaaaaaa")) {
@@ -137,7 +137,7 @@ func TestVoyageLife(t *testing.T) {
 	for _, state := range []string{stopped, ended} {
 		fakeclaude.SetSessions(t, "bbbbbbbb "+state)
 		calls()
-		if got := write(t, worktree, "reviewer"); got != "The reviewer is brought back and told.\n" {
+		if got := write(t, worktree, "surveyor"); got != "The surveyor is brought back and told.\n" {
 			t.Errorf("a letter to one that is gone: %q", got)
 		}
 		if got := calls(); !strings.Contains(got, "rm bbbbbbbb\n--bg --resume bbbbbbbb-full --model haiku --tools Read,Bash,Grep,Glob -- "+knockPrompt+"\n") {
@@ -148,17 +148,17 @@ func TestVoyageLife(t *testing.T) {
 	// Stop: one that does not run is left alone.
 	fakeclaude.SetSessions(t, "bbbbbbbb "+busy, "dddddddd "+stopped, "eeeeeeee "+ended)
 	v = one()
-	v.Agents["implementor"] = voyage.Agent{SessionID: "dddddddd-full"}
+	v.Agents["shipwright"] = voyage.Agent{SessionID: "dddddddd-full"}
 	v.Agents["tester"] = voyage.Agent{SessionID: "eeeeeeee-full"}
 	if err := v.Save(); err != nil {
 		t.Fatal(err)
 	}
 	calls()
-	says(t, "reviewer: stopped\nimplementor: not running\ntester: not running\n", worktree, "stop", "reviewer", "implementor", "tester")
+	says(t, "surveyor: stopped\nshipwright: not running\ntester: not running\n", worktree, "stop", "surveyor", "shipwright", "tester")
 	if got := calls(); !strings.Contains(got, "stop bbbbbbbb\n") || strings.Count(got, "stop ") != 1 {
 		t.Errorf("calls: %s", got)
 	}
-	if out, _ := armada(t, dir, "status"); !strings.Contains(out, "implementor   ■ stopped") {
+	if out, _ := armada(t, dir, "status"); !strings.Contains(out, "shipwright    ■ stopped") {
 		t.Errorf("status: %s", out)
 	}
 	// A name that is no agent of the voyage stops nobody, and nor do the others
@@ -166,11 +166,11 @@ func TestVoyageLife(t *testing.T) {
 	for name, want := range map[string]string{
 		"admiral":    "the admiral is the user's session",
 		"governor":   "the governor is no agent of a voyage: `armada governor --pause` stops its session",
-		"nosuch":     `voyage group/one has no agent "nosuch": it has reviewer, implementor, tester`,
-		"challenger": `voyage group/one has no agent "challenger"`,
+		"nosuch":     `voyage group/one has no agent "nosuch": it has surveyor, shipwright, tester`,
+		"mutineer":   `voyage group/one has no agent "mutineer"`,
 		"../../evil": "invalid role name",
 	} {
-		refused(t, want, worktree, "stop", "reviewer", name)
+		refused(t, want, worktree, "stop", "surveyor", name)
 	}
 	if got := calls(); strings.Contains(got, "stop ") {
 		t.Errorf("calls: %s", got)
@@ -183,11 +183,11 @@ func TestVoyageLife(t *testing.T) {
 	// tree shows that it waits.
 	t.Setenv(fakeclaude.IDEnv, "")
 	stdin = "Challenge it."
-	refused(t, "the letter is in the inbox, but the challenger did not start: claude --bg", worktree, "send", "challenger", "-")
-	if v = one(); v.Agents["challenger"].SessionID != "" || v.Agents["challenger"].Told != 0 || len(v.Unread("challenger")) != 1 {
+	refused(t, "the letter is in the inbox, but the mutineer did not start: claude --bg", worktree, "send", "mutineer", "-")
+	if v = one(); v.Agents["mutineer"].SessionID != "" || v.Agents["mutineer"].Told != 0 || len(v.Unread("mutineer")) != 1 {
 		t.Errorf("voyage: %+v", v)
 	}
-	if out, _ := armada(t, dir, "status"); !strings.Contains(out, "challenger    ○ not started  ✉ 1") {
+	if out, _ := armada(t, dir, "status"); !strings.Contains(out, "mutineer      ○ not started  ✉ 1") {
 		t.Errorf("status: %s", out)
 	}
 	refused(t, "its admiral did not start", dir, "new", "two", "--base", "main")
@@ -204,19 +204,19 @@ func TestSendRefuses(t *testing.T) {
 		stdin = "Hello."
 		refused(t, want, dir, append([]string{"send"}, args...)...)
 	}
-	send("name the voyage with --voyage", dir, "reviewer", "-")
-	send(`no voyage "nine"`, dir, "reviewer", "-", "--voyage", "nine")
+	send("name the voyage with --voyage", dir, "surveyor", "-")
+	send(`no voyage "nine"`, dir, "surveyor", "-", "--voyage", "nine")
 	send(`no role "captain"`, worktree, "captain", "-")
-	send("invalid role name", worktree, "../reviewer", "-")
-	send("the letter: open missing.md", worktree, "reviewer", "missing.md")
+	send("invalid role name", worktree, "../surveyor", "-")
+	send("the letter: open missing.md", worktree, "surveyor", "missing.md")
 	stdin = " \n"
-	refused(t, "the letter is empty", worktree, "send", "reviewer", "-")
+	refused(t, "the letter is empty", worktree, "send", "surveyor", "-")
 	// An agent of another voyage is nobody here, and nobody Armada knows
 	// is nobody anywhere.
 	must(t, dir, "new", "two", "--base", "main")
 	for _, id := range []string{"bbbbbbbb", "cccccccc"} {
 		by(t, id)
-		send("cannot tell who writes", worktree, "reviewer", "-")
+		send("cannot tell who writes", worktree, "surveyor", "-")
 	}
 	if v := find(t, dir, "one"); len(v.Letters) != 0 {
 		t.Errorf("letters: %+v", v.Letters)
@@ -233,13 +233,13 @@ func TestKnockFails(t *testing.T) {
 	calls := fakeclaude.Install(t)
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
-	write(t, worktree, "reviewer")
+	write(t, worktree, "surveyor")
 	t.Setenv(fakeclaude.KnockEnv, "refused")
 	told := func(name string) int { return find(t, dir, "one").Agents[name].Told }
 
 	const waits = " could not be told, and the letter waits until it looks in its inbox (claude --resume "
-	if got := write(t, worktree, "reviewer"); !strings.HasPrefix(got, "The reviewer"+waits+"bbbbbbbb: ") || told("reviewer") != 1 {
-		t.Errorf("one that works: %q, told of %d", got, told("reviewer"))
+	if got := write(t, worktree, "surveyor"); !strings.HasPrefix(got, "The surveyor"+waits+"bbbbbbbb: ") || told("surveyor") != 1 {
+		t.Errorf("one that works: %q, told of %d", got, told("surveyor"))
 	}
 	if got := write(t, worktree, "admiral"); !strings.HasPrefix(got, "The admiral"+waits+"aaaaaaaa: ") || told("admiral") != 0 {
 		t.Errorf("the admiral: %q, told of %d", got, told("admiral"))
@@ -252,12 +252,12 @@ func TestKnockFails(t *testing.T) {
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
 	voyage.Grace = time.Hour
 	t.Cleanup(func() { voyage.Grace = 0 })
-	if got := write(t, worktree, "reviewer"); !strings.HasPrefix(got, "The reviewer"+waits) {
+	if got := write(t, worktree, "surveyor"); !strings.HasPrefix(got, "The surveyor"+waits) {
 		t.Errorf("one just told: %q", got)
 	}
 	voyage.Grace = 0
-	if got := write(t, worktree, "reviewer"); got != "The reviewer is stopped, continued and told.\n" || told("reviewer") != 5 {
-		t.Errorf("one that is idle: %q, told of %d", got, told("reviewer"))
+	if got := write(t, worktree, "surveyor"); got != "The surveyor is stopped, continued and told.\n" || told("surveyor") != 5 {
+		t.Errorf("one that is idle: %q, told of %d", got, told("surveyor"))
 	}
 	if got := calls(); !strings.Contains(got, "rm bbbbbbbb\n--bg --resume bbbbbbbb-full ") {
 		t.Errorf("calls: %s", got)
@@ -266,7 +266,7 @@ func TestKnockFails(t *testing.T) {
 	// One that waits for the user is not knocked on, and hears nothing.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+waiting, "bbbbbbbb "+waiting)
 	calls()
-	for _, to := range []string{"admiral", "reviewer"} {
+	for _, to := range []string{"admiral", "surveyor"} {
 		if got := write(t, worktree, to); got != "The "+to+" waits for the user: the letter waits too.\n" {
 			t.Errorf("one on a prompt: %q", got)
 		}
@@ -282,10 +282,10 @@ func TestKnockFails(t *testing.T) {
 
 	// Nobody is told twice of the same letter, nor of one it has read.
 	v := find(t, dir, "one")
-	if err := v.MarkRead("reviewer", v.Newest("reviewer")); err != nil {
+	if err := v.MarkRead("surveyor", v.Newest("surveyor")); err != nil {
 		t.Fatal(err)
 	}
-	if did, err := reach(dir, &v, "reviewer"); err != nil || did.said != "knows of it already" {
+	if did, err := reach(dir, &v, "surveyor"); err != nil || did.said != "knows of it already" {
 		t.Errorf("one that has read it: %+v, %v", did, err)
 	}
 }
@@ -390,17 +390,17 @@ func TestWait(t *testing.T) {
 
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+busy)
-	write(t, worktree, "reviewer")
+	write(t, worktree, "surveyor")
 
 	// One on a prompt ends the wait; one that is done or gone does when
 	// nobody else is at work, and is named when it owes a letter. The one who
 	// waits is busy all the while, and does not count.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+waiting)
-	returns(whyPrompt, "reviewer: waits on a permission prompt")
+	returns(whyPrompt, "surveyor: waits on a permission prompt")
 	calls()
 	for _, state := range []string{done, asking, ended, stopped} {
 		fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+state)
-		returns(whyNobody, "These owe a letter: reviewer")
+		returns(whyNobody, "These owe a letter: surveyor")
 	}
 	// It has been told of its letter, so it is not told again.
 	if got := calls(); strings.Contains(got, "--resume") {
@@ -412,25 +412,25 @@ func TestWait(t *testing.T) {
 	go func() {
 		time.Sleep(50 * time.Millisecond)
 		v := one()
-		if _, err := v.Post("admiral", "reviewer", []byte("A question.")); err != nil {
+		if _, err := v.Post("admiral", "surveyor", []byte("A question.")); err != nil {
 			t.Error(err)
 		}
 	}()
-	letter := filepath.Join(one().Inbox("admiral"), "002-reviewer.md")
-	returns(whyLetter, "reviewer (still at work): "+letter)
+	letter := filepath.Join(one().Inbox("admiral"), "002-surveyor.md")
+	returns(whyLetter, "surveyor (still at work): "+letter)
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+waiting)
-	returns(whyLetter, "reviewer (not at work): "+letter)
+	returns(whyLetter, "surveyor (not at work): "+letter)
 	stdin = "Hurry."
 	by(t, "")
 	must(t, worktree, "send", "admiral", "-")
 	by(t, "aaaaaaaa")
-	returns(whyLetter, "reviewer (not at work): "+letter+"\nuser: "+filepath.Join(one().Inbox("admiral"), "003-user.md"))
+	returns(whyLetter, "surveyor (not at work): "+letter+"\nuser: "+filepath.Join(one().Inbox("admiral"), "003-user.md"))
 	must(t, worktree, "inbox")
 
 	// A role that has not been told of its letter, or has no agent, is told
 	// nothing: it owes a letter, and the admiral sees to it.
 	v := one()
-	for _, to := range []string{"reviewer", "challenger"} {
+	for _, to := range []string{"surveyor", "mutineer"} {
 		if _, err := v.Post(to, "admiral", []byte("More.")); err != nil {
 			t.Fatal(err)
 		}
@@ -438,7 +438,7 @@ func TestWait(t *testing.T) {
 	for _, state := range []string{done, stopped} {
 		fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+state)
 		calls()
-		returns(whyNobody, "These owe a letter: reviewer, challenger")
+		returns(whyNobody, "These owe a letter: surveyor, mutineer")
 		if got := strings.ReplaceAll(calls(), "agents --json --all\n", ""); got != "" {
 			t.Errorf("calls for one that is %s: %s", state, got)
 		}
@@ -454,13 +454,13 @@ func TestGrace(t *testing.T) {
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	voyage.Grace = time.Hour
 	t.Cleanup(func() { voyage.Grace = 0 })
-	write(t, worktree, "reviewer")
+	write(t, worktree, "surveyor")
 	v := find(t, dir, "one")
 	sessions, err := claude.Sessions()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !v.AtWork("reviewer", sessions) || !v.AtWork("reviewer", nil) || v.AtWork("admiral", sessions) {
+	if !v.AtWork("surveyor", sessions) || !v.AtWork("surveyor", nil) || v.AtWork("admiral", sessions) {
 		t.Error("the grace after a letter")
 	}
 
@@ -470,7 +470,7 @@ func TestGrace(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 		fakeclaude.ChangeSessions(t, "bbbbbbbb "+busy)
 	}()
-	if got := write(t, worktree, "reviewer"); got != "The reviewer is told.\n" {
+	if got := write(t, worktree, "surveyor"); got != "The surveyor is told.\n" {
 		t.Errorf("one that is coming back: %q", got)
 	}
 }
@@ -482,17 +482,17 @@ func TestOneCommandAtATime(t *testing.T) {
 	fakegh.Install(t, "[]")
 	calls := fakeclaude.Install(t)
 	v := find(t, dir, "one")
-	if _, err := v.Post("reviewer", "admiral", []byte("Review it.")); err != nil {
+	if _, err := v.Post("surveyor", "admiral", []byte("Review it.")); err != nil {
 		t.Fatal(err)
 	}
-	// meanwhile has another command hold the reviewer, which is not listed
+	// meanwhile has another command hold the surveyor, which is not listed
 	// yet, and then starts its session and lets go.
 	meanwhile := func() {
 		t.Helper()
 		fakeclaude.SetSessions(t, "aaaaaaaa "+done)
 		calls()
 		other := find(t, dir, "one")
-		unlock, err := other.LockAgent("reviewer")
+		unlock, err := other.LockAgent("surveyor")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -500,20 +500,20 @@ func TestOneCommandAtATime(t *testing.T) {
 			defer unlock()
 			time.Sleep(100 * time.Millisecond)
 			fakeclaude.ChangeSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
-			if err := other.Change(func(v *voyage.Voyage) { v.Agents["reviewer"] = voyage.Agent{SessionID: "bbbbbbbb-full"} }); err != nil {
+			if err := other.Change(func(v *voyage.Voyage) { v.Agents["surveyor"] = voyage.Agent{SessionID: "bbbbbbbb-full"} }); err != nil {
 				t.Error(err)
 			}
 		}()
 	}
 	meanwhile()
-	says(t, "reviewer: stopped\n", worktree, "stop", "reviewer")
+	says(t, "surveyor: stopped\n", worktree, "stop", "surveyor")
 	meanwhile()
 	says(t, "Voyage one: nothing to restart\n", dir, "resume", "one")
 	if got := calls(); strings.Contains(got, "rm ") || strings.Contains(got, "--resume") {
 		t.Errorf("resume calls: %s", got)
 	}
 	// One that is started for the first time while its voyage is paused goes too.
-	if err := v.Change(func(v *voyage.Voyage) { delete(v.Agents, "reviewer") }); err != nil {
+	if err := v.Change(func(v *voyage.Voyage) { delete(v.Agents, "surveyor") }); err != nil {
 		t.Fatal(err)
 	}
 	meanwhile()
@@ -533,7 +533,7 @@ func TestReachInPausedVoyage(t *testing.T) {
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "99999999 "+done)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	stale := find(t, dir, "one")
-	for _, to := range []string{"reviewer", "admiral", "governor"} {
+	for _, to := range []string{"surveyor", "admiral", "governor"} {
 		if _, err := stale.Post(to, "user", []byte("Hello.")); err != nil {
 			t.Fatal(err)
 		}
@@ -544,7 +544,7 @@ func TestReachInPausedVoyage(t *testing.T) {
 	}
 	calls := fakeclaude.Install(t)
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "99999999 "+done)
-	for _, to := range []string{"reviewer", "admiral"} {
+	for _, to := range []string{"surveyor", "admiral"} {
 		before := stale
 		if did, err := reach(dir, &before, to); err != nil || did.anew || did.said != "is not told, as the voyage is paused: the letter waits" {
 			t.Errorf("the %s: %+v, %v", to, did, err)
@@ -568,7 +568,7 @@ func TestAskerWaits(t *testing.T) {
 	go func() {
 		time.Sleep(50 * time.Millisecond)
 		v := find(t, dir, "one")
-		if err := v.Change(func(v *voyage.Voyage) { v.Agents["reviewer"] = voyage.Agent{SessionID: "bbbbbbbb-full"} }); err != nil {
+		if err := v.Change(func(v *voyage.Voyage) { v.Agents["surveyor"] = voyage.Agent{SessionID: "bbbbbbbb-full"} }); err != nil {
 			t.Error(err)
 		}
 	}()
@@ -585,13 +585,13 @@ func TestSendAndRenameWhenRexFails(t *testing.T) {
 	// In Rex the agent starts all the same, and Armada says its pane did
 	// not open.
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
-	if got := write(t, worktree, "reviewer"); got != "The reviewer is started.\n" {
+	if got := write(t, worktree, "surveyor"); got != "The surveyor is started.\n" {
 		t.Errorf("send: %q", got)
 	}
 	if got := stderr.String(); !strings.HasPrefix(got, "the agent runs, but its pane did not open") {
 		t.Errorf("send said: %q", got)
 	}
-	if v := find(t, dir, "one"); v.Agents["reviewer"].SessionID != "bbbbbbbb-full" {
+	if v := find(t, dir, "one"); v.Agents["surveyor"].SessionID != "bbbbbbbb-full" {
 		t.Errorf("voyage: %+v", v)
 	}
 	// The same for a rename and the panes' labels.
@@ -606,7 +606,7 @@ func TestSendAndRenameWhenRexFails(t *testing.T) {
 	stderr.Reset()
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "cccccccc "+busy)
 	t.Setenv(fakeclaude.IDEnv, "cccccccc")
-	write(t, worktree, "challenger")
+	write(t, worktree, "mutineer")
 	must(t, worktree, "rename", "three")
 	if got := stderr.String(); got != "" {
 		t.Errorf("said outside Rex: %q", got)
@@ -622,11 +622,11 @@ func TestWaitForALetterOnItsWay(t *testing.T) {
 	by(t, "aaaaaaaa")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy)
 	v := find(t, dir, "one")
-	if _, err := v.Post("reviewer", "admiral", []byte("Review it.")); err != nil {
+	if _, err := v.Post("surveyor", "admiral", []byte("Review it.")); err != nil {
 		t.Fatal(err)
 	}
 	begun := time.Now()
-	says(t, whyNobody+"\nThese owe a letter: reviewer\n", worktree, "wait")
+	says(t, whyNobody+"\nThese owe a letter: surveyor\n", worktree, "wait")
 	if took := time.Since(begun); took < voyage.Grace/2 {
 		t.Errorf("the wait ended after %s", took)
 	}
@@ -640,12 +640,12 @@ func TestSendAfterStop(t *testing.T) {
 	t.Cleanup(func() { voyage.Grace = 0 })
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
-	write(t, worktree, "reviewer")
-	says(t, "reviewer: stopped\n", worktree, "stop", "reviewer")
+	write(t, worktree, "surveyor")
+	says(t, "surveyor: stopped\n", worktree, "stop", "surveyor")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+stopped)
 	begun := time.Now()
 	stdin = "Read this now."
-	if out := must(t, worktree, "send", "reviewer", "-"); !strings.Contains(out, "is brought back and told") {
+	if out := must(t, worktree, "send", "surveyor", "-"); !strings.Contains(out, "is brought back and told") {
 		t.Errorf("send: %q", out)
 	}
 	if took := time.Since(begun); took > voyage.Grace/2 {
@@ -658,14 +658,14 @@ func TestSendAfterStop(t *testing.T) {
 func TestStopWritesNothing(t *testing.T) {
 	dir, worktree := started(t, "one")
 	v := find(t, dir, "one")
-	if err := v.Change(func(v *voyage.Voyage) { v.Agents["reviewer"] = voyage.Agent{SessionID: "bbbbbbbb-full"} }); err != nil {
+	if err := v.Change(func(v *voyage.Voyage) { v.Agents["surveyor"] = voyage.Agent{SessionID: "bbbbbbbb-full"} }); err != nil {
 		t.Fatal(err)
 	}
 	old := time.Now().Add(-48 * time.Hour)
 	if err := os.Chtimes(filepath.Join(v.Folder, "voyage.json"), old, old); err != nil {
 		t.Fatal(err)
 	}
-	says(t, "reviewer: not running\n", worktree, "stop", "reviewer")
+	says(t, "surveyor: not running\n", worktree, "stop", "surveyor")
 	if v, err := voyage.Find(dir, "one"); err != nil || time.Since(v.Active) < 47*time.Hour {
 		t.Errorf("the record was written: %v, %v", v.Active, err)
 	}
@@ -677,18 +677,18 @@ func TestWhenClaudeFails(t *testing.T) {
 	fakerex.Install(t)
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
-	write(t, worktree, "reviewer")
+	write(t, worktree, "surveyor")
 	one := func() voyage.Voyage { return find(t, dir, "one") }
 	by(t, "aaaaaaaa")
 
 	// A stop that fails is an error; the other roles are still seen to.
 	t.Setenv(fakeclaude.FailEnv, "stop")
 	v := one()
-	if err := v.Change(func(v *voyage.Voyage) { v.Agents["implementor"] = voyage.Agent{SessionID: "dddddddd-full"} }); err != nil {
+	if err := v.Change(func(v *voyage.Voyage) { v.Agents["shipwright"] = voyage.Agent{SessionID: "dddddddd-full"} }); err != nil {
 		t.Fatal(err)
 	}
-	out, err := armada(t, worktree, "stop", "reviewer", "implementor")
-	if err == nil || !strings.Contains(err.Error(), "claude stop bbbbbbbb: fake claude: stop failed") || out != "implementor: not running\n" {
+	out, err := armada(t, worktree, "stop", "surveyor", "shipwright")
+	if err == nil || !strings.Contains(err.Error(), "claude stop bbbbbbbb: fake claude: stop failed") || out != "shipwright: not running\n" {
 		t.Errorf("stop: %q, %v", out, err)
 	}
 
@@ -703,14 +703,14 @@ func TestWhenClaudeFails(t *testing.T) {
 		{dir, []string{"open", "one"}},
 		{dir, []string{"pause", "one"}},
 		{dir, []string{"resume", "one"}},
-		{worktree, []string{"stop", "reviewer"}},
+		{worktree, []string{"stop", "surveyor"}},
 		{worktree, []string{"wait"}},
-		{worktree, []string{"send", "reviewer", "-"}},
+		{worktree, []string{"send", "surveyor", "-"}},
 	} {
 		stdin = "More."
 		refused(t, "claude agents", c.dir, c.args...)
 	}
-	if v := one(); v.State != voyage.Open || len(v.Letters) != 2 || v.Agents["reviewer"].Told != 1 {
+	if v := one(); v.State != voyage.Open || len(v.Letters) != 2 || v.Agents["surveyor"].Told != 1 {
 		t.Errorf("voyage: %+v", v)
 	}
 
@@ -719,8 +719,8 @@ func TestWhenClaudeFails(t *testing.T) {
 	t.Setenv(fakeclaude.FailEnv, "rm")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+ended)
 	stdin = "Now."
-	refused(t, "the letter is in the inbox, but the reviewer could not be told: claude rm bbbbbbbb", worktree, "send", "reviewer", "-")
-	if v := one(); len(v.Letters) != 3 || v.Agents["reviewer"].Told != 1 {
+	refused(t, "the letter is in the inbox, but the surveyor could not be told: claude rm bbbbbbbb", worktree, "send", "surveyor", "-")
+	if v := one(); len(v.Letters) != 3 || v.Agents["surveyor"].Told != 1 {
 		t.Errorf("voyage: %+v", v)
 	}
 
@@ -761,20 +761,20 @@ func TestReachKeepsWhatOthersWrite(t *testing.T) {
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	stale := find(t, dir, "one")
-	if _, err := stale.Post("reviewer", "admiral", []byte("Review it.")); err != nil {
+	if _, err := stale.Post("surveyor", "admiral", []byte("Review it.")); err != nil {
 		t.Fatal(err)
 	}
 	other := stale
-	if _, err := other.Post("admiral", "implementor", []byte("Done.")); err != nil {
+	if _, err := other.Post("admiral", "shipwright", []byte("Done.")); err != nil {
 		t.Fatal(err)
 	}
 	if err := other.Change(func(v *voyage.Voyage) { v.PR = 7 }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reach(dir, &stale, "reviewer"); err != nil {
+	if _, err := reach(dir, &stale, "surveyor"); err != nil {
 		t.Fatal(err)
 	}
-	if v := find(t, dir, "one"); v.PR != 7 || len(v.Letters) != 2 || v.Agents["reviewer"].SessionID != "bbbbbbbb-full" || v.Agents["reviewer"].Told != 1 {
+	if v := find(t, dir, "one"); v.PR != 7 || len(v.Letters) != 2 || v.Agents["surveyor"].SessionID != "bbbbbbbb-full" || v.Agents["surveyor"].Told != 1 {
 		t.Errorf("voyage: %+v", v)
 	}
 }

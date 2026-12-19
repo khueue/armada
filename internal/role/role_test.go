@@ -50,12 +50,12 @@ func TestParse(t *testing.T) {
 }
 
 func TestCheckName(t *testing.T) {
-	for _, name := range []string{"reviewer", "a", "db-migrator", "tester2"} {
+	for _, name := range []string{"surveyor", "a", "db-migrator", "tester2"} {
 		if err := CheckName(name); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	for _, name := range []string{"", "Reviewer", "2fast", "-x", "a_b", "a b", "a/b", "../x", "a.md"} {
+	for _, name := range []string{"", "Surveyor", "2fast", "-x", "a_b", "a b", "a/b", "../x", "a.md"} {
 		if err := CheckName(name); err == nil {
 			t.Errorf("want an error for %q", name)
 		}
@@ -66,7 +66,7 @@ func TestDefaults(t *testing.T) {
 	// The files Armada comes with, written as a set-up writes them: each
 	// with its mark.
 	root := t.TempDir()
-	if got := Defaults(); !slices.Equal(got, []string{"admiral", "challenger", "governor", "implementor", "reviewer"}) {
+	if got := Defaults(); !slices.Equal(got, []string{"admiral", "governor", "mutineer", "shipwright", "surveyor"}) {
 		t.Fatalf("defaults: %v", got)
 	}
 	if err := os.MkdirAll(Dir(root), 0o755); err != nil {
@@ -188,21 +188,21 @@ func TestDefaults(t *testing.T) {
 	for _, r := range roles {
 		tools[r.Name] = r.Tools
 	}
-	for _, name := range []string{"challenger", "reviewer"} {
+	for _, name := range []string{"mutineer", "surveyor"} {
 		if len(tools[name]) == 0 || slices.Contains(tools[name], "Edit") || slices.Contains(tools[name], "Write") {
 			t.Errorf("%s can edit: %v", name, tools[name])
 		}
 	}
-	if !slices.Contains(tools["implementor"], "Edit") || !slices.Contains(tools["implementor"], "Write") {
-		t.Errorf("the implementor cannot edit: %v", tools["implementor"])
+	if !slices.Contains(tools["shipwright"], "Edit") || !slices.Contains(tools["shipwright"], "Write") {
+		t.Errorf("the shipwright cannot edit: %v", tools["shipwright"])
 	}
 	if len(tools[Admiral]) != 0 {
 		t.Errorf("the admiral's tools: %v", tools[Admiral])
 	}
 
 	// A file of the user's own reads as before.
-	testkit.Write(t, File(root, "reviewer"), "Mine.\n")
-	if r, err := Find(root, "reviewer"); err != nil || r.Guide != "Mine.\n" || r.Name != "reviewer" || r.Default != "" {
+	testkit.Write(t, File(root, "surveyor"), "Mine.\n")
+	if r, err := Find(root, "surveyor"); err != nil || r.Guide != "Mine.\n" || r.Name != "surveyor" || r.Default != "" {
 		t.Errorf("the edited role: %+v, %v", r, err)
 	}
 }

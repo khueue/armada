@@ -39,7 +39,7 @@ func TestDelete(t *testing.T) {
 		filepath.Join(folder, "plan.md"):                               "plan",
 		filepath.Join(folder, "shots", "a.txt"):                        "a picture",
 		filepath.Join(folder, "locks", "voyage"):                       "",
-		filepath.Join(folder, "letters", "admiral", "001-reviewer.md"): "fine",
+		filepath.Join(folder, "letters", "admiral", "001-surveyor.md"): "fine",
 	} {
 		testkit.Write(t, file, text)
 	}

@@ -112,10 +112,10 @@ You can write one too, from a shell in the voyage's worktree, or anywhere in
 the repo with `--voyage <name>`:
 
 ```sh
-echo "Leave the docs alone." | armada send implementor -
+echo "Leave the docs alone." | armada send shipwright -
 ```
 
-A role that works reads it between its steps. `armada stop implementor`, in the
+A role that works reads it between its steps. `armada stop shipwright`, in the
 worktree, stops it first, and the letter then starts it again.
 
 ## The governor

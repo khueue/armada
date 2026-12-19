@@ -252,15 +252,15 @@ func TestOpenResumesOnTheAgent(t *testing.T) {
 	fakerex.SetTabs(t, beside())
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
-	// The reviewer's letter stays unread, so the reviewer comes back.
-	write(t, worktree, "reviewer")
+	// The surveyor's letter stays unread, so the surveyor comes back.
+	write(t, worktree, "surveyor")
 	must(t, dir, "pause", "one")
 	fakeclaude.SetSessions(t, "aaaaaaaa "+ended, "bbbbbbbb "+ended)
 	calls()
-	if err := screenActions(dir, true).Open("one", "reviewer"); err != nil {
+	if err := screenActions(dir, true).Open("one", "surveyor"); err != nil {
 		t.Fatal(err)
 	}
-	if got := calls(); !strings.HasSuffix(got, "focus block:reviewer · one\n") {
+	if got := calls(); !strings.HasSuffix(got, "focus block:surveyor · one\n") {
 		t.Errorf("rex calls: %s", got)
 	}
 	if find(t, dir, "one").State != voyage.Open {
