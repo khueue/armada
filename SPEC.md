@@ -571,7 +571,8 @@ must be found: `apr 128`. The voyages kept have all their agents and keep
 their order, and the line says how many are left: `/ api  2 of 4`. When none is
 left the tree says so. While the filter is typed the letters are text, so only
 the arrows move; Enter keeps the filter and gives the keys back to the tree,
-and Esc clears it. Under a kept filter Esc clears it before it quits. A
+and Esc clears it. Under a kept filter Esc clears it before it quits, and
+before that the line that says how the last action went, see below. A
 refresh keeps the filter. A voyage started with `n` that the filter would hide
 takes the filter away, so it is shown. The governor's line stays whatever the
 filter says. `armada status` has no filter.
@@ -677,7 +678,9 @@ too, "Forget <name>? It leaves the tree, and nothing is deleted: armada forget
 --undo brings it back.", though forgetting loses nothing: a voyage that leaves
 the tree by a slip of the key is hard to see. One action runs at a time; the line under
 the tree says what is under way, and then how it went, with `✓` in front when
-it went well and `✗` when it did not, and an empty line before the keys.
+it went well and `✗` when it did not, and an empty line before the keys. Esc
+takes that line away, before it clears a filter, hides the news or quits, and
+while the line is there the keys say `esc clear` and `q quit`.
 Quitting closes the agents' panes beside the tree, the governor's too, as they
 belong to it, and stops no session. Panes that `armada open` made from a shell
 stay until the user closes them.

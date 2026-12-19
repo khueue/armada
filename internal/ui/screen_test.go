@@ -690,7 +690,7 @@ func TestExplainedKeys(t *testing.T) {
 		t.Errorf("under a filter: %s", got)
 	}
 	press(m, "v")
-	if got := shown(m); !strings.Contains(got, "enter  attach this terminal to the agent") || !strings.Contains(got, "esc    step back: clear the filter, hide the news") {
+	if got := shown(m); !strings.Contains(got, "enter  attach this terminal to the agent") || !strings.Contains(got, "esc    step back: clear how the last action went, clear") {
 		t.Errorf("outside Rex: %s", got)
 	}
 	press(m, "up")
