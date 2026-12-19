@@ -181,7 +181,7 @@ func TestFilter(t *testing.T) {
 	}
 
 	// The bar stands between the repo and the tree, and "/" starts it.
-	if got := shown(); !strings.Contains(got, " repo\n\n / filter\n\n") || !strings.Contains(got, "? explain · q/esc quit\n voyage:    n new") {
+	if got := shown(); !strings.Contains(got, " repo\n\n / filter\n\n") || !strings.Contains(got, "v verbose · q/esc quit\n voyage:    n new") {
 		t.Errorf("before a filter: %s", got)
 	}
 	press(m, "/")
@@ -220,7 +220,7 @@ func TestFilter(t *testing.T) {
 	if press(m, "enter") != nil {
 		t.Error("enter in the filter attaches")
 	}
-	if got := shown(); !strings.Contains(got, " / ONE  1 of 3\n") || !strings.Contains(got, "/ filter · esc clear · ? explain · q quit\n voyage:    n new") {
+	if got := shown(); !strings.Contains(got, " / ONE  1 of 3\n") || !strings.Contains(got, "/ filter · esc clear · v verbose · q quit\n voyage:    n new") {
 		t.Errorf("a kept filter: %s", got)
 	}
 	press(m, "j")

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/fakeclaude"
@@ -284,5 +285,34 @@ func TestStopAndRemove(t *testing.T) {
 	t.Setenv(fakeclaude.FailEnv, "rm")
 	if err := claude.Remove("aaaaaaaa"); err == nil || err.Error() != "claude rm aaaaaaaa: fake claude: rm failed" {
 		t.Errorf("a remove that fails: %v", err)
+	}
+}
+
+func TestLastWrite(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	transcript := filepath.Join(dir, "projects", "-repo", "s1.jsonl")
+	if err := os.MkdirAll(filepath.Dir(transcript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(transcript, []byte("{}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now().Add(-time.Hour).Truncate(time.Second)
+	if err := os.Chtimes(transcript, at, at); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := claude.LastWrite("s1"); !ok || !got.Equal(at) {
+		t.Errorf("a transcript: %v, %v", got, ok)
+	}
+	for _, id := range []string{"s2", "", "*", "../s1"} {
+		if _, ok := claude.LastWrite(id); ok {
+			t.Errorf("%q has no transcript", id)
+		}
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	t.Setenv("HOME", "")
+	if _, ok := claude.LastWrite("s1"); ok {
+		t.Error("without Claude Code's folder")
 	}
 }

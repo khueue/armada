@@ -9,6 +9,7 @@ import (
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/folder"
+	"github.com/khueue/armada/internal/gh"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/governor"
 	"github.com/khueue/armada/internal/rex"
@@ -125,6 +126,10 @@ func screenActions(root string, inRex bool) ui.Actions {
 		News:    func() (string, error) { return news(root) },
 		Discuss: func() (*exec.Cmd, error) { return updateSession(root) },
 		Read:    func() error { return update.Read(root) },
+		// What verbose mode shows about the voyages and the agents.
+		Work:      git.WorkIn,
+		PR:        func(number int) (gh.Status, error) { return gh.StatusOf(root, number) },
+		LastWrite: claude.LastWrite,
 	}
 	if inRex {
 		act.Open = func(name, role string) error {
@@ -177,18 +182,23 @@ func fleet(root string) (ui.Fleet, error) {
 	for _, v := range voyages {
 		view.Unread += len(v.Unread(role.Governor))
 	}
-	return ui.Fleet{Governor: &view, Voyages: viewsOf(voyages, sessions)}, nil
+	return ui.Fleet{Governor: &view, Voyages: viewsOf(root, voyages, sessions)}, nil
 }
 
 // viewsOf combines voyages, which are sorted by name, with Claude Code's
-// sessions. A forgotten voyage is not shown.
-func viewsOf(voyages []voyage.Voyage, sessions map[string]claude.Session) []voyage.View {
+// sessions. A forgotten voyage is not shown. An archived voyage has no
+// worktree.
+func viewsOf(root string, voyages []voyage.Voyage, sessions map[string]claude.Session) []voyage.View {
 	views := make([]voyage.View, 0, len(voyages))
 	for _, v := range voyages {
 		if v.Forgotten {
 			continue
 		}
-		views = append(views, v.View(sessions))
+		view := v.View(sessions)
+		if v.State != voyage.Archived && v.Worktree != "" {
+			view.Worktree = v.WorktreePath(root)
+		}
+		views = append(views, view)
 	}
 	return views
 }

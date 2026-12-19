@@ -251,3 +251,50 @@ func MergeFile(ours, original, theirs string) (merged string, clean bool, err er
 	}
 	return string(out), true, nil
 }
+
+// Work is the state of a worktree's work: how many files have changes that
+// are not committed, and how many of its branch's commits are not pushed.
+// Pushed says whether the second is known.
+type Work struct {
+	Uncommitted int
+	Unpushed    int
+	Pushed      bool
+}
+
+// WorkIn reads a worktree's work with one status command. A branch with an
+// upstream counts its commits ahead of it. A branch without one counts its
+// commits that no remote has, with a second command, which the status says
+// nothing of. A branch on no commit, or a detached head, leaves the commits
+// out.
+func WorkIn(worktree string) (Work, error) {
+	out, err := run(worktree, "status", "--porcelain=v2", "--branch")
+	if err != nil {
+		return Work{}, err
+	}
+	var w Work
+	head, upstream := "", false
+	for line := range strings.SplitSeq(out, "\n") {
+		switch {
+		case line == "":
+		case strings.HasPrefix(line, "# branch.head "):
+			head = strings.TrimPrefix(line, "# branch.head ")
+		case strings.HasPrefix(line, "# branch.upstream "):
+			upstream = true
+		case strings.HasPrefix(line, "# branch.ab "):
+			var ahead, behind int
+			if _, err := fmt.Sscanf(line, "# branch.ab +%d -%d", &ahead, &behind); err == nil {
+				w.Unpushed, w.Pushed = ahead, true
+			}
+		case strings.HasPrefix(line, "#"):
+		default:
+			w.Uncommitted++
+		}
+	}
+	if upstream || head == "" || head == "(detached)" {
+		return w, nil
+	}
+	if n, err := Unpushed(worktree, head); err == nil {
+		w.Unpushed, w.Pushed = n, true
+	}
+	return w, nil
+}

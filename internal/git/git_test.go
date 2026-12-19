@@ -298,3 +298,36 @@ func TestUnpushedWithATagOfTheSameName(t *testing.T) {
 		t.Errorf("one unpushed: %d, %v", n, err)
 	}
 }
+
+func TestWorkIn(t *testing.T) {
+	dir := testkit.Repo(t)
+	work := func(want Work) {
+		t.Helper()
+		if got, err := WorkIn(dir); err != nil || got != want {
+			t.Errorf("got %+v, %v, want %+v", got, err, want)
+		}
+	}
+	// Without a remote nothing is pushed: each commit counts.
+	testkit.Write(t, filepath.Join(dir, "a.txt"), "a")
+	testkit.Git(t, dir, "add", "a.txt")
+	testkit.Git(t, dir, "commit", "-q", "-m", "more")
+	work(Work{Unpushed: 2, Pushed: true})
+
+	// A branch without an upstream counts what no remote has, and one with
+	// it what is ahead of it. Changed and new files count alike.
+	testkit.Remote(t, dir, "main")
+	work(Work{Pushed: true})
+	testkit.Write(t, filepath.Join(dir, "new.txt"), "new")
+	testkit.Write(t, filepath.Join(dir, "a.txt"), "changed")
+	testkit.Git(t, dir, "branch", "-q", "--set-upstream-to", "origin/main")
+	testkit.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "ahead")
+	work(Work{Uncommitted: 2, Unpushed: 1, Pushed: true})
+
+	// A detached head leaves the commits out.
+	testkit.Git(t, dir, "checkout", "-q", "--detach")
+	work(Work{Uncommitted: 2})
+
+	if _, err := WorkIn(filepath.Join(dir, "missing")); err == nil {
+		t.Error("a folder that is not there")
+	}
+}

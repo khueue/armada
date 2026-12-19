@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/khueue/armada/internal/jsonfmt"
 )
@@ -84,18 +85,48 @@ func Sessions() (map[string]Session, error) {
 	return sessions, nil
 }
 
+// configDir is Claude Code's folder: CLAUDE_CONFIG_DIR, or .claude in the
+// home folder. "" when neither is known.
+func configDir() string {
+	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
+		return dir
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".claude")
+}
+
+// LastWrite returns when the session's transcript was last written to: for a
+// session between turns, when its last turn ended. Claude Code keeps the
+// transcript in projects/<its folder>/<session id>.jsonl in its own folder.
+// That is not made for others to read either, so a transcript that is not
+// found gives false.
+func LastWrite(sessionID string) (time.Time, bool) {
+	dir := configDir()
+	if dir == "" || sessionID == "" || strings.ContainsAny(sessionID, `/\*?[`) {
+		return time.Time{}, false
+	}
+	paths, err := filepath.Glob(filepath.Join(dir, "projects", "*", sessionID+".jsonl"))
+	if err != nil || len(paths) != 1 {
+		return time.Time{}, false
+	}
+	file, err := os.Stat(paths[0])
+	if err != nil {
+		return time.Time{}, false
+	}
+	return file.ModTime(), true
+}
+
 // tempo reads a session's tempo from the record Claude Code keeps of it:
 // jobs/<id>/state.json in Claude Code's folder. The record is not made
 // for others to read, so one that is missing, or not as expected, gives
 // "": the session is then taken at the list's word.
 func tempo(id string) string {
-	dir := os.Getenv("CLAUDE_CONFIG_DIR")
+	dir := configDir()
 	if dir == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return ""
-		}
-		dir = filepath.Join(home, ".claude")
+		return ""
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "jobs", id, "state.json"))
 	if err != nil {

@@ -7,6 +7,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/gh"
+	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -59,6 +61,14 @@ type Actions struct {
 	Discuss func() (*exec.Cmd, error)
 	// Read notes that the user has gone through the news, or put it away.
 	Read func() error
+
+	// What verbose mode shows, each read off the screen's thread. Work
+	// reads the work in a voyage's worktree, PR the state and checks of a
+	// pull request, and LastWrite when a session's transcript was last
+	// written to. Each that is nil leaves its part out.
+	Work      func(worktree string) (git.Work, error)
+	PR        func(number int) (gh.Status, error)
+	LastWrite func(sessionID string) (time.Time, bool)
 }
 
 type loadedMsg struct {
@@ -121,11 +131,18 @@ type Model struct {
 	rows     []row
 	selected int  // index into rows
 	unfolded bool // the archived voyages are shown, also when they fold
-	explain  bool // the keys are listed with what each does
+	verbose  bool // the keys are listed with what each does, and the voyages with more about them
 	err      error
 	loaded   bool
 	height   int
 	width    int
+
+	// What verbose mode has learnt: see verbose.go. marks is kept also
+	// while it is off, as noting the agents' states costs nothing.
+	work  map[string]git.Work
+	prs   map[string]prSeen
+	marks map[string]stateMark
+	asked map[string]bool // what is being asked for now
 
 	mode   int
 	ask    askMsg // the question asked
@@ -162,11 +179,15 @@ func (m *Model) first() tea.Msg {
 
 // take takes a load in, and schedules the next one when it was a refresh.
 func (m *Model) take(msg loadedMsg) tea.Cmd {
-	m.setFleet(msg.fleet, msg.err)
-	if msg.again {
-		return tea.Tick(refreshEvery, func(time.Time) tea.Msg { return tickMsg{} })
+	if msg.err == nil {
+		m.track(msg.fleet, time.Now())
 	}
-	return nil
+	m.setFleet(msg.fleet, msg.err)
+	var next tea.Cmd
+	if msg.again {
+		next = tea.Tick(refreshEvery, func(time.Time) tea.Msg { return tickMsg{} })
+	}
+	return tea.Batch(next, m.fetch())
 }
 
 // refresh loads the fleet and keeps the refreshes going.
@@ -222,6 +243,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.reload
 	case sessionMsg:
 		return m, tea.ExecProcess(msg.session, func(err error) tea.Msg { return talkedMsg{err} })
+	case workMsg, prMsg, wroteMsg:
+		m.took(msg)
 	case askMsg:
 		m.mode, m.ask = modeConfirm, msg
 	case tea.KeyPressMsg:

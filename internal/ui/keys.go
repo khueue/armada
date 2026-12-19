@@ -29,11 +29,12 @@ func (m *Model) key(key string) tea.Cmd {
 	case "ctrl+c", "q":
 		return tea.Quit
 	case "esc":
-		// Esc folds the explained keys, takes a filter away, and then the
-		// news, before it quits.
+		// Esc folds verbose mode, takes a filter away, and then the news,
+		// before it quits.
 		switch {
-		case m.explain:
-			m.explain = false
+		case m.verbose:
+			m.verbose = false
+			m.show()
 		case m.filter != "":
 			m.filter = ""
 			m.show()
@@ -49,8 +50,12 @@ func (m *Model) key(key string) tea.Cmd {
 		if m.news != "" && m.busy == "" {
 			return m.discuss
 		}
-	case "?":
-		m.explain = !m.explain
+	case "v":
+		// Verbose mode: the keys explained, and more about each voyage,
+		// asked for only while it is on.
+		m.verbose = !m.verbose
+		m.show()
+		return m.fetch()
 	case "/":
 		m.mode = modeFilter
 	case "up", "k":

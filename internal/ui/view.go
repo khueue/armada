@@ -24,9 +24,9 @@ var (
 
 func (m *Model) View() tea.View {
 	head, foot := m.head(), m.footer()
-	// The explained keys can be more than a low pane holds: the tree keeps
-	// its selected line, and the last keys are cut.
-	if room := m.height - strings.Count(head, "\n") - 2; m.explain && m.height > 0 && lipgloss.Height(foot) > room {
+	// The keys of verbose mode can be more than a low pane holds: the tree
+	// keeps its selected line, and the last keys are cut.
+	if room := m.height - strings.Count(head, "\n") - 2; m.verbose && m.height > 0 && lipgloss.Height(foot) > room {
 		foot = strings.Join(append(strings.Split(foot, "\n")[:max(room-1, 0)], dimStyle.Render("…")), "\n")
 	}
 	// The body gets the lines that the head, the footer and the empty line
@@ -188,7 +188,7 @@ func (m *Model) footer() string {
 	if m.filter != "" {
 		nav = append(nav, "esc clear")
 	}
-	groups := []keyGroup{{"nav", append(nav, "? explain", quit)}}
+	groups := []keyGroup{{"nav", append(nav, "v verbose", quit)}}
 	if m.governor != nil {
 		groups = append(groups, keyGroup{"governor", []string{"g open", "p pause", "d end"}})
 	}
@@ -204,7 +204,7 @@ func (m *Model) footer() string {
 		legends = append(legends, group.legend(m.room()))
 	}
 	legend := strings.Join(legends, "\n")
-	if m.explain && !m.fresh && m.mode == modeTree {
+	if m.verbose && !m.fresh && m.mode == modeTree {
 		legend = explained(m.keys(), m.room())
 	}
 	// A line at a time, or the short ones are filled out to the longest.
@@ -278,9 +278,9 @@ func (m *Model) keys() []keyHelp {
 		keys = append(keys, keyHelp{"g", "open the governor, who starts, pauses, archives, resumes and forgets voyages, makes small changes and answers questions"})
 	}
 	return append(keys,
-		keyHelp{"?", "fold these keys again"},
+		keyHelp{"v", "leave verbose mode: fold these keys, and the details of the voyages and the agents"},
 		keyHelp{"q", quit},
-		keyHelp{"esc", "step back: fold these keys, clear the filter, hide the news of a build, and with none of those left quit"},
+		keyHelp{"esc", "step back: leave verbose mode, clear the filter, hide the news of a build, and with none of those left quit"},
 	)
 }
 
