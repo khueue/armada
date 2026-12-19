@@ -1251,6 +1251,21 @@ Follow-ups:
 - **Scrolling a tall tree:** moving up keeps the selected line at the bottom
   of the pane, as nothing remembers where the view stood, and nothing marks
   the lines above or below the view.
+- **Local by default:** Armada assumes no forge and no ticket system, and a
+  repo opts into them. A voyage then ends on a branch that is ready, with its
+  commits named, for the user to merge. Where the assumption is today:
+  - In the code, little: `internal/gh` alone calls `gh`, for `armada pr` and
+    for a PR's state in verbose mode, and `voyage.json` has a `pr` number that
+    the tree shows. The base already falls back to the local branch in a repo
+    without `origin`.
+  - In the guides, most of it: the admiral's course goes on to push, a draft
+    PR, CI and PR comments; the surveyor reads CI's results; the mutineer
+    challenges "a plan or a PR"; a voyage's name has the ticket first.
+
+  Undecided is where the opting in lives: Armada detects a remote and a
+  working `gh`; a setting in `armada.json`; or the defaults say nothing of
+  PRs and CI, and a repo says so in its own guides. With it goes whether the
+  tree's PR column stays GitHub's, or becomes a label the admiral sets.
 
 Not tried for real since pause, archive and delete came (#9):
 
