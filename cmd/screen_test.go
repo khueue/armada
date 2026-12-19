@@ -260,7 +260,7 @@ func TestVerboseActions(t *testing.T) {
 		t.Errorf("pull request: %+v, %v", s, err)
 	}
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	if _, ok := act.LastWrite("none"); ok {
+	if _, ok := act.TurnEnd("none"); ok {
 		t.Error("a session without a transcript")
 	}
 }

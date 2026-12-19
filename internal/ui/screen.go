@@ -64,12 +64,12 @@ type Actions struct {
 
 	// What verbose mode shows, each read off the screen's thread. Work
 	// reads the work in a voyage's worktree, PR the state and checks of a
-	// pull request, LastWrite when a session's transcript was last written
-	// to, and TurnStart when its last turn started. Each that is nil leaves
+	// pull request, TurnEnd when a session's last turn ended, and
+	// TurnStart when its turn started. Each that is nil leaves
 	// its part out.
 	Work      func(worktree string) (git.Work, error)
 	PR        func(number int) (gh.Status, error)
-	LastWrite func(sessionID string) (time.Time, bool)
+	TurnEnd   func(sessionID string) (time.Time, bool)
 	TurnStart func(sessionID string) (time.Time, bool)
 }
 
@@ -252,7 +252,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.reload
 	case sessionMsg:
 		return m, tea.ExecProcess(msg.session, func(err error) tea.Msg { return talkedMsg{err} })
-	case workMsg, prMsg, wroteMsg:
+	case workMsg, prMsg, turnMsg:
 		m.took(msg)
 	case askMsg:
 		m.mode, m.ask = modeConfirm, msg

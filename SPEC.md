@@ -706,9 +706,9 @@ without a pull request has no PR part, an archived one no second line, and
 the PR part waits for `gh`'s answer, and stays out when `gh` is missing or
 fails. An agent's time in its state counts from when the screen saw the
 state change. For an agent the screen finds in its state when it starts, the
-transcript says it where it can: for one between turns, from when the
-transcript was last written to; for one in a turn, from its last prompt in
-the transcript, or for a role at work from when it was told of its letter.
+transcript says it where it can: for one between turns, from the end of
+its last turn; for one in a turn, from its last prompt, or for a role at
+work from when it was told of its letter.
 A stopped agent shows its time once the screen has seen it stop. Without
 verbose mode only a role at work says for how long, as before. The governor
 gets its time in its state and nothing more. The detail lines cannot be
@@ -1093,8 +1093,7 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | A branch's PR | `gh pr list --head <branch> --state all --json number,state` | An empty list for a branch without one. | |
 | A PR's state and checks | `gh pr view <number> --json state,isDraft,statusCheckRollup` | `state` is `OPEN`, `MERGED` or `CLOSED`, and `isDraft` tells a draft. Each check run has a `status`, `COMPLETED` when done, and then a `conclusion`; a status context has a `state` instead. gh writes hints to standard error, which is no part of the answer. | 2026-12-19, gh 2.107.0 |
 | A worktree's work | `git --no-optional-locks status --porcelain=v2 --branch` | One command: a line for each changed or new file, and `# branch.ab +<ahead> -<behind>` when the branch has an upstream. Without one, `git --no-optional-locks rev-list --count <branch> --not --remotes` counts what no remote has. A plain `git status` refreshes the index and takes `.git/index.lock` to do it: every 3 seconds that made one in six of an agent's `git add` fail. | 2026-12-19 |
-| When a session's last turn ended | The time `projects/<folder>/<session id>.jsonl` under Claude Code's folder was last written | Claude Code writes the transcript as the session works. Not made for others to read: when it is not found, the time is left out. | 2026-12-19, 2.1.353 |
-| When a session's turn started | The last line of that transcript with `"type":"user"`, no `isMeta`, and text for its `message.content`, as a string or in blocks of type `text` | A tool's result is a user's line too, with blocks of type `tool_result`. A letter handed to a session is a prompt like any other. Armada reads the last 8 MB: a turn that started before them has no time. | 2026-12-19, 2.1.353 |
+| When a session's turn started, or its last turn ended | The last line of `projects/<folder>/<session id>.jsonl` under Claude Code's folder that is a prompt, or a turn's end | A prompt has `"type":"user"`, no `isMeta`, and text for its `message.content`, as a string or in blocks of type `text`; a tool's result is a user's line too, with blocks of type `tool_result`. A letter handed to a session is a prompt like any other. A turn's end has `"type":"system"` and `"subtype":"turn_duration"`. Claude Code goes on writing the file between turns, such as a `pr-link` line, and one governor's file was changed an hour after its last line: so the file's time of change says nothing. Armada reads the last 8 MB: a turn that started or ended before them has no time. Not made for others to read: what is not as expected is left out. | 2026-12-19, 2.1.353 |
 | Whether a session has a process | `claude agents --json --all` | One with a process has a `pid` and a `status`; one that is `done` and has none has neither. So a session runs when it has a status. | 2026-12-17, 2.1.351 |
 | After a reboot | `claude agents --json --all`, `claude attach <id>` | Sessions that had ended their turn are still listed as `done`, with no status and no process, and attaching shows the whole conversation. One that had been removed comes back from its transcript with the restart above. | 2026-12-16 |
 | Shared worktree | Sessions started inside one worktree | Both write there; `claude rm` leaves the worktree. | |

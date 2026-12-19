@@ -115,62 +115,92 @@ func transcript(sessionID string) string {
 	return paths[0]
 }
 
-// LastWrite returns when the session's transcript was last written to: for a
-// session between turns, when its last turn ended. A transcript that is not
-// found gives false.
-func LastWrite(sessionID string) (time.Time, bool) {
-	file, err := os.Stat(transcript(sessionID))
-	if err != nil {
-		return time.Time{}, false
-	}
-	return file.ModTime(), true
-}
-
-// turnLook is how much of a transcript's end TurnStart reads.
+// turnLook is how much of a transcript's end TurnStart and TurnEnd read.
 var turnLook int64 = 8 << 20
 
-// TurnStart returns when the session's last turn started: the time of the
-// last prompt in its transcript, an entry of the user's that holds text
-// rather than a tool's result. Only the transcript's last megabytes are
-// read; a turn that started before them, or a transcript that is not found
-// or not as expected, gives false.
-func TurnStart(sessionID string) (time.Time, bool) {
+// entry is a line of a transcript, as far as Armada reads it.
+type entry struct {
+	Type      string    `json:"type"`
+	Subtype   string    `json:"subtype"`
+	IsMeta    bool      `json:"isMeta"`
+	Timestamp time.Time `json:"timestamp"`
+	Message   struct {
+		Content json.RawMessage `json:"content"`
+	} `json:"message"`
+}
+
+// turnEnded says whether the entry is the one Claude Code writes when a
+// turn ends.
+func (e entry) turnEnded() bool {
+	return e.Type == "system" && e.Subtype == "turn_duration"
+}
+
+// started says whether the entry is a prompt, which starts a turn: an
+// entry of the user's that holds text rather than a tool's result.
+func (e entry) started() bool {
+	return e.Type == "user" && !e.IsMeta && prompt(e.Message.Content)
+}
+
+// lastTurn finds the last prompt or end of a turn in the session's
+// transcript, whichever is later. Only the transcript's last megabytes are
+// read. ok is false when neither is found there, or the transcript is not.
+func lastTurn(sessionID string) (last entry, ok bool) {
 	file, err := os.Open(transcript(sessionID))
 	if err != nil {
-		return time.Time{}, false
+		return entry{}, false
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil {
-		return time.Time{}, false
+		return entry{}, false
 	}
 	from := max(info.Size()-turnLook, 0)
 	data := make([]byte, info.Size()-from)
 	if _, err := file.ReadAt(data, from); err != nil {
-		return time.Time{}, false
+		return entry{}, false
 	}
 	lines := strings.Split(string(data), "\n")
 	if from > 0 {
 		lines = lines[1:] // cut in the middle
 	}
 	for _, line := range slices.Backward(lines) {
-		var entry struct {
-			Type      string    `json:"type"`
-			IsMeta    bool      `json:"isMeta"`
-			Timestamp time.Time `json:"timestamp"`
-			Message   struct {
-				Content json.RawMessage `json:"content"`
-			} `json:"message"`
-		}
-		if !strings.Contains(line, `"user"`) || jsonfmt.UnmarshalLenient([]byte(line), &entry) != nil ||
-			entry.Type != "user" || entry.IsMeta || entry.Timestamp.IsZero() {
+		if !strings.Contains(line, `"user"`) && !strings.Contains(line, `"turn_duration"`) {
 			continue
 		}
-		if prompt(entry.Message.Content) {
-			return entry.Timestamp, true
+		var e entry
+		if jsonfmt.UnmarshalLenient([]byte(line), &e) != nil || e.Timestamp.IsZero() {
+			continue
+		}
+		if e.turnEnded() || e.started() {
+			return e, true
 		}
 	}
-	return time.Time{}, false
+	return entry{}, false
+}
+
+// TurnStart returns when the session's turn started, for a session in one:
+// the time of the last prompt in its transcript, when no end of a turn came
+// after it. Claude Code keeps the transcript in projects/<its folder>/<session
+// id>.jsonl in its own folder, and it is not made for others to read either:
+// a transcript that is not found or not as expected gives false.
+func TurnStart(sessionID string) (time.Time, bool) {
+	last, ok := lastTurn(sessionID)
+	if !ok || !last.started() {
+		return time.Time{}, false
+	}
+	return last.Timestamp, true
+}
+
+// TurnEnd returns when the session's last turn ended, for a session between
+// turns: the time of the entry Claude Code writes then, when no prompt came
+// after it. The transcript's file keeps being written after a turn, so the
+// time of its last change says nothing.
+func TurnEnd(sessionID string) (time.Time, bool) {
+	last, ok := lastTurn(sessionID)
+	if !ok || !last.turnEnded() {
+		return time.Time{}, false
+	}
+	return last.Timestamp, true
 }
 
 // prompt says whether a user's entry in a transcript is a prompt: text, as

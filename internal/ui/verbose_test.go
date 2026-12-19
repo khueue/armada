@@ -25,7 +25,7 @@ func answer(m *Model, cmd tea.Cmd) {
 		for _, c := range msg {
 			answer(m, c)
 		}
-	case workMsg, prMsg, wroteMsg:
+	case workMsg, prMsg, turnMsg:
 		m.Update(msg)
 	}
 }
@@ -91,7 +91,7 @@ func TestVerbose(t *testing.T) {
 			}
 			return gh.Status{}, errors.New("gh: not logged in")
 		},
-		LastWrite: func(session string) (time.Time, bool) {
+		TurnEnd: func(session string) (time.Time, bool) {
 			c.add(c.wrote, session)
 			return now.Add(-2 * time.Hour), session == "a1"
 		},
@@ -239,7 +239,7 @@ func TestVerboseTimeAtStart(t *testing.T) {
 		}
 	}
 	m := NewModel("infra", func() (Fleet, error) { return Fleet{Voyages: []voyage.View{v}}, nil },
-		Actions{TurnStart: look("turn", 35*time.Second), LastWrite: look("wrote", 5*time.Minute)})
+		Actions{TurnStart: look("turn", 35*time.Second), TurnEnd: look("ended", 5*time.Minute)})
 	load(m)
 	if got := shown(m); strings.Contains(got, "35s") || len(asked) > 0 {
 		t.Errorf("before v: %v\n%s", asked, got)

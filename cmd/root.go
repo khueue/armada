@@ -129,7 +129,7 @@ func screenActions(root string, inRex bool) ui.Actions {
 		// What verbose mode shows about the voyages and the agents.
 		Work:      git.WorkIn,
 		PR:        func(number int) (gh.Status, error) { return gh.StatusOf(root, number) },
-		LastWrite: claude.LastWrite,
+		TurnEnd:   claude.TurnEnd,
 		TurnStart: claude.TurnStart,
 	}
 	if inRex {

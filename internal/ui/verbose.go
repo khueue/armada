@@ -30,7 +30,7 @@ type stateMark struct {
 	state, session string
 	since          time.Time
 	// between says that the agent is between turns, so that its state
-	// started when its transcript was last written to. working says that
+	// started when its last turn ended. working says that
 	// it is in a turn, which started at its last prompt.
 	between, working bool
 }
@@ -63,7 +63,7 @@ func (d *details) since(key string, now time.Time) (time.Duration, bool) {
 	return max(now.Sub(mark.since), 0), true
 }
 
-// workMsg, prMsg and wroteMsg bring what verbose mode asked for.
+// workMsg, prMsg and turnMsg bring what verbose mode asked for.
 type (
 	workMsg struct {
 		id   string
@@ -76,7 +76,7 @@ type (
 		status gh.Status
 		err    error
 	}
-	wroteMsg struct {
+	turnMsg struct {
 		key, session, state string
 		at                  time.Time
 		ok                  bool
@@ -177,7 +177,7 @@ func (m *Model) fetch() tea.Cmd {
 			continue
 		}
 		session, state := mark.session, mark.state
-		look, kind := m.act.LastWrite, "wrote "
+		look, kind := m.act.TurnEnd, "ended "
 		switch {
 		case mark.working:
 			look, kind = m.act.TurnStart, "turn "
@@ -187,7 +187,7 @@ func (m *Model) fetch() tea.Cmd {
 		if look != nil {
 			ask(kind+session, func() tea.Msg {
 				at, ok := look(session)
-				return wroteMsg{key: key, session: session, state: state, at: at, ok: ok}
+				return turnMsg{key: key, session: session, state: state, at: at, ok: ok}
 			})
 		}
 	}
@@ -216,7 +216,7 @@ func (m *Model) took(msg tea.Msg) {
 			seen.status, seen.ok = msg.status, true
 		}
 		m.prs[msg.id] = seen
-	case wroteMsg:
+	case turnMsg:
 		// The question stays asked: a session's transcript is looked for
 		// once for each.
 		if mark, ok := m.marks[msg.key]; ok && msg.ok && mark.session == msg.session && mark.state == msg.state && mark.since.IsZero() {
