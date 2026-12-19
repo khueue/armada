@@ -144,7 +144,7 @@ func TestFirstRun(t *testing.T) {
 	fresh, err := load()
 	want := "This repo has no fleet yet. Enter sets one up:\n\n" +
 		"- Makes the folder .armada/ here.\n" +
-		"- Writes a file for each role to .armada/roles/, yours to edit: admiral, governor, mutineer, shipwright and surveyor.\n" +
+		"- Writes a file for each role to .armada/roles/, yours to edit: admiral, governor, lookout, mutineer, scribe, shipwright, surveyor, swabbie and watch.\n" +
 		"- Adds .armada/ to .gitignore.\n\n" +
 		"Nothing else in the repo changes."
 	if err != nil || !fresh.Fresh || fresh.Stale || fresh.Welcome != want || hasFleet(dir) {
@@ -154,7 +154,7 @@ func TestFirstRun(t *testing.T) {
 	// the welcome says so.
 	other := testkit.Repo(t)
 	testkit.Write(t, filepath.Join(other, ".git", "info", "exclude"), ".armada/\n")
-	if got := welcome(other); !strings.HasSuffix(got, "surveyor.\n- Leaves .gitignore as it is: git ignores the folder already.\n\nNothing else in the repo changes.") {
+	if got := welcome(other); !strings.HasSuffix(got, "swabbie and watch.\n- Leaves .gitignore as it is: git ignores the folder already.\n\nNothing else in the repo changes.") {
 		t.Errorf("welcome in a repo that ignores the folder: %q", got)
 	}
 

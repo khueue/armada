@@ -66,7 +66,7 @@ func TestDefaults(t *testing.T) {
 	// The files Armada comes with, written as a set-up writes them: each
 	// with its mark.
 	root := t.TempDir()
-	if got := Defaults(); !slices.Equal(got, []string{"admiral", "governor", "mutineer", "shipwright", "surveyor"}) {
+	if got := Defaults(); !slices.Equal(got, []string{"admiral", "governor", "lookout", "mutineer", "scribe", "shipwright", "surveyor", "swabbie", "watch"}) {
 		t.Fatalf("defaults: %v", got)
 	}
 	if err := os.MkdirAll(Dir(root), 0o755); err != nil {
@@ -82,7 +82,7 @@ func TestDefaults(t *testing.T) {
 		t.Error("a default for a role Armada does not come with")
 	}
 	roles, err := Load(root)
-	if err != nil || len(roles) != 5 {
+	if err != nil || len(roles) != len(Defaults()) {
 		t.Fatalf("roles: %+v, %v", roles, err)
 	}
 	for _, r := range roles {

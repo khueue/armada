@@ -25,6 +25,9 @@ func older(t *testing.T, name string) string {
 	return before + "description: An earlier wording. " + after
 }
 
+// newRoles are the roles this build comes with and the one before did not.
+var newRoles = []string{"lookout", "scribe", "swabbie", "watch"}
+
 // actions returns what the report says of each role, as "role action".
 func actions(r Report) []string {
 	var said []string
@@ -107,12 +110,26 @@ func TestUpdate(t *testing.T) {
 	// The governor's came from another repo: it is marked with a default
 	// this repo has no copy of, and has changes.
 	testkit.Write(t, role.File(root, "governor"), strings.Replace(role.Mark(fresh("governor")+"\nA line.\n"), "\nA line.\n", "\nAnother line.\n", 1))
+	// The earlier build had none of the new roles.
+	rec, _, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range newRoles {
+		delete(rec.Defaults, name)
+		if err := os.Remove(role.File(root, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := rec.save(root); err != nil {
+		t.Fatal(err)
+	}
 
 	report, err := Run(root, "v2", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"admiral replaced", "governor unknown", "shipwright conflict", "surveyor merged"}
+	want := []string{"admiral replaced", "governor unknown", "lookout written", "scribe written", "shipwright conflict", "surveyor merged", "swabbie written", "watch written"}
 	if got := actions(report); !slices.Equal(got, want) || report.ID == "" || report.SetUp {
 		t.Fatalf("report: %v, id %q", got, report.ID)
 	}
@@ -146,9 +163,9 @@ func TestUpdate(t *testing.T) {
 	}
 	// What was done waits to be read. What waits for the user does not:
 	// it is found again at every run.
-	rec, _, err := Load(root)
+	rec, _, err = Load(root)
 	if err != nil || rec.Unread == nil || rec.Unread.ID != report.ID || rec.Version != "v2" ||
-		!slices.Equal(actions(*rec.Unread), []string{"admiral replaced", "surveyor merged"}) {
+		!slices.Equal(actions(*rec.Unread), []string{"admiral replaced", "lookout written", "scribe written", "surveyor merged", "swabbie written", "watch written"}) {
 		t.Errorf("record: %+v, %v", rec, err)
 	}
 	if got := actions(Report{Entries: report.Waiting()}); !slices.Equal(got, []string{"governor unknown", "shipwright conflict"}) {
@@ -236,7 +253,7 @@ func TestNoRecord(t *testing.T) {
 	testkit.Write(t, role.File(root, "admiral"), fresh)
 	testkit.Write(t, role.File(root, "surveyor"), mine)
 	report, err := Run(root, "v2", false)
-	want := []string{"governor written", "mutineer written", "shipwright written"}
+	want := []string{"governor written", "lookout written", "mutineer written", "scribe written", "shipwright written", "swabbie written", "watch written"}
 	if err != nil || !slices.Equal(actions(report), want) || report.SetUp {
 		t.Fatalf("report: %v, %v", actions(report), err)
 	}

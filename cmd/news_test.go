@@ -51,7 +51,7 @@ func TestUpdate(t *testing.T) {
 	if line, err := act.News(); err != nil || line != "" || hasFleet(dir) {
 		t.Errorf("news without a fleet: %q, %v", line, err)
 	}
-	if out, err := armada(t, dir, "init"); err != nil || !strings.HasSuffix(out, "Roles written to .armada/roles: admiral, governor, mutineer, shipwright, surveyor\n") {
+	if out, err := armada(t, dir, "init"); err != nil || !strings.HasSuffix(out, "Roles written to .armada/roles: admiral, governor, lookout, mutineer, scribe, shipwright, surveyor, swabbie, watch\n") {
 		t.Fatalf("init: %q, %v", out, err)
 	}
 	if line, err := act.News(); err != nil || line != "" {
@@ -61,7 +61,7 @@ func TestUpdate(t *testing.T) {
 		t.Errorf("a session with nothing to go through: %v", err)
 	}
 	// The roles say that they follow their defaults, unchanged.
-	if out, err := armada(t, dir, "role", "ls"); err != nil || strings.Count(out, "\n  default: unchanged\n") != 5 {
+	if out, err := armada(t, dir, "role", "ls"); err != nil || strings.Count(out, "\n  default: unchanged\n") != len(role.Defaults()) {
 		t.Errorf("role ls: %q, %v", out, err)
 	}
 
@@ -213,7 +213,7 @@ func TestUpdateRenames(t *testing.T) {
 	if err != nil || !strings.Contains(session.Args[1], "- .armada/roles/mutineer.md: its default is now .armada/defaults/"+role.Hash(mustDefault(t, "mutineer"))+".md. The one before it is .armada/defaults/"+role.Hash(old)+".md. It was challenger.md, and the build renamed it.\n") {
 		t.Errorf("the session: %v\n%s", err, session.Args[1])
 	}
-	refused(t, `no role "challenger": .armada/roles/challenger.md does not exist: the roles are admiral, governor, mutineer, shipwright, surveyor`, dir, "guide", "challenger")
+	refused(t, `no role "challenger": .armada/roles/challenger.md does not exist: the roles are admiral, governor, lookout, mutineer, scribe, shipwright, surveyor, swabbie, watch`, dir, "guide", "challenger")
 }
 
 // A renamed file that does not merge waits under its new name. The brief

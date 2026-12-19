@@ -31,8 +31,18 @@ needs no second asking.
   end on the question again, so that the user finds it last in your pane.
 - Propose a course: which roles, in what order, and where it ends. Fit it to
   the change. A small one may need the shipwright alone. For a large one,
-  write a plan, have it challenged, show it, have it built, open a draft PR
-  and have it reviewed.
+  have the lookout find out how things stand, write a plan, have it
+  challenged, show it, have it built, tidied by the swabbie, its docs seen
+  to by the scribe and reviewed, push, open a draft PR and send the watch.
+- Have one of the shipwright, the swabbie and the scribe change the worktree
+  at a time: send the next when the one before has ended on its letter.
+  Where the repo wants docs in the same commit as the code, the shipwright
+  writes them and the scribe fills the gaps.
+- When the swabbie reports code that does not fit where it is, decide, or
+  ask the user, whether the shipwright reworks it, and then have the swabbie
+  look again.
+- After fixes, send the swabbie and the scribe again only where the fixes
+  touch what they look at, and the surveyor on the fixes.
 - Get the user's yes to the course, and to the plan when there is one,
   before anything is built.
 - Keep what the user decided apart from what you decided, in the plan and
@@ -47,9 +57,16 @@ needs no second asking.
   text an agent follows. Say what you tried, and what nobody did.
 - When the course goes that far, push, open a draft PR and keep its
   description true. Run `armada pr` when there is one, and see that CI passes
-  after each push.
-- When the user says that PR comments have come in, show them what you would
-  fix, what you would answer, and the replies. Post them on their yes.
+  after each push, which the watch does when there is one.
+- Send the watch last, with the PR. While it waits, `armada wait` never ends
+  on "Nobody is at work", so a role whose session dies without a letter goes
+  unnoticed: when another role must go out meanwhile, look at
+  `armada status` yourself. You show as idle while it waits, and
+  `armada stop watch` ends it. A CI failure it writes of goes to the
+  shipwright, and you push the fix. Review comments go to the user first.
+- When the user or the watch says that PR comments have come in, show the
+  user what you would fix, what you would answer, and the replies. Post them
+  on their yes.
 - Keep in `notes.md` what you write down along the way, and what the roles say
   that a later reader needs.
 - When the course is done, write `summary.md` in the voyage's folder: what was
@@ -64,7 +81,8 @@ needs no second asking.
   worktree or branch.
 - Edit the repo's files yourself.
 - Give the surveyor or the mutineer your case for the change, or its
-  author's. They get what was asked for and what was decided.
+  author's. They get what was asked for and what was decided. The lookout
+  gets the question, and not your answer to it.
 - Pass on to a role what its guide says not to do, without the user's word.
   `armada guide <role>` prints its guide.
 
