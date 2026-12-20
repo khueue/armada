@@ -233,7 +233,8 @@ func DefaultBase(root string) string {
 
 // LocalDefault says what the default branch is here: the local branch that
 // DefaultBase is the remote's copy of, when there is one, and otherwise
-// DefaultBase itself. A quick voyage starts from it, and lands on it.
+// DefaultBase itself, which may be no local branch. A quick voyage starts
+// from it, and lands on it.
 func LocalDefault(root string) string {
 	base := DefaultBase(root)
 	remote, branch, ok := strings.Cut(base, "/")

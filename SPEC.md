@@ -460,7 +460,11 @@ regular one. The governor runs `armada new --quick <name>`, which makes the
 worktree, the branch, the folder and `voyage.json`, with `"quick": true`, and
 starts nobody: the governor is the voyage's agent. It takes no text. Without
 `--base` the branch starts from the local default branch, the one landing
-moves, so that a quick voyage starts with what the last one landed. Anyone
+moves, so that a quick voyage starts with what the last one landed. The base
+is a local branch, given or worked out: landing moves it, and a remote's
+branch is the remote's, which a fetch into its name would hide behind a local
+branch of that name. So `armada new --quick` refuses another, and says how to
+make one, such as `git branch stable origin/stable`. Anyone
 may run it: the user in a shell gets a tracked worktree and branch to work
 in by hand.
 
@@ -483,7 +487,10 @@ are not committed, the governor stops and says so. When the default branch
 has moved, it rebases the voyage's branch on it in the worktree, runs the
 checks again and lands; on a conflict it stops and tells the user. "Open a
 PR" pushes the branch and opens one, which the governor records with
-`armada pr` in the worktree. `armada pr` and `armada rename` are the
+`armada pr` in the worktree. A quick voyage that is a PR lands through the
+PR: on "land it" for one the governor says so, and neither rebases nor
+fast-forwards, as the rebase would rewrite pushed commits. When it learns
+that the PR is merged, it brings `summary.md` up to date. `armada pr` and `armada rename` are the
 governor's on its quick voyages, and the admirals' on the others: Armada
 checks neither. Armada has no command that lands: the guide names git's.
 
@@ -602,7 +609,8 @@ brought back. In these two, voyages are sorted by name, so the ones that
 share a prefix before a `/` sit together, and an empty line parts them. A
 voyage's line shows its full name. A paused voyage has no heading of its own:
 it stays in its place, as one line with its name and `paused` where a pull
-request would stand, and nothing else, neither its agents nor its PR.
+request would stand, and nothing else, neither its agents nor its PR. A
+quick voyage keeps its marks there: `<name> · quick · on its branch  paused`.
 
 **ARCHIVED** comes last, with the archived voyages, the one that changed last
 first: mostly the one archived last. An archived voyage is one dim line with
@@ -613,8 +621,10 @@ folded, a filter shows those it lets through, and `armada status` shows them
 all. A forgotten voyage is in no section, see A voyage's life.
 
 **A quick voyage** reads `<name> · quick` in dim after its name, and
-`<name> · quick · on its branch` while its branch has commits that its base
-lacks: it has not landed. Git says so at each refresh, one call for each
+`<name> · quick · on its branch` while its branch has commits that its base,
+a local branch, lacks: it has not landed there. A merged PR does not clear
+the mark, as the local base gets the commits when the user pulls, and never
+by hash after a squash. Git says so at each refresh, one call for each
 quick voyage, and when git fails the line has no mark. Its PR stands after it,
 in the column of the others, or two spaces after a line longer than the
 names. It has no agent lines: Enter on it shows the governor, its agent,
@@ -1158,8 +1168,9 @@ The base, what the branch starts from, is the default branch of the remote
 `origin` as git knows it (`origin/HEAD`). Where git does not know it, the
 base is the remote's copy of the branch the main checkout is on, and in a
 repo without a remote that branch itself. A quick voyage starts from the
-local default branch instead: the local branch of that remote's copy, where
-there is one. `--base` names another.
+local default branch instead: the local branch of that remote's copy. `--base`
+names another. A quick voyage's base is a local branch, and
+`armada new --quick` refuses another, see The governor.
 
 The branch is the voyage's name, or what `--branch` says. A voyage without
 a name starts on `armada/<id>`.
@@ -1192,7 +1203,7 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | A branch's PR | `gh pr list --head <branch> --state all --json number,state` | An empty list for a branch without one. | |
 | A PR's state and checks | `gh pr view <number> --json state,isDraft,statusCheckRollup` | `state` is `OPEN`, `MERGED` or `CLOSED`, and `isDraft` tells a draft. Each check run has a `status`, `COMPLETED` when done, and then a `conclusion`; a status context has a `state` instead. gh writes hints to standard error, which is no part of the answer. | 2026-12-19, gh 2.107.0 |
 | Edit in a voyage's worktree | The same setting, with `claude --bg` started in the main checkout | The session writes and edits files in a voyage's worktree. | 2026-12-20, 2.1.353 |
-| A quick voyage on its branch | `git --no-optional-locks rev-list --count refs/heads/<branch> --not <base> --` | The commits that the branch has and its base lacks: none once it has landed. The branch is named in full, as git takes a bare name for a tag of the same name. | 2026-12-20 |
+| A quick voyage on its branch | `git --no-optional-locks rev-list --count refs/heads/<branch> --not <base> --` | The commits that the branch has and its local base lacks: none once it has landed there. The branch is named in full, as git takes a bare name for a tag of the same name. | 2026-12-20 |
 | A worktree's work | `git --no-optional-locks status --porcelain=v2 --branch` | One command: a line for each changed or new file, and `# branch.ab +<ahead> -<behind>` when the branch has an upstream. Without one, `git --no-optional-locks rev-list --count <branch> --not --remotes` counts what no remote has. A plain `git status` refreshes the index and takes `.git/index.lock` to do it: every 3 seconds that made one in six of an agent's `git add` fail. | 2026-12-19 |
 | When a session's turn started, or its last turn ended | The last line of `projects/<folder>/<session id>.jsonl` under Claude Code's folder that is a prompt, or a turn's end | A prompt has `"type":"user"`, no `isMeta`, and text for its `message.content`, as a string or in blocks of type `text`; a tool's result is a user's line too, with blocks of type `tool_result`. A letter handed to a session is a prompt like any other. A turn's end has `"type":"system"` and `"subtype":"turn_duration"`. Claude Code goes on writing the file between turns, such as a `pr-link` line, and one governor's file was changed an hour after its last line: so the file's time of change says nothing. Armada reads the last 8 MB: a turn that started or ended before them has no time. Not made for others to read: what is not as expected is left out. | 2026-12-19, 2.1.353 |
 | Whether a session has a process | `claude agents --json --all` | One with a process has a `pid` and a `status`; one that is `done` and has none has neither. So a session runs when it has a status. | 2026-12-17, 2.1.351 |

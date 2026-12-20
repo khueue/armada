@@ -79,9 +79,9 @@ admiral from starting, Enter on the voyage, or `armada resume <name>`, starts it
 | `q` | Quits. The agents keep running. Esc quits too, once there is nothing for it to put away: first the line that says how the last action went, then a filter, then the news. That holds in verbose mode too. |
 
 A paused voyage keeps its place among the open ones, as one line that says
-`paused`. An archived one, whose worktree is gone, sits at the bottom, under
-ARCHIVED, the one that changed last first. Past nine they fold into one line,
-and Enter on it shows them. So a voyage ends with `p`, then `a` takes its
+`paused`, where a quick one keeps its marks. An archived one, whose worktree
+is gone, sits at the bottom, under ARCHIVED, the one that changed last first.
+Past nine they fold into one line, and Enter on it shows them. So a voyage ends with `p`, then `a` takes its
 worktree and `d` deletes it, each step only after the one before, or `f` takes
 it off the tree, or it stays. Nothing
 happens by itself: no step is taken that you did not ask for.
@@ -137,7 +137,9 @@ A change you ask the governor for it makes itself, as a quick voyage: a
 voyage without an admiral, with its own worktree and branch, so that no
 change goes unseen. It commits there and stops. The tree reads
 `<name> · quick · on its branch` until you say "land it", which fast-forwards
-your default branch, locally, or "open a PR". It writes what it did in the
+your local default branch, or "open a PR", after which the PR is how it
+lands. The mark is about your local branch: after a merged PR it goes when
+you pull, and stays if the PR was squashed. It writes what it did in the
 voyage's `summary.md`, and leaves the voyage for you to pause and archive. It
 edits nothing in your checkout: landing is the one thing it does there.
 `armada new --quick <name>` makes one from a shell, for you to work in by hand.

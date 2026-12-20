@@ -91,8 +91,12 @@ It makes the worktree, the branch and the voyage's folder, and starts
 nobody. It takes no text: it has no admiral, and no agents of its own, so
 `armada send` to one of its roles is refused. Name it as a regular voyage.
 Without `--base` the branch starts from the local default branch, the one
-that landing moves, and that is the `base` in the voyage's `voyage.json`. It prints the worktree's path, relative to the main checkout:
-the voyage's folder is the one that holds it. Then:
+that landing moves, and that is the `base` in the voyage's `voyage.json`.
+The base is a local branch, as landing moves it: a remote's branch is the
+remote's to move. When there is none, the command refuses and says how to
+make one, such as `git branch stable origin/stable`: tell the user, and make
+it on their word. It prints the worktree's path, relative to the main
+checkout: the voyage's folder is the one that holds it. Then:
 
 1. Write `summary.md` in the voyage's folder at once, with the user's words,
    quoted as they said them.
@@ -104,12 +108,16 @@ the voyage's folder is the one that holds it. Then:
    and stop.
 
 The tree reads `<name> · quick · on its branch` while the branch has commits
-that its base lacks, and `<name> · quick` once they have landed. Enter on the
-line shows you: you are the voyage's agent.
+that its local base branch lacks, and `<name> · quick` once they have landed
+there. A merged PR does not clear the mark: the local branch gets the commits
+when the user pulls, and never by hash after a squash. Enter on the line
+shows you: you are the voyage's agent.
 
 **Landing.** "Land it" moves the default branch to the voyage's branch,
-here, and pushes nothing. In the main checkout, `git branch --show-current`
-says where it is:
+here, and pushes nothing. A quick voyage that is a PR lands through the PR:
+on "land it" for one, say so, and neither rebase nor fast-forward, as the
+rebase would rewrite commits that are pushed. In the main checkout,
+`git branch --show-current` says where it is:
 
 - On the default branch: `git merge --ff-only <branch>`. That is the one
   command by which you change the main checkout. When git refuses, as when
@@ -126,7 +134,8 @@ open until the user pauses and archives it.
 
 **A PR.** "Open a PR": in the worktree `git push -u origin <branch>`, then
 `gh pr create`, and record it with `armada pr`, which you run in the
-worktree. Bring `summary.md` up to date. `armada rename <name>` there gives
+worktree. Bring `summary.md` up to date, and again when you learn that the PR
+is merged. `armada rename <name>` there gives
 the voyage another name, and its branch with it while that is not pushed.
 
 **Letters.** You can write to a voyage's admiral, and an admiral to you:
@@ -174,10 +183,11 @@ armada forget --undo <name>
 
 **Looking.** `armada status` shows every voyage that is not forgotten, with its
 PR and agents, and `--json` adds the ids and each voyage's `state`: `open`,
-`paused` or `archived`. A paused voyage is one line that says `paused`, and the
-archived ones are under ARCHIVED. A quick voyage has `"quick": true`, and
-`"onBranch": true` while it waits on its branch. When your own line says
-`old guide`, run `armada guide governor` again. A voyage's folder is
+`paused` or `archived`. A paused voyage is one line that says `paused`, where a
+quick one keeps its marks, and the archived ones are under ARCHIVED. A quick
+voyage has `"quick": true`, and `"onBranch": true` while it waits on its
+branch. When your own line says `old guide`, run `armada guide governor`
+again. A voyage's folder is
 `.armada/voyages/<id>/`: `voyage.json`, what the admiral wrote down, with
 `summary.md` once the course is done, or a quick voyage's `summary.md`;
 `letters/` with every letter, in a folder per reader; and `worktree/`, the

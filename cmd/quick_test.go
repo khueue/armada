@@ -85,8 +85,9 @@ func TestQuickVoyage(t *testing.T) {
 	}
 }
 
-// Without a local copy of the remote's default branch, a quick voyage starts
-// from the remote's.
+// A quick voyage starts from a local branch, the one it lands on: without a
+// local copy of the remote's default branch, or with a base that is none, it
+// is refused, and says how to make one.
 func TestQuickVoyageBase(t *testing.T) {
 	dir := testkit.Repo(t)
 	testkit.Remote(t, dir, "main")
@@ -94,8 +95,14 @@ func TestQuickVoyageBase(t *testing.T) {
 	testkit.Git(t, dir, "remote", "set-head", "origin", "stable")
 	must(t, dir, "init")
 	fakeclaude.Install(t)
+	refused(t, "origin/stable is none: make one, such as `git branch stable origin/stable`", dir, "new", "--quick", "one")
+	refused(t, "missing is none: make one, such as `git branch <branch> missing`", dir, "new", "--quick", "one", "--base", "missing")
+	if voyages, err := voyage.Load(dir); err != nil || len(voyages) != 0 {
+		t.Errorf("voyages: %+v, %v", voyages, err)
+	}
+	testkit.Git(t, dir, "branch", "stable", "origin/stable")
 	must(t, dir, "new", "--quick", "one")
-	if got := find(t, dir, "one").Base; got != "origin/stable" {
+	if got := find(t, dir, "one").Base; got != "stable" {
 		t.Errorf("base: %s", got)
 	}
 	must(t, dir, "new", "--quick", "two", "--base", "main")
