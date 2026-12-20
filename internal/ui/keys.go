@@ -208,11 +208,11 @@ func (m *Model) openGovernor() tea.Cmd {
 // attach shows the selected agent, or the admiral on a voyage's line, and
 // the governor on a quick voyage's: in Rex as a pane beside the tree,
 // elsewhere in this terminal, coming back to the tree when the user leaves
-// the session. A voyage that is paused or archived,
-// or whose admiral or an agent with unread letters does not run, is resumed
-// first: in Rex the selected agent is then shown, and elsewhere Enter again
-// attaches. On the governor's line it shows the governor, and on the
-// heading of the archived voyages it folds them or shows them.
+// the session. A voyage that is paused or archived, or whose admiral or an
+// agent with unread letters does not run, is resumed first: in Rex the
+// selected agent is then shown, and elsewhere Enter again attaches. On the
+// governor's line it shows the governor, and on the heading of the archived
+// voyages it folds them or shows them.
 func (m *Model) attach() tea.Cmd {
 	r := m.current()
 	agent := r.agent

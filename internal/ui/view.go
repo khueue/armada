@@ -254,19 +254,19 @@ type keyHelp struct{ key, does string }
 // that makes a difference.
 func (m *Model) keys() []keyHelp {
 	enter := "attach this terminal to the agent. A paused or archived voyage, or one whose admiral does not run, is resumed first"
+	governor := "attach this terminal to the governor"
+	if m.act.Open != nil {
+		governor = "show the governor beside the tree"
+	}
 	switch {
 	case m.on(foldRow) && m.unfolded:
 		enter = "fold the archived voyages"
 	case m.on(foldRow):
 		enter = "show the archived voyages"
-	case m.on(governorRow) && m.act.Open != nil:
-		enter = "show the governor beside the tree"
 	case m.on(governorRow):
-		enter = "attach this terminal to the governor"
-	case m.on(voyageRow) && m.current().voyage.Quick && m.act.Open != nil:
-		enter = "show the governor beside the tree: it makes the quick voyage's change. A paused or archived one is resumed first"
+		enter = governor
 	case m.on(voyageRow) && m.current().voyage.Quick:
-		enter = "attach this terminal to the governor: it makes the quick voyage's change. A paused or archived one is resumed first"
+		enter = governor + ": it makes the quick voyage's change. A paused or archived one is resumed first"
 	case m.act.Open != nil:
 		enter = "show the voyage's agents beside the tree. A paused or archived voyage, or one whose admiral does not run, is resumed first, without a question: resuming loses nothing"
 	}

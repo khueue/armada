@@ -133,8 +133,7 @@ func TestPausedVoyage(t *testing.T) {
 
 // A quick voyage's line says so, and while it waits on its branch says that
 // too. The PRs stand in the column after the longest name, or after a
-// longer line. It has no
-// agent lines: the governor is its agent.
+// longer line. It has no agent lines: the governor is its agent.
 func TestQuickVoyage(t *testing.T) {
 	views := []voyage.View{
 		{ID: "a", Name: "a", PR: 3, Active: now, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Idle, SessionID: "a"}}},
