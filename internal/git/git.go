@@ -241,11 +241,16 @@ func LocalDefault(root string) string {
 	if !ok || !HasBranch(root, branch) {
 		return base
 	}
-	remotes, err := run(root, "remote")
-	if err != nil || !slices.Contains(strings.Fields(remotes), remote) {
+	if !HasRemote(root, remote) {
 		return base
 	}
 	return branch
+}
+
+// HasRemote says whether the repo has a remote with this name.
+func HasRemote(root, name string) bool {
+	remotes, err := run(root, "remote")
+	return err == nil && slices.Contains(strings.Fields(remotes), name)
 }
 
 // Ahead counts the commits that the branch has and base lacks. The branch is

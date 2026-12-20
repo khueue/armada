@@ -490,9 +490,10 @@ PR" pushes the branch and opens one, which the governor records with
 `armada pr` in the worktree. A quick voyage that is a PR lands through the
 PR: on "land it" for one the governor says so, and neither rebases nor
 fast-forwards, as the rebase would rewrite pushed commits. When it learns
-that the PR is merged, it brings `summary.md` up to date. `armada pr` and `armada rename` are the
-governor's on its quick voyages, and the admirals' on the others: Armada
-checks neither. Armada has no command that lands: the guide names git's.
+that the PR is merged, it brings `summary.md` up to date. `armada pr` and
+`armada rename` are the governor's on its quick voyages, and the admirals' on
+the others: Armada checks neither. Armada has no command that lands: the
+guide names git's.
 
 A landed quick voyage stays open until the user pauses and archives it, as
 any voyage. The governor is busy while it makes one, and its conversation
@@ -1320,8 +1321,15 @@ tests only:
   with running agents.
 - A role file from another repo.
 - The watch on a real event: a review, a comment, a merge or a close.
-- A governor on its guide of quick voyages: starting one when asked for a
-  change, committing and stopping, landing on "land it", and `summary.md`.
+- A governor on its guide of quick voyages, beyond the trial. On 2026-12-20,
+  with the build of 4ca9702, a governor that had read the guide, in a scratch
+  repo, was asked for a typo fix. It started a quick voyage, wrote
+  `summary.md` with the user's words, committed in the worktree and stopped;
+  on "land it" it fast-forwarded the default branch and brought the summary
+  up to date. The tree read `· quick · on its branch`, and then `· quick`.
+  Not tried: "open a PR", the rebase when the default branch has moved, a
+  merge that git refuses, a merged PR, and the governor's inbox and panes on
+  a quick voyage.
 
 Undecided:
 

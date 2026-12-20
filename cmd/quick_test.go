@@ -96,7 +96,13 @@ func TestQuickVoyageBase(t *testing.T) {
 	must(t, dir, "init")
 	fakeclaude.Install(t)
 	refused(t, "origin/stable is none: make one, such as `git branch stable origin/stable`", dir, "new", "--quick", "one")
-	refused(t, "missing is none: make one, such as `git branch <branch> missing`", dir, "new", "--quick", "one", "--base", "missing")
+	// Of a base that names no remote's branch, it says only to name another.
+	for _, base := range []string{"missing", "feature/x"} {
+		out, err := armada(t, dir, "new", "--quick", "one", "--base", base)
+		if err == nil || !strings.HasSuffix(err.Error(), base+" is none: name one with --base") {
+			t.Errorf("base %s: %q, %v", base, out, err)
+		}
+	}
 	if voyages, err := voyage.Load(dir); err != nil || len(voyages) != 0 {
 		t.Errorf("voyages: %+v, %v", voyages, err)
 	}

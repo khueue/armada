@@ -81,9 +81,9 @@ admiral from starting, Enter on the voyage, or `armada resume <name>`, starts it
 A paused voyage keeps its place among the open ones, as one line that says
 `paused`, where a quick one keeps its marks. An archived one, whose worktree
 is gone, sits at the bottom, under ARCHIVED, the one that changed last first.
-Past nine they fold into one line, and Enter on it shows them. So a voyage ends with `p`, then `a` takes its
-worktree and `d` deletes it, each step only after the one before, or `f` takes
-it off the tree, or it stays. Nothing
+Past nine they fold into one line, and Enter on it shows them. So a voyage
+ends with `p`, then `a` takes its worktree and `d` deletes it, each step only
+after the one before, or `f` takes it off the tree, or it stays. Nothing
 happens by itself: no step is taken that you did not ask for.
 
 Open the admiral and tell it the change, and how you want it done: "just

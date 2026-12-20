@@ -82,7 +82,7 @@ func createVoyage(root, name, base, branch, letter string, quick bool) (voyage.V
 		base = git.DefaultBase(root)
 	}
 	if quick && !git.HasBranch(root, base) {
-		return voyage.Voyage{}, notLocal(base)
+		return voyage.Voyage{}, notLocal(root, base)
 	}
 	id := voyage.NewID(root, time.Now())
 	v := voyage.Voyage{
@@ -146,14 +146,14 @@ func createVoyage(root, name, base, branch, letter string, quick bool) (voyage.V
 }
 
 // notLocal says that a quick voyage's base is no local branch, and how to
-// make one. Landing moves the base, and a remote's branch is the remote's:
+// make one from a remote's branch, when it is one. Landing moves the base, and a remote's branch is the remote's:
 // a fetch into its name would make a local branch that hides it.
-func notLocal(base string) error {
-	branch, from := "<branch>", base
-	if _, rest, ok := strings.Cut(base, "/"); ok {
-		branch = rest
+func notLocal(root, base string) error {
+	said := fmt.Sprintf("a quick voyage starts from a local branch, the one it lands on, and %s is none", base)
+	if remote, branch, ok := strings.Cut(base, "/"); ok && git.HasRemote(root, remote) {
+		return fmt.Errorf("%s: make one, such as `git branch %s %s`, or name one with --base", said, branch, base)
 	}
-	return fmt.Errorf("a quick voyage starts from a local branch, the one it lands on, and %s is none: make one, such as `git branch %s %s`, or name one with --base", base, branch, from)
+	return fmt.Errorf("%s: name one with --base", said)
 }
 
 // startAdmiral starts the voyage's admiral with its first prompt, which
