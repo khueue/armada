@@ -62,9 +62,15 @@ func TestQuickVoyage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Nobody writes to its admiral, and it has no agents to stop.
-	stdin = "hello\n"
-	refused(t, "has no admiral", dir, "send", "--voyage", "typo", "admiral", "-")
+	// Nobody writes to its admiral or its roles, and it has no agents to
+	// stop. A refused letter is filed nowhere.
+	for _, to := range []string{"admiral", "shipwright"} {
+		stdin = "hello\n"
+		refused(t, "has no agents of its own: it is the governor's", dir, "send", "--voyage", "typo", to, "-")
+	}
+	if got := find(t, dir, "typo"); got.Count != 0 || len(got.Agents) != 0 {
+		t.Errorf("after the refused letters: %+v", got)
+	}
 	refused(t, "it is a quick voyage, and has none", worktree, "stop", "shipwright")
 
 	// Pause, archive and resume start and stop no admiral.

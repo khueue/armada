@@ -137,7 +137,7 @@ func TestPausedVoyage(t *testing.T) {
 func TestQuickVoyage(t *testing.T) {
 	views := []voyage.View{
 		{ID: "a", Name: "a", PR: 3, Active: now, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Idle, SessionID: "a"}}},
-		{ID: "b", Name: "b", PR: 4, Active: now, Quick: true, OnBranch: true, Agents: []voyage.AgentView{{Role: "shipwright", State: voyage.Idle}}},
+		{ID: "b", Name: "b", PR: 4, Active: now, Quick: true, OnBranch: true},
 		{ID: "c", Name: "c", Active: now, Quick: true},
 		{ID: "d", Name: "d", State: voyage.Archived, Quick: true},
 	}

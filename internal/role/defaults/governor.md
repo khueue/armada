@@ -88,10 +88,10 @@ armada new --quick <name> [--base <branch>]
 ```
 
 It makes the worktree, the branch and the voyage's folder, and starts
-nobody. It takes no text: there is no admiral to write to. Name it as a
-regular voyage. Without `--base` the branch starts from the local default
-branch, the one that landing moves, and that is the `base` in the voyage's
-`voyage.json`. It prints the worktree's path, relative to the main checkout:
+nobody. It takes no text: it has no admiral, and no agents of its own, so
+`armada send` to one of its roles is refused. Name it as a regular voyage.
+Without `--base` the branch starts from the local default branch, the one
+that landing moves, and that is the `base` in the voyage's `voyage.json`. It prints the worktree's path, relative to the main checkout:
 the voyage's folder is the one that holds it. Then:
 
 1. Write `summary.md` in the voyage's folder at once, with the user's words,
