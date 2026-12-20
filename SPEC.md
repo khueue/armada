@@ -10,7 +10,8 @@ the user talks to, and the roles the admiral directs: a lookout, a mutineer,
 a shipwright, a swabbie, a scribe, a surveyor and a watch to begin with. It
 shows every voyage and every agent at a glance, and puts each agent in a pane
 of the Rex terminal so the user can watch it work. Beside the voyages sits a
-governor, an agent the user talks to about the fleet as a whole.
+governor, an agent the user talks to about the fleet as a whole, and which
+makes a small change itself, as a quick voyage.
 
 It is one Go binary. The user runs it to see and manage voyages, and so does
 the governor, on the user's word. The agents run it to write to each other and
@@ -113,7 +114,8 @@ The name is Armada in prose and `armada` as the command.
 ## A voyage's life
 
 **New.** Armada fetches the base, creates the branch and worktree, writes
-`voyage.json`, and starts the admiral in the worktree. Its first message names
+`voyage.json`, and starts the admiral in the worktree. A quick voyage gets
+no admiral, see The governor, and what follows of the admiral is not for it. Its first message names
 the voyage, or says that it has no name yet, names its folder and says to run
 `armada guide` and follow it. A text the voyage is started with is its first
 letter: from the governor when the governor's session started it, and otherwise
@@ -299,6 +301,8 @@ at work, also when it has letters that it has not read. The other agents show
 as idle. An agent that owes nothing comes back with its next letter. An
 admiral that never started is started, with the first message that `armada
 new` would have given it. Resuming a paused or archived voyage opens it again.
+A quick voyage has no agents to restart: resuming it opens it again, and
+makes its worktree again when that is gone.
 
 Whenever the worktree is missing, as for an archived voyage, resume first makes
 it again from the branch, at the path `voyage.json` records, so that Claude
@@ -734,7 +738,7 @@ voyage's place in the same way, in one pane, and a voyage takes the
 governor's. A pane is a view of a session, so closing it stops nothing, and
 opening it again shows the whole conversation. Only panes Armada labelled
 are closed: the user's own panes in the tab are left alone. On a voyage's
-line Enter focuses the admiral.
+line Enter focuses the admiral, and on a quick voyage's it shows the governor.
 
 Keys: up and down (or `k` and `j`) move, Enter as above, `/` filters, `n`
 starts a voyage, `p` pauses the selected one, `a` archives it, `f` forgets it,

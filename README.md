@@ -16,13 +16,13 @@ I had just started testing Rex while I was reading Steve Yegge's posts about his
 
 So Armada became a small tool to standardise my workflow, while helping me keep track of all the work being done, see what the agents are doing, and easily switch between everything. My workflow is basically: create a plan, then challenge, implement and review it. This works great for most of my work, so this is the default workflow out-of-the-box.
 
-It doesn't fit your needs? That's cool! Armada relies only on the "governor" (which you don't have to use), and that each voyage has an "admiral". Other than that, you should be able to customize any roles to your liking. They communicate by sending (file-based) letters to each other like this, where there is a sole governor and one admiral per voyage:
+It doesn't fit your needs? That's cool! Armada relies only on the "governor" (which you don't have to use), and that each voyage but a quick one has an "admiral". Other than that, you should be able to customize any roles to your liking. They communicate by sending (file-based) letters to each other like this, where there is a sole governor and one admiral per voyage that is not quick:
 
 ```
 governor <-> admiral <-> any other roles
 ```
 
-You create a voyage when you want something bigger, and simply talk to the governor for the smaller stuff.
+You create a voyage when you want something bigger, and simply talk to the governor for the smaller stuff: it makes that a quick voyage, so that it is tracked too.
 
 But hasn't this been done a million times over? Probably, and I don't really care. I wanted to explore Rex's beautiful API-based terminal handling, while putting hats on my agents. They are like pets now.
 
