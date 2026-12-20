@@ -47,7 +47,7 @@ var stopCmd = &cobra.Command{
 // stoppable says why the named one cannot be stopped, if so. An agent of the
 // voyage can, also when its role's file is gone.
 func stoppable(v voyage.Voyage, name string) error {
-	others := v.Roles()[1:] // the admiral is the first
+	others := v.Others()
 	switch {
 	case name == role.Admiral:
 		return fmt.Errorf("the admiral is the user's session, and is not stopped: `armada pause` stops the voyage's agents")
@@ -55,6 +55,8 @@ func stoppable(v voyage.Voyage, name string) error {
 		return fmt.Errorf("the governor is no agent of a voyage: `armada governor --pause` stops its session")
 	case slices.Contains(others, name):
 		return nil
+	case len(others) == 0 && v.Quick:
+		return cmp.Or(role.CheckName(name), fmt.Errorf("voyage %s has no agent %q: it is a quick voyage, and has none", v.Name, name))
 	case len(others) == 0:
 		return cmp.Or(role.CheckName(name), fmt.Errorf("voyage %s has no agent %q: it has only its admiral", v.Name, name))
 	}

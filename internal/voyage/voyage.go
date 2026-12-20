@@ -61,6 +61,9 @@ type Voyage struct {
 	Base     string `json:"base"`
 	Worktree string `json:"worktree"`
 	PR       int    `json:"pr,omitzero"`
+	// Quick is set on a voyage that the governor makes itself, in the
+	// worktree: it has no admiral.
+	Quick bool `json:"quick,omitzero"`
 	// State is Open, Paused or Archived.
 	State string `json:"state,omitempty"`
 	// Closed is read from a voyage.json written before State, and never
@@ -108,9 +111,13 @@ type Agent struct {
 
 // Roles lists the voyage's roles in the order the screen shows them: the
 // admiral, then the others as they got their first letter, then any agent
-// without one. The governor is no part of a voyage.
+// without one. The governor is no part of a voyage, and a quick voyage has
+// no admiral.
 func (v Voyage) Roles() []string {
 	roles := []string{role.Admiral}
+	if v.Quick {
+		roles = nil
+	}
 	add := func(name string) {
 		if name != role.Governor && !slices.Contains(roles, name) {
 			roles = append(roles, name)
@@ -123,4 +130,9 @@ func (v Voyage) Roles() []string {
 		add(name)
 	}
 	return roles
+}
+
+// Others lists the voyage's roles but the admiral.
+func (v Voyage) Others() []string {
+	return slices.DeleteFunc(v.Roles(), func(name string) bool { return name == role.Admiral })
 }

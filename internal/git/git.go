@@ -231,6 +231,32 @@ func DefaultBase(root string) string {
 	return current
 }
 
+// LocalDefault says what the default branch is here: the local branch that
+// DefaultBase is the remote's copy of, when there is one, and otherwise
+// DefaultBase itself. A quick voyage starts from it, and lands on it.
+func LocalDefault(root string) string {
+	base := DefaultBase(root)
+	remote, branch, ok := strings.Cut(base, "/")
+	if !ok || !HasBranch(root, branch) {
+		return base
+	}
+	remotes, err := run(root, "remote")
+	if err != nil || !slices.Contains(strings.Fields(remotes), remote) {
+		return base
+	}
+	return branch
+}
+
+// Ahead counts the commits that the branch has and base lacks. The branch is
+// named in full, as git takes a bare name for a tag when there is one.
+func Ahead(root, base, branch string) (int, error) {
+	out, err := run(root, "--no-optional-locks", "rev-list", "--count", "refs/heads/"+branch, "--not", base, "--")
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(out)
+}
+
 // MergeFile brings the changes between original and theirs into ours, as a
 // three-way merge of text does, and says whether that went without a
 // conflict. The merged text is "" when it did not.

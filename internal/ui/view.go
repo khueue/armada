@@ -263,6 +263,10 @@ func (m *Model) keys() []keyHelp {
 		enter = "show the governor beside the tree"
 	case m.on(governorRow):
 		enter = "attach this terminal to the governor"
+	case m.on(voyageRow) && m.current().voyage.Quick && m.act.Open != nil:
+		enter = "show the governor beside the tree: it makes the quick voyage's change. A paused or archived one is resumed first"
+	case m.on(voyageRow) && m.current().voyage.Quick:
+		enter = "attach this terminal to the governor: it makes the quick voyage's change. A paused or archived one is resumed first"
 	case m.act.Open != nil:
 		enter = "show the voyage's agents beside the tree. A paused or archived voyage, or one whose admiral does not run, is resumed first, without a question: resuming loses nothing"
 	}
@@ -287,7 +291,7 @@ func (m *Model) keys() []keyHelp {
 		{"d", del},
 	}
 	if m.governor != nil {
-		keys = append(keys, keyHelp{"g", "open the governor, who starts, pauses, archives, resumes and forgets voyages, makes small changes and answers questions"})
+		keys = append(keys, keyHelp{"g", "open the governor, who starts, pauses, archives, resumes and forgets voyages, makes the quick ones itself and answers questions"})
 	}
 	return append(keys,
 		keyHelp{"v", "leave verbose mode: fold these keys, and the details of the voyages and the agents"},

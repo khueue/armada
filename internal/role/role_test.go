@@ -145,9 +145,9 @@ func TestDefaults(t *testing.T) {
 		}
 	}
 
-	// The governor starts, closes and resumes voyages, makes small changes
-	// and answers questions. It has every tool, the user's connectors among
-	// them: a ticket is read with whatever reads it.
+	// The governor starts, closes and resumes voyages, makes the quick ones
+	// itself and answers questions. It has every tool, the user's connectors
+	// among them: a ticket is read with whatever reads it.
 	governor, _ := Find(root, Governor)
 	if len(governor.Tools) != 0 || !strings.Contains(governor.Guide, "armada new <name> [--base <branch>] -- ") || !strings.Contains(governor.Guide, "armada forget <name>\n") {
 		t.Errorf("the governor: tools %v", governor.Tools)
@@ -170,6 +170,13 @@ func TestDefaults(t *testing.T) {
 	}
 	if !strings.Contains(governor.Guide, "`summary.md`") {
 		t.Error("the governor's guide: a voyage's summary")
+	}
+	// It makes a quick voyage's change in the worktree, and lands it only on
+	// the user's word, with the one command that changes the main checkout.
+	for _, text := range []string{"armada new --quick <name> [--base <branch>]\n", "you edit no tracked file in the main checkout", "Write `summary.md` in the voyage's folder at once", "`git merge --ff-only <branch>`. That is the one command by which you change the main checkout.", "`git fetch . <branch>:<default>`", "`git rebase <default>`", "unless the user says so for that voyage"} {
+		if !strings.Contains(strings.Join(strings.Fields(governor.Guide), " "), strings.Join(strings.Fields(text), " ")) && !strings.Contains(governor.Guide, text) {
+			t.Errorf("the governor's guide lacks %q", text)
+		}
 	}
 	// Most of a resumed voyage's agents can stay stopped.
 	if !strings.Contains(strings.Join(strings.Fields(governor.Guide), " "), "The rest stay `stopped` until their next letter") {

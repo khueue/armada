@@ -31,6 +31,9 @@ var sendCmd = &cobra.Command{
 		if v.State != voyage.Open {
 			return fmt.Errorf("voyage %s is %s: `armada resume %s` opens it again", v.Name, v.State, v.Name)
 		}
+		if v.Quick && to == role.Admiral {
+			return fmt.Errorf("voyage %s is a quick one, and has no admiral: the governor makes its change", v.Name)
+		}
 		// A letter to nobody would wait for ever.
 		if to != role.Governor {
 			if _, err := role.Find(root, to); err != nil {

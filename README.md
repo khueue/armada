@@ -8,7 +8,7 @@
   <img src="assets/demo/full-view.png" alt="Armada in Rex: the tree of voyages on the left, and beside it the open voyage's admiral, mutineer, shipwright, surveyor, lookout, watch, swabbie and scribe, each in a pane">
 </p>
 
-Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the voyage's agents aligned. Beside the voyages sits a governor, who starts, pauses, archives, resumes and forgets voyages, makes small changes and answers questions.
+Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the voyage's agents aligned. Beside the voyages sits a governor, who starts, pauses, archives, resumes and forgets voyages, makes the quick ones itself and answers questions.
 
 ## Why?
 
@@ -129,10 +129,18 @@ the admiral's first letter.
 It also pauses, archives, resumes and forgets voyages when you ask, by name or
 by a rule such as "pause every voyage that is finished and pushed": it checks
 each one first, and says which it left and why. Before it archives one that
-would lose something, it shows you what, and waits for your yes. It makes small changes in your own
-checkout, as any Claude session does, and answers questions about the fleet.
-Deleting a voyage stays yours, and so does the go on a plan, which you give
-the admiral.
+would lose something, it shows you what, and waits for your yes. It answers
+questions about the fleet. Deleting a voyage stays yours, and so does the go
+on a plan, which you give the admiral.
+
+A change you ask the governor for it makes itself, as a quick voyage: a
+voyage without an admiral, with its own worktree and branch, so that no
+change goes unseen. It commits there and stops. The tree reads
+`<name> · quick · on its branch` until you say "land it", which fast-forwards
+your default branch, locally, or "open a PR". It writes what it did in the
+voyage's `summary.md`, and leaves the voyage for you to pause and archive. It
+edits nothing in your checkout: landing is the one thing it does there.
+`armada new --quick <name>` makes one from a shell, for you to work in by hand.
 
 What it should know of your repo, such as how you name voyages, goes in
 `.armada/roles/governor.md`. When that file changes, its line says `old guide`:

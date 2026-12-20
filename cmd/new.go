@@ -17,6 +17,7 @@ import (
 var (
 	newBase   string
 	newBranch string
+	newQuick  bool
 )
 
 // user is who a letter is from when no agent wrote it.
@@ -24,7 +25,7 @@ const user = "user"
 
 var newCmd = &cobra.Command{
 	Use:   "new [name] [-- <first letter to the admiral>]",
-	Short: "Create a voyage: its worktree, its folder and its admiral",
+	Short: "Create a voyage: its worktree, its folder and its admiral, or with --quick no admiral",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
 		if err != nil {
@@ -34,7 +35,10 @@ var newCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		v, err := createVoyage(root, given, newBase, newBranch, letter)
+		if newQuick && letter != "" {
+			return errors.New("a quick voyage has no admiral to write to: leave out the -- and what follows it")
+		}
+		v, err := createVoyage(root, given, newBase, newBranch, letter, newQuick)
 		if err != nil {
 			return err
 		}
@@ -63,12 +67,18 @@ func nameAndLetter(args []string, dash int) (name, letter string, err error) {
 
 // createVoyage makes a voyage: its worktree, its folder and its admiral.
 // letter, if any, is the voyage's first, to the admiral: from the governor
-// when its session runs this, and otherwise from the user.
-func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error) {
+// when its session runs this, and otherwise from the user. A quick voyage
+// gets no admiral, and starts from the local default branch, which is the
+// one it lands on.
+func createVoyage(root, name, base, branch, letter string, quick bool) (voyage.Voyage, error) {
 	if err := nameFree(root, name); err != nil {
 		return voyage.Voyage{}, err
 	}
-	if base == "" {
+	switch {
+	case base != "":
+	case quick:
+		base = git.LocalDefault(root)
+	default:
 		base = git.DefaultBase(root)
 	}
 	id := voyage.NewID(root, time.Now())
@@ -78,11 +88,12 @@ func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error
 		Branch:   branch,
 		Base:     base,
 		Worktree: voyage.WorktreeOf(id),
+		Quick:    quick,
 		State:    voyage.Open,
 		Agents:   map[string]voyage.Agent{},
 		Folder:   voyage.FolderOf(root, id),
 	}
-	// A voyage without a name goes by its id until the admiral names it.
+	// A voyage without a name goes by its id until it is given one.
 	if name == "" {
 		v.Name = id
 	}
@@ -94,7 +105,7 @@ func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error
 	}
 
 	// Nothing is made when there is no role to start.
-	if _, err := role.Find(root, role.Admiral); err != nil {
+	if _, err := role.Find(root, role.Admiral); err != nil && !quick {
 		return v, err
 	}
 	if err := git.Fetch(root, v.Base); err != nil {
@@ -106,6 +117,9 @@ func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error
 	}
 	if err := v.Save(); err != nil {
 		return v, err
+	}
+	if quick {
+		return v, nil
 	}
 
 	if letter != "" {
@@ -186,7 +200,8 @@ func options(r role.Role) claude.Options {
 }
 
 func init() {
-	newCmd.Flags().StringVar(&newBase, "base", "", "what the voyage's branch starts from (default: the remote's default branch)")
+	newCmd.Flags().StringVar(&newBase, "base", "", "what the voyage's branch starts from (default: the remote's default branch, or for a quick voyage the local one)")
+	newCmd.Flags().BoolVar(&newQuick, "quick", false, "start no admiral: the governor, or you, make the change in the worktree")
 	newCmd.Flags().StringVar(&newBranch, "branch", "", "the voyage's branch (default: the voyage's name, or armada/<id> without one)")
 	rootCmd.AddCommand(newCmd)
 }

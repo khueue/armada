@@ -843,3 +843,43 @@ func TestEnterResumes(t *testing.T) {
 		t.Errorf("outside Rex: %s", got)
 	}
 }
+
+// A quick voyage has no admiral: Enter on it shows the governor, its agent.
+// In Rex Open does that, after a resume when the voyage needs one; elsewhere
+// Enter attaches to the governor, or resumes the voyage first.
+func TestEnterOnAQuickVoyage(t *testing.T) {
+	views := []voyage.View{
+		{ID: "o", Name: "o", State: voyage.Open, Active: time.Now(), Quick: true},
+		{ID: "p", Name: "p", State: voyage.Paused, Active: time.Now(), Quick: true},
+	}
+	var calls []string
+	act := Actions{
+		Open:     func(name, role string) error { calls = append(calls, "open "+name+" "+role); return nil },
+		Resume:   func(name string) (string, error) { calls = append(calls, "resume "+name); return "resumed", nil },
+		Governor: func() (string, error) { calls = append(calls, "governor"); return "", nil },
+	}
+	enter := func(act Actions) string {
+		t.Helper()
+		calls = nil
+		m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, act)
+		m.Update(m.refresh())
+		press(m, "v")
+		if got := strings.Join(strings.Fields(shown(m)), " "); !strings.Contains(got, "the governor beside the tree: it makes the quick voyage's change") && !strings.Contains(got, "attach this terminal to the governor: it makes") {
+			t.Errorf("the keys: %s", got)
+		}
+		for range 2 {
+			if cmd := press(m, "enter"); cmd != nil {
+				m.Update(cmd())
+			}
+			press(m, "j")
+		}
+		return strings.Join(calls, ", ")
+	}
+	if got := enter(act); got != "open o , open p " {
+		t.Errorf("in Rex: %s", got)
+	}
+	act.Open = nil
+	if got := enter(act); got != "governor, resume p" {
+		t.Errorf("outside Rex: %s", got)
+	}
+}

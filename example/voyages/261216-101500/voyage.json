@@ -1,0 +1,8 @@
+{
+  "name": "readme-typo",
+  "branch": "readme-typo",
+  "base": "main",
+  "worktree": ".armada/voyages/261216-101500/worktree",
+  "quick": true,
+  "agents": {}
+}
