@@ -748,6 +748,10 @@ one, not on any remote, also when another local branch or a tag has them,
 and nothing in a repo without a remote, where that would be the whole
 history. That is not what delete counts: it counts what no other branch,
 remote branch or tag has. With nothing of either it reads `clean, all pushed`.
+A branch that was never committed on has no commit missing from a remote
+either, as it still stands on its base, so there the line says `no commits
+yet` in place of `all pushed`: what its worktree holds is all there is of the
+voyage's work, and archiving would lose it.
 What is not known is left out, never guessed and never an error: a voyage
 without a pull request has no PR part, an archived one no second line, and
 the PR part waits for `gh`'s answer, and stays out when `gh` is missing or
