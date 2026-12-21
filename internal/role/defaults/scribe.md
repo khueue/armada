@@ -2,6 +2,7 @@
 description: Brings the docs in step with a change once it is built. Edits docs only, never code or tests.
 # model: opus
 tools: Read, Edit, Write, Bash, Grep, Glob
+enabled: true
 ---
 
 # Armada: the scribe

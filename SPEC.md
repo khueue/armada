@@ -317,8 +317,8 @@ command, as Claude Code names a session to the commands it runs, in
 session, as in a shell, it is the user. From a session Armada does not know, or
 of another voyage, nothing is sent. The voyage is the one whose worktree the
 command runs in, or the one `--voyage` names, which is how the governor writes.
-A letter is refused when it is empty, when it is to a role that has no file, or
-when the voyage is not open.
+A letter is refused when it is empty, when it is to a role that has no file or
+is turned off, or when the voyage is not open.
 
 **Reading.** `armada inbox` says how many unread letters the caller has, and
 prints them whole, the oldest first, each under a line with its number, who
@@ -827,6 +827,10 @@ You review one change against its plan…
   on the user's default.
 - **`tools`:** the built-in Claude Code tools the agent gets. Without it,
   all of them.
+- **`enabled`:** `true` or `false`. Without it the role is on. A role that
+  is off is as one whose file is missing, see below. Any other value is an
+  error that names the file and the line, and so is the line in
+  `admiral.md` or `governor.md`, which cannot be turned off.
 - **`default`:** Armada's own line, in a file that started as one of its
   defaults: the mark of that default, by which a new build updates the
   file, see Updates. A file without it is the user's alone.
@@ -840,11 +844,21 @@ the line. A role's name is its file's: lower case letters, digits and `-`.
 
 The files are the roles: Armada has no others. A set-up writes nine, each with
 its `model` line commented out with a `#`, so they run on the user's default
-until the user removes the `#`. From then on the files are the user's. A file
+until the user removes the `#`, and the seven roles of a voyage with
+`enabled: true`. From then on the files are the user's. A file
 that is removed is a role that is gone, and without `admiral.md` no voyage
 starts. `armada init` writes a deleted one again, as that is asking for it.
 Asked for a role that has no file, Armada says so: for one it comes with, that
 `armada init` writes it again, and for any other, the roles there are.
+
+**Turning a role off.** `enabled: false` keeps a role's file and leaves the
+role out: the admiral's list does not name it, `armada send` to it is refused
+with the file whose `enabled: true` turns it on, and nothing starts or
+continues its agent, so `armada resume` leaves it stopped and names it as
+for a role that is gone. Its guide still prints, and `armada role ls` lists it
+as turned off. An agent of the role that works when it is turned off is not
+stopped: it ends its turn, and its letters to the admiral arrive. Armada keeps
+nothing more of it: the file is read when an agent would start or continue.
 
 One of the nine is `governor.md`, the governor's guide. It is a role file in
 its form, and may name a model and tools, but it is no role of a voyage: it
@@ -1004,7 +1018,7 @@ For the user:
 | `armada` | Opens the screen. In a repo without `.armada/` the screen first offers to set it up, see The screen. |
 | `armada version` | Prints which build this is, as Go stamped it: the tag, for a build from a tagged commit, and otherwise the commit's time and hash, with `+dirty` when the checkout had changes that were not committed. `armada --version` says the same. |
 | `armada init` | Creates `.armada/` with the roles Armada comes with, and adds it to `.gitignore` unless git ignores it already. `--no-ignore` leaves `.gitignore` as it is, for a repo that checks in some of `.armada/`. Run again it updates the role files, and writes again a default that was deleted, see Updates. It says what it did. |
-| `armada role ls` | Lists the roles with their model, tools and description, and for a file that follows a default whether it is unchanged or changed. |
+| `armada role ls` | Lists the roles with their model, tools and description, a role that is turned off as such, and for a file that follows a default whether it is unchanged or changed. |
 | `armada role edit` | Opens Claude Code in the terminal, in the main checkout, to change, create, rename or remove a role with the user, see Roles. When the session ends Armada reads every role file. It names what is wrong with one, and a role without a description. When a file changed while a voyage is open it says that the agents under way keep the guide they have read, and when the governor's guide changed it says how the governor gets the new one. |
 | `armada new [name]` | Creates the voyage: worktree, folder, and the admiral. `--base` and `--branch` name another base and branch than those under State. Text after `--` is the voyage's first letter, to the admiral. More than one word before the `--`, and a `--` with no text after it, are refused. |
 | `armada governor` | Makes sure the governor's session runs, see The governor. In Rex it then shows the governor to the right of the pane it is run in, in place of a voyage shown there, and focuses it; elsewhere it says how to attach. It says when the governor follows an old guide. `--pause` stops the session and keeps it, and `--end` ends a paused one's session, so that the next starts anew. |
@@ -1020,7 +1034,7 @@ For the agents. Inside a voyage's worktree the worktree names the voyage:
 
 | Command | Does |
 | --- | --- |
-| `armada guide [role]` | Prints a role's guide from its file, followed by how letters are read and written. Without a role it prints the admiral's, followed by the roles it can write to and their descriptions: every role but itself and the governor. The governor's is printed as it is. When the governor's own session asks for the governor's guide, Armada notes which guide it read, see The governor. |
+| `armada guide [role]` | Prints a role's guide from its file, followed by how letters are read and written. Without a role it prints the admiral's, followed by the roles it can write to and their descriptions: every role but itself, the governor and those turned off. The governor's is printed as it is. When the governor's own session asks for the governor's guide, Armada notes which guide it read, see The governor. |
 | `armada send <to> <file>` | Files a letter to a role, the admiral or the governor, and tells it so, see Letters. `-` reads the letter from stdin. `--voyage <name>` names the voyage from outside its worktree. It prints the letter's number, where it is and what was done with its reader. If a role does not start or continue, the letter stays in the inbox and Armada says so. A role that is started gets its pane where a tab shows the voyage; continuing closes the pane an agent had, so Armada opens it again in the same place. |
 | `armada inbox` | Prints how many unread letters the caller has, and then the letters, each with its number, its writer and where it is, and marks them read, see Letters. With none it says so. |
 | `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the admiral's guide says to change the name and the branch with this command only, and the shipwright's and surveyor's guides leave the branch alone. |

@@ -391,3 +391,58 @@ func TestRecordFormat(t *testing.T) {
 		t.Errorf("a record of nulls: %+v, %v", rec, err)
 	}
 }
+
+// The build that brought the "enabled" line to the roles of a voyage reaches
+// a repo set up by the build before, by the usual update.
+func TestEnabledLine(t *testing.T) {
+	root := t.TempDir()
+	rec := Record{Layout: Layout, Version: "v1", Defaults: map[string][]string{}}
+	before := map[string]string{}
+	for _, name := range role.Defaults() {
+		fresh, _ := role.Default(name)
+		old := strings.Replace(fresh, "enabled: true\n", "", 1)
+		before[name] = old
+		testkit.Write(t, role.File(root, name), role.Mark(old))
+		testkit.Write(t, Original(root, role.Hash(old)), old)
+		rec.Defaults[name] = []string{role.Hash(old)}
+	}
+	if err := rec.save(root); err != nil {
+		t.Fatal(err)
+	}
+	// The user has their own model for the shipwright, on the line two above
+	// the new one, and their own tools for the surveyor, on the line beside
+	// it.
+	shipwright := strings.Replace(role.Mark(before["shipwright"]), "# model: opus", "model: haiku", 1)
+	testkit.Write(t, role.File(root, "shipwright"), shipwright)
+	surveyor := strings.Replace(role.Mark(before["surveyor"]), "tools: Read, Bash, Grep, Glob", "tools: Read, Grep", 1)
+	testkit.Write(t, role.File(root, "surveyor"), surveyor)
+
+	report, err := Run(root, "v2", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := actions(report)
+	for _, want := range []string{"lookout replaced", "mutineer replaced", "scribe replaced", "swabbie replaced", "watch replaced", "shipwright merged", "surveyor conflict"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("want %q in %v", want, got)
+		}
+	}
+	// Each file that was replaced or merged says it is on, and keeps what
+	// the user changed. The one in conflict is left as it is, and is on as
+	// a file without the line is.
+	for _, name := range []string{"lookout", "shipwright"} {
+		r, err := role.Find(root, name)
+		if err != nil || r.Off || !strings.Contains(testkit.Read(t, role.File(root, name)), "\nenabled: true\n") {
+			t.Errorf("%s: %+v, %v", name, r, err)
+		}
+	}
+	if r, _ := role.Find(root, "shipwright"); r.Model != "haiku" {
+		t.Errorf("the shipwright lost its model: %q", r.Model)
+	}
+	if text := testkit.Read(t, role.File(root, "surveyor")); text != surveyor {
+		t.Errorf("the surveyor in conflict was written: %q", text)
+	}
+	if r, err := role.FindEnabled(root, "surveyor"); err != nil || r.Off {
+		t.Errorf("the surveyor in conflict: %+v, %v", r, err)
+	}
+}

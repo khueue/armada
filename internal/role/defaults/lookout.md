@@ -2,6 +2,7 @@
 description: Finds out how things stand before there is a plan: how the code works now, what exists already, what the docs and the web say. Reports, and does not judge or edit.
 # model: fable
 tools: Read, Bash, Grep, Glob, WebSearch, WebFetch
+enabled: true
 ---
 
 # Armada: the lookout

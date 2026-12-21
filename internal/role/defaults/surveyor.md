@@ -2,6 +2,7 @@
 description: Reviews a change against what was asked for, with CI output and what it can verify itself. Does not edit.
 # model: fable
 tools: Read, Bash, Grep, Glob
+enabled: true
 ---
 
 # Armada: the surveyor

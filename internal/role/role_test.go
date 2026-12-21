@@ -31,6 +31,12 @@ func TestParse(t *testing.T) {
 			t.Errorf("%q: %+v, %v", text, r, err)
 		}
 	}
+	// A role is on unless its file says "enabled: false".
+	for text, off := range map[string]bool{"Guide.\n": false, "---\nenabled: true\n---\n": false, "---\n enabled : false \n---\n": true} {
+		if r, err := Parse(text); err != nil || r.Off != off {
+			t.Errorf("%q: %+v, %v", text, r, err)
+		}
+	}
 	// Settings with nothing under them leave the guide empty.
 	if r, err := Parse("---\nmodel: opus\n---"); err != nil || r.Model != "opus" || r.Guide != "" {
 		t.Errorf("settings only: %+v, %v", r, err)
@@ -38,7 +44,9 @@ func TestParse(t *testing.T) {
 
 	// What is wrong is said with the number of its line.
 	for text, want := range map[string]string{
-		"---\nmodel: x\n\ncolour: red\n---\n": `4: unknown setting "colour": the settings are description, model and tools`,
+		"---\nmodel: x\n\ncolour: red\n---\n": `4: unknown setting "colour": the settings are description, model, tools and enabled`,
+		"---\nenabled: yes\n---\n":            `2: "enabled" is true or false, not "yes"`,
+		"---\nenabled:\n---\n":                `2: "enabled" is true or false, not ""`,
 		"---\nstage: review\n---\n":           `2: unknown setting "stage"`,
 		"---\n# fine\nmodel\n---\n":           `3: want "name: value", got "model"`,
 		"---\nmodel: x\n":                     `1: the settings start with "---" and have no closing "---"`,
@@ -110,6 +118,11 @@ func TestDefaults(t *testing.T) {
 		data, _ := os.ReadFile(File(root, r.Name))
 		if r.Description == "" || r.Model != "" || !strings.Contains(string(data), "\n# model: ") {
 			t.Errorf("%s: description %q, model %q", r.Name, r.Description, r.Model)
+		}
+		// The roles of a voyage say that they are on; the admiral and the
+		// governor cannot be turned off, and do not.
+		if on := strings.Contains(string(data), "\nenabled: true\n"); r.Off || on == (r.Name == Admiral || r.Name == Governor) {
+			t.Errorf("%s: off %v, an enabled line %v", r.Name, r.Off, on)
 		}
 		if r.Name == Admiral || r.Name == Governor {
 			continue
@@ -286,6 +299,31 @@ func TestLoadAndFind(t *testing.T) {
 	if _, err := Find(root, "../admiral"); err == nil || !strings.Contains(err.Error(), "invalid role name") {
 		t.Errorf("a name that is a path: %v", err)
 	}
+
+	// A role that is turned off reads, and is refused for an agent with
+	// what turns it on.
+	testkit.Write(t, File(root, "zeta"), "---\ndescription: Last.\nenabled: false\n---\nZ.\n")
+	if r, err := Find(root, "zeta"); err != nil || !r.Off {
+		t.Errorf("a role turned off: %+v, %v", r, err)
+	}
+	if _, err := FindEnabled(root, "zeta"); err == nil || err.Error() != `role "zeta" is turned off: "enabled: true" in `+filepath.Join(".armada", "roles", "zeta.md")+" turns it on" {
+		t.Errorf("a role turned off, for an agent: %v", err)
+	}
+	if r, err := FindEnabled(root, "aaa"); err != nil || r.Off {
+		t.Errorf("a role that is on: %+v, %v", r, err)
+	}
+	if _, err := FindEnabled(root, "captain"); err == nil || !strings.HasPrefix(err.Error(), `no role "captain"`) {
+		t.Errorf("a role without a file, for an agent: %v", err)
+	}
+	// The admiral cannot be turned off: its line is an error, on or off.
+	admiral := File(root, Admiral)
+	for _, value := range []string{"true", "false"} {
+		testkit.Write(t, admiral, "---\n# note\nenabled: "+value+"\n---\nLeads.\n")
+		if _, err := Load(root); err == nil || err.Error() != admiral+`:3: the admiral cannot be turned off: leave out the "enabled" setting` {
+			t.Errorf("the admiral, enabled: %s: %v", value, err)
+		}
+	}
+	testkit.Write(t, admiral, "Leads.\n")
 
 	// A file that does not read well stops the whole list, and names itself.
 	broken := File(root, "broken")
