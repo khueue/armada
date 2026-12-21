@@ -2,6 +2,7 @@
 description: Challenges a plan or a PR. Is this what the user wants, and is there a simpler way? Does not review correctness.
 # model: fable
 tools: Read, Bash, Grep, Glob, WebSearch, WebFetch
+enabled: true
 ---
 
 # Armada: the mutineer

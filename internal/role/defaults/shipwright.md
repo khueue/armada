@@ -2,6 +2,7 @@
 description: Implements a plan or what a letter asks for in the worktree, runs the repo's checks and commits locally. Never pushes.
 # model: opus
 tools: Read, Edit, Write, Bash, Grep, Glob
+enabled: true
 ---
 
 # Armada: the shipwright

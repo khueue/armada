@@ -190,9 +190,11 @@ You review one change against its plan…
 `description` says what the role is for: you and the admiral choose a role
 by it. `model` and `tools` are optional: without them the agent gets your
 default model and every tool. The role files start with the `model` line
-commented out: remove the `#` to use it. The text below is the role's guide.
-Armada adds to it how the agent reads and writes letters. A change counts
-from the agent's next start.
+commented out: remove the `#` to use it. `enabled: false` turns a role off:
+the admiral is not told of it and no agent of it starts, until
+`enabled: true` turns it on again. The admiral and the governor cannot be
+turned off. The text below is the role's guide. Armada adds to it how the
+agent reads and writes letters. A change counts from the agent's next start.
 
 A file that Armada wrote also has a line `default: <mark>`, which says
 which of Armada's defaults it started from. With a new build, Armada

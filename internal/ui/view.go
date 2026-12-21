@@ -68,28 +68,19 @@ func (m *Model) head() string {
 	}
 	b.WriteString(m.cut(dimStyle.Render("repo: ") + repoStyle.Render(m.repo)))
 	b.WriteString("\n\n")
-	// A repo without a fleet has nothing to filter.
-	if !m.fresh {
-		b.WriteString(m.cut(m.bar()))
-		b.WriteString("\n\n")
-	}
 	return b.String()
 }
 
-// body is the tree, in at most the given number of lines, or what stands in
-// its place.
+// body is what stands under the head, in at most the given number of lines:
+// the governor's line, the filter under it, as it filters the voyages and
+// not the governor, and the voyages. The first two stay where they are, and
+// the voyages scroll under them. A repo without a fleet has a welcome there.
 func (m *Model) body(room int) string {
-	switch {
-	case m.err != nil:
-		return needsStyle.Render(fmt.Sprintf("Error: %v", m.err)) + "\n"
-	case !m.loaded:
-		return "Loading…\n"
-	case m.fresh:
+	if m.fresh {
 		return prose(m.welcome, m.room()) + "\n"
 	}
 	var b strings.Builder
-	first, end := m.visible(room)
-	for i := first; i < end; i++ {
+	line := func(i int) {
 		if i == m.selected {
 			b.WriteString(barMark)
 			b.WriteString(m.cut(m.beside.gutter(m.rows[i], barLook) + m.rows[i].lit))
@@ -98,19 +89,35 @@ func (m *Model) body(room int) string {
 		}
 		b.WriteString("\n")
 	}
-	// Without a voyage to show, the tree says why, under the governor.
-	none := ""
+	// pin is the first row that scrolls: the one after the governor's line
+	// and the empty line under it. A pane too low to hold those, the filter
+	// and a line of the voyages pins only the filter, and the governor's
+	// line scrolls with the voyages under it.
+	const pinned = 5 // the governor, the filter, an empty line under each, and a voyage's line
+	pin := 0
+	if m.err == nil && m.loaded && len(m.rows) > 0 && m.rows[0].kind == governorRow && (m.height == 0 || room >= pinned) {
+		line(0)
+		b.WriteString("\n")
+		pin = min(2, len(m.rows))
+	}
+	b.WriteString(m.cut(m.bar()))
+	b.WriteString("\n\n")
+	switch {
+	case m.err != nil:
+		return b.String() + needsStyle.Render(fmt.Sprintf("Error: %v", m.err)) + "\n"
+	case !m.loaded:
+		return b.String() + "Loading…\n"
+	}
+	first, end := m.visible(pin, room-strings.Count(b.String(), "\n"))
+	for i := first; i < end; i++ {
+		line(i)
+	}
+	// Without a voyage to show, the tree says why, under the filter.
 	switch {
 	case len(m.all) == 0:
-		none = "No voyages."
+		b.WriteString("No voyages.\n")
 	case m.shown == 0:
-		none = "No voyages match."
-	}
-	if none != "" {
-		if len(m.rows) > 0 {
-			b.WriteString("\n")
-		}
-		b.WriteString(none + "\n")
+		b.WriteString("No voyages match.\n")
 	}
 	return b.String()
 }
@@ -319,17 +326,17 @@ func explained(keys []keyHelp, width int) string {
 // replaced: what it starts, and what its agents run, is the new one.
 const staleNote = "A new build of Armada is installed. Quit with q and start it again."
 
-// visible returns where the rows that fit the given number of lines start
-// and end, scrolled to the selection. While the window's height is not known
-// that is all of them.
-func (m *Model) visible(room int) (first, end int) {
+// visible returns where the rows from pin on that fit the given number of
+// lines start and end, scrolled to the selection. While the window's height
+// is not known that is all of them.
+func (m *Model) visible(pin, room int) (first, end int) {
 	if m.height > 0 {
 		room = max(room, 1) // the selected line at least
 	}
-	if room <= 0 || room >= len(m.rows) {
-		return 0, len(m.rows)
+	if room <= 0 || room >= len(m.rows)-pin {
+		return pin, len(m.rows)
 	}
-	first = max(m.selected-room+1, 0)
+	first = max(m.selected-room+1, pin)
 	return first, first + room
 }
 

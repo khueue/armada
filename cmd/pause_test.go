@@ -66,6 +66,17 @@ func TestPauseAndResume(t *testing.T) {
 	if got := calls(); !strings.Contains(got, "--bg --resume aaaaaaaa-full\n") || strings.Contains(got, "bbbbbbbb") {
 		t.Errorf("resume without a role calls: %s", got)
 	}
+	// A role that is turned off is as one whose file is gone.
+	testkit.Write(t, shipwright, strings.Replace(kept, "enabled: true", "enabled: false", 1))
+	calls()
+	out, err = armada(t, dir, "resume", "one")
+	if err == nil || !strings.Contains(err.Error(), `shipwright: role "shipwright" is turned off: "enabled: true" in .armada/roles/shipwright.md turns it on`) ||
+		!strings.Contains(out, "Voyage one: restarted admiral\n") {
+		t.Errorf("resume with a role turned off: %q, %v", out, err)
+	}
+	if got := calls(); strings.Contains(got, "bbbbbbbb") {
+		t.Errorf("resume with a role turned off calls: %s", got)
+	}
 	testkit.Write(t, shipwright, kept)
 	t.Setenv(fakeclaude.IDEnv, "")
 	refused(t, "admiral:", dir, "resume", "one")

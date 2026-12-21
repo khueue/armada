@@ -60,9 +60,9 @@ func guideText(root, name string) (string, error) {
 		}
 		text.WriteString("\n## Roles\n\nThe roles you can write to, from `.armada/roles/` in the main checkout:\n\n")
 		for _, r := range roles {
-			// The admiral is the one who reads this, and the governor
-			// is no part of a voyage.
-			if r.Name != role.Admiral && r.Name != role.Governor {
+			// The admiral is the one who reads this, the governor is no
+			// part of a voyage, and a role turned off is as one not there.
+			if voyage.Directs(r.Name) && !r.Off {
 				fmt.Fprintf(&text, "- `%s`: %s\n", r.Name, r.Description)
 			}
 		}

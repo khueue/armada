@@ -357,7 +357,7 @@ func TestGovernor(t *testing.T) {
 	if name, _ := selection(m); name != "solo" || m.on(governorRow) {
 		t.Fatalf("first selection: %q, on the governor: %v", name, m.on(governorRow))
 	}
-	if got := ansi.Strip(m.View().Content); !strings.Contains(got, " / filter\n\n   governor         ○ idle\n\n OLDER\n   solo") || !strings.Contains(got, "\n nav:       ↑↓ move · enter open · / filter · v verbose · q/esc quit\n governor:  g open · p pause · d end\n voyage:    n new · p pause") {
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "\n   governor         ○ idle\n\n / filter\n\n OLDER\n   solo") || !strings.Contains(got, "\n nav:       ↑↓ move · enter open · / filter · v verbose · q/esc quit\n governor:  g open · p pause · d end\n voyage:    n new · p pause") {
 		t.Errorf("view: %s", got)
 	}
 	press(m, "k")
@@ -445,7 +445,7 @@ func TestGovernor(t *testing.T) {
 		press(m, string(r))
 	}
 	press(m, "enter")
-	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, "0 of 3\n\n   governor         ○ idle") || !strings.Contains(got, "\n\n No voyages match.\n") {
+	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, "\n   governor         ○ idle") || !strings.Contains(got, "\n\n / zzz  0 of 3\n\n No voyages match.\n") {
 		t.Errorf("filtered: on the governor %v, %s", m.on(governorRow), got)
 	}
 	press(m, "esc")
@@ -461,7 +461,7 @@ func TestGovernor(t *testing.T) {
 	fleet = Fleet{Governor: &governor}
 	m = NewModel("repo", func() (Fleet, error) { return fleet, nil }, inRex)
 	m.Update(m.refresh())
-	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, " / filter\n\n   governor         ○ not started\n\n No voyages.\n") {
+	if got := ansi.Strip(m.View().Content); !m.on(governorRow) || !strings.Contains(got, "\n   governor         ○ not started\n\n / filter\n\n No voyages.\n") {
 		t.Errorf("not started: on the governor %v, %s", m.on(governorRow), got)
 	}
 	press(m, "p")
@@ -565,7 +565,7 @@ func TestWelcome(t *testing.T) {
 	// One that works goes straight to the tree, with a line on what to do.
 	fail = nil
 	do(press(m, "enter"))
-	if got := shown(m); m.fresh || !strings.Contains(got, " / filter\n\n   governor         ○ not started\n\n No voyages.\n\n ✓ The fleet is ready.\n\n") ||
+	if got := shown(m); m.fresh || !strings.Contains(got, "\n   governor         ○ not started\n\n / filter\n\n No voyages.\n\n ✓ The fleet is ready.\n\n") ||
 		!strings.Contains(got, "governor:  g open · p pause · d end") {
 		t.Errorf("after the set-up: %s", got)
 	}
@@ -881,5 +881,60 @@ func TestEnterOnAQuickVoyage(t *testing.T) {
 	act.Open = nil
 	if got := enter(act); got != "governor, resume p" {
 		t.Errorf("outside Rex: %s", got)
+	}
+}
+
+// A quick voyage's line keeps its marks below the governor and the filter,
+// when the voyages scroll to it and when the filter picks it.
+func TestQuickVoyageUnderTheGovernor(t *testing.T) {
+	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
+	views := append(sample(), voyage.View{ID: "q", Name: "typo", Active: now, Quick: true, OnBranch: true})
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Governor: &governor, Voyages: views}, nil }, Actions{})
+	m.Update(m.refresh())
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 18})
+	for range 30 {
+		press(m, "j")
+	}
+	got := shown(m)
+	if name, _ := selection(m); name != "typo" || !strings.Contains(got, "\n   governor         ○ idle\n\n / filter\n\n") || !strings.Contains(got, "typo · quick · on its branch") {
+		t.Errorf("scrolled to the quick voyage, %q: %s", name, got)
+	}
+	m.filter = "typo"
+	m.show()
+	if got := shown(m); !strings.Contains(got, "typo · quick · on its branch") || strings.Contains(got, "solo") || !strings.Contains(got, "governor         ○ idle") {
+		t.Errorf("filtered to the quick voyage: %s", got)
+	}
+}
+
+// The governor's line and the filter under it stay where they are while the
+// voyages scroll. A pane too low for that lets the governor scroll too.
+func TestGovernorStaysOnTop(t *testing.T) {
+	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Governor: &governor, Voyages: sample()}, nil }, Actions{})
+	m.Update(m.refresh())
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 18})
+	for range 20 {
+		press(m, "j")
+	}
+	got := shown(m)
+	if name, _ := selection(m); name != "group/two" || strings.Count(got, "\n") >= 18 {
+		t.Fatalf("at the bottom: %q, %s", name, got)
+	}
+	if !strings.Contains(got, "\n   governor         ○ idle\n\n / filter\n\n") || strings.Contains(got, "   solo\n") || !strings.Contains(got, "group/two") {
+		t.Errorf("the governor and the filter stay, and the voyages scroll: %s", got)
+	}
+	// Back at its line, the voyages are at their top again.
+	for range 20 {
+		press(m, "k")
+	}
+	if got := shown(m); !m.on(governorRow) || !strings.Contains(got, "   solo") {
+		t.Errorf("back at the top: %s", got)
+	}
+	for range 20 {
+		press(m, "j")
+	}
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 13})
+	if got := shown(m); strings.Count(got, "\n") >= 13 || !strings.Contains(got, "\n / filter\n\n") || strings.Contains(got, "governor         ○ idle") || !strings.Contains(got, "group/two") {
+		t.Errorf("in a pane too low to pin the governor: %s", got)
 	}
 }

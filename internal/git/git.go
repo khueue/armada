@@ -314,17 +314,22 @@ func MergeFile(ours, original, theirs string) (merged string, clean bool, err er
 
 // Work is the state of a worktree's work: how many files have changes that
 // are not committed, and how many of its branch's commits are not pushed.
-// Pushed says whether the second is known.
+// Pushed says whether the second is known. NoCommits says that the branch
+// has no commit of its own: none that only it and its own remote branch
+// have. Nothing of such a branch is pushed, though none of its commits is
+// missing from a remote.
 type Work struct {
 	Uncommitted int
 	Unpushed    int
 	Pushed      bool
+	NoCommits   bool
 }
 
 // workLimit is how long WorkIn waits for git.
 var workLimit = 10 * time.Second
 
-// WorkIn reads a worktree's work with one status command. A branch with an
+// WorkIn reads a worktree's work with one status command, and one more for
+// a branch with nothing to push, see own. A branch with an
 // upstream counts its commits ahead of it. A branch without one counts its
 // commits that no remote has, with a second command, which the status says
 // nothing of; in a repo without a remote that would be its whole history,
@@ -358,16 +363,37 @@ func WorkIn(worktree string) (Work, error) {
 			w.Uncommitted++
 		}
 	}
-	if upstream || head == "" || head == "(detached)" {
+	if head == "" || head == "(detached)" {
 		return w, nil
 	}
-	if remotes, err := runIn(ctx, worktree, "remote"); err != nil || remotes == "" {
-		return w, nil
+	if !upstream {
+		if remotes, err := runIn(ctx, worktree, "remote"); err != nil || remotes == "" {
+			return w, nil
+		}
+		if n, err := onNoRemote(ctx, worktree, head); err == nil {
+			w.Unpushed, w.Pushed = n, true
+		}
 	}
-	if n, err := onNoRemote(ctx, worktree, head); err == nil {
-		w.Unpushed, w.Pushed = n, true
+	// Nothing not pushed is said of a branch that was never committed on
+	// too: a third command tells the two apart.
+	if w.Pushed && w.Unpushed == 0 {
+		if n, err := own(ctx, worktree, head); err == nil {
+			w.NoCommits = n == 0
+		}
 	}
 	return w, nil
+}
+
+// own counts the branch's commits that no remote has but in the branch's own
+// remote branch: none for a branch that was never committed on, which still
+// stands on its base. It takes none of git's optional locks.
+func own(ctx context.Context, worktree, branch string) (int, error) {
+	out, err := runIn(ctx, worktree, "--no-optional-locks", "rev-list", "--count", "refs/heads/"+branch,
+		"--not", "--exclude=*/"+branch, "--remotes")
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(out)
 }
 
 // onNoRemote counts the branch's commits that no remote has, whatever other

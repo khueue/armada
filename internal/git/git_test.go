@@ -502,3 +502,29 @@ func TestWorkInCountsWhatNoRemoteHas(t *testing.T) {
 		t.Errorf("only on the branch: %d, %v", n, err)
 	}
 }
+
+// A branch that was never committed on has nothing that is not pushed, and
+// nothing that is: it is told apart from one whose commits are pushed.
+func TestWorkInTellsNoCommitsFromAllPushed(t *testing.T) {
+	dir := testkit.Repo(t)
+	testkit.Remote(t, dir, "main")
+	work := func(what string, want Work) {
+		t.Helper()
+		if got, err := WorkIn(dir); err != nil || got != want {
+			t.Errorf("%s: got %+v, %v, want %+v", what, got, err, want)
+		}
+	}
+	// A new branch stands on its base, with or without it as its upstream.
+	testkit.Git(t, dir, "checkout", "-q", "-b", "api/work")
+	work("a new branch", Work{Pushed: true, NoCommits: true})
+	testkit.Git(t, dir, "branch", "-q", "--set-upstream-to", "origin/main")
+	testkit.Write(t, filepath.Join(dir, "new.txt"), "new")
+	work("a new branch that follows its base", Work{Uncommitted: 1, Pushed: true, NoCommits: true})
+
+	// A commit is not pushed, and then it is.
+	testkit.Git(t, dir, "add", "new.txt")
+	testkit.Git(t, dir, "commit", "-q", "-m", "mine")
+	work("a commit", Work{Unpushed: 1, Pushed: true})
+	testkit.Git(t, dir, "push", "-q", "-u", "origin", "api/work")
+	work("a commit that is pushed", Work{Pushed: true})
+}

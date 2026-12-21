@@ -197,6 +197,8 @@ func TestWorkText(t *testing.T) {
 		{git.Work{}, "all committed"},
 		{git.Work{Uncommitted: 1}, "1 file not committed"},
 		{git.Work{Uncommitted: 3, Pushed: true}, "3 files not committed · all pushed"},
+		{git.Work{Pushed: true, NoCommits: true}, "clean, no commits yet"},
+		{git.Work{Uncommitted: 7, Pushed: true, NoCommits: true}, "7 files not committed · no commits yet"},
 		{git.Work{Unpushed: 2, Pushed: true}, "all committed · 2 commits not pushed"},
 	} {
 		if got := workText(c.work); got != c.want {

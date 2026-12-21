@@ -45,7 +45,12 @@ type Role struct {
 	Model       string   // empty for Claude Code's default
 	Tools       []string // empty for every tool
 	Default     string   // the mark of the default the file started from, if it has one
-	Guide       string
+	// Off is set by "enabled: false": Armada then treats the role as if
+	// its file were missing, for whatever starts or continues its agent.
+	Off   bool
+	Guide string
+
+	enabledLine int // the line of the "enabled" setting, or 0 without one
 }
 
 // CheckName says what is wrong with a role's name, if anything.
@@ -198,6 +203,16 @@ func Find(root, name string) (Role, error) {
 	return r, err
 }
 
+// FindEnabled reads one role that may start or continue an agent: a role
+// that is turned off is refused, as one without a file is.
+func FindEnabled(root, name string) (Role, error) {
+	r, err := Find(root, name)
+	if err == nil && r.Off {
+		return r, fmt.Errorf("role %q is turned off: \"enabled: true\" in %s turns it on", name, folder.Rel(root, File(root, name)))
+	}
+	return r, err
+}
+
 // names returns the names of the repo's role files, by name.
 func names(root string) ([]string, error) {
 	files, err := filepath.Glob(filepath.Join(Dir(root), "*.md"))
@@ -218,6 +233,10 @@ func read(file string) (Role, error) {
 		return Role{}, fmt.Errorf("%s:%w", file, err)
 	}
 	r.Name = strings.TrimSuffix(filepath.Base(file), ".md")
+	// Without them nothing starts: they cannot be turned off.
+	if r.enabledLine > 0 && (r.Name == Admiral || r.Name == Governor) {
+		return Role{}, fmt.Errorf("%s:%d: the %s cannot be turned off: leave out the \"enabled\" setting", file, r.enabledLine, r.Name)
+	}
 	return r, nil
 }
 
@@ -257,11 +276,16 @@ func Parse(text string) (Role, error) {
 					r.Tools = append(r.Tools, tool)
 				}
 			}
+		case "enabled":
+			if value != "true" && value != "false" {
+				return r, fmt.Errorf("%d: \"enabled\" is true or false, not %q", n, value)
+			}
+			r.Off, r.enabledLine = value == "false", n
 		case markKey:
 			// Armada's own line: see Mark.
 			r.Default = value
 		default:
-			return r, fmt.Errorf("%d: unknown setting %q: the settings are description, model and tools", n, strings.TrimSpace(key))
+			return r, fmt.Errorf("%d: unknown setting %q: the settings are description, model, tools and enabled", n, strings.TrimSpace(key))
 		}
 	}
 	return r, fmt.Errorf("1: the settings start with \"---\" and have no closing \"---\"")
