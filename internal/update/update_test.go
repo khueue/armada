@@ -400,7 +400,7 @@ func TestEnabledLine(t *testing.T) {
 	before := map[string]string{}
 	for _, name := range role.Defaults() {
 		fresh, _ := role.Default(name)
-		old := strings.Replace(fresh, "enabled: true\n", "", 1)
+		old := strings.Replace(strings.Replace(fresh, "enabled: true\n", "", 1), "enabled: false\n", "", 1)
 		before[name] = old
 		testkit.Write(t, role.File(root, name), role.Mark(old))
 		testkit.Write(t, Original(root, role.Hash(old)), old)

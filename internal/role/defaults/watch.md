@@ -2,7 +2,7 @@
 description: Stays with a pushed PR until it is merged or closed, and writes when CI fails, a review comes in or the PR ends. Changes nothing.
 # model: sonnet
 tools: Read, Bash, Grep, Glob
-enabled: true
+enabled: false
 ---
 
 # Armada: the watch

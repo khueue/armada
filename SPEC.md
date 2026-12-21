@@ -7,7 +7,8 @@ here is what gets built. What is undecided is under Open questions.
 
 Armada takes a change to a repo through a few Claude Code agents: an admiral
 the user talks to, and the roles the admiral directs: a lookout, a mutineer,
-a shipwright, a swabbie, a scribe, a surveyor and a watch to begin with. It
+a shipwright, a swabbie, a scribe, a surveyor and a watch to begin with, the
+watch turned off until the user turns it on. It
 shows every voyage and every agent at a glance, and puts each agent in a pane
 of the Rex terminal so the user can watch it work. Beside the voyages sits a
 governor, an agent the user talks to about the fleet as a whole, and which
@@ -201,7 +202,8 @@ and sends the watch, which stays with the PR until it is merged or closed. It
 writes when CI fails, when a review or a comment comes in, when CI passes after
 a failure or a push, and when the PR ends, and changes nothing. A CI failure
 goes to the shipwright and the admiral pushes the fix. Review comments go to
-the user first. Without a watch the admiral sees that CI passes itself. The
+the user first. Without a watch, as when it is turned off, which is how it
+comes, the admiral sees that CI passes itself. The
 surveyor reads CI's results when there is a PR.
 
 **The summary.** When the course is done the admiral writes `summary.md` in
@@ -985,8 +987,9 @@ the line. A role's name is its file's: lower case letters, digits and `-`.
 
 The files are the roles: Armada has no others. A set-up writes nine, each with
 its `model` line commented out with a `#`, so they run on the user's default
-until the user removes the `#`, and the seven roles of a voyage with
-`enabled: true`. From then on the files are the user's. A file
+until the user removes the `#`, and the seven roles of a voyage with an
+`enabled` line: `true` for all but the watch, which comes turned off with
+`enabled: false`. From then on the files are the user's. A file
 that is removed is a role that is gone, and without `admiral.md` no voyage
 starts. `armada init` writes a deleted one again, as that is asking for it.
 Asked for a role that has no file, Armada says so: for one it comes with, that

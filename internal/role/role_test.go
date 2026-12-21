@@ -160,10 +160,12 @@ func TestDefaults(t *testing.T) {
 		if r.Description == "" || r.Model != "" || !strings.Contains(string(data), "\n# model: ") {
 			t.Errorf("%s: description %q, model %q", r.Name, r.Description, r.Model)
 		}
-		// The roles of a voyage say that they are on; the admiral and the
-		// governor cannot be turned off, and do not.
-		if on := strings.Contains(string(data), "\nenabled: true\n"); r.Off || on == (r.Name == Admiral || r.Name == Governor) {
-			t.Errorf("%s: off %v, an enabled line %v", r.Name, r.Off, on)
+		// The roles of a voyage say whether they are on: all but the
+		// watch are. The admiral and the governor cannot be turned off,
+		// and say nothing.
+		on, off := strings.Contains(string(data), "\nenabled: true\n"), strings.Contains(string(data), "\nenabled: false\n")
+		if r.Off != (r.Name == "watch") || r.Off != off || (on || off) == (r.Name == Admiral || r.Name == Governor) {
+			t.Errorf("%s: off %v, an enabled line %v %v", r.Name, r.Off, on, off)
 		}
 		if r.Name == Admiral || r.Name == Governor {
 			continue

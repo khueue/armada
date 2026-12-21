@@ -18,6 +18,12 @@ func TestGuideAndRoles(t *testing.T) {
 		t.Errorf("init: %q, %v", out, err)
 	}
 	file := func(role string) string { return filepath.Join(dir, ".armada", "roles", role+".md") }
+	// The watch comes turned off: the admiral's list names it only as
+	// that, until its file turns it on.
+	if out, err := armada(t, dir, "guide"); err != nil || strings.Contains(out, "- `watch`") || !strings.HasSuffix(out, "\n\nTurned off in their files, and not yours to write to: `watch`.\n") {
+		t.Errorf("guide with the watch as it comes: %q, %v", out, err)
+	}
+	testkit.Write(t, file("watch"), strings.Replace(testkit.Read(t, file("watch")), "enabled: false\n", "enabled: true\n", 1))
 
 	// A role is its file: what is edited there is what Armada uses, and
 	// init leaves it alone.

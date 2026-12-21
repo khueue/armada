@@ -173,7 +173,7 @@ the governor. The roles it comes with:
 - `scribe`: brings the docs in step with the change.
 - `surveyor`: reviews the change.
 - `watch`: stays with the pushed PR, and says when CI fails or a review
-  comes in.
+  comes in. It comes turned off: `enabled: true` in its file turns it on.
 
 While a watch waits for its PR, the admiral shows idle rather than `◆`.
 Edit the files, add your own, or remove one:
