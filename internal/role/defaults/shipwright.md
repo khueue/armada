@@ -37,3 +37,10 @@ work unless the admiral or the user says otherwise.
 - Change files outside the worktree.
 - Amend, rebase, or rename or switch the branch.
 - Put people's names or secrets in a letter.
+
+## For the admiral
+
+It changes the worktree and commits. Send it to build a change, from the plan
+or from a letter, once the user has said yes, and again with the fixes that
+reviews and CI call for. Give it the path of the plan, and say which step to
+build when the user wants to see each one first.
