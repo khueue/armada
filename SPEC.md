@@ -103,9 +103,9 @@ The name is Armada in prose and `armada` as the command.
    admiral to it. It writes to no role, stops and renames nothing, and
    changes nothing in a voyage's worktree but by archiving it. In a voyage's
    folder it writes only the `summary.md` of its own quick voyages, whose
-   changes it makes on branches in the main checkout. It gives no go: the user's go on a plan goes to the admiral, in the
-   admiral's pane. It deletes no
-   voyage: what `armada delete` takes may exist nowhere else, so that is the
+   changes it makes on branches in the main checkout. It gives no go: the
+   user's go on a plan goes to the admiral, in the admiral's pane. It deletes
+   no voyage: what `armada delete` takes may exist nowhere else, so that is the
    user's, with `d`. Its guide says so, and nothing enforces it.
 10. **A new build changes only what Armada wrote.** A role file is the user's
     to change in any way, and an update loses nothing of theirs. It says what
@@ -241,8 +241,8 @@ and panes the voyage still has, as one whose admiral could not be stopped at
 pause has, so that no session runs in a worktree that is gone. When a session
 cannot be removed, or in Rex the panes cannot be closed, it stops, removes
 nothing and says so. When Claude Code cannot list its sessions, it does
-nothing. On a paused voyage whose worktree is gone already, archiving only
-marks it archived. No step happens by itself:
+nothing. On a paused voyage whose worktree is gone already, or that has none,
+as a quick one, archiving only marks it archived. No step happens by itself:
 pausing never removes a worktree, and nothing archives a voyage that is done
 unasked.
 
@@ -250,8 +250,9 @@ unasked.
 for good: its local branch and its folder, with the plan, the notes, the
 summary and the letters. The remote branch and the PR are left alone. A paused
 voyage is refused, archive it first, and an open one too, pause it and archive
-it first. No step runs the ones before it, and no flag skips one. Before
-deleting, it names what goes, a line each, and what stays:
+it first. No step runs the ones before it, and no flag skips one. A voyage
+whose branch a checkout is on is refused, with a line that says to switch
+first: git deletes no such branch. Before deleting, it names what goes, a line each, and what stays:
 
 ```text
 Delete <name> for good? This goes:
@@ -305,7 +306,7 @@ new` would have given it. Resuming a paused or archived voyage opens it again.
 A quick voyage has no agents to restart and no worktree to make: resuming it
 opens it again.
 
-Whenever the worktree is missing, as for an archived voyage, resume first makes
+Whenever a voyage's worktree is missing, as an archived one's is, resume makes
 it again from the branch, at the path `voyage.json` records, so that Claude
 Code finds the sessions' transcripts, which it keeps by the folder a session
 ran in. It holds what is committed on the branch. When the branch is gone, or
