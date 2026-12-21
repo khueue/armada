@@ -52,6 +52,26 @@ func TestGuideAndRoles(t *testing.T) {
 		t.Errorf("role ls: %q, %v", out, err)
 	}
 
+	// A role that is turned off is not on the admiral's list, and role ls
+	// says so. Its guide still prints, for whoever wants to read it.
+	testkit.Write(t, file("planner"), strings.Replace(text, "tools: Read, Grep\n", "tools: Read, Grep\nenabled: false\n", 1))
+	if out, err := armada(t, dir, "guide"); err != nil || strings.Contains(out, "- `planner`") || !strings.Contains(out, "- `surveyor`: ") {
+		t.Errorf("guide with a role turned off: %q, %v", out, err)
+	}
+	if out, err := armada(t, dir, "role", "ls"); err != nil || !strings.Contains(out, "planner (turned off)\n  model: haiku\n") || strings.Contains(out, "surveyor (turned off)") {
+		t.Errorf("role ls with a role turned off: %q, %v", out, err)
+	}
+	says(t, "You read plans.\n\n"+role.Letters, dir, "guide", "planner")
+	// The admiral and the governor cannot be turned off, nor said to be on.
+	for _, name := range []string{"admiral", "governor"} {
+		kept := testkit.Read(t, file(name))
+		for _, value := range []string{"true", "false"} {
+			testkit.Write(t, file(name), strings.Replace(kept, "---\n", "---\nenabled: "+value+"\n", 1))
+			refused(t, name+".md:2: the "+name+" cannot be turned off", dir, "role", "ls")
+		}
+		testkit.Write(t, file(name), kept)
+	}
+
 	// A file without settings is all guide; a broken one names its line.
 	testkit.Write(t, file("planner"), "Just a guide.\n")
 	says(t, "Just a guide.\n\n"+role.Letters, dir, "guide", "planner")

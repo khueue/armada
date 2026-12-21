@@ -209,6 +209,13 @@ func TestSendRefuses(t *testing.T) {
 	send(`no role "captain"`, worktree, "captain", "-")
 	send("invalid role name", worktree, "../surveyor", "-")
 	send("the letter: open missing.md", worktree, "surveyor", "missing.md")
+	// A role that is turned off gets no letter, and the error says how to
+	// turn it on.
+	surveyor := filepath.Join(dir, ".armada", "roles", "surveyor.md")
+	kept := testkit.Read(t, surveyor)
+	testkit.Write(t, surveyor, strings.Replace(kept, "enabled: true", "enabled: false", 1))
+	send(`role "surveyor" is turned off: "enabled: true" in .armada/roles/surveyor.md turns it on`, worktree, "surveyor", "-")
+	testkit.Write(t, surveyor, kept)
 	stdin = " \n"
 	refused(t, "the letter is empty", worktree, "send", "surveyor", "-")
 	// An agent of another voyage is nobody here, and nobody Armada knows

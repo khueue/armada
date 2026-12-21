@@ -33,7 +33,7 @@ var sendCmd = &cobra.Command{
 		}
 		// A letter to nobody would wait for ever.
 		if to != role.Governor {
-			if _, err := role.Find(root, to); err != nil {
+			if _, err := role.FindEnabled(root, to); err != nil {
 				return err
 			}
 		}

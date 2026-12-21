@@ -44,7 +44,11 @@ var roleLsCmd = &cobra.Command{
 			if tools == "" {
 				tools = "all"
 			}
-			fmt.Fprintf(out, "%s\n  model: %s\n  tools: %s\n", r.Name, model, tools)
+			name := r.Name
+			if r.Off {
+				name += " (turned off)"
+			}
+			fmt.Fprintf(out, "%s\n  model: %s\n  tools: %s\n", name, model, tools)
 			// A file that follows a default says whether it is still as
 			// Armada wrote it: an update replaces such a file, and merges
 			// into one that has changes.
@@ -112,11 +116,12 @@ var roleEditCmd = &cobra.Command{
 func roleBrief() string {
 	return fmt.Sprintf(`Help me work on the Armada roles of this repo.
 
-Armada runs a few Claude Code agents per change to a repo. An admiral talks to the user and hands the work to the other roles, in letters. A role is one file in %s: optional settings on top between two lines of "---" (description, model, tools), and below them the guide the role's agent reads before its first letter.
+Armada runs a few Claude Code agents per change to a repo. An admiral talks to the user and hands the work to the other roles, in letters. A role is one file in %s: optional settings on top between two lines of "---" (description, model, tools, enabled), and below them the guide the role's agent reads before its first letter.
 
 - "description" is one line saying what the role is for. The admiral and I choose a role by it.
 - "model" is a Claude Code model name or alias; without it the agent runs on my default.
 - "tools" lists Claude Code's built-in tools the role gets; without it, all of them.
+- "enabled: false" turns a role off: Armada then treats it as if its file were missing, and the admiral's list leaves it out. Without the line, or with "enabled: true", it is on. admiral.md and governor.md cannot be turned off, and take no such line.
 - A role's name is its file's: lower-case letters, digits and "-".
 - "default" is Armada's own line, in a file that started as one of Armada's defaults: the mark of that default, by which a new build updates the file. Leave it as it is, and give a file you write none.
 

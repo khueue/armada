@@ -140,7 +140,7 @@ func resumeAgent(root string, v *voyage.Voyage, name string) (did int, err error
 	if err != nil || session.Runs() {
 		return leftAlone, err
 	}
-	r, err := role.Find(root, name)
+	r, err := role.FindEnabled(root, name)
 	if err != nil {
 		return leftAlone, err
 	}
