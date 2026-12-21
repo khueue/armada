@@ -17,7 +17,6 @@ import (
 var (
 	newBase   string
 	newBranch string
-	newQuick  bool
 )
 
 // user is who a letter is from when no agent wrote it.
@@ -25,7 +24,7 @@ const user = "user"
 
 var newCmd = &cobra.Command{
 	Use:   "new [name] [-- <first letter to the admiral>]",
-	Short: "Create a voyage: its worktree, its folder and its admiral, or with --quick no admiral",
+	Short: "Create a voyage: its worktree, its folder and its admiral",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
 		if err != nil {
@@ -35,10 +34,7 @@ var newCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if newQuick && letter != "" {
-			return errors.New("a quick voyage has no admiral to write to: leave out the -- and what follows it")
-		}
-		v, err := createVoyage(root, given, newBase, newBranch, letter, newQuick)
+		v, err := createVoyage(root, given, newBase, newBranch, letter)
 		if err != nil {
 			return err
 		}
@@ -67,22 +63,13 @@ func nameAndLetter(args []string, dash int) (name, letter string, err error) {
 
 // createVoyage makes a voyage: its worktree, its folder and its admiral.
 // letter, if any, is the voyage's first, to the admiral: from the governor
-// when its session runs this, and otherwise from the user. A quick voyage
-// gets no admiral, and starts from the local default branch, which is the
-// one it lands on.
-func createVoyage(root, name, base, branch, letter string, quick bool) (voyage.Voyage, error) {
+// when its session runs this, and otherwise from the user.
+func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error) {
 	if err := nameFree(root, name); err != nil {
 		return voyage.Voyage{}, err
 	}
-	switch {
-	case base != "":
-	case quick:
-		base = git.LocalDefault(root)
-	default:
+	if base == "" {
 		base = git.DefaultBase(root)
-	}
-	if quick && !git.HasBranch(root, base) {
-		return voyage.Voyage{}, notLocal(root, base)
 	}
 	id := voyage.NewID(root, time.Now())
 	v := voyage.Voyage{
@@ -91,7 +78,6 @@ func createVoyage(root, name, base, branch, letter string, quick bool) (voyage.V
 		Branch:   branch,
 		Base:     base,
 		Worktree: voyage.WorktreeOf(id),
-		Quick:    quick,
 		State:    voyage.Open,
 		Agents:   map[string]voyage.Agent{},
 		Folder:   voyage.FolderOf(root, id),
@@ -108,7 +94,7 @@ func createVoyage(root, name, base, branch, letter string, quick bool) (voyage.V
 	}
 
 	// Nothing is made when there is no role to start.
-	if _, err := role.Find(root, role.Admiral); err != nil && !quick {
+	if _, err := role.Find(root, role.Admiral); err != nil {
 		return v, err
 	}
 	if err := git.Fetch(root, v.Base); err != nil {
@@ -120,9 +106,6 @@ func createVoyage(root, name, base, branch, letter string, quick bool) (voyage.V
 	}
 	if err := v.Save(); err != nil {
 		return v, err
-	}
-	if quick {
-		return v, nil
 	}
 
 	if letter != "" {
@@ -143,17 +126,6 @@ func createVoyage(root, name, base, branch, letter string, quick bool) (voyage.V
 		return v, fmt.Errorf("voyage %s is created, but its admiral did not start: `armada resume %s` starts it once the cause is gone: %w", v.Name, v.Name, err)
 	}
 	return v, nil
-}
-
-// notLocal says that a quick voyage's base is no local branch, and how to
-// make one from a remote's branch, when it is one. Landing moves the base, and a remote's branch is the remote's:
-// a fetch into its name would make a local branch that hides it.
-func notLocal(root, base string) error {
-	said := fmt.Sprintf("a quick voyage starts from a local branch, the one it lands on, and %s is none", base)
-	if remote, branch, ok := strings.Cut(base, "/"); ok && git.HasRemote(root, remote) {
-		return fmt.Errorf("%s: make one, such as `git branch %s %s`, or name one with --base", said, branch, base)
-	}
-	return fmt.Errorf("%s: name one with --base", said)
 }
 
 // startAdmiral starts the voyage's admiral with its first prompt, which
@@ -214,8 +186,7 @@ func options(r role.Role) claude.Options {
 }
 
 func init() {
-	newCmd.Flags().StringVar(&newBase, "base", "", "what the voyage's branch starts from (default: the remote's default branch, or for a quick voyage the local one)")
-	newCmd.Flags().BoolVar(&newQuick, "quick", false, "start no admiral: the governor, or you, make the change in the worktree")
+	newCmd.Flags().StringVar(&newBase, "base", "", "what the voyage's branch starts from (default: the remote's default branch)")
 	newCmd.Flags().StringVar(&newBranch, "branch", "", "the voyage's branch (default: the voyage's name, or armada/<id> without one)")
 	rootCmd.AddCommand(newCmd)
 }

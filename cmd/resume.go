@@ -40,7 +40,7 @@ var resumeCmd = &cobra.Command{
 }
 
 // resumeVoyage brings a voyage back: it makes the worktree again when it is
-// gone, and the admiral, and every agent that owes a letter, are restarted
+// gone, but for a voyage that has none, and the admiral, and every agent that owes a letter, are restarted
 // from their transcripts when they no longer run.
 // They are told nothing: each comes back idle, with its conversation, and
 // waits for the user or the admiral. The others come back with their next
@@ -60,7 +60,8 @@ func resumeVoyage(root, name string) (string, error) {
 		return "", err
 	}
 	var did []string
-	if _, err := os.Stat(v.WorktreePath(root)); err != nil {
+	// A voyage without a worktree, as a quick one, gets none.
+	if _, err := os.Stat(v.WorktreePath(root)); err != nil && v.Worktree != "" {
 		if err := remakeWorktree(root, v); err != nil {
 			return "", err
 		}

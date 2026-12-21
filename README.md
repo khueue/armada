@@ -133,16 +133,19 @@ would lose something, it shows you what, and waits for your yes. It answers
 questions about the fleet. Deleting a voyage stays yours, and so does the go
 on a plan, which you give the admiral.
 
-A change you ask the governor for it makes itself, as a quick voyage: a
-voyage without an admiral, with its own worktree and branch, so that no
-change goes unseen. It commits there and stops. The tree reads
-`<name> · quick · on its branch` until you say "land it", which fast-forwards
-your local default branch, or "open a PR", after which the PR is how it
+A change you ask the governor for it makes itself, as a quick voyage, so
+that no change goes unseen. It looks at `git status` first, and when your
+checkout has uncommitted changes it asks whether to leave, stash or commit
+them. Then it makes a branch from your default branch, in your checkout,
+commits only the files it changed, and records the branch as a voyage with
+`armada record`: a voyage without an admiral or a worktree. It stops with
+your checkout on that branch. The tree reads `<name> · quick · on its branch`
+until you say "land it", which fast-forwards your local default branch and
+leaves the checkout on it, or "open a PR", after which the PR is how it
 lands. The mark is about your local branch: after a merged PR it goes when
 you pull, and stays if the PR was squashed. It writes what it did in the
-voyage's `summary.md`, and leaves the voyage for you to pause and archive. It
-edits nothing in your checkout: landing is the one thing it does there.
-`armada new --quick <name>` makes one from a shell, for you to work in by hand.
+voyage's `summary.md`, and leaves the voyage for you to pause and archive.
+`armada record` records a branch of your own the same way, from a shell.
 
 What it should know of your repo, such as how you name voyages, goes in
 `.armada/roles/governor.md`. When that file changes, its line says `old guide`:

@@ -56,13 +56,16 @@ func CheckStep(name, state, step string) error {
 
 // Voyage is the content of voyage.json.
 type Voyage struct {
-	Name     string `json:"name"`
-	Branch   string `json:"branch"`
-	Base     string `json:"base"`
-	Worktree string `json:"worktree"`
+	Name   string `json:"name"`
+	Branch string `json:"branch"`
+	Base   string `json:"base"`
+	// Worktree is where the voyage's worktree is, relative to the main
+	// checkout, and "" for a voyage without one, as a quick one.
+	Worktree string `json:"worktree,omitempty"`
 	PR       int    `json:"pr,omitzero"`
-	// Quick is set on a voyage that the governor makes itself, in the
-	// worktree: it has no admiral.
+	// Quick is set on a voyage that the governor records after its change,
+	// made on a branch in the main checkout: it has no admiral, no other
+	// agent and no worktree.
 	Quick bool `json:"quick,omitzero"`
 	// State is Open, Paused or Archived.
 	State string `json:"state,omitempty"`

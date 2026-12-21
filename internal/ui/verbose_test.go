@@ -287,7 +287,10 @@ func TestVerboseAsksForShownVoyages(t *testing.T) {
 	for i := range views[1:] {
 		views[i+1].PR = 100 + i
 	}
-	views = append(views, voyage.View{ID: "other", Name: "other", PR: 2, Active: now, Worktree: "/wt/other"})
+	views = append(views, voyage.View{ID: "other", Name: "other", PR: 2, Active: now, Worktree: "/wt/other"},
+		// A quick voyage has no worktree to ask about: the main checkout is
+		// none of its.
+		voyage.View{ID: "quick", Name: "quick", Quick: true, Active: now})
 	var mu sync.Mutex
 	asked := map[string]int{}
 	add := func(what string) {
@@ -310,7 +313,7 @@ func TestVerboseAsksForShownVoyages(t *testing.T) {
 	m.unfolded = true
 	m.show()
 	load(m)
-	if asked["/wt/other"] != 1 || asked["PR #2"] != 1 || asked["PR #109"] != 1 || asked["PR #1"] != 1 {
+	if asked["/wt/other"] != 1 || asked["PR #2"] != 1 || asked["PR #109"] != 1 || asked["PR #1"] != 1 || asked[""] != 0 {
 		t.Errorf("all shown: %v", asked)
 	}
 }

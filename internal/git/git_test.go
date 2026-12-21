@@ -270,7 +270,13 @@ func TestLocalDefault(t *testing.T) {
 		t.Errorf("without a remote: %s", got)
 	}
 	testkit.Remote(t, dir, "main")
+	if KnowsDefault(dir) {
+		t.Error("the default branch known without origin/HEAD")
+	}
 	testkit.Git(t, dir, "remote", "set-head", "origin", "main")
+	if !KnowsDefault(dir) {
+		t.Error("the default branch not known with origin/HEAD")
+	}
 	if got := LocalDefault(dir); got != "main" {
 		t.Errorf("with a local copy: %s", got)
 	}
@@ -285,6 +291,20 @@ func TestLocalDefault(t *testing.T) {
 	testkit.Git(t, dir, "branch", "x")
 	if got := LocalDefault(dir); got != "feature/x" {
 		t.Errorf("a branch with a slash: %s", got)
+	}
+}
+
+// CurrentBranch names the branch a checkout is on, and none when HEAD is
+// detached.
+func TestCurrentBranch(t *testing.T) {
+	dir := testkit.Repo(t)
+	testkit.Git(t, dir, "checkout", "-q", "-b", "fix/typo")
+	if got := CurrentBranch(dir); got != "fix/typo" {
+		t.Errorf("on a branch: %q", got)
+	}
+	testkit.Git(t, dir, "checkout", "-q", "--detach")
+	if got := CurrentBranch(dir); got != "" {
+		t.Errorf("detached: %q", got)
 	}
 }
 

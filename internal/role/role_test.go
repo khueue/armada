@@ -171,10 +171,30 @@ func TestDefaults(t *testing.T) {
 	if !strings.Contains(governor.Guide, "`summary.md`") {
 		t.Error("the governor's guide: a voyage's summary")
 	}
-	// It makes a quick voyage's change in the worktree, and lands it only on
-	// the user's word, with the one command that changes the main checkout.
-	for _, text := range []string{"armada new --quick <name> [--base <branch>]\n", "you edit no tracked file in the main checkout", "Write `summary.md` in the voyage's folder at once", "`git merge --ff-only <branch>`. That is the one command by which you change the main checkout.", "`git fetch . <branch>:<default>`", "`git rebase <default>`", "unless the user says so for that voyage", "A quick voyage that is a PR lands through the PR", "The base is a local branch", "again when you learn that the PR is merged"} {
-		if !strings.Contains(strings.Join(strings.Fields(governor.Guide), " "), strings.Join(strings.Fields(text), " ")) {
+	// It makes a quick voyage's change on a branch in the main checkout, in
+	// this order, and lands it only on the user's word.
+	flat := strings.Join(strings.Fields(governor.Guide), " ")
+	last := -1
+	for _, text := range []string{
+		"Run `git status` first", "stash them, with `git stash push -u -m <name>`",
+		"git switch -c <name> <default>", "letters, digits, `.`, `_` and `-`, with `/` to group",
+		"Commit only the files you changed yourself, by name", "you do not touch without asking again",
+		"armada record --base <default>", "Write `summary.md` in the voyage's folder",
+		"Leave the checkout on the branch", "**\"Land it.\"**", "git merge --ff-only <branch>",
+		"which git refuses with uncommitted changes in the checkout", "`git rebase --abort`",
+		"**\"Open a PR.\"**", "armada pr --voyage <name>", "A quick voyage that is a PR lands through the PR",
+		"**When git refuses**",
+	} {
+		i := strings.Index(flat, strings.Join(strings.Fields(text), " "))
+		if i < 0 {
+			t.Errorf("the governor's guide lacks %q", text)
+		} else if i < last {
+			t.Errorf("the governor's guide has %q out of order", text)
+		}
+		last = max(last, i)
+	}
+	for _, text := range []string{"unless the user says so for that voyage", "The base is a local branch", "again when you learn that the PR is merged"} {
+		if !strings.Contains(flat, text) {
 			t.Errorf("the governor's guide lacks %q", text)
 		}
 	}
