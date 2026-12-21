@@ -1422,6 +1422,19 @@ Undecided:
   and as what? Resume restarts only what does not run.
 - **Polling:** `armada wait` looks every 3 s, and three looks cost 0.25 s of
   CPU. Is that still fine over an hour, with the screen open as well?
+- **One yes or two:** the admiral gets "the user's yes to the course, and to
+  the plan when there is one". Does a yes to a course that has "show the
+  plan" in it cover the plan, or is the plan a second stop?
+- **A role before the course's yes:** the course starts with finding out how
+  things stand and a challenge to the plan, and the yes is asked for "before
+  anything is built". May the admiral send a role that only reads before the
+  user has said yes to the course?
+- **A course without a remote:** the course goes on to a push and a draft PR.
+  Nothing has the admiral look for a remote first, or says where the course
+  ends in a repo without one. Local by default, under follow-ups, would
+  settle it.
+- **A guide of a role turned off:** `armada guide <role>` prints the guide of
+  a role that is turned off without a word that it is off. Should it say so?
 
 ## Known issues and follow-ups
 
