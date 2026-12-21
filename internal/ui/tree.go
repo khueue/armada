@@ -108,6 +108,13 @@ func (r row) selectable() bool {
 	return r.kind != plainRow
 }
 
+// outer says whether up and down stop on the line from outside a voyage:
+// the governor's, a voyage's and the fold heading. An agent's line is
+// reached only from its voyage's, with right.
+func (r row) outer() bool {
+	return r.selectable() && r.kind != agentRow
+}
+
 // foldOver is how many archived voyages the screen shows before it folds
 // them into their heading.
 const foldOver = 9

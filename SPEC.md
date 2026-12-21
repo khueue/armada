@@ -599,7 +599,7 @@ by a piece of it as it stands: `128`. A space parts the text, and each part
 must be found: `apr 128`. The voyages kept have all their agents and keep
 their order, and the line says how many are left: `/ api  2 of 4`. When none is
 left the tree says so. While the filter is typed the letters are text, so only
-the arrows move; Enter keeps the filter and gives the keys back to the tree,
+up and down move, as on the tree, and right and left do nothing; Enter keeps the filter and gives the keys back to the tree,
 and Esc clears it. Under a kept filter Esc clears it before it quits, and
 before that the line that says how the last action went, see below. A
 refresh keeps the filter. A voyage started with `n` that the filter would hide
@@ -693,9 +693,21 @@ voyage's place in the same way, in one pane, and a voyage takes the
 governor's. A pane is a view of a session, so closing it stops nothing, and
 opening it again shows the whole conversation. Only panes Armada labelled
 are closed: the user's own panes in the tab are left alone. On a voyage's
-line Enter focuses the admiral.
+line Enter focuses the admiral, and on an agent's line, which right steps
+onto, that agent.
 
-Keys: up and down (or `k` and `j`) move, Enter as above, `/` filters, `n`
+Keys: up and down (or `k` and `j`) move over the governor's line, the
+voyages' and the heading of archived voyages that fold, and pass over the
+agents' lines as over the headings. Right (or `l`) on a voyage's line steps
+into the voyage, onto its first agent's line, and left (or `h`) on an agent's
+line steps back out onto its voyage's; on other lines they do nothing. On an
+agent's line up and down move over the agents of its voyage, and at their ends
+walk out: up from the first onto the voyage's line, and down from the last
+onto the line that down would reach from the voyage's, or nowhere when there
+is none. Only right steps into a voyage: a refresh keeps the selection on an
+agent's line, but neither a refresh, a filter nor a new voyage puts it on one.
+On an agent's line `p`, `a`, `f` and `d` act on its voyage. Enter as above,
+`/` filters, `n`
 starts a voyage, `p` pauses the selected one, `a` archives it, `f` forgets it,
 `d` deletes it, `g` opens the governor, `v` turns verbose mode on and off,
 `q` or Esc quits. Under the tree they stand in three groups, a line each, with a label

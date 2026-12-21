@@ -121,8 +121,7 @@ func TestForget(t *testing.T) {
 	})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
-	press(m, "j")
-	press(m, "j")
+	press(m, "j") // past the open voyage's admiral
 	// f asks first, and only y forgets.
 	if press(m, "f") != nil || m.mode != modeConfirm || !strings.Contains(shown(m), "Forget c00? It leaves the tree, and nothing is deleted") {
 		t.Fatalf("f: %s", shown(m))
@@ -146,7 +145,7 @@ func TestForget(t *testing.T) {
 	views := closedViews(3)
 	m = NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{})
 	m.Update(m.refresh())
-	for range 3 {
+	for range 2 {
 		press(m, "j")
 	}
 	if name, _ := selection(m); name != "c01" {
@@ -162,10 +161,11 @@ func TestForget(t *testing.T) {
 	if name, _ := selection(m); name != "c00" {
 		t.Errorf("after the last went: %q", name)
 	}
-	// The last closed voyage gone, it goes to the open one's last line.
+	// The last closed voyage gone, it goes to the open one's line, over
+	// its agents': a reload steps into no voyage.
 	views = views[:1]
 	m.Update(m.reload())
-	if name, role := selection(m); name != "open" || role != "admiral" {
+	if name, role := selection(m); name != "open" || role != "" {
 		t.Errorf("after every closed one went: %q %q", name, role)
 	}
 }
@@ -215,8 +215,10 @@ func TestFilter(t *testing.T) {
 	press(m, "backspace")
 	typeIn("n")
 	press(m, "backspace")
+	// Down passes over the voyage's agents, and with no voyage under it
+	// the selection stays.
 	press(m, "down")
-	if name, role := selection(m); name != "group/one" || role != "admiral" {
+	if name, role := selection(m); name != "group/one" || role != "" {
 		t.Errorf("down: %s %s", name, role)
 	}
 	press(m, "up")
@@ -231,9 +233,9 @@ func TestFilter(t *testing.T) {
 	if got := shown(); !strings.Contains(got, " / ONE  1 of 3\n") || !strings.Contains(got, "/ filter · esc clear · v verbose · q quit\n voyage:    n new") {
 		t.Errorf("a kept filter: %s", got)
 	}
-	press(m, "j")
+	press(m, "l")
 	if name, role := selection(m); name != "group/one" || role != "admiral" {
-		t.Errorf("j under a kept filter: %s %s", name, role)
+		t.Errorf("l under a kept filter: %s %s", name, role)
 	}
 	press(m, "p")
 	if got := shown(); !strings.Contains(got, "Pause group/one?") {
@@ -370,7 +372,7 @@ func TestSelectionBar(t *testing.T) {
 	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 40})
-	press(m, "j")
+	press(m, "l")
 	var bar []string
 	for text := range strings.SplitSeq(m.View().Content, "\n") {
 		// Every line starts one column in from the pane's edge.
@@ -441,5 +443,126 @@ func TestBeside(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in %q", want, got)
 		}
+	}
+}
+
+// Up and down stop on the governor, the voyages and the fold. Right steps
+// into a voyage, onto its agents, where up and down move among them and walk
+// out at their ends, and left steps out again.
+func TestSteppingIn(t *testing.T) {
+	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
+	views := append(sample(), voyage.View{ID: "c", Name: "c", State: voyage.Archived, Active: now.Add(-72 * time.Hour)})
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Governor: &governor, Voyages: views}, nil }, Actions{})
+	m.Update(m.refresh())
+	at := func(name, role, why string) {
+		t.Helper()
+		if got, gotRole := selection(m); got != name || gotRole != role {
+			t.Errorf("%s: %q %q, want %q %q", why, got, gotRole, name, role)
+		}
+	}
+
+	// Up and down pass over the agents' lines.
+	press(m, "k")
+	if !m.on(governorRow) {
+		t.Fatalf("up from the first voyage: %+v", m.current().spot)
+	}
+	for _, want := range []string{"solo", "group/one", "group/two", "c", "c"} {
+		press(m, "j")
+		at(want, "", "down")
+	}
+	for _, want := range []string{"group/two", "group/one", "solo"} {
+		press(m, "k")
+		at(want, "", "up")
+	}
+
+	// Right and left do nothing where there is no agent to step to, or no
+	// voyage to step out to.
+	press(m, "k")
+	for _, key := range []string{"l", "right", "h", "left"} {
+		if press(m, key); !m.on(governorRow) {
+			t.Errorf("%s on the governor: %+v", key, m.current().spot)
+		}
+	}
+	goTo(t, m, "c", "")
+	press(m, "l")
+	at("c", "", "right on an archived voyage")
+	press(m, "h")
+	at("c", "", "left on a voyage")
+
+	// Right steps onto the first agent, down and up move among the agents,
+	// and up from the first walks out onto the voyage's line.
+	goTo(t, m, "group/one", "")
+	press(m, "right")
+	at("group/one", "admiral", "right on a voyage")
+	press(m, "down")
+	at("group/one", "surveyor", "down among the agents")
+	press(m, "up")
+	at("group/one", "admiral", "up among the agents")
+	press(m, "up")
+	at("group/one", "", "up from the first agent")
+
+	// Down from the last agent walks out onto the line that down would
+	// reach from the voyage's: past the heading, onto the next voyage.
+	press(m, "l")
+	press(m, "j")
+	press(m, "j")
+	at("group/two", "", "down from the last agent")
+	// Left steps out from any agent.
+	press(m, "l")
+	press(m, "left")
+	at("group/two", "", "left on an agent")
+	press(m, "l")
+	press(m, "h")
+	at("group/two", "", "h on an agent")
+
+	// On an agent's line the voyage's keys act on its voyage.
+	goTo(t, m, "solo", "admiral")
+	press(m, "p")
+	if !strings.Contains(shown(m), "Pause solo? Its agents stop.") {
+		t.Errorf("p on an agent: %s", shown(m))
+	}
+	press(m, "x")
+
+	// The selection on an agent's line is kept as the tree reloads.
+	m.Update(m.refresh())
+	at("solo", "admiral", "after a reload")
+
+	// With no line below, down from the last agent stays. The fold and an
+	// archived voyage have no agents to step into.
+	m = NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: closedViews(10)}, nil }, Actions{})
+	m.Update(m.refresh())
+	press(m, "j")
+	if !m.on(foldRow) {
+		t.Fatalf("down to the fold: %+v", m.current().spot)
+	}
+	press(m, "l")
+	if !m.on(foldRow) {
+		t.Errorf("right on the fold: %+v", m.current().spot)
+	}
+	m = NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()[1:2]}, nil }, Actions{})
+	m.Update(m.refresh())
+	press(m, "l")
+	press(m, "j")
+	press(m, "j")
+	at("group/one", "surveyor", "down from the last agent with nothing below")
+}
+
+// Nothing but right puts the selection on an agent's line: a new voyage is
+// selected on its own line, and a voyage whose agent's line goes leaves it
+// on the voyage's.
+func TestOnlyRightStepsIn(t *testing.T) {
+	views := sample()
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{})
+	m.Update(m.refresh())
+	m.want = "group/two"
+	m.show()
+	if name, role := selection(m); name != "group/two" || role != "" {
+		t.Errorf("a new voyage: %q %q", name, role)
+	}
+	goTo(t, m, "group/two", "admiral")
+	views[2].Agents = nil
+	m.Update(m.refresh())
+	if name, role := selection(m); name != "group/two" || role != "" {
+		t.Errorf("after the agent went: %q %q", name, role)
 	}
 }

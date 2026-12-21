@@ -62,6 +62,10 @@ func (m *Model) key(key string) tea.Cmd {
 		m.move(-1)
 	case "down", "j":
 		m.move(1)
+	case "right", "l":
+		m.in()
+	case "left", "h":
+		m.out()
 	case "enter":
 		return m.attach()
 	case "g":
