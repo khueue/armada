@@ -66,7 +66,7 @@ admiral from starting, Enter on the voyage, or `armada resume <name>`, starts it
 
 | Key | Does |
 | --- | --- |
-| ↑ ↓, `k` `j` | Move over the governor and the voyages. → or `l` steps into a voyage, onto its agents, where ↑ ↓ move among them and walk out at either end, and ← or `h` steps back out. On an agent, `p`, `a`, `f` and `d` act on its voyage. |
+| ↑ ↓, `k` `j` | Move over the governor and the voyages. → or `l` steps into a voyage, onto its agents, where ↑ ↓ move among them and stop at either end, and ← or `h` steps back out. On an agent, `p`, `a`, `f` and `d` act on its voyage. |
 | `n` | Starts a voyage at once: a branch, a worktree and an admiral. It asks for no name: the admiral names the voyage as soon as it knows the change. In Rex the new voyage opens at once, on the admiral's pane. |
 | Enter | Shows the voyage's agents in panes beside the tree, where a `▸` marks it. A paused or archived voyage, or one whose agents no longer run, as after a restart, is resumed first: an archived one gets its worktree again, from its branch. On an agent's line, focuses that agent's pane. On the governor's line, or on a quick voyage's, shows the governor. |
 | `g` | Opens the governor from anywhere in the tree. |

@@ -447,8 +447,8 @@ func TestBeside(t *testing.T) {
 }
 
 // Up and down stop on the governor, the voyages and the fold. Right steps
-// into a voyage, onto its agents, where up and down move among them and walk
-// out at their ends, and left steps out again.
+// into a voyage, onto its agents, where up and down move among them and
+// stay among them, and left steps out again.
 func TestSteppingIn(t *testing.T) {
 	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
 	views := append(sample(), voyage.View{ID: "c", Name: "c", State: voyage.Archived, Active: now.Add(-72 * time.Hour)})
@@ -490,24 +490,27 @@ func TestSteppingIn(t *testing.T) {
 	at("c", "", "left on a voyage")
 
 	// Right steps onto the first agent, down and up move among the agents,
-	// and up from the first walks out onto the voyage's line.
+	// and stay among them: up on the first and down on the last do nothing.
 	goTo(t, m, "group/one", "")
 	press(m, "right")
 	at("group/one", "admiral", "right on a voyage")
 	press(m, "down")
 	at("group/one", "surveyor", "down among the agents")
+	press(m, "down")
+	at("group/one", "surveyor", "down on the last agent")
 	press(m, "up")
 	at("group/one", "admiral", "up among the agents")
 	press(m, "up")
-	at("group/one", "", "up from the first agent")
+	at("group/one", "admiral", "up on the first agent")
+	press(m, "k")
+	press(m, "j")
+	press(m, "j")
+	at("group/one", "surveyor", "k and j stay among the agents too")
 
-	// Down from the last agent walks out onto the line that down would
-	// reach from the voyage's: past the heading, onto the next voyage.
-	press(m, "l")
-	press(m, "j")
-	press(m, "j")
-	at("group/two", "", "down from the last agent")
 	// Left steps out from any agent.
+	press(m, "h")
+	at("group/one", "", "h on the last agent")
+	goTo(t, m, "group/two", "")
 	press(m, "l")
 	press(m, "left")
 	at("group/two", "", "left on an agent")
@@ -527,8 +530,7 @@ func TestSteppingIn(t *testing.T) {
 	m.Update(m.refresh())
 	at("solo", "admiral", "after a reload")
 
-	// With no line below, down from the last agent stays. The fold and an
-	// archived voyage have no agents to step into.
+	// The fold and an archived voyage have no agents to step into.
 	m = NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: closedViews(10)}, nil }, Actions{})
 	m.Update(m.refresh())
 	press(m, "j")
@@ -539,12 +541,6 @@ func TestSteppingIn(t *testing.T) {
 	if !m.on(foldRow) {
 		t.Errorf("right on the fold: %+v", m.current().spot)
 	}
-	m = NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()[1:2]}, nil }, Actions{})
-	m.Update(m.refresh())
-	press(m, "l")
-	press(m, "j")
-	press(m, "j")
-	at("group/one", "surveyor", "down from the last agent with nothing below")
 }
 
 // Nothing but right puts the selection on an agent's line: a new voyage is
@@ -608,8 +604,7 @@ func TestEnterOnAnAgentInRex(t *testing.T) {
 }
 
 // A quick voyage's line is a voyage's line with no agents under it: up and
-// down stop on it, right and left do nothing there, and the walk out of the
-// voyage above lands on it.
+// down stop on it, and right and left do nothing there.
 func TestQuickVoyageCursor(t *testing.T) {
 	idle := func(role string) voyage.AgentView {
 		return voyage.AgentView{Role: role, State: voyage.Idle, SessionID: role}
@@ -637,9 +632,6 @@ func TestQuickVoyageCursor(t *testing.T) {
 	at("c", "", "down from the quick voyage")
 	press(m, "k")
 	at("q", "", "up to the quick voyage")
-	goTo(t, m, "a", "surveyor")
-	press(m, "j")
-	at("q", "", "down from a's last agent")
 	m.Update(m.refresh())
 	at("q", "", "after a reload")
 }

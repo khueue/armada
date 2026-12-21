@@ -290,7 +290,7 @@ func (m *Model) keys() []keyHelp {
 		quit = "quit, and close the agents' panes. The agents keep running"
 	}
 	keys := []keyHelp{
-		{"↑↓", "move over the governor and the voyages, as k and j do. Among a voyage's agents they move over its agents, and walk out at either end"},
+		{"↑↓", "move over the governor and the voyages, as k and j do. Among a voyage's agents they move over its agents and stay among them: ← steps out"},
 		{"→←", "step into the voyage, onto its first agent, and back out to the voyage, as l and h do"},
 		{"enter", enter},
 		{"/", "show only the voyages that match what you type"},

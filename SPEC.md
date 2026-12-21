@@ -803,10 +803,10 @@ as over the headings. Right (or `l`) on a voyage's line steps into the voyage,
 onto its first agent's line, and left (or `h`) on an agent's line steps back
 out onto its voyage's. On other lines they do nothing, as on a voyage's line
 with no agents' lines under it: a paused, archived or quick voyage's. On an
-agent's line up and down move over the agents of its voyage, and at their ends
-walk out: up from the first onto the voyage's line, and down from the last onto
-the line that down would reach from the voyage's, or nowhere when there is
-none. Only right steps into a voyage: a refresh keeps the selection on an
+agent's line up and down move over the agents of its voyage and stay among
+them: up on the first and down on the last do nothing, and only left steps
+out. So right and left change between the voyages and a voyage's agents, and
+up and down never do. Only right steps into a voyage: a refresh keeps the selection on an
 agent's line, but neither a refresh, a filter nor a new voyage puts it on one.
 On an agent's line `p`, `a`, `f` and `d` act on its voyage. Enter as above, `/`
 filters, `n` starts a voyage, `p` pauses the selected one, `a` archives it, `f`

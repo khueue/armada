@@ -16,6 +16,7 @@ import (
 // down, and with right on to the agent's when a role is given.
 func goTo(t *testing.T, m *Model, name, role string) {
 	t.Helper()
+	press(m, "h") // out of a voyage's agents, where up and down stay
 	for range 50 {
 		press(m, "k")
 	}

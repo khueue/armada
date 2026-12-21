@@ -108,26 +108,21 @@ func (m *Model) on(k kind) bool {
 
 // move moves the selection up or down. Outside a voyage it passes over the
 // agents' lines, as over the headings. On an agent's line it moves among the
-// agents of that voyage, and at their ends it walks out: up onto the
-// voyage's line, and down onto the next line that the voyage's line would
-// move to, or nowhere when there is none.
+// agents of that voyage and stays among them: at the first and the last it
+// does nothing, and only out leaves them.
 func (m *Model) move(dir int) {
 	at := m.current()
-	if at.kind == agentRow {
-		i := m.selected + dir
-		for i >= 0 && i < len(m.rows) && !m.rows[i].selectable() {
-			i += dir
-		}
-		if i >= 0 && i < len(m.rows) && m.rows[i].kind == agentRow && m.rows[i].id == at.id {
-			m.selected = i
-			return
-		}
-		if dir < 0 {
-			m.out()
-			return
-		}
+	if at.kind != agentRow {
+		m.step(dir)
+		return
 	}
-	m.step(dir)
+	i := m.selected + dir
+	for i >= 0 && i < len(m.rows) && !m.rows[i].selectable() {
+		i += dir
+	}
+	if i >= 0 && i < len(m.rows) && m.rows[i].kind == agentRow && m.rows[i].id == at.id {
+		m.selected = i
+	}
 }
 
 // step moves the selection to the next line up or down that up and down
