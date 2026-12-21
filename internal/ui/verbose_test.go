@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -278,6 +279,32 @@ func TestVerboseInALowPane(t *testing.T) {
 	if strings.Count(got, "\n") >= 28 || !strings.Contains(got, "│  2 days old\n") || !strings.Contains(got, "│  clean, all pushed\n") ||
 		!strings.Contains(got, "└─ surveyor") || !strings.Contains(got, "ARCHIVED (10)") || !strings.HasSuffix(strings.TrimRight(got, "\n"), "…") {
 		t.Errorf("in 28 lines:\n%s", got)
+	}
+}
+
+// A tree that scrolls keeps the selected voyage's details in view with its
+// line, also those of the last voyage, which have no line under them.
+func TestVerboseScrollsToTheDetails(t *testing.T) {
+	now := time.Now()
+	var views []voyage.View
+	for i := range 8 {
+		v := voyage.View{ID: now.Add(-time.Duration(i+2) * 24 * time.Hour).Format("060102-150405"), Name: fmt.Sprintf("v%d", i), State: voyage.Paused, Active: now.Add(-time.Duration(i) * time.Minute)}
+		v.Created, _ = voyage.CreatedAt(v.ID)
+		views = append(views, v)
+	}
+	m := NewModel("infra", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{})
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
+	load(m)
+	answer(m, press(m, "v"))
+	for i := range views {
+		got := shown(m)
+		if name, _ := selection(m); name != views[i].Name || strings.Count(got, "\n") >= 20 || !strings.Contains(got, fmt.Sprintf("v%d  paused\n      %d days old\n", i, i+2)) {
+			t.Fatalf("on %s, at %s:\n%s", views[i].Name, name, got)
+		}
+		press(m, "j")
+	}
+	if got := shown(m); strings.Contains(got, "v0  paused") {
+		t.Errorf("the tree did not scroll:\n%s", got)
 	}
 }
 

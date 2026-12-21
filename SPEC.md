@@ -795,7 +795,8 @@ it only shows them:
 The tree keeps a fifth of its pane when the first pane opens, and the border
 is the user's to drag from there. The tree fits whatever width it has: a
 line that is too long is cut with an ellipsis, and the keys and messages
-under the tree wrap. A tree taller than its pane scrolls to the selection: the voyages do, under
+under the tree wrap. A tree taller than its pane scrolls to the selection, and to the
+lines under it that are its own, as a voyage's details in verbose mode: the voyages do, under
 the governor's line and the filter, which stay where they are. In a pane too
 low for those and a voyage's line, the governor's line scrolls with the
 voyages, under the filter.

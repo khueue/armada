@@ -330,8 +330,11 @@ func explained(keys []keyHelp, width int) string {
 const staleNote = "A new build of Armada is installed. Quit with q and start it again."
 
 // visible returns where the rows from pin on that fit the given number of
-// lines start and end, scrolled to the selection. While the window's height
-// is not known that is all of them.
+// lines start and end, scrolled to the selection and to the lines under it
+// that are its own, as a voyage's details in verbose mode: those up to the
+// next line that can be selected, or an empty one. When they do not all
+// fit, the selected line stays. While the window's height is not known that
+// is all of them.
 func (m *Model) visible(pin, room int) (first, end int) {
 	if m.height > 0 {
 		room = max(room, 1) // the selected line at least
@@ -339,7 +342,11 @@ func (m *Model) visible(pin, room int) (first, end int) {
 	if room <= 0 || room >= len(m.rows)-pin {
 		return pin, len(m.rows)
 	}
-	first = max(m.selected-room+1, pin)
+	last := m.selected
+	for last+1 < len(m.rows) && !m.rows[last+1].selectable() && m.rows[last+1].text != "" {
+		last++
+	}
+	first = max(min(last-room+1, m.selected), pin)
 	return first, first + room
 }
 
