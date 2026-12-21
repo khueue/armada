@@ -861,13 +861,14 @@ how long it has been in its state:
 
 ```
   step-back        PR #8
-  │  3 days old · PR merged, checks pass
+  │  261218-132328 · 3 days old · PR merged, checks pass
   │  2 files not committed · 1 commit not pushed
   ├─ admiral       ◆ awaiting you   2h00m
   └─ shipwright    ■ stopped        5m
 ```
 
-The first line is the voyage's age, from the time in its id, and its pull
+The first line is the voyage's id, which names its folder
+`.armada/voyages/<id>/`, its age, from the time in its id, and its pull
 request's state, draft, open, merged or closed, with its checks: pass, fail
 or running. The second is what its worktree holds that is not committed, and
 how many of its commits no remote has: ahead of its upstream, or, without

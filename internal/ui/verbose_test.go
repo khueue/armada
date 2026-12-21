@@ -111,9 +111,10 @@ func TestVerbose(t *testing.T) {
 	answer(m, press(m, "v"))
 	got := shown(m)
 	for _, want := range []string{
-		"\n   step-back   PR #8\n   │  3 days old · PR merged, checks pass\n   │  2 files not committed · 1 commit not pushed\n   ├─ admiral       ◆ awaiting you  2h00m\n   └─ shipwright    ■ stopped\n",
-		"\n   paused-one  paused\n      2 hours old\n      clean, all pushed\n",
-		"\n   gone        PR #3\n",
+		"\n   step-back   PR #8\n   │  " + open.ID + " · 3 days old · PR merged, checks pass\n   │  2 files not committed · 1 commit not pushed\n   ├─ admiral       ◆ awaiting you  2h00m\n   └─ shipwright    ■ stopped\n",
+		"\n   paused-one  paused\n      " + paused.ID + " · 2 hours old\n      clean, all pushed\n",
+		// An id that tells no time is shown alone.
+		"\n   gone        PR #3\n      old\n",
 		"\n   governor         ○ idle\n",
 		"\n v      leave verbose mode",
 	} {
@@ -184,7 +185,7 @@ func TestVerboseWithoutActions(t *testing.T) {
 	m := NewModel("infra", func() (Fleet, error) { return Fleet{Voyages: []voyage.View{v}}, nil }, Actions{})
 	load(m)
 	answer(m, press(m, "v"))
-	if got := shown(m); !strings.Contains(got, "\n   x  PR #4\n\n") {
+	if got := shown(m); !strings.Contains(got, "\n   x  PR #4\n      x\n\n") {
 		t.Errorf("without actions:\n%s", got)
 	}
 }
@@ -276,7 +277,7 @@ func TestVerboseInALowPane(t *testing.T) {
 	load(m)
 	answer(m, press(m, "v"))
 	got := shown(m)
-	if strings.Count(got, "\n") >= 28 || !strings.Contains(got, "│  2 days old\n") || !strings.Contains(got, "│  clean, all pushed\n") ||
+	if strings.Count(got, "\n") >= 28 || !strings.Contains(got, "│  "+v.ID+" · 2 days old\n") || !strings.Contains(got, "│  clean, all pushed\n") ||
 		!strings.Contains(got, "└─ surveyor") || !strings.Contains(got, "ARCHIVED (10)") || !strings.HasSuffix(strings.TrimRight(got, "\n"), "…") {
 		t.Errorf("in 28 lines:\n%s", got)
 	}
@@ -298,7 +299,7 @@ func TestVerboseScrollsToTheDetails(t *testing.T) {
 	answer(m, press(m, "v"))
 	for i := range views {
 		got := shown(m)
-		if name, _ := selection(m); name != views[i].Name || strings.Count(got, "\n") >= 20 || !strings.Contains(got, fmt.Sprintf("v%d  paused\n      %d days old\n", i, i+2)) {
+		if name, _ := selection(m); name != views[i].Name || strings.Count(got, "\n") >= 20 || !strings.Contains(got, fmt.Sprintf("v%d  paused\n      %s · %d days old\n", i, views[i].ID, i+2)) {
 			t.Fatalf("on %s, at %s:\n%s", views[i].Name, name, got)
 		}
 		press(m, "j")

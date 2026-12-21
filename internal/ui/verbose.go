@@ -228,7 +228,7 @@ func (m *Model) took(msg tea.Msg) {
 }
 
 // detailRows are the lines under a voyage's own in verbose mode, before its
-// agents: its age and its pull request's state, and what is not committed
+// agents: its id, its age and its pull request's state, and what is not committed
 // and not pushed in its worktree. Each part that is not known is left out,
 // and a line with nothing in it. The lines hang on the voyage's branch when
 // it has agents under it.
@@ -236,7 +236,8 @@ func detailRows(v voyage.View, d *details, agents bool, now time.Time) []row {
 	if d == nil {
 		return nil
 	}
-	var first []string
+	// The id first: it is the name of the voyage's folder.
+	first := []string{v.ID}
 	if !v.Created.IsZero() {
 		first = append(first, oldness(now.Sub(v.Created)))
 	}

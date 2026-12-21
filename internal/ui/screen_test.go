@@ -691,8 +691,8 @@ func TestExplainedKeys(t *testing.T) {
 
 	// The tree takes the room first, as with the short keys, and the list
 	// gets what is left, cut with a line that says so.
-	m.Update(tea.WindowSizeMsg{Width: 40, Height: 40})
-	if got := shown(m); strings.Count(got, "\n") >= 40 || !strings.Contains(got, "\n   open\n") || !strings.Contains(got, "c09") ||
+	m.Update(tea.WindowSizeMsg{Width: 40, Height: 50})
+	if got := shown(m); strings.Count(got, "\n") >= 50 || !strings.Contains(got, "\n   open\n") || !strings.Contains(got, "c09") ||
 		!strings.Contains(got, "\n ↑↓     move") || !strings.HasSuffix(strings.TrimRight(got, "\n"), "…") {
 		t.Errorf("in a pane too low for the list: %s", got)
 	}
