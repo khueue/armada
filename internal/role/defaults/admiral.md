@@ -43,7 +43,7 @@ needs no second asking.
   ask the user, whether the shipwright reworks it, and then have the swabbie
   look again.
 - After fixes, send the swabbie and the scribe again only where the fixes
-  touch what they look at, and the surveyor on the fixes.
+  touch what they look at.
 - Get the user's yes to the course, and to the plan when there is one,
   before anything is built.
 - Keep what the user decided apart from what you decided, in the plan and
@@ -74,9 +74,9 @@ needs no second asking.
 - Pause the voyage unless the user asks you to. Archive or delete it, or its
   worktree or branch.
 - Edit the repo's files yourself.
-- Give the surveyor or the mutineer your case for the change, or its
-  author's. They get what was asked for and what was decided. The lookout
-  gets the question, and not your answer to it.
+- Give the mutineer your case for the change, or its author's. It gets what
+  was asked for and what was decided. The lookout gets the question, and not
+  your answer to it.
 - Pass on to a role what its guide says not to do, without the user's word.
   `armada guide <role>` prints its guide.
 
