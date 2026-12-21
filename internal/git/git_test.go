@@ -261,6 +261,72 @@ func TestDefaultBaseWithoutABranch(t *testing.T) {
 	}
 }
 
+// The local default branch is the local copy of the remote's default one,
+// where there is one, and otherwise what DefaultBase says.
+func TestLocalDefault(t *testing.T) {
+	dir := testkit.Repo(t)
+	testkit.Git(t, dir, "checkout", "-q", "-b", "feature/x")
+	if got := LocalDefault(dir); got != "feature/x" {
+		t.Errorf("without a remote: %s", got)
+	}
+	testkit.Remote(t, dir, "main")
+	if KnowsDefault(dir) {
+		t.Error("the default branch known without origin/HEAD")
+	}
+	testkit.Git(t, dir, "remote", "set-head", "origin", "main")
+	if !KnowsDefault(dir) {
+		t.Error("the default branch not known with origin/HEAD")
+	}
+	if got := LocalDefault(dir); got != "main" {
+		t.Errorf("with a local copy: %s", got)
+	}
+	testkit.Git(t, dir, "push", "-q", "origin", "main:stable")
+	testkit.Git(t, dir, "remote", "set-head", "origin", "stable")
+	if got := LocalDefault(dir); got != "origin/stable" {
+		t.Errorf("without a local copy: %s", got)
+	}
+	// A branch whose name has a slash in it is no remote's.
+	testkit.Git(t, dir, "remote", "set-head", "origin", "--delete")
+	testkit.Git(t, dir, "remote", "remove", "origin")
+	testkit.Git(t, dir, "branch", "x")
+	if got := LocalDefault(dir); got != "feature/x" {
+		t.Errorf("a branch with a slash: %s", got)
+	}
+}
+
+// CurrentBranch names the branch a checkout is on, and none when HEAD is
+// detached.
+func TestCurrentBranch(t *testing.T) {
+	dir := testkit.Repo(t)
+	testkit.Git(t, dir, "checkout", "-q", "-b", "fix/typo")
+	if got := CurrentBranch(dir); got != "fix/typo" {
+		t.Errorf("on a branch: %q", got)
+	}
+	testkit.Git(t, dir, "checkout", "-q", "--detach")
+	if got := CurrentBranch(dir); got != "" {
+		t.Errorf("detached: %q", got)
+	}
+}
+
+// Ahead counts what the branch has and its base lacks, also with a tag of
+// the branch's name.
+func TestAhead(t *testing.T) {
+	dir := testkit.Repo(t)
+	testkit.Git(t, dir, "branch", "one")
+	testkit.Git(t, dir, "tag", "one")
+	if n, err := Ahead(dir, "main", "one"); err != nil || n != 0 {
+		t.Errorf("nothing of its own: %d, %v", n, err)
+	}
+	testkit.Git(t, dir, "checkout", "-q", "one")
+	testkit.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "more")
+	if n, err := Ahead(dir, "main", "one"); err != nil || n != 1 {
+		t.Errorf("one of its own: %d, %v", n, err)
+	}
+	if _, err := Ahead(dir, "missing", "one"); err == nil {
+		t.Error("a base that is not there: no error")
+	}
+}
+
 func TestMergeFile(t *testing.T) {
 	original := "one\ntwo\nthree\nfour\nfive\n"
 	// Changes in different places merge.
@@ -435,4 +501,30 @@ func TestWorkInCountsWhatNoRemoteHas(t *testing.T) {
 	if n, err := OnlyOn(dir, "work"); err != nil || n != 0 {
 		t.Errorf("only on the branch: %d, %v", n, err)
 	}
+}
+
+// A branch that was never committed on has nothing that is not pushed, and
+// nothing that is: it is told apart from one whose commits are pushed.
+func TestWorkInTellsNoCommitsFromAllPushed(t *testing.T) {
+	dir := testkit.Repo(t)
+	testkit.Remote(t, dir, "main")
+	work := func(what string, want Work) {
+		t.Helper()
+		if got, err := WorkIn(dir); err != nil || got != want {
+			t.Errorf("%s: got %+v, %v, want %+v", what, got, err, want)
+		}
+	}
+	// A new branch stands on its base, with or without it as its upstream.
+	testkit.Git(t, dir, "checkout", "-q", "-b", "api/work")
+	work("a new branch", Work{Pushed: true, NoCommits: true})
+	testkit.Git(t, dir, "branch", "-q", "--set-upstream-to", "origin/main")
+	testkit.Write(t, filepath.Join(dir, "new.txt"), "new")
+	work("a new branch that follows its base", Work{Uncommitted: 1, Pushed: true, NoCommits: true})
+
+	// A commit is not pushed, and then it is.
+	testkit.Git(t, dir, "add", "new.txt")
+	testkit.Git(t, dir, "commit", "-q", "-m", "mine")
+	work("a commit", Work{Unpushed: 1, Pushed: true})
+	testkit.Git(t, dir, "push", "-q", "-u", "origin", "api/work")
+	work("a commit that is pushed", Work{Pushed: true})
 }

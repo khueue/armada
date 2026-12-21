@@ -116,7 +116,7 @@ func losses(root string, v voyage.Voyage) []string {
 // worktree is in its folder, and still there, is refused: deleting the
 // folder would take the worktree with it, and whatever in it is not
 // committed. Archiving removes the worktree, so it is there only when it
-// was made again by hand.
+// was made again by hand. One whose branch a checkout is on is refused too.
 func deletable(root, name string) (voyage.Voyage, error) {
 	v, err := stepVoyage(root, name, voyage.Delete)
 	if err != nil {
@@ -125,6 +125,15 @@ func deletable(root, name string) (voyage.Voyage, error) {
 	worktree := v.WorktreePath(root)
 	if _, err := os.Stat(worktree); err == nil && strings.HasPrefix(worktree, v.Folder+string(filepath.Separator)) {
 		return v, fmt.Errorf("voyage %s still has its worktree, in its folder: remove it with `git worktree remove %s` first", name, worktree)
+	}
+	// Git deletes no branch that a checkout is on, as the main checkout is on
+	// a quick voyage's until the user says otherwise.
+	at, err := git.CheckedOut(root, v.Branch)
+	if err != nil {
+		return v, err
+	}
+	if at != "" {
+		return v, fmt.Errorf("voyage %s's branch %s is checked out in %s: switch to another branch there first", name, v.Branch, at)
 	}
 	return v, nil
 }

@@ -269,7 +269,10 @@ func detailRows(v voyage.View, d *details, agents bool, now time.Time) []row {
 // workText says what is not committed and not pushed in a worktree. Commits
 // not pushed are left out where that is not known.
 func workText(w git.Work) string {
-	if w.Uncommitted == 0 && w.Pushed && w.Unpushed == 0 {
+	switch {
+	case w.Uncommitted == 0 && w.NoCommits:
+		return "clean, no commits yet"
+	case w.Uncommitted == 0 && w.Pushed && w.Unpushed == 0:
 		return "clean, all pushed"
 	}
 	parts := []string{"all committed"}
@@ -278,6 +281,8 @@ func workText(w git.Work) string {
 	}
 	switch {
 	case !w.Pushed:
+	case w.NoCommits:
+		parts = append(parts, "no commits yet")
 	case w.Unpushed == 0:
 		parts = append(parts, "all pushed")
 	default:

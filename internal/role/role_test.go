@@ -31,6 +31,12 @@ func TestParse(t *testing.T) {
 			t.Errorf("%q: %+v, %v", text, r, err)
 		}
 	}
+	// A role is on unless its file says "enabled: false".
+	for text, off := range map[string]bool{"Guide.\n": false, "---\nenabled: true\n---\n": false, "---\n enabled : false \n---\n": true} {
+		if r, err := Parse(text); err != nil || r.Off != off {
+			t.Errorf("%q: %+v, %v", text, r, err)
+		}
+	}
 	// Settings with nothing under them leave the guide empty.
 	if r, err := Parse("---\nmodel: opus\n---"); err != nil || r.Model != "opus" || r.Guide != "" {
 		t.Errorf("settings only: %+v, %v", r, err)
@@ -54,7 +60,9 @@ func TestParse(t *testing.T) {
 
 	// What is wrong is said with the number of its line.
 	for text, want := range map[string]string{
-		"---\nmodel: x\n\ncolour: red\n---\n": `4: unknown setting "colour": the settings are description, model and tools`,
+		"---\nmodel: x\n\ncolour: red\n---\n": `4: unknown setting "colour": the settings are description, model, tools and enabled`,
+		"---\nenabled: yes\n---\n":            `2: "enabled" is true or false, not "yes"`,
+		"---\nenabled:\n---\n":                `2: "enabled" is true or false, not ""`,
 		"---\nstage: review\n---\n":           `2: unknown setting "stage"`,
 		"---\n# fine\nmodel\n---\n":           `3: want "name: value", got "model"`,
 		"---\nmodel: x\n":                     `1: the settings start with "---" and have no closing "---"`,
@@ -127,6 +135,11 @@ func TestDefaults(t *testing.T) {
 		if r.Description == "" || r.Model != "" || !strings.Contains(string(data), "\n# model: ") {
 			t.Errorf("%s: description %q, model %q", r.Name, r.Description, r.Model)
 		}
+		// The roles of a voyage say that they are on; the admiral and the
+		// governor cannot be turned off, and do not.
+		if on := strings.Contains(string(data), "\nenabled: true\n"); r.Off || on == (r.Name == Admiral || r.Name == Governor) {
+			t.Errorf("%s: off %v, an enabled line %v", r.Name, r.Off, on)
+		}
 		if r.Name == Admiral || r.Name == Governor {
 			continue
 		}
@@ -161,9 +174,9 @@ func TestDefaults(t *testing.T) {
 		}
 	}
 
-	// The governor starts, closes and resumes voyages, makes small changes
-	// and answers questions. It has every tool, the user's connectors among
-	// them: a ticket is read with whatever reads it.
+	// The governor starts, closes and resumes voyages, makes the quick ones
+	// itself and answers questions. It has every tool, the user's connectors
+	// among them: a ticket is read with whatever reads it.
 	governor, _ := Find(root, Governor)
 	if len(governor.Tools) != 0 || !strings.Contains(governor.Guide, "armada new <name> [--base <branch>] -- ") || !strings.Contains(governor.Guide, "armada forget <name>\n") {
 		t.Errorf("the governor: tools %v", governor.Tools)
@@ -186,6 +199,33 @@ func TestDefaults(t *testing.T) {
 	}
 	if !strings.Contains(governor.Guide, "`summary.md`") {
 		t.Error("the governor's guide: a voyage's summary")
+	}
+	// It makes a quick voyage's change on a branch in the main checkout, in
+	// this order, and lands it only on the user's word.
+	flat := strings.Join(strings.Fields(governor.Guide), " ")
+	last := -1
+	for _, text := range []string{
+		"Run `git status` first", "stash them, with `git stash push -u -m <name>`", "never a bare `git stash pop`", "`git stash drop <entry>`",
+		"git switch -c <name> <default>", "letters, digits, `.`, `_` and `-`, with `/` to group",
+		"Commit only the files you changed yourself, by name", "you do not touch without asking again",
+		"armada record --base <default>", "you do not run it again: bring that voyage's `summary.md` up to date", "Write `summary.md` in the voyage's folder",
+		"Leave the checkout on the branch", "**\"Land it.\"**", "git merge-base --is-ancestor <default> <branch>", "git merge --ff-only <branch>",
+		"which git refuses with uncommitted changes in the checkout", "git switch <branch> git rebase <default>", "`git rebase --abort`", "leaves the checkout on the branch it was on",
+		"**\"Open a PR.\"**", "armada pr --voyage <name>", "A quick voyage that is a PR lands through the PR",
+		"**When git refuses**",
+	} {
+		i := strings.Index(flat, strings.Join(strings.Fields(text), " "))
+		if i < 0 {
+			t.Errorf("the governor's guide lacks %q", text)
+		} else if i < last {
+			t.Errorf("the governor's guide has %q out of order", text)
+		}
+		last = max(last, i)
+	}
+	for _, text := range []string{"unless the user says so for that voyage", "The base is a local branch", "again when you learn that the PR is merged"} {
+		if !strings.Contains(flat, text) {
+			t.Errorf("the governor's guide lacks %q", text)
+		}
 	}
 	// Most of a resumed voyage's agents can stay stopped.
 	if !strings.Contains(strings.Join(strings.Fields(governor.Guide), " "), "The rest stay `stopped` until their next letter") {
@@ -302,6 +342,31 @@ func TestLoadAndFind(t *testing.T) {
 	if _, err := Find(root, "../admiral"); err == nil || !strings.Contains(err.Error(), "invalid role name") {
 		t.Errorf("a name that is a path: %v", err)
 	}
+
+	// A role that is turned off reads, and is refused for an agent with
+	// what turns it on.
+	testkit.Write(t, File(root, "zeta"), "---\ndescription: Last.\nenabled: false\n---\nZ.\n")
+	if r, err := Find(root, "zeta"); err != nil || !r.Off {
+		t.Errorf("a role turned off: %+v, %v", r, err)
+	}
+	if _, err := FindEnabled(root, "zeta"); err == nil || err.Error() != `role "zeta" is turned off: "enabled: true" in `+filepath.Join(".armada", "roles", "zeta.md")+" turns it on" {
+		t.Errorf("a role turned off, for an agent: %v", err)
+	}
+	if r, err := FindEnabled(root, "aaa"); err != nil || r.Off {
+		t.Errorf("a role that is on: %+v, %v", r, err)
+	}
+	if _, err := FindEnabled(root, "captain"); err == nil || !strings.HasPrefix(err.Error(), `no role "captain"`) {
+		t.Errorf("a role without a file, for an agent: %v", err)
+	}
+	// The admiral cannot be turned off: its line is an error, on or off.
+	admiral := File(root, Admiral)
+	for _, value := range []string{"true", "false"} {
+		testkit.Write(t, admiral, "---\n# note\nenabled: "+value+"\n---\nLeads.\n")
+		if _, err := Load(root); err == nil || err.Error() != admiral+`:3: the admiral cannot be turned off: leave out the "enabled" setting` {
+			t.Errorf("the admiral, enabled: %s: %v", value, err)
+		}
+	}
+	testkit.Write(t, admiral, "Leads.\n")
 
 	// A file that does not read well stops the whole list, and names itself.
 	broken := File(root, "broken")

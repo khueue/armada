@@ -9,12 +9,22 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// prVoyage names the voyage, for one recorded from the main checkout, as a
+// quick voyage is: it has no worktree to run this in.
+var prVoyage string
+
 var prCmd = &cobra.Command{
-	Use:   "pr [number]",
+	Use:   "pr [number] [--voyage <name>]",
 	Short: "Record the voyage's pull request, looking it up when no number is given",
 	Args:  cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, v, err := currentVoyage()
+		if prVoyage != "" {
+			root, err = repoRoot()
+			if err == nil {
+				v, err = voyage.Find(root, prVoyage)
+			}
+		}
 		if err != nil {
 			return err
 		}
@@ -43,5 +53,6 @@ var prCmd = &cobra.Command{
 }
 
 func init() {
+	prCmd.Flags().StringVar(&prVoyage, "voyage", "", "the voyage, when this is not run in its worktree")
 	rootCmd.AddCommand(prCmd)
 }

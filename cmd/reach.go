@@ -116,7 +116,7 @@ func settled(agent voyage.Agent) (claude.Session, error) {
 
 // start starts the role's agent, with the role's model and tools.
 func start(root string, v *voyage.Voyage, name string) error {
-	r, err := role.Find(root, name)
+	r, err := role.FindEnabled(root, name)
 	if err != nil {
 		return err
 	}
@@ -131,7 +131,7 @@ func start(root string, v *voyage.Voyage, name string) error {
 // continueAgent tells the role's agent of its letter in a new turn of the
 // same conversation, after stopping it when it runs.
 func continueAgent(root string, v *voyage.Voyage, name string) error {
-	r, err := role.Find(root, name)
+	r, err := role.FindEnabled(root, name)
 	if err == nil {
 		err = claude.Continue(v.WorktreePath(root), v.Agents[name].SessionID, options(r), knockPrompt)
 	}

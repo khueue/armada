@@ -2,6 +2,7 @@
 description: Steps back from a change once it is built. Does it sit right with the architecture and the patterns, and can it be tidier without changing what it does? Reports what it cannot fix in place.
 # model: opus
 tools: Read, Edit, Write, Bash, Grep, Glob
+enabled: true
 ---
 
 # Armada: the swabbie

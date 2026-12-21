@@ -28,6 +28,11 @@ func (m *Model) setFleet(fleet Fleet, err error) {
 // there is none.
 func (m *Model) show() {
 	at, line := m.current().spot, m.selected
+	// From an agent's line, the line that takes the place of a voyage that
+	// is gone is reckoned from where the voyage's own line was.
+	if at.kind == agentRow {
+		line = m.find(spot{kind: voyageRow, id: at.id})
+	}
 	gone := at.id != "" && !slices.ContainsFunc(m.all, func(v voyage.View) bool { return v.ID == at.id })
 	for _, v := range m.all {
 		if m.want != "" && v.ID == m.want {
@@ -64,12 +69,14 @@ func (m *Model) show() {
 	if m.selected < 0 && archived {
 		m.selected = m.find(spot{kind: foldRow})
 	}
+	// It lands on a line that up and down stop on, as no line but right
+	// steps into a voyage.
 	if m.selected < 0 && gone {
 		m.selected = min(line, len(m.rows)-1)
-		if !m.current().selectable() {
-			m.move(-1)
+		if !m.current().outer() {
+			m.step(-1)
 		}
-		if !m.current().selectable() {
+		if !m.current().outer() {
 			m.selected = -1
 		}
 	}
@@ -77,7 +84,7 @@ func (m *Model) show() {
 		m.selected = slices.IndexFunc(m.rows, func(r row) bool { return r.kind == voyageRow })
 	}
 	if m.selected < 0 {
-		m.move(1)
+		m.step(1)
 	}
 }
 
@@ -99,13 +106,57 @@ func (m *Model) on(k kind) bool {
 	return m.current().kind == k
 }
 
-// move steps the selection past lines that cannot be selected.
-func (m *Model) move(step int) {
-	for i := m.selected + step; i >= 0 && i < len(m.rows); i += step {
-		if m.rows[i].selectable() {
+// move moves the selection up or down. Outside a voyage it passes over the
+// agents' lines, as over the headings. On an agent's line it moves among the
+// agents of that voyage and stays among them: at the first and the last it
+// does nothing, and only out leaves them.
+func (m *Model) move(dir int) {
+	at := m.current()
+	if at.kind != agentRow {
+		m.step(dir)
+		return
+	}
+	i := m.selected + dir
+	for i >= 0 && i < len(m.rows) && !m.rows[i].selectable() {
+		i += dir
+	}
+	if i >= 0 && i < len(m.rows) && m.rows[i].kind == agentRow && m.rows[i].id == at.id {
+		m.selected = i
+	}
+}
+
+// step moves the selection to the next line up or down that up and down
+// stop on from outside a voyage, and leaves it where it is when there is
+// none.
+func (m *Model) step(dir int) {
+	for i := m.selected + dir; i >= 0 && i < len(m.rows); i += dir {
+		if m.rows[i].outer() {
 			m.selected = i
 			return
 		}
+	}
+}
+
+// in steps into the selected voyage, onto its first agent's line. A line
+// with no agents' lines under it keeps the selection.
+func (m *Model) in() {
+	at := m.current()
+	if at.kind != voyageRow {
+		return
+	}
+	if i := slices.IndexFunc(m.rows, func(r row) bool { return r.kind == agentRow && r.id == at.id }); i >= 0 {
+		m.selected = i
+	}
+}
+
+// out steps out of a voyage, from an agent's line onto the voyage's.
+func (m *Model) out() {
+	at := m.current()
+	if at.kind != agentRow {
+		return
+	}
+	if i := m.find(spot{kind: voyageRow, id: at.id}); i >= 0 {
+		m.selected = i
 	}
 }
 

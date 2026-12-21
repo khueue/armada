@@ -197,6 +197,8 @@ func TestWorkText(t *testing.T) {
 		{git.Work{}, "all committed"},
 		{git.Work{Uncommitted: 1}, "1 file not committed"},
 		{git.Work{Uncommitted: 3, Pushed: true}, "3 files not committed · all pushed"},
+		{git.Work{Pushed: true, NoCommits: true}, "clean, no commits yet"},
+		{git.Work{Uncommitted: 7, Pushed: true, NoCommits: true}, "7 files not committed · no commits yet"},
 		{git.Work{Unpushed: 2, Pushed: true}, "all committed · 2 commits not pushed"},
 	} {
 		if got := workText(c.work); got != c.want {
@@ -287,7 +289,10 @@ func TestVerboseAsksForShownVoyages(t *testing.T) {
 	for i := range views[1:] {
 		views[i+1].PR = 100 + i
 	}
-	views = append(views, voyage.View{ID: "other", Name: "other", PR: 2, Active: now, Worktree: "/wt/other"})
+	views = append(views, voyage.View{ID: "other", Name: "other", PR: 2, Active: now, Worktree: "/wt/other"},
+		// A quick voyage has no worktree to ask about: the main checkout is
+		// none of its.
+		voyage.View{ID: "quick", Name: "quick", Quick: true, Active: now})
 	var mu sync.Mutex
 	asked := map[string]int{}
 	add := func(what string) {
@@ -310,7 +315,7 @@ func TestVerboseAsksForShownVoyages(t *testing.T) {
 	m.unfolded = true
 	m.show()
 	load(m)
-	if asked["/wt/other"] != 1 || asked["PR #2"] != 1 || asked["PR #109"] != 1 || asked["PR #1"] != 1 {
+	if asked["/wt/other"] != 1 || asked["PR #2"] != 1 || asked["PR #109"] != 1 || asked["PR #1"] != 1 || asked[""] != 0 {
 		t.Errorf("all shown: %v", asked)
 	}
 }

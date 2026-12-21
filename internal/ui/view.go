@@ -203,7 +203,7 @@ func (m *Model) footer(explain bool) string {
 	}
 	// The keys stand in groups, a line each with its label: getting around,
 	// the governor's, and the voyages' in the order of their lives.
-	nav := []string{"↑↓ move", "enter " + enter, "/ filter"}
+	nav := []string{"↑↓←→ move", "enter " + enter, "/ filter"}
 	if m.said != "" || m.filter != "" {
 		nav = append(nav, "esc clear")
 	}
@@ -261,15 +261,21 @@ type keyHelp struct{ key, does string }
 // that makes a difference.
 func (m *Model) keys() []keyHelp {
 	enter := "attach this terminal to the agent. A paused or archived voyage, or one whose admiral does not run, is resumed first"
+	governor := "attach this terminal to the governor"
+	if m.act.Open != nil {
+		governor = "show the governor beside the tree"
+	}
 	switch {
 	case m.on(foldRow) && m.unfolded:
 		enter = "fold the archived voyages"
 	case m.on(foldRow):
 		enter = "show the archived voyages"
-	case m.on(governorRow) && m.act.Open != nil:
-		enter = "show the governor beside the tree"
 	case m.on(governorRow):
-		enter = "attach this terminal to the governor"
+		enter = governor
+	case m.on(voyageRow) && m.current().voyage.Quick:
+		enter = governor + ": it lands the quick voyage or opens its PR. A paused or archived one is resumed first"
+	case m.on(agentRow) && m.act.Open != nil:
+		enter = "show the voyage's agents beside the tree, with this agent's pane focused. A voyage whose admiral, or an agent that a letter waits for, does not run is resumed first, without a question: resuming loses nothing"
 	case m.act.Open != nil:
 		enter = "show the voyage's agents beside the tree. A paused or archived voyage, or one whose admiral does not run, is resumed first, without a question: resuming loses nothing"
 	}
@@ -284,7 +290,8 @@ func (m *Model) keys() []keyHelp {
 		quit = "quit, and close the agents' panes. The agents keep running"
 	}
 	keys := []keyHelp{
-		{"↑↓", "move, as k and j do"},
+		{"↑↓", "move over the governor and the voyages, as k and j do. Among a voyage's agents they move over its agents and stay among them: ← steps out"},
+		{"→←", "step into the voyage, onto its first agent, and back out to the voyage, as l and h do"},
 		{"enter", enter},
 		{"/", "show only the voyages that match what you type"},
 		{"n", "start a voyage: a branch, a worktree and an admiral to talk to"},
@@ -294,7 +301,7 @@ func (m *Model) keys() []keyHelp {
 		{"d", del},
 	}
 	if m.governor != nil {
-		keys = append(keys, keyHelp{"g", "open the governor, who starts, pauses, archives, resumes and forgets voyages, makes small changes and answers questions"})
+		keys = append(keys, keyHelp{"g", "open the governor, who starts, pauses, archives, resumes and forgets voyages, makes the quick ones itself and answers questions"})
 	}
 	return append(keys,
 		keyHelp{"v", "leave verbose mode: fold these keys, and the details of the voyages and the agents"},

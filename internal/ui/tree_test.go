@@ -131,21 +131,41 @@ func TestPausedVoyage(t *testing.T) {
 	}
 }
 
+// A quick voyage's line says so, and while it waits on its branch says that
+// too. The PRs stand in the column after the longest name, or after a
+// longer line. It has no agent lines: the governor is its agent.
+func TestQuickVoyage(t *testing.T) {
+	views := []voyage.View{
+		{ID: "a", Name: "a", PR: 3, Active: now, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Idle, SessionID: "a"}}},
+		{ID: "b", Name: "b", PR: 4, Active: now, Quick: true, OnBranch: true},
+		{ID: "c", Name: "c", Active: now, Quick: true},
+		{ID: "d", Name: "d", State: voyage.Archived, Quick: true},
+	}
+	want := "TODAY\n" +
+		"a  PR #3\n└─ admiral       ○ idle\n\n" +
+		"b · quick · on its branch  PR #4\n\n" +
+		"c · quick\n\n" +
+		"ARCHIVED\nd · quick\n"
+	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 func TestSections(t *testing.T) {
 	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{})
 	m.Update(m.refresh())
 	if name, _ := selection(m); name != "solo" {
 		t.Fatalf("the first voyage is selected, not the heading: %s", name)
 	}
-	for range 5 {
+	for range 2 {
 		press(m, "j")
 	}
-	// Past the empty line and the "OLDER" heading.
+	// Past the agents, the empty line and the "OLDER" heading.
 	if name, role := selection(m); name != "group/two" || role != "" {
-		t.Errorf("after five steps: %s %s", name, role)
+		t.Errorf("after two steps: %s %s", name, role)
 	}
 	press(m, "k")
-	if name, role := selection(m); name != "group/one" || role != "surveyor" {
+	if name, role := selection(m); name != "group/one" || role != "" {
 		t.Errorf("back up: %s %s", name, role)
 	}
 }

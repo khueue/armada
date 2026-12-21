@@ -76,7 +76,7 @@ func pauseVoyage(root, name string, idle bool) (string, error) {
 	// The admiral goes last, after everything is recorded: when the admiral runs
 	// this itself, removing its session ends this command too. So the voyage
 	// stays paused when its session cannot be removed.
-	for _, agent := range v.Roles()[1:] {
+	for _, agent := range v.Others() {
 		if err = removeAgent(&v, agent); err != nil {
 			break
 		}
@@ -84,7 +84,7 @@ func pauseVoyage(root, name string, idle bool) (string, error) {
 	if err == nil {
 		err = withRex(func() error { return closeVoyagePanes(name) })
 	}
-	if err == nil {
+	if err == nil && !v.Quick {
 		err = removeAgent(&v, role.Admiral)
 		wasOpen = false
 	}

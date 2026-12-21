@@ -29,6 +29,7 @@ func TestOutsideARepoAndWithoutInit(t *testing.T) {
 		{"wait"},
 		{"rename", "x"},
 		{"pr", "1"},
+		{"record"},
 		{"role", "edit"},
 	}
 	fakeclaude.Install(t)

@@ -12,11 +12,40 @@ import (
 	"github.com/khueue/armada/internal/voyage"
 )
 
+// goTo moves the selection with the keys to the voyage's line, from the top
+// down, and with right on to the agent's when a role is given.
+func goTo(t *testing.T, m *Model, name, role string) {
+	t.Helper()
+	press(m, "h") // out of a voyage's agents, where up and down stay
+	for range 50 {
+		press(m, "k")
+	}
+	for range 50 {
+		if r := m.current(); r.kind == voyageRow && r.voyage.Name == name {
+			break
+		}
+		press(m, "j")
+	}
+	if role != "" {
+		press(m, "l")
+		for range 50 {
+			if m.current().role == role {
+				break
+			}
+			press(m, "j")
+		}
+	}
+	if got, gotRole := selection(m); got != name || gotRole != role {
+		t.Fatalf("went to %s %s, not %s %s", got, gotRole, name, role)
+	}
+}
+
 // press sends a key: one of the named ones, or a character.
 func press(m *Model, key string) tea.Cmd {
 	msg := tea.KeyPressMsg{Code: rune(key[0]), Text: key}
 	if code, named := map[string]rune{
 		"enter": tea.KeyEnter, "esc": tea.KeyEscape, "backspace": tea.KeyBackspace, "up": tea.KeyUp, "down": tea.KeyDown,
+		"left": tea.KeyLeft, "right": tea.KeyRight,
 	}[key]; named {
 		msg = tea.KeyPressMsg{Code: code}
 	}
@@ -45,15 +74,14 @@ func TestModel(t *testing.T) {
 		t.Fatalf("first selection: %s %s", name, role)
 	}
 	press(m, "k") // already at the top
-	press(m, "j")
-	press(m, "j")
+	press(m, "j") // past solo's agents
 	if name, role := selection(m); name != "group/one" || role != "" {
-		t.Fatalf("after two steps: %s %s", name, role)
+		t.Fatalf("after a step: %s %s", name, role)
 	}
-	press(m, "j")
+	press(m, "l")
 	press(m, "j")
 	if name, role := selection(m); name != "group/one" || role != "surveyor" {
-		t.Fatalf("after four steps: %s %s", name, role)
+		t.Fatalf("in the voyage and a step down: %s %s", name, role)
 	}
 	if press(m, "enter") == nil {
 		t.Error("enter on a working agent attaches")
@@ -85,8 +113,12 @@ func TestModel(t *testing.T) {
 	for range 10 {
 		press(m, "j")
 	}
-	if name, role := selection(m); name != "group/two" || role != "admiral" {
+	if name, role := selection(m); name != "group/two" || role != "" {
 		t.Fatalf("at the bottom: %s %s", name, role)
+	}
+	press(m, "l")
+	if name, role := selection(m); name != "group/two" || role != "admiral" {
+		t.Fatalf("in the last voyage: %s %s", name, role)
 	}
 	// Enter on a voyage whose admiral does not run resumes it first.
 	if press(m, "enter") == nil || m.busy != "Resuming group/two…" {
@@ -139,7 +171,7 @@ func TestModelInRex(t *testing.T) {
 	}})
 	m.Update(m.refresh())
 	m.Update(press(m, "enter")())
-	press(m, "j")
+	press(m, "l")
 	m.Update(press(m, "enter")())
 	if got := strings.Join(opened, ", "); got != "solo admiral, solo admiral" {
 		t.Errorf("opened: %s", got)
@@ -266,7 +298,7 @@ func TestNarrowPane(t *testing.T) {
 	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       …") || !strings.Contains(narrow, " ✓ Voyage solo") || !strings.Contains(narrow, "\n   paused, nothing") {
 		t.Errorf("a narrow pane cuts lines and wraps the message: %s", narrow)
 	}
-	if !strings.Contains(got, "\n nav:       ↑↓ move\n            enter attach\n") || !strings.Contains(got, "\n voyage:    n new · p pause\n            a archive · f forget\n            d delete") {
+	if !strings.Contains(got, "\n nav:       ↑↓←→ move\n            enter attach\n") || !strings.Contains(got, "\n voyage:    n new · p pause\n            a archive · f forget\n            d delete") {
 		t.Errorf("narrow screen: %s", got)
 	}
 }
@@ -357,7 +389,7 @@ func TestGovernor(t *testing.T) {
 	if name, _ := selection(m); name != "solo" || m.on(governorRow) {
 		t.Fatalf("first selection: %q, on the governor: %v", name, m.on(governorRow))
 	}
-	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "\n   governor         ○ idle\n\n / filter\n\n OLDER\n   solo") || !strings.Contains(got, "\n nav:       ↑↓ move · enter open · / filter · v verbose · q/esc quit\n governor:  g open · p pause · d end\n voyage:    n new · p pause") {
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "\n   governor         ○ idle\n\n / filter\n\n OLDER\n   solo") || !strings.Contains(got, "\n nav:       ↑↓←→ move · enter open · / filter · v verbose · q/esc quit\n governor:  g open · p pause · d end\n voyage:    n new · p pause") {
 		t.Errorf("view: %s", got)
 	}
 	press(m, "k")
@@ -429,7 +461,7 @@ func TestGovernor(t *testing.T) {
 
 	// g opens it from anywhere, and takes the selection there.
 	press(m, "j")
-	press(m, "j")
+	press(m, "l")
 	if name, role := selection(m); name != "solo" || role != "admiral" {
 		t.Fatalf("back in the tree: %q %q", name, role)
 	}
@@ -710,7 +742,7 @@ func TestAttachToAGoneSession(t *testing.T) {
 	}
 	m := NewModel("infra", load, Actions{})
 	m.Update(m.refresh())
-	press(m, "down")
+	press(m, "right")
 	press(m, "down")
 	if m.current().role != "surveyor" {
 		t.Fatalf("selected: %+v", m.current().spot)
@@ -825,10 +857,8 @@ func TestEnterResumes(t *testing.T) {
 		if press(m, "r") != nil {
 			t.Error("r does something")
 		}
-		for _, at := range []string{"o admiral", "w surveyor", "p "} {
-			for name, role := selection(m); name+" "+role != at; name, role = selection(m) {
-				press(m, "j")
-			}
+		for _, at := range [][2]string{{"o", "admiral"}, {"w", "surveyor"}, {"p", ""}} {
+			goTo(t, m, at[0], at[1])
 			if cmd := press(m, "enter"); cmd != nil {
 				m.Update(cmd())
 			}
@@ -841,6 +871,68 @@ func TestEnterResumes(t *testing.T) {
 	act.Open = nil
 	if got := enter(act); got != "resume w, resume p" {
 		t.Errorf("outside Rex: %s", got)
+	}
+}
+
+// A quick voyage has no admiral: Enter on it shows the governor, its agent.
+// In Rex Open does that, after a resume when the voyage needs one; elsewhere
+// Enter attaches to the governor, or resumes the voyage first.
+func TestEnterOnAQuickVoyage(t *testing.T) {
+	views := []voyage.View{
+		{ID: "o", Name: "o", State: voyage.Open, Active: time.Now(), Quick: true},
+		{ID: "p", Name: "p", State: voyage.Paused, Active: time.Now(), Quick: true},
+	}
+	var calls []string
+	act := Actions{
+		Open:     func(name, role string) error { calls = append(calls, "open "+name+" "+role); return nil },
+		Resume:   func(name string) (string, error) { calls = append(calls, "resume "+name); return "resumed", nil },
+		Governor: func() (string, error) { calls = append(calls, "governor"); return "", nil },
+	}
+	enter := func(act Actions) string {
+		t.Helper()
+		calls = nil
+		m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, act)
+		m.Update(m.refresh())
+		press(m, "v")
+		if got := strings.Join(strings.Fields(shown(m)), " "); !strings.Contains(got, "the governor beside the tree: it lands the quick voyage or opens its PR") && !strings.Contains(got, "attach this terminal to the governor: it lands") {
+			t.Errorf("the keys: %s", got)
+		}
+		for range 2 {
+			if cmd := press(m, "enter"); cmd != nil {
+				m.Update(cmd())
+			}
+			press(m, "j")
+		}
+		return strings.Join(calls, ", ")
+	}
+	if got := enter(act); got != "open o , open p " {
+		t.Errorf("in Rex: %s", got)
+	}
+	act.Open = nil
+	if got := enter(act); got != "governor, resume p" {
+		t.Errorf("outside Rex: %s", got)
+	}
+}
+
+// A quick voyage's line keeps its marks below the governor and the filter,
+// when the voyages scroll to it and when the filter picks it.
+func TestQuickVoyageUnderTheGovernor(t *testing.T) {
+	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
+	views := append(sample(), voyage.View{ID: "q", Name: "typo", Active: now, Quick: true, OnBranch: true})
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Governor: &governor, Voyages: views}, nil }, Actions{})
+	m.Update(m.refresh())
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 18})
+	for range 30 {
+		press(m, "j")
+	}
+	got := shown(m)
+	if name, _ := selection(m); name != "typo" || !strings.Contains(got, "\n   governor         ○ idle\n\n / filter\n\n") || !strings.Contains(got, "typo · quick · on its branch") {
+		t.Errorf("scrolled to the quick voyage, %q: %s", name, got)
+	}
+	m.filter = "typo"
+	m.show()
+	if got := shown(m); !strings.Contains(got, "typo · quick · on its branch") || strings.Contains(got, "solo") || !strings.Contains(got, "governor         ○ idle") {
+		t.Errorf("filtered to the quick voyage: %s", got)
 	}
 }
 
