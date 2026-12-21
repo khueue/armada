@@ -693,19 +693,19 @@ selected, and with the governor when there is no voyage.
 
 The filter's line stands under the governor's, over the voyages, as it filters
 them and not the governor. `/` starts the filter, and the tree follows every
-key typed. It keeps the
-voyages whose name holds the filter's letters in their order, though not side
-by side, in either case: `apr` finds `api/rate-limit`. A pull request is found
-by a piece of it as it stands: `128`. A space parts the text, and each part
-must be found: `apr 128`. The voyages kept have all their agents and keep
-their order, and the line says how many are left: `/ api  2 of 4`. When none is
-left the tree says so. While the filter is typed the letters are text, so only
-the arrows move; Enter keeps the filter and gives the keys back to the tree,
+key typed. It keeps the voyages whose name holds the filter's letters in their
+order, though not side by side, in either case: `apr` finds `api/rate-limit`. A
+pull request is found by a piece of it as it stands: `128`. A space parts the
+text, and each part must be found: `apr 128`. The voyages kept have all their
+agents and keep their order, and the line says how many are left:
+`/ api  2 of 4`. When none is left the tree says so. While the filter is typed
+the letters are text, so only up and down move, as on the tree, and right and
+left do nothing; Enter keeps the filter and gives the keys back to the tree,
 and Esc clears it. Under a kept filter Esc clears it before it quits, and
-before that the line that says how the last action went, see below. A
-refresh keeps the filter. A voyage started with `n` that the filter would hide
-takes the filter away, so it is shown. The governor's line stays whatever the
-filter says. `armada status` has no filter.
+before that the line that says how the last action went, see below. A refresh
+keeps the filter. A voyage started with `n` that the filter would hide takes
+the filter away, so it is shown. The governor's line stays whatever the filter
+says. `armada status` has no filter.
 
 - **Agent states:** what the session does, and nothing about what was asked of
   it. Working (the admiral and the governor only while they take a turn;
@@ -794,34 +794,47 @@ voyage's place in the same way, in one pane, and a voyage takes the
 governor's. A pane is a view of a session, so closing it stops nothing, and
 opening it again shows the whole conversation. Only panes Armada labelled
 are closed: the user's own panes in the tab are left alone. On a voyage's
-line Enter focuses the admiral, and on a quick voyage's it shows the governor.
+line Enter focuses the admiral, on a quick voyage's it shows the governor,
+and on an agent's line, which right steps onto, that agent.
 
-Keys: up and down (or `k` and `j`) move, Enter as above, `/` filters, `n`
-starts a voyage, `p` pauses the selected one, `a` archives it, `f` forgets it,
-`d` deletes it, `g` opens the governor, `v` turns verbose mode on and off,
-`q` or Esc quits. Under the tree they stand in three groups, a line each, with a label
-in front: `nav:` for getting around, verbose mode and quitting, `governor:` for
-the governor's keys, `g open · p pause · d end`, when the tree has a governor,
-and `voyage:` for the voyages' in the order of their lives, with deleting
-last. The keys start in one column, after the longest label, and a group that
-is too long for the pane wraps within itself, under its first key. While the screen has
-news of an update, `u` goes through it with Claude and Esc puts it away, see
-Updates. `n` starts a voyage at once, from the default base, without a name and
-with no letter for the admiral: it asks for nothing, as the admiral names the
-voyage when the user has said what it is for. A voyage is given a name from the
-start with `armada new <name>`. In Rex a new voyage is shown at once, as Enter
-would show it, with the admiral's pane focused; so is a resumed one. `p` asks
-first, "Pause <name>? Its agents stop.", and only `y` pauses. `d` asks too,
-with the question `armada delete` puts, and `a` with the one `armada archive`
-puts. A key on a voyage in the wrong state, such as `p` on an archived one,
-asks nothing: the line under the tree says which step comes first. `f` asks
-too, "Forget <name>? It leaves the tree, and nothing is deleted: armada forget
+Keys: up and down (or `k` and `j`) move over the governor's line, the voyages'
+and the heading of archived voyages that fold, and pass over the agents' lines
+as over the headings. Right (or `l`) on a voyage's line steps into the voyage,
+onto its first agent's line, and left (or `h`) on an agent's line steps back
+out onto its voyage's. On other lines they do nothing, as on a voyage's line
+with no agents' lines under it: a paused, archived or quick voyage's. On an
+agent's line up and down move over the agents of its voyage, and at their ends
+walk out: up from the first onto the voyage's line, and down from the last onto
+the line that down would reach from the voyage's, or nowhere when there is
+none. Only right steps into a voyage: a refresh keeps the selection on an
+agent's line, but neither a refresh, a filter nor a new voyage puts it on one.
+On an agent's line `p`, `a`, `f` and `d` act on its voyage. Enter as above, `/`
+filters, `n` starts a voyage, `p` pauses the selected one, `a` archives it, `f`
+forgets it, `d` deletes it, `g` opens the governor, `v` turns verbose mode on
+and off, `q` or Esc quits. Under the tree they stand in three groups, a line
+each, with a label in front: `nav:` for getting around, `↑↓←→ move` for all
+four arrows, verbose mode and quitting, `governor:` for the governor's keys,
+`g open · p pause · d end`, when the tree has a governor, and `voyage:` for the
+voyages' in the order of their lives, with deleting last. The keys start in one
+column, after the longest label, and a group that is too long for the pane
+wraps within itself, under its first key. While the screen has news of an
+update, `u` goes through it with Claude and Esc puts it away, see Updates. `n`
+starts a voyage at once, from the default base, without a name and with no
+letter for the admiral: it asks for nothing, as the admiral names the voyage
+when the user has said what it is for. A voyage is given a name from the start
+with `armada new <name>`. In Rex a new voyage is shown at once, as Enter would
+show it, with the admiral's pane focused; so is a resumed one. `p` asks first,
+"Pause <name>? Its agents stop.", and only `y` pauses. `d` asks too, with the
+question `armada delete` puts, and `a` with the one `armada archive` puts. A
+key on a voyage in the wrong state, such as `p` on an archived one, asks
+nothing: the line under the tree says which step comes first. `f` asks too,
+"Forget <name>? It leaves the tree, and nothing is deleted: armada forget
 --undo brings it back.", though forgetting loses nothing: a voyage that leaves
-the tree by a slip of the key is hard to see. One action runs at a time; the line under
-the tree says what is under way, and then how it went, with `✓` in front when
-it went well and `✗` when it did not, and an empty line before the keys. Esc
-takes that line away, before it clears a filter, hides the news or quits, and
-while the line is there the keys say `esc clear` and `q quit`.
+the tree by a slip of the key is hard to see. One action runs at a time; the
+line under the tree says what is under way, and then how it went, with `✓` in
+front when it went well and `✗` when it did not, and an empty line before the
+keys. Esc takes that line away, before it clears a filter, hides the news or
+quits, and while the line is there the keys say `esc clear` and `q quit`.
 Quitting closes the agents' panes beside the tree, the governor's too, as they
 belong to it, and stops no session. Panes that `armada open` made from a shell
 stay until the user closes them.

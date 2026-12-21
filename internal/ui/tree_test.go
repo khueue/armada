@@ -157,15 +157,15 @@ func TestSections(t *testing.T) {
 	if name, _ := selection(m); name != "solo" {
 		t.Fatalf("the first voyage is selected, not the heading: %s", name)
 	}
-	for range 5 {
+	for range 2 {
 		press(m, "j")
 	}
-	// Past the empty line and the "OLDER" heading.
+	// Past the agents, the empty line and the "OLDER" heading.
 	if name, role := selection(m); name != "group/two" || role != "" {
-		t.Errorf("after five steps: %s %s", name, role)
+		t.Errorf("after two steps: %s %s", name, role)
 	}
 	press(m, "k")
-	if name, role := selection(m); name != "group/one" || role != "surveyor" {
+	if name, role := selection(m); name != "group/one" || role != "" {
 		t.Errorf("back up: %s %s", name, role)
 	}
 }
