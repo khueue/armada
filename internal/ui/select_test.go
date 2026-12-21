@@ -606,3 +606,40 @@ func TestEnterOnAnAgentInRex(t *testing.T) {
 		t.Errorf("on an agent's line: %s", got)
 	}
 }
+
+// A quick voyage's line is a voyage's line with no agents under it: up and
+// down stop on it, right and left do nothing there, and the walk out of the
+// voyage above lands on it.
+func TestQuickVoyageCursor(t *testing.T) {
+	idle := func(role string) voyage.AgentView {
+		return voyage.AgentView{Role: role, State: voyage.Idle, SessionID: role}
+	}
+	views := []voyage.View{
+		{ID: "a", Name: "a", Active: now, Agents: []voyage.AgentView{idle("admiral"), idle("surveyor")}},
+		{ID: "q", Name: "q", Active: now.Add(-time.Minute), Quick: true},
+		{ID: "c", Name: "c", Active: now.Add(-2 * time.Minute), Agents: []voyage.AgentView{idle("admiral")}},
+	}
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{})
+	m.Update(m.refresh())
+	at := func(name, role, why string) {
+		t.Helper()
+		if got, gotRole := selection(m); got != name || gotRole != role {
+			t.Errorf("%s: %q %q, want %q %q", why, got, gotRole, name, role)
+		}
+	}
+	press(m, "j")
+	at("q", "", "down past a's agents")
+	for _, key := range []string{"l", "h"} {
+		press(m, key)
+		at("q", "", key+" on a quick voyage")
+	}
+	press(m, "j")
+	at("c", "", "down from the quick voyage")
+	press(m, "k")
+	at("q", "", "up to the quick voyage")
+	goTo(t, m, "a", "surveyor")
+	press(m, "j")
+	at("q", "", "down from a's last agent")
+	m.Update(m.refresh())
+	at("q", "", "after a reload")
+}

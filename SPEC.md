@@ -801,24 +801,25 @@ Keys: up and down (or `k` and `j`) move over the governor's line, the voyages'
 and the heading of archived voyages that fold, and pass over the agents' lines
 as over the headings. Right (or `l`) on a voyage's line steps into the voyage,
 onto its first agent's line, and left (or `h`) on an agent's line steps back
-out onto its voyage's; on other lines they do nothing. On an agent's line up
-and down move over the agents of its voyage, and at their ends walk out: up
-from the first onto the voyage's line, and down from the last onto the line
-that down would reach from the voyage's, or nowhere when there is none. Only
-right steps into a voyage: a refresh keeps the selection on an agent's line,
-but neither a refresh, a filter nor a new voyage puts it on one. On an agent's
-line `p`, `a`, `f` and `d` act on its voyage. Enter as above, `/` filters, `n`
-starts a voyage, `p` pauses the selected one, `a` archives it, `f` forgets it,
-`d` deletes it, `g` opens the governor, `v` turns verbose mode on and off, `q`
-or Esc quits. Under the tree they stand in three groups, a line each, with a
-label in front: `nav:` for getting around, with `→← agents` for a voyage's
-agents, verbose mode and quitting, `governor:` for the governor's keys,
-`g open · p pause · d end`, when the tree has a governor, and `voyage:` for the
-voyages' in the order of their lives, with deleting last. The keys start in one
-column, after the longest label, and a group that is too long for the pane
-wraps within itself, under its first key. While the screen has news of an
-update, `u` goes through it with Claude and Esc puts it away, see Updates. `n`
-starts a voyage at once, from the default base, without a name and with no
+out onto its voyage's. On other lines they do nothing, as on a voyage's line
+with no agents' lines under it: a paused, archived or quick voyage's. On an
+agent's line up and down move over the agents of its voyage, and at their ends
+walk out: up from the first onto the voyage's line, and down from the last onto
+the line that down would reach from the voyage's, or nowhere when there is
+none. Only right steps into a voyage: a refresh keeps the selection on an
+agent's line, but neither a refresh, a filter nor a new voyage puts it on one.
+On an agent's line `p`, `a`, `f` and `d` act on its voyage. Enter as above, `/`
+filters, `n` starts a voyage, `p` pauses the selected one, `a` archives it, `f`
+forgets it, `d` deletes it, `g` opens the governor, `v` turns verbose mode on
+and off, `q` or Esc quits. Under the tree they stand in three groups, a line
+each, with a label in front: `nav:` for getting around, with `→← agents` for a
+voyage's agents, verbose mode and quitting, `governor:` for the governor's
+keys, `g open · p pause · d end`, when the tree has a governor, and `voyage:`
+for the voyages' in the order of their lives, with deleting last. The keys
+start in one column, after the longest label, and a group that is too long for
+the pane wraps within itself, under its first key. While the screen has news of
+an update, `u` goes through it with Claude and Esc puts it away, see Updates.
+`n` starts a voyage at once, from the default base, without a name and with no
 letter for the admiral: it asks for nothing, as the admiral names the voyage
 when the user has said what it is for. A voyage is given a name from the start
 with `armada new <name>`. In Rex a new voyage is shown at once, as Enter would
