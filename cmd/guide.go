@@ -62,7 +62,7 @@ func guideText(root, name string) (string, error) {
 		for _, r := range roles {
 			// The admiral is the one who reads this, the governor is no
 			// part of a voyage, and a role turned off is as one not there.
-			if r.Name != role.Admiral && r.Name != role.Governor && !r.Off {
+			if voyage.Directs(r.Name) && !r.Off {
 				fmt.Fprintf(&text, "- `%s`: %s\n", r.Name, r.Description)
 			}
 		}
