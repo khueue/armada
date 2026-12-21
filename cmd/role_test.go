@@ -79,6 +79,29 @@ func TestGuideAndRoles(t *testing.T) {
 		t.Errorf("guide with two roles turned off: %q, %v", out, err)
 	}
 	testkit.Write(t, file("surveyor"), kept)
+	// With every role turned off, the list says so in place of its head.
+	files, _ := filepath.Glob(file("*"))
+	all := map[string]string{}
+	for _, f := range files {
+		if name := strings.TrimSuffix(filepath.Base(f), ".md"); name != "admiral" && name != "governor" {
+			all[f] = testkit.Read(t, f)
+			if strings.Contains(all[f], "enabled: false") {
+				continue
+			}
+			off := strings.Replace(all[f], "enabled: true", "enabled: false", 1)
+			if off == all[f] {
+				off = strings.Replace(off, "---\n", "---\nenabled: false\n", 1)
+			}
+			testkit.Write(t, f, off)
+		}
+	}
+	if out, err := armada(t, dir, "guide"); err != nil || strings.Contains(out, "The roles you can write to") ||
+		!strings.Contains(out, "\n## Roles\n\nNo role is on in `.armada/roles/` in the main checkout: there is none you can write to.\n\nTurned off in their files, and not yours to write to: `lookout`, ") {
+		t.Errorf("guide with every role turned off: %q, %v", out, err)
+	}
+	for f, text := range all {
+		testkit.Write(t, f, text)
+	}
 	if out, err := armada(t, dir, "role", "ls"); err != nil || !strings.Contains(out, "planner (turned off)\n  model: haiku\n") || strings.Contains(out, "surveyor (turned off)") {
 		t.Errorf("role ls with a role turned off: %q, %v", out, err)
 	}

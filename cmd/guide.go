@@ -59,7 +59,7 @@ func guideText(root, name string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		text.WriteString("\n## Roles\n\nThe roles you can write to, from `.armada/roles/` in the main checkout, each with what it is for. Under a role is what its file tells you of working with it.\n\n")
+		var on strings.Builder
 		var off []string
 		for _, r := range roles {
 			// The admiral is the one who reads this, and the governor is
@@ -70,11 +70,18 @@ func guideText(root, name string) (string, error) {
 			case r.Off:
 				off = append(off, "`"+r.Name+"`")
 			default:
-				fmt.Fprintf(&text, "- `%s`: %s\n", r.Name, r.Description)
+				fmt.Fprintf(&on, "- `%s`: %s\n", r.Name, r.Description)
 				if r.Note != "" {
-					text.WriteString("\n" + indent(r.Note) + "\n")
+					on.WriteString("\n" + indent(r.Note) + "\n")
 				}
 			}
+		}
+		text.WriteString("\n## Roles\n\n")
+		if on.Len() == 0 {
+			text.WriteString("No role is on in `.armada/roles/` in the main checkout: there is none you can write to.\n")
+		} else {
+			text.WriteString("The roles you can write to, from `.armada/roles/` in the main checkout, each with what it is for. Under a role is what its file tells you of working with it.\n\n")
+			text.WriteString(on.String())
 		}
 		// A note on the last role leaves a blank line that ends nothing.
 		list := strings.TrimRight(text.String(), "\n") + "\n"

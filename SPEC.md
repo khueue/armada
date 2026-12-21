@@ -175,13 +175,13 @@ yes, the build, a step back to tidy it, the docs, a review, a try for real by
 the admiral, a push and a draft PR, and someone staying with the PR. The guide
 names no role: for each kind of work the admiral looks in its list for a role
 that does it and goes by that role's `## For the admiral` section, and where
-none does, it does without, and says so in the course with the reason. With the roles Armada comes with, that is the
-lookout, the mutineer, the shipwright, the swabbie, the scribe, the surveyor
-and the watch. A role that changes the worktree says so in its section, in the
-same words in each, and the admiral has one such role at work at a time. The
-try for real is for what tests cannot show, such as a text an agent follows.
-Merging, marking a PR ready, deploying and
-releasing happen on the user's word.
+none does, it does without, and says so in the course with the reason. With
+the roles Armada comes with, that is the lookout, the mutineer, the
+shipwright, the swabbie, the scribe, the surveyor and the watch. A role that
+changes the worktree says so in its section, in the same words in each, and
+the admiral has one such role at work at a time. The try for real is for what
+tests cannot show, such as a text an agent follows. Merging, marking a PR
+ready, deploying and releasing happen on the user's word.
 
 **Before the plan.** The lookout finds out how the code works now and what
 exists already, and judges nothing: it gets the question, not the admiral's
@@ -988,11 +988,12 @@ Asked for a role that has no file, Armada says so: for one it comes with, that
 `armada init` writes it again, and for any other, the roles there are.
 
 **Turning a role off.** `enabled: false` keeps a role's file and leaves the
-role out: the admiral's list does not name it, `armada send` to it is refused
-with the file whose `enabled: true` turns it on, and nothing starts or
-continues its agent, so `armada resume` leaves it stopped and names it as
-for a role that is gone. Its guide still prints, and `armada role ls` lists it
-as turned off. An agent of the role that works when it is turned off is not
+role out: the admiral's list does not show it among the roles it can write to,
+and names it only in the line of those turned off, `armada send` to it is
+refused with the file whose `enabled: true` turns it on, and nothing starts or
+continues its agent, so `armada resume` leaves it stopped and names it as for a
+role that is gone. Its guide still prints, and `armada role ls` lists it as
+turned off. An agent of the role that works when it is turned off is not
 stopped: it ends its turn, and its letters to the admiral arrive. Armada keeps
 nothing more of it: the file is read when an agent would start or continue.
 
@@ -1008,19 +1009,19 @@ and every resume, and a new guide is read by an agent that starts. An agent
 that has read its guide keeps it.
 
 **The guide.** An agent's first message tells it to run `armada guide`, the
-admiral, or `armada guide <role>`, and to follow it. The admiral's ends with
-a list Armada adds, of every other role with its description, and under it
-the role's `## For the admiral` section when it has one, so a new role is
-known to the admiral without an edit to the admiral's file. A role turned off
-in its file is not among them: a line after them names the roles turned off,
-sorted, and there is no such line when none is. Where a description and a section
-do not settle whether a role fits the work, or what it will not do, the
+admiral, or `armada guide <role>`, and to follow it. The admiral's ends with a
+list Armada adds, of every other role with its description, and under it the
+role's `## For the admiral` section when it has one, so a new role is known to
+the admiral without an edit to the admiral's file. A role turned off in its
+file is not among them: a line after them names the roles turned off, sorted,
+and there is no such line when none is. When no role is on, the list says so in
+place of its head, and only that line follows. Where a description and a
+section do not settle whether a role fits the work, or what it will not do, the
 admiral reads the role's guide with `armada guide <role>` before it writes to
-it. Every guide but
-the admiral's and the governor's, which have their own, ends with how letters
-are read and written, which Armada adds too: so a role the user writes knows
-it. The guides Armada comes with are in `internal/role/defaults/`, and that
-section in `internal/role/letters.md`.
+it. Every guide but the admiral's and the governor's, which have their own,
+ends with how letters are read and written, which Armada adds too: so a role
+the user writes knows it. The guides Armada comes with are in
+`internal/role/defaults/`, and that section in `internal/role/letters.md`.
 
 They share one shape: who the agent is, then what it does and what it does
 not, unless told otherwise. All of them say to write letters in plain English,
@@ -1180,7 +1181,7 @@ For the agents. Inside a voyage's worktree the worktree names the voyage:
 
 | Command | Does |
 | --- | --- |
-| `armada guide [role]` | Prints a role's guide from its file, followed by how letters are read and written. Without a role it prints the admiral's, followed by the roles it can write to and their descriptions, each with its `## For the admiral` section under it: every role but itself, the governor and those turned off. A role's own guide leaves that section out. The governor's is printed as it is. When the governor's own session asks for the governor's guide, Armada notes which guide it read, see The governor. |
+| `armada guide [role]` | Prints a role's guide from its file, followed by how letters are read and written. Without a role it prints the admiral's, followed by the roles it can write to and their descriptions, each with its `## For the admiral` section under it: every role but itself, the governor and those turned off, and then a line that names those turned off, when there are any. A role's own guide leaves that section out. The governor's is printed as it is. When the governor's own session asks for the governor's guide, Armada notes which guide it read, see The governor. |
 | `armada send <to> <file>` | Files a letter to a role, the admiral or the governor, and tells it so, see Letters. `-` reads the letter from stdin. `--voyage <name>` names the voyage from outside its worktree. A letter to a role or the admiral of a quick voyage is refused: it has no agents of its own, and is the governor's. It prints the letter's number, where it is and what was done with its reader. If a role does not start or continue, the letter stays in the inbox and Armada says so. A role that is started gets its pane where a tab shows the voyage; continuing closes the pane an agent had, so Armada opens it again in the same place. |
 | `armada inbox` | Prints how many unread letters the caller has, and then the letters, each with its number, its writer and where it is, and marks them read, see Letters. With none it says so. |
 | `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the admiral's guide says to change the name and the branch with this command only, and the shipwright's and surveyor's guides leave the branch alone. |
