@@ -138,7 +138,7 @@ func archiveVoyage(root, name string) (string, error) {
 		}
 	}
 	err = v.TryChange(func(v *voyage.Voyage) error {
-		if err := voyage.CheckStep(v.Name, v.State, voyage.Archive); err != nil {
+		if err := voyage.CheckStep(v.Name, v.State, voyage.Archive, v.Quick); err != nil {
 			return err
 		}
 		v.State = voyage.Archived

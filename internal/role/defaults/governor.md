@@ -232,8 +232,10 @@ armada forget --undo <name>
   is lost, run it again with `--yes`. Otherwise show the user what goes, and
   archive with `--yes` on their yes.
 - Resuming brings back a voyage whose agents show as `stopped`, or a paused or
-  archived one, and makes the worktree again from the branch when it is gone,
-  but for a quick voyage, which has none.
+  archived one, and makes the worktree again from the branch when it is gone.
+  A quick voyage has nothing to bring back, and `armada resume` refuses it:
+  once paused or archived it stays so, and a fix to it goes on its branch all
+  the same.
   Only the admiral comes back, and the agents that owe a letter: those with an
   unread one, or that have sent none since they read their last one. The rest
   stay `stopped` until their next letter, and nothing is wrong with them. Those

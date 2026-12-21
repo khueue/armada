@@ -49,6 +49,11 @@ var resumeCmd = &cobra.Command{
 // not, with an error.
 func resumeVoyage(root, name string) (string, error) {
 	v, err := voyage.Find(root, name)
+	// A quick voyage has no agent to bring back and no worktree to make, so
+	// a resume would only open it again, and it is refused.
+	if err == nil && v.Quick {
+		err = fmt.Errorf("voyage %s is quick, and has nothing to resume: its change is on the branch %s", name, v.Branch)
+	}
 	if err == nil {
 		err = v.KeepState()
 	}
@@ -60,7 +65,7 @@ func resumeVoyage(root, name string) (string, error) {
 		return "", err
 	}
 	var did []string
-	// A voyage without a worktree, as a quick one, gets none.
+	// A voyage without a worktree gets none.
 	if _, err := os.Stat(v.WorktreePath(root)); err != nil && v.Worktree != "" {
 		if err := remakeWorktree(root, v); err != nil {
 			return "", err

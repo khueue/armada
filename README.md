@@ -68,7 +68,7 @@ admiral from starting, Enter on the voyage, or `armada resume <name>`, starts it
 | --- | --- |
 | ↑ ↓, `k` `j` | Move over the governor and the voyages. → or `l` steps into a voyage, onto its agents, where ↑ ↓ move among them and stop at either end, and ← or `h` steps back out. On an agent, `p`, `a`, `f` and `d` act on its voyage. |
 | `n` | Starts a voyage at once: a branch, a worktree and an admiral. It asks for no name: the admiral names the voyage as soon as it knows the change. In Rex the new voyage opens at once, on the admiral's pane. |
-| Enter | Shows the voyage's agents in panes beside the tree, where a `▸` marks it. A paused or archived voyage, or one whose agents no longer run, as after a restart, is resumed first: an archived one gets its worktree again, from its branch. On an agent's line, focuses that agent's pane. On the governor's line, or on a quick voyage's, shows the governor. |
+| Enter | Shows the voyage's agents in panes beside the tree, where a `▸` marks it. A paused or archived voyage, or one whose agents no longer run, as after a restart, is resumed first: an archived one gets its worktree again, from its branch. On an agent's line, focuses that agent's pane. On the governor's line, or on a quick voyage's, shows the governor: a quick voyage is never resumed, and stays paused or archived. |
 | `g` | Opens the governor from anywhere in the tree. |
 | `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number works too. Enter keeps the filter, Esc clears it. |
 | `p` | Pauses the voyage: its agents stop and their panes close. Nothing is lost. Asks first. |

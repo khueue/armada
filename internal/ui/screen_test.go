@@ -874,9 +874,9 @@ func TestEnterResumes(t *testing.T) {
 	}
 }
 
-// A quick voyage has no admiral: Enter on it shows the governor, its agent.
-// In Rex Open does that, after a resume when the voyage needs one; elsewhere
-// Enter attaches to the governor, or resumes the voyage first.
+// A quick voyage has no admiral: Enter on it shows the governor, its agent,
+// and resumes nothing, also when the voyage is paused. In Rex Open does
+// that; elsewhere Enter attaches to the governor.
 func TestEnterOnAQuickVoyage(t *testing.T) {
 	views := []voyage.View{
 		{ID: "o", Name: "o", State: voyage.Open, Active: time.Now(), Quick: true},
@@ -909,7 +909,7 @@ func TestEnterOnAQuickVoyage(t *testing.T) {
 		t.Errorf("in Rex: %s", got)
 	}
 	act.Open = nil
-	if got := enter(act); got != "governor, resume p" {
+	if got := enter(act); got != "governor, governor" {
 		t.Errorf("outside Rex: %s", got)
 	}
 }

@@ -54,8 +54,11 @@ func showVoyage(root, name, agent string) (string, error) {
 
 // needsResume says whether the voyage is to be resumed before it is shown:
 // it is not open, or its admiral, or an agent that owes a letter, does not
-// run.
+// run. A quick voyage never is: it has nothing to resume.
 func needsResume(v voyage.Voyage, sessions map[string]claude.Session) bool {
+	if v.Quick {
+		return false
+	}
 	if v.State != voyage.Open {
 		return true
 	}

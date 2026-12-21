@@ -312,8 +312,10 @@ at work, also when it has letters that it has not read. The other agents show
 as idle. An agent that owes nothing comes back with its next letter. An
 admiral that never started is started, with the first message that `armada
 new` would have given it. Resuming a paused or archived voyage opens it again.
-A quick voyage has no agents to restart and no worktree to make: resuming it
-opens it again.
+A quick voyage has no agents to restart and no worktree to make, so it is not
+resumed: `armada resume` refuses it, whatever its state, and Enter on its line
+shows the governor without opening the voyage again. Once paused or archived
+it stays so.
 
 Whenever a voyage's worktree is missing, as an archived one's is, resume makes
 it again from the branch, at the path `voyage.json` records, so that Claude
@@ -771,7 +773,8 @@ itself.
 Enter shows the selected voyage beside the tree, in the same tab, and
 focuses the selected agent's pane. A voyage that is paused or archived, or
 whose admiral or an agent that owes a letter does not run, is resumed first, as
-`armada resume` does, and then shown. Enter asks nothing, also on an archived
+`armada resume` does, and then shown, but a quick voyage, which is never
+resumed and stays as it is. Enter asks nothing, also on an archived
 voyage: making the worktree again loses nothing. While it works, the line
 under the tree says "Opening <name>…", or "Resuming <name>…" when the voyage
 is resumed first, as that takes seconds. It is no action: it runs beside one,
@@ -1169,9 +1172,9 @@ For the user:
 | `armada new [name]` | Creates the voyage: worktree, folder, and the admiral. `--base` and `--branch` name another base and branch than those under State. Text after `--` is the voyage's first letter, to the admiral. More than one word before the `--`, and a `--` with no text after it, are refused. |
 | `armada record [--base <branch>]` | Records the branch the main checkout is on as a quick voyage, once its change is committed: the folder and `voyage.json`, named as the branch is, with no worktree and no agent. It prints the voyage's name, branch, base and folder. See The governor for what it refuses, and why `--base` is needed without `origin/HEAD`. |
 | `armada governor` | Makes sure the governor's session runs, see The governor. In Rex it then shows the governor to the right of the pane it is run in, in place of a voyage shown there, and focuses it; elsewhere it says how to attach. It says when the governor follows an old guide. `--pause` stops the session and keeps it, and `--end` ends a paused one's session, so that the next starts anew. |
-| `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter does in the screen, and focuses the admiral; for a quick voyage it shows the governor. A voyage that is paused or archived, or whose admiral or an agent that owes a letter does not run, it resumes first, without a question, and says what the resume did. Outside Rex it does nothing. |
+| `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter does in the screen, and focuses the admiral; for a quick voyage it shows the governor, and resumes nothing. Another voyage that is paused or archived, or whose admiral or an agent that owes a letter does not run, it resumes first, without a question, and says what the resume did. Outside Rex it does nothing. |
 | `armada pause <name>` | Pauses the voyage, see A voyage's life. With `--idle` it refuses, changes nothing and names the agents when one has a turn under way or about to start: one that works, one on a permission prompt or another question in the middle of a turn, and one that is about to start, see Letters. |
-| `armada resume <name>` | Brings a voyage back after a restart, or opens a paused or archived one again, making its worktree again when it is missing, see A voyage's life, and says which agents it restarted. In Rex it then shows the voyage, as `armada open` does, unless the governor runs it: the voyage would take the governor's place. |
+| `armada resume <name>` | Brings a voyage back after a restart, or opens a paused or archived one again, making its worktree again when it is missing, see A voyage's life, and says which agents it restarted. It refuses a quick voyage, which has nothing to bring back. In Rex it then shows the voyage, as `armada open` does, unless the governor runs it: the voyage would take the governor's place. |
 | `armada archive <name>` | Archives a paused voyage, see A voyage's life. It says what would be lost and asks; `--yes`, or `-y`, skips the question. Without either, and with no answer, it archives nothing. |
 | `armada delete <name>` | Deletes an archived voyage for good, see A voyage's life. It says what would be lost and asks; `--yes`, or `-y`, skips the question. A voyage whose branch a checkout is on is refused, with a line that says to switch first. |
 | `armada forget [name]` | Takes a paused or archived voyage off the tree, see A voyage's life. Without a name it lists the forgotten voyages. `--undo <name>` brings one back. |

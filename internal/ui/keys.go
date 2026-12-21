@@ -129,7 +129,7 @@ func (m *Model) key(key string) tea.Cmd {
 // the line under the tree says why, and which step comes first.
 func (m *Model) can(step string) bool {
 	v := m.current().voyage
-	if err := voyage.CheckStep(v.Name, v.State, step); err != nil {
+	if err := voyage.CheckStep(v.Name, v.State, step, v.Quick); err != nil {
 		m.fail(err)
 		return false
 	}
@@ -231,10 +231,10 @@ func (m *Model) attach() tea.Cmd {
 		return nil
 	case voyageRow:
 		// A quick voyage has no admiral: the governor is its agent, and
-		// outside Rex only a resume needs the voyage itself.
+		// outside Rex Enter attaches to it, whatever the voyage's state.
 		if !r.voyage.Quick {
 			agent = r.voyage.Agents[0]
-		} else if m.act.Open == nil && !stale(r.voyage) {
+		} else if m.act.Open == nil {
 			return m.openGovernor()
 		}
 	}
@@ -265,8 +265,12 @@ func (m *Model) attach() tea.Cmd {
 
 // stale says whether the voyage is to be resumed before it is shown: it is
 // paused or archived, or its admiral, or an agent that a letter waits for,
-// does not run.
+// does not run. A quick voyage never is.
 func stale(v voyage.View) bool {
+	// A quick voyage is never resumed: it has nothing to bring back.
+	if v.Quick {
+		return false
+	}
 	if v.State == voyage.Paused || v.State == voyage.Archived {
 		return true
 	}

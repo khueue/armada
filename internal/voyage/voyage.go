@@ -37,9 +37,11 @@ const (
 
 // CheckStep says why a voyage in the given state cannot take the step, and
 // which step comes first, or nil when it can. Forgetting takes a paused or
-// an archived voyage.
-func CheckStep(name, state, step string) error {
+// an archived voyage. A quick voyage is not told to resume: it never is.
+func CheckStep(name, state, step string, quick bool) error {
 	switch {
+	case step == Pause && state == Archived && quick:
+		return fmt.Errorf("voyage %s is archived, and has nothing to pause", name)
 	case step == Pause && state == Archived:
 		return fmt.Errorf("voyage %s is archived, and has nothing to pause: `armada resume %s` opens it again", name, name)
 	case step == Archive && state == Archived:

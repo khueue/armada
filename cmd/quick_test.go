@@ -149,8 +149,11 @@ func TestQuickVoyageLife(t *testing.T) {
 	// The user's work in the main checkout, which is no voyage's.
 	testkit.Write(t, filepath.Join(dir, "notes.txt"), "mine")
 
-	says(t, "Voyage typo: nothing to restart\n", dir, "resume", "typo")
+	// It has nothing to resume, open, paused or archived.
+	const notResumed = "voyage typo is quick, and has nothing to resume: its change is on the branch typo"
+	refused(t, notResumed, dir, "resume", "typo")
 	must(t, dir, "pause", "typo")
+	refused(t, notResumed, dir, "resume", "typo")
 	says(t, "TODAY\ntypo · quick · on its branch  paused\n", dir, "status")
 	stdin = "n\n"
 	if out := must(t, dir, "archive", "typo"); !strings.Contains(out, "Archive typo? Nothing is lost: the branch and the folder stay.") {
@@ -161,16 +164,16 @@ func TestQuickVoyageLife(t *testing.T) {
 		t.Error("archiving touched the main checkout")
 	}
 	refused(t, "voyage typo's branch typo is checked out in "+dir+": switch to another branch there first", dir, "delete", "typo", "--yes")
-	says(t, "Voyage typo: nothing to restart\n", dir, "resume", "typo")
-	if got := find(t, dir, "typo"); got.State != voyage.Open || got.Worktree != "" {
-		t.Errorf("resumed: %+v", got)
+	refused(t, notResumed, dir, "resume", "typo")
+	if got := find(t, dir, "typo"); got.State != voyage.Archived || got.Worktree != "" {
+		t.Errorf("after a resume that was refused: %+v", got)
 	}
 	if got := calls(); strings.Contains(got, "--bg") {
 		t.Errorf("a quick voyage started a session: %s", got)
 	}
 
-	must(t, dir, "pause", "typo")
-	must(t, dir, "archive", "typo", "--yes")
+	// Archived, it is not told to resume.
+	refused(t, "voyage typo is archived, and has nothing to pause", dir, "pause", "typo")
 	testkit.Git(t, dir, "switch", "-q", "main")
 	must(t, dir, "delete", "typo", "--yes")
 	if testkit.Git(t, dir, "branch", "--list", "typo") != "" {
@@ -181,7 +184,8 @@ func TestQuickVoyageLife(t *testing.T) {
 	}
 }
 
-// Opening a quick voyage shows the governor, its agent, beside the tree.
+// Opening a quick voyage shows the governor, its agent, beside the tree,
+// and leaves a paused one paused.
 func TestOpenQuickVoyage(t *testing.T) {
 	dir := testkit.Repo(t)
 	must(t, dir, "init")
@@ -194,14 +198,14 @@ func TestOpenQuickVoyage(t *testing.T) {
 	fakerex.SetTabs(t, beside())
 	fakeclaude.SetSessions(t, "bbbbbbbb "+done)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
-	says(t, "Voyage typo: nothing to restart\n", dir, "open", "typo")
+	says(t, "", dir, "open", "typo")
 	if got := claudeCalls(); !strings.Contains(got, " governor ") || strings.Contains(got, " typo ") {
 		t.Errorf("claude: %s", got)
 	}
 	if got := calls(); !strings.Contains(got, "--label governor · "+filepath.Base(dir)) || !strings.HasSuffix(got, "focus block:governor · "+filepath.Base(dir)+"\n") {
 		t.Errorf("rex: %s", got)
 	}
-	if got := find(t, dir, "typo").State; got != voyage.Open {
+	if got := find(t, dir, "typo").State; got != voyage.Paused {
 		t.Errorf("state: %s", got)
 	}
 }
