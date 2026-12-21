@@ -80,6 +80,8 @@ needs no second asking.
 - Pause the voyage unless the user asks you to. Archive or delete it, or its
   worktree or branch.
 - Edit the repo's files yourself.
+- Give a role that judges a change your case for it, or its author's: it
+  gets what was asked for and what was decided.
 - Pass on to a role what its guide says not to do, without the user's word.
   `armada guide <role>` prints its guide.
 

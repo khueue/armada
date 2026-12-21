@@ -210,8 +210,9 @@ default clash is left as it is, for you and Claude to merge. Take the
 `default:` line out of a file and updates leave it alone.
 
 `armada role ls` lists the roles. `armada role edit` opens Claude to change
-the roles with you, or to write, rename or remove one, and to work the
-change into the admiral's guide and the other guides.
+the roles with you, or to write, rename or remove one. How the admiral works
+with a role goes in that role's own `## For the admiral` section, so the
+admiral's guide and the other roles' guides need no change.
 
 ## Develop
 

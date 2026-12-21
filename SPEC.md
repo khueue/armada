@@ -79,7 +79,7 @@ The name is Armada in prose and `armada` as the command.
    inboxes and numbers know nothing of Claude Code.
 5. **One worktree per voyage.** Every agent of a voyage works in the same
    git worktree, which Armada creates and removes. One role changes it at a
-   time: the shipwright, the swabbie and the scribe take turns, as the
+   time: the roles whose notes say they change it take turns, as the
    admiral's guide says, and nothing else enforces it. Work that splits is
    two voyages.
 6. **Only documented interfaces**, with one exception. Armada reads Claude
@@ -152,7 +152,9 @@ is pushed. The admiral tells the user the name.
 its turn. Armada tells it when a letter comes for it. It reads the letter,
 judges it, and hands out what follows in new letters. A letter that asks for
 work points to the plan when there is one, and otherwise holds what the plan
-would. One that asks for a review names the PR or the commits, and the base.
+would. One that asks for a review names the PR or the commits, and the base. A
+role that judges a change gets what was asked for and what was decided, and
+not the admiral's case for the change or its author's.
 The shipwright commits on the voyage's branch, also where the repo's
 instructions say not to, as the worktree is the voyage's own: one commit for
 each part that stands by itself and passes the checks, so that a reader can
