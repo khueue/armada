@@ -28,6 +28,11 @@ func (m *Model) setFleet(fleet Fleet, err error) {
 // there is none.
 func (m *Model) show() {
 	at, line := m.current().spot, m.selected
+	// From an agent's line, the line that takes the place of a voyage that
+	// is gone is reckoned from where the voyage's own line was.
+	if at.kind == agentRow {
+		line = m.find(spot{kind: voyageRow, id: at.id})
+	}
 	gone := at.id != "" && !slices.ContainsFunc(m.all, func(v voyage.View) bool { return v.ID == at.id })
 	for _, v := range m.all {
 		if m.want != "" && v.ID == m.want {

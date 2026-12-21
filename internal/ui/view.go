@@ -203,7 +203,7 @@ func (m *Model) footer(explain bool) string {
 	}
 	// The keys stand in groups, a line each with its label: getting around,
 	// the governor's, and the voyages' in the order of their lives.
-	nav := []string{"↑↓ move", "enter " + enter, "/ filter"}
+	nav := []string{"↑↓ move", "→← agents", "enter " + enter, "/ filter"}
 	if m.said != "" || m.filter != "" {
 		nav = append(nav, "esc clear")
 	}
@@ -270,6 +270,8 @@ func (m *Model) keys() []keyHelp {
 		enter = "show the governor beside the tree"
 	case m.on(governorRow):
 		enter = "attach this terminal to the governor"
+	case m.on(agentRow) && m.act.Open != nil:
+		enter = "show the voyage's agents beside the tree, with this agent's pane focused. A voyage whose admiral, or an agent that a letter waits for, does not run is resumed first, without a question: resuming loses nothing"
 	case m.act.Open != nil:
 		enter = "show the voyage's agents beside the tree. A paused or archived voyage, or one whose admiral does not run, is resumed first, without a question: resuming loses nothing"
 	}

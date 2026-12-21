@@ -297,7 +297,7 @@ func TestNarrowPane(t *testing.T) {
 	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       …") || !strings.Contains(narrow, " ✓ Voyage solo") || !strings.Contains(narrow, "\n   paused, nothing") {
 		t.Errorf("a narrow pane cuts lines and wraps the message: %s", narrow)
 	}
-	if !strings.Contains(got, "\n nav:       ↑↓ move\n            enter attach\n") || !strings.Contains(got, "\n voyage:    n new · p pause\n            a archive · f forget\n            d delete") {
+	if !strings.Contains(got, "\n nav:       ↑↓ move · →← agents\n            enter attach\n") || !strings.Contains(got, "\n voyage:    n new · p pause\n            a archive · f forget\n            d delete") {
 		t.Errorf("narrow screen: %s", got)
 	}
 }
@@ -388,7 +388,7 @@ func TestGovernor(t *testing.T) {
 	if name, _ := selection(m); name != "solo" || m.on(governorRow) {
 		t.Fatalf("first selection: %q, on the governor: %v", name, m.on(governorRow))
 	}
-	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "\n   governor         ○ idle\n\n / filter\n\n OLDER\n   solo") || !strings.Contains(got, "\n nav:       ↑↓ move · enter open · / filter · v verbose · q/esc quit\n governor:  g open · p pause · d end\n voyage:    n new · p pause") {
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "\n   governor         ○ idle\n\n / filter\n\n OLDER\n   solo") || !strings.Contains(got, "\n nav:       ↑↓ move · →← agents · enter open · / filter · v verbose · q/esc quit\n governor:  g open · p pause · d end\n voyage:    n new · p pause") {
 		t.Errorf("view: %s", got)
 	}
 	press(m, "k")

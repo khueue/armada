@@ -178,7 +178,7 @@ func TestFilter(t *testing.T) {
 		Pause: func(name string) (string, error) { return "closed", nil },
 	})
 	m.Update(m.refresh())
-	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 40}) // the keys on a line each
 	shown := func() string { return ansi.Strip(m.View().Content) }
 	typeIn := func(text string) {
 		for _, r := range text {
@@ -564,5 +564,45 @@ func TestOnlyRightStepsIn(t *testing.T) {
 	m.Update(m.refresh())
 	if name, role := selection(m); name != "group/two" || role != "" {
 		t.Errorf("after the agent went: %q %q", name, role)
+	}
+}
+
+// A voyage that goes while an agent of it is selected leaves the selection
+// on the line that takes the voyage's place, as from the voyage's own line.
+func TestGoneFromAnAgent(t *testing.T) {
+	agents := func(roles ...string) []voyage.AgentView {
+		var out []voyage.AgentView
+		for _, role := range roles {
+			out = append(out, voyage.AgentView{Role: role, State: voyage.Idle, SessionID: role})
+		}
+		return out
+	}
+	views := []voyage.View{
+		{ID: "a", Name: "a", Active: now, Agents: agents("admiral", "surveyor", "shipwright", "mutineer")},
+		{ID: "b", Name: "b", Active: now.Add(-time.Minute), Agents: agents("admiral")},
+		{ID: "c", Name: "c", Active: now.Add(-2 * time.Minute), Agents: agents("admiral", "surveyor")},
+	}
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{})
+	m.Update(m.refresh())
+	goTo(t, m, "a", "mutineer")
+	views = views[1:]
+	m.Update(m.reload())
+	if name, role := selection(m); name != "b" || role != "" {
+		t.Errorf("after a went: %q %q", name, role)
+	}
+}
+
+// In Rex, verbose mode says that Enter on an agent's line focuses its pane.
+func TestEnterOnAnAgentInRex(t *testing.T) {
+	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{Open: func(string, string) error { return nil }})
+	m.Update(m.refresh())
+	m.Update(tea.WindowSizeMsg{Width: 200, Height: 80})
+	press(m, "v")
+	if got := shown(m); !strings.Contains(got, "enter  show the voyage's agents beside the tree. A paused") {
+		t.Errorf("on a voyage's line: %s", got)
+	}
+	press(m, "l")
+	if got := shown(m); !strings.Contains(got, "enter  show the voyage's agents beside the tree, with this agent's pane focused.") {
+		t.Errorf("on an agent's line: %s", got)
 	}
 }
