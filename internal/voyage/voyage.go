@@ -56,11 +56,17 @@ func CheckStep(name, state, step string) error {
 
 // Voyage is the content of voyage.json.
 type Voyage struct {
-	Name     string `json:"name"`
-	Branch   string `json:"branch"`
-	Base     string `json:"base"`
-	Worktree string `json:"worktree"`
+	Name   string `json:"name"`
+	Branch string `json:"branch"`
+	Base   string `json:"base"`
+	// Worktree is where the voyage's worktree is, relative to the main
+	// checkout, and "" for a voyage without one, as a quick one.
+	Worktree string `json:"worktree,omitempty"`
 	PR       int    `json:"pr,omitzero"`
+	// Quick is set on a voyage that the governor records after its change,
+	// made on a branch in the main checkout: it has no admiral, no other
+	// agent and no worktree.
+	Quick bool `json:"quick,omitzero"`
 	// State is Open, Paused or Archived.
 	State string `json:"state,omitempty"`
 	// Closed is read from a voyage.json written before State, and never
@@ -108,9 +114,13 @@ type Agent struct {
 
 // Roles lists the voyage's roles in the order the screen shows them: the
 // admiral, then the others as they got their first letter, then any agent
-// without one. The governor is no part of a voyage.
+// without one. The governor is no part of a voyage, and a quick voyage has
+// no admiral.
 func (v Voyage) Roles() []string {
 	roles := []string{role.Admiral}
+	if v.Quick {
+		roles = nil
+	}
 	add := func(name string) {
 		if name != role.Governor && !slices.Contains(roles, name) {
 			roles = append(roles, name)
@@ -123,4 +133,9 @@ func (v Voyage) Roles() []string {
 		add(name)
 	}
 	return roles
+}
+
+// Others lists the voyage's roles but the admiral.
+func (v Voyage) Others() []string {
+	return slices.DeleteFunc(v.Roles(), func(name string) bool { return name == role.Admiral })
 }

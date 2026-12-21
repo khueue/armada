@@ -21,8 +21,8 @@ const Admiral = "admiral"
 
 // Governor is the role of the one agent that is no part of a voyage: it
 // stays in the main checkout, and on the user's word starts, pauses,
-// archives, resumes and forgets voyages, makes small changes and answers
-// questions. It gets no work from an admiral, so it is not among the roles
+// archives, resumes and forgets voyages, makes the quick ones itself and
+// answers questions. It gets no work from an admiral, so it is not among the roles
 // one picks from.
 const Governor = "governor"
 

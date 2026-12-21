@@ -54,8 +54,13 @@ func IsWorktree(rel string) bool {
 	return filepath.Dir(rel) == OldWorktrees || rel == WorktreeOf(filepath.Base(filepath.Dir(rel)))
 }
 
-// WorktreePath returns where the voyage's worktree is.
+// WorktreePath returns where the voyage's worktree is, or "" for a voyage
+// that has none, as a quick one: an empty path is no folder, and above all
+// not the main checkout.
 func (v Voyage) WorktreePath(root string) string {
+	if v.Worktree == "" {
+		return ""
+	}
 	return filepath.Join(root, v.Worktree)
 }
 
@@ -165,7 +170,8 @@ func Find(root, name string) (Voyage, error) {
 	return Voyage{}, fmt.Errorf("no voyage %q", name)
 }
 
-// ForWorktree loads the voyage whose worktree is the given folder.
+// ForWorktree loads the voyage whose worktree is the given folder. A voyage
+// without a worktree is none's, so the main checkout is no voyage's.
 func ForWorktree(root, worktree string) (Voyage, error) {
 	voyages, err := Load(root)
 	if err != nil {
@@ -173,7 +179,7 @@ func ForWorktree(root, worktree string) (Voyage, error) {
 	}
 	want := resolve(worktree)
 	for _, v := range voyages {
-		if resolve(v.WorktreePath(root)) == want {
+		if v.Worktree != "" && resolve(v.WorktreePath(root)) == want {
 			return v, nil
 		}
 	}

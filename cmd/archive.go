@@ -123,12 +123,19 @@ func archiveVoyage(root, name string) (string, error) {
 	if err := withRex(func() error { return closeVoyagePanes(name) }); err != nil {
 		return "", fmt.Errorf("voyage %s stays paused, with its worktree: its panes could not be closed: %w", name, err)
 	}
+	// A voyage without a worktree, as a quick one, has none to remove: the
+	// main checkout is no voyage's.
 	said := "its worktree is removed, and its branch and folder stay"
-	if _, err := os.Stat(v.WorktreePath(root)); err != nil {
+	switch _, err := os.Stat(v.WorktreePath(root)); {
+	case v.Worktree == "":
+		said = "it has no worktree, and its branch and folder stay"
+	case err != nil:
 		said = "its worktree was gone already"
 	}
-	if err := git.DiscardWorktree(root, v.WorktreePath(root)); err != nil {
-		return "", err
+	if v.Worktree != "" {
+		if err := git.DiscardWorktree(root, v.WorktreePath(root)); err != nil {
+			return "", err
+		}
 	}
 	err = v.TryChange(func(v *voyage.Voyage) error {
 		if err := voyage.CheckStep(v.Name, v.State, voyage.Archive); err != nil {

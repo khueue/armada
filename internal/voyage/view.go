@@ -38,6 +38,12 @@ type View struct {
 	State  string      `json:"state"`
 	Active time.Time   `json:"active,omitzero"`
 	Agents []AgentView `json:"agents"`
+	// Quick is set on a voyage whose change the governor made itself. It has
+	// no admiral and no worktree, and the governor is its agent.
+	Quick bool `json:"quick,omitzero"`
+	// OnBranch is set on a quick voyage whose branch has commits that its
+	// base lacks: it has not landed. The loader asks git, at each refresh.
+	OnBranch bool `json:"onBranch,omitzero"`
 
 	// Created is when the voyage was started, read from its id. Zero when
 	// the id does not say.
@@ -130,7 +136,7 @@ func (v Voyage) InTurn(sessions map[string]claude.Session) []string {
 
 // View combines the voyage with Claude Code's sessions.
 func (v Voyage) View(sessions map[string]claude.Session) View {
-	view := View{ID: v.ID, Name: v.Name, PR: v.PR, State: v.State, Active: v.Active}
+	view := View{ID: v.ID, Name: v.Name, PR: v.PR, State: v.State, Active: v.Active, Quick: v.Quick}
 	view.Created, _ = CreatedAt(v.ID)
 	for _, name := range v.Roles() {
 		view.Agents = append(view.Agents, v.agentView(name, sessions))

@@ -82,7 +82,7 @@ func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error
 		Agents:   map[string]voyage.Agent{},
 		Folder:   voyage.FolderOf(root, id),
 	}
-	// A voyage without a name goes by its id until the admiral names it.
+	// A voyage without a name goes by its id until it is given one.
 	if name == "" {
 		v.Name = id
 	}

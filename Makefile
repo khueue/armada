@@ -86,17 +86,24 @@ upgrade:
 
 # The screen over the example voyages and an example governor, with a
 # stand-in for claude: the tree of the spec's example. The copy is made anew
-# each time. In it the watch was told of its letter twelve minutes ago, and
-# the paused and the archived voyage last changed on earlier days.
+# each time. In it the watch was told of its letter twelve minutes ago, the
+# paused and the archived voyage last changed on earlier days, and the quick
+# voyage's branch has a commit that main lacks.
 # "make demo args=status" prints the tree instead.
 DEMO_DIR=$(CURDIR)/$(BUILD_DIR)/demo
 DEMO_VOYAGES=$(DEMO_DIR)/.armada/voyages
 DEMO_REVIEW=261214-091042/voyage.json
+DEMO_QUICK=readme-typo
+DEMO_GIT=git -C $(DEMO_DIR) -c user.name=demo -c user.email=demo@example.com
 
 demo: build
 	@ rm -rf $(DEMO_VOYAGES)
 	@ mkdir -p $(DEMO_DIR)/.armada
 	@ git init -q $(DEMO_DIR)
+	@ tree=$$($(DEMO_GIT) mktree </dev/null) && \
+		first=$$($(DEMO_GIT) commit-tree -m first $$tree) && \
+		$(DEMO_GIT) update-ref refs/heads/main $$first && \
+		$(DEMO_GIT) update-ref refs/heads/$(DEMO_QUICK) $$($(DEMO_GIT) commit-tree -p $$first -m "Fix a typo in the readme" $$tree)
 	@ cp -R example/voyages $(DEMO_DIR)/.armada/
 	@ cp example/governor.json $(DEMO_DIR)/.armada/
 	@ cd $(DEMO_DIR) && $(CURDIR)/$(BUILD_DIR)/$(BINARY_NAME) init --no-ignore > /dev/null
