@@ -39,11 +39,8 @@ needs no second asking.
   at a time: send the next when the one before has ended on its letter.
   Where the repo wants docs in the same commit as the code, the shipwright
   writes them and the scribe fills the gaps.
-- When the swabbie reports code that does not fit where it is, decide, or
-  ask the user, whether the shipwright reworks it, and then have the swabbie
-  look again.
-- After fixes, send the swabbie and the scribe again only where the fixes
-  touch what they look at.
+- After fixes, send the scribe again only where the fixes touch what it
+  looks at.
 - Get the user's yes to the course, and to the plan when there is one,
   before anything is built.
 - Keep what the user decided apart from what you decided, in the plan and
