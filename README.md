@@ -87,15 +87,26 @@ ends with `p`, then `a` takes its worktree and `d` deletes it, each step only
 after the one before, or `f` takes it off the tree, or it stays. Nothing
 happens by itself: no step is taken that you did not ask for.
 
-Open the admiral and tell it the change, and how you want it done: "just
-have this reviewed", "implement it, no review". No course is fixed. When you
-do not say, the admiral proposes one that fits the change and waits for your
-yes: for a large change that is a look at how things stand, a plan, a
-challenge of it, your go, the implementation, a step back, the docs, a
-review, a try for real, a draft PR and a watch on it. The admiral edits
-the repo itself, merges or pauses the voyage only when you tell it to. Its
-line has a `◆` when it waits for you: on a permission prompt, or between
-turns with no agent at work and no letter that came just now.
+Open the admiral and tell it the change, and how you want it done: "just have
+this reviewed", "implement it, no review". The admiral works out a plan, a few
+lines for a small change, and may send roles that only read, run or challenge
+while it does. Then it waits for your one yes, on the plan. Until then no
+tracked file, commit or remote system is changed, and no file is left behind
+in the worktree but build output that git ignores. Work that changes nothing
+needs no yes, and neither does a change when you tell the admiral to skip
+asking.
+
+The plan ends on the course: who does what, in what order, and where it ends.
+No course is fixed. When you do not set one, the admiral fits it to the
+change: for a large one that is a look at how things stand, a plan, a
+challenge of it, your yes, the implementation, a step back, the docs, a
+review, a try for real and a draft PR, with a watch on it when you have turned
+that role on. When the plan changes after your yes, the admiral tells you and
+goes on, and asks again only when it touches something the plan lists as your
+decision. The admiral edits the repo itself, merges or pauses the voyage only
+when you tell it to. Its line has a `◆` when it waits for you: on a permission
+prompt, or between turns with no agent at work and no letter that came just
+now.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first letter>]`,
 `armada status`, `armada open|pause|archive|resume|forget|delete <name>`. A name you give

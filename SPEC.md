@@ -56,7 +56,7 @@ The name is Armada in prose and `armada` as the command.
 - **Knock:** how Armada tells an agent that it has a letter, without
   stopping what the agent does.
 - **Course:** which roles a voyage's change gets, and in what order. The
-  user sets it, or agrees to the one the admiral proposes.
+  user sets it, or says yes to it with the plan, which ends on it.
 
 ## Rules
 
@@ -132,18 +132,34 @@ name and a text: the user's words in quotes, as they said them, and what they
 pointed at, such as a ticket's id. The letter names the governor as its
 writer. The admiral takes the quoted words as the user's own, and the rest as
 something to read: never a go and never a decision. When the user's words
-already set the course, the admiral follows it. Otherwise it ends its first
-turn on what it needs from the user, a course to say yes to or one question:
-the user is not in its pane yet, and the admiral's line in the tree says that
-it waits. The governor does not open the voyage and does not follow it.
+already set the course, the admiral follows it, and still shows the plan for
+the user's yes, unless none is needed (see The plan and the course). The user
+is not in its pane yet, and the admiral's line in the tree says that it waits
+only when no agent works. The governor does not open the voyage and does not
+follow it.
 
-**The course.** The user sets it: "just have this reviewed", "implement
-it, no review". When the user has not said, the admiral proposes a course
-that fits the change, with which roles, in what order and where it ends.
-It gets the user's yes to that, and to the plan when there is one, before
-anything is built. When the plan changes after the yes, it says what
-changed and why. It edits the repo's files itself only when the user tells
-it to.
+**The plan and the course.** There is always a plan, sized to the change: a
+few lines in the admiral's pane for a small one, `plan.md` for a large one. It
+ends on the course, short: which roles, in what order, and where it ends. The
+user gives one yes, on the plan with its course. Until then the voyage is
+read-only: the admiral may send any role to read, run or challenge, but no
+tracked file, commit or remote system changes, and no file is left behind in
+the worktree. Build output that git ignores is fine, and so is naming the
+voyage. Until the admiral has shown the plan it ends a turn on a question, on
+the plan, or with a role at work. A decision that comes with the yes, "yes,
+and call the flag --json", is the user's, and the admiral writes it into the
+plan as such.
+
+The user may set the course: "implement it, no review". That settles the
+course and not the plan, which is still shown for the yes. No yes is needed
+for work that changes nothing, "just have this reviewed", or when the user
+says to skip it, "just do it yourself": the admiral still says the plan in its
+pane, with the course, and goes on in the same turn. When the plan changes
+after the yes, the admiral brings `plan.md` up to date when there is one, as
+the roles it sends later read it, says what changed and why, and goes on. It
+stops for a new yes when the change touches what the plan lists as decided by
+the user, and not for what the user only said yes to. It edits the repo's
+files itself only when the user tells it to.
 
 **The name.** A voyage without a name gets one from the admiral as soon as
 it knows what the voyage is for, with `armada rename`, and before anything
@@ -152,7 +168,7 @@ is pushed. The admiral tells the user the name.
 **Work.** The admiral writes to a role with `armada send`, and goes on or ends
 its turn. Armada tells it when a letter comes for it. It reads the letter,
 judges it, and hands out what follows in new letters. A letter that asks for
-work points to the plan when there is one, and otherwise holds what the plan
+work points to `plan.md` when there is one, and otherwise holds what it
 would. One that asks for a review names the PR or the commits, and the base. A
 role that judges a change gets what was asked for and what was decided, and
 not the admiral's case for the change or its author's.
@@ -171,18 +187,19 @@ on the question again, so that the user finds it last in the pane. The governor
 does the same, and for it the tree depends on it, see The screen.
 
 **A large change.** What the admiral's guide suggests, as kinds of work in
-order: finding out how things stand, a plan, a challenge of it, the user's
-yes, the build, a step back to tidy it, the docs, a review, a try for real by
-the admiral, a push and a draft PR, and someone staying with the PR. The guide
-names no role: for each kind of work the admiral looks in its list for a role
-that does it and goes by that role's `## For the admiral` section, and where
-none does, it does without, and says so in the course with the reason. With
-the roles Armada comes with, that is the lookout, the mutineer, the
-shipwright, the swabbie, the scribe, the surveyor and the watch. A role that
-changes the worktree says so in its section, in the same words in each, and
-the admiral has one such role at work at a time. The try for real is for what
-tests cannot show, such as a text an agent follows. Merging, marking a PR
-ready, deploying and releasing happen on the user's word.
+order: finding out how things stand, a plan, a challenge of it, the user's yes
+on it, the build, a step back to tidy it, the docs, a review, a try for real
+by the admiral, a push and a draft PR, and someone staying with the PR. The
+guide names no role: for each kind of work the admiral looks in its list for a
+role that does it and goes by that role's `## For the admiral` section, and
+where none does, it does without, and says so in the course with the reason.
+With the roles Armada comes with, that is the lookout, the mutineer, the
+shipwright, the swabbie, the scribe, the surveyor and, once the user has
+turned it on, the watch. A role that changes the worktree says so in its
+section, in the same words in each, and the admiral has one such role at work
+at a time. The try for real is for what tests cannot show, such as a text an
+agent follows. Merging, marking a PR ready, deploying and releasing happen on
+the user's word.
 
 **Before the plan.** The lookout finds out how the code works now and what
 exists already, and judges nothing: it gets the question, not the admiral's
@@ -206,7 +223,7 @@ the user first. Without a watch, as when it is turned off, which is how it
 comes, the admiral sees that CI passes itself. The
 surveyor reads CI's results when there is a PR.
 
-**The summary.** When the course is done the admiral writes `summary.md` in
+**The summary.** When the voyage is done the admiral writes `summary.md` in
 the voyage's folder: what was asked for, what the user decided, what changed
 and where it is, what was tried and what was not, what is still open and what
 is left for the user. It tells the user the same, shorter. `notes.md` is for
@@ -1223,7 +1240,7 @@ voyages it runs `armada record` and `armada pr --voyage <name>`.
       voyage.json     # the voyage: name, branch, base, worktree, agents
       plan.md         # the admiral's own: the plan,
       notes.md        # what it writes down along the way,
-      summary.md      # and what came of it all, when the course is done
+      summary.md      # and what came of it all, when the voyage is done
       letters/
         <to>/         # an agent's inbox, the governor's among them
           <number>-<from>.md   # a letter, put here by "armada send"
@@ -1449,6 +1466,15 @@ tests only:
   read `· quick`. Not tried: "open a PR" and a merged PR, the answers
   "commit them" and something else, a rebase with a conflict, and a quick
   voyage paused, archived and deleted from the screen.
+- The admiral on the one yes, beyond a trial on paper. On 2026-12-21, on this
+  change as it was before its last fixes, three fresh sessions read the guide
+  and wrote out what they would do: for a small change, for a large one with
+  a plan that changed twice after the yes, and for three first letters from
+  the governor that set the course ("implement it, no review", "have PR 17
+  reviewed, just that", "just do it yourself, don't ask"). Each worked on a
+  plan, sent only the lookout and the mutineer before the yes, and asked
+  once, or not at all where no yes was needed. Not tried: a real voyage on
+  the new build, with real roles.
 
 Undecided:
 
@@ -1456,13 +1482,6 @@ Undecided:
   and as what? Resume restarts only what does not run.
 - **Polling:** `armada wait` looks every 3 s, and three looks cost 0.25 s of
   CPU. Is that still fine over an hour, with the screen open as well?
-- **One yes or two:** the admiral gets "the user's yes to the course, and to
-  the plan when there is one". Does a yes to a course that has "show the
-  plan" in it cover the plan, or is the plan a second stop?
-- **A role before the course's yes:** the course starts with finding out how
-  things stand and a challenge to the plan, and the yes is asked for "before
-  anything is built". May the admiral send a role that only reads before the
-  user has said yes to the course?
 - **A course without a remote:** the course goes on to a push and a draft PR.
   Nothing has the admiral look for a remote first, or says where the course
   ends in a repo without one. Local by default, under follow-ups, would
