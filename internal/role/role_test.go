@@ -3,6 +3,7 @@ package role
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -69,6 +70,30 @@ func TestParse(t *testing.T) {
 	} {
 		if _, err := Parse(text); err == nil || !strings.HasPrefix(err.Error(), want) {
 			t.Errorf("%q: %v, want %s", text, err, want)
+		}
+	}
+}
+
+func TestDefaultsNameNoOtherRole(t *testing.T) {
+	// A role is added or removed with its own file: the admiral's guide
+	// names no role, and a role's file names none but its own and the
+	// admiral, the governor's being no role of a voyage.
+	for _, name := range Defaults() {
+		if name == Governor {
+			continue
+		}
+		text, _ := Default(name)
+		r, err := Parse(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, other := range Defaults() {
+			if other == name || other == Admiral || other == Governor {
+				continue
+			}
+			if regexp.MustCompile(`\b` + other + `\b`).MatchString(r.Description + r.Guide + r.Note) {
+				t.Errorf("%s.md names the %s", name, other)
+			}
 		}
 	}
 }

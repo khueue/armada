@@ -167,11 +167,18 @@ user is open, and the knock gives it a turn. It deals with the letter and ends
 on the question again, so that the user finds it last in the pane. The governor
 does the same, and for it the tree depends on it, see The screen.
 
-**A large change.** What the admiral's guide suggests: the lookout's report on
-how things stand, a plan, a challenge of it, the user's yes, the
-implementation, the swabbie's step back, the scribe's docs, a review, a push
-and a draft PR, and the watch. What tests cannot show, such as a text an agent
-follows, the admiral tries for real. Merging, marking a PR ready, deploying and
+**A large change.** What the admiral's guide suggests, as kinds of work in
+order: finding out how things stand, a plan, a challenge of it, the user's
+yes, the build, a step back to tidy it, the docs, a review, a push and a draft
+PR, and someone staying with the PR. The guide names no role: for each kind
+of work the admiral looks in its list for a role that does it and goes by
+that role's `## For the admiral` section, and where none does, it does
+without or tells the user. With the roles Armada comes with, that is the
+lookout, the mutineer, the shipwright, the swabbie, the scribe, the surveyor
+and the watch. A role that changes the worktree says so in its section, in the
+same words in each, and the admiral has one such role at work at a time. What
+tests cannot show, such as a text an agent follows, the admiral tries for
+real. Merging, marking a PR ready, deploying and
 releasing happen on the user's word.
 
 **Before the plan.** The lookout finds out how the code works now and what
@@ -1022,10 +1029,10 @@ answered.
 
 **Working on the roles.** `armada role edit` starts a session that reads the
 role files, asks what the user wants, and edits them. Before it finishes it
-settles with the user how the other files follow: whether the suggested
-course gets a step for the role, what a letter to it holds, what the admiral
-does with its result, which goes in the role's `## For the admiral` section,
-and that no guide names a role that is gone.
+settles with the user how the role fits: where in the work it comes, what a
+letter to it holds and what the admiral does with its result, all in the
+role's `## For the admiral` section, and that no guide names another role.
+`admiral.md` names none, so a role is added or removed with its own file.
 
 **Permissions.** Every agent starts in the user's default permission mode, with
 its role's tool list as the fence: the lookout, mutineer, surveyor and watch

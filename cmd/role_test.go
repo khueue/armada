@@ -109,7 +109,7 @@ func TestGuideAndRoles(t *testing.T) {
 	calls := fakeclaude.Install(t)
 	fakeclaude.SetSessions(t)
 	says(t, "Roles: admiral, governor, lookout, mutineer, scribe, shipwright, surveyor, swabbie, watch\n", dir, "role", "edit")
-	if got := calls(); !strings.HasPrefix(got, "Help me work on the Armada roles") || !strings.Contains(got, "governor.md") || !strings.Contains(got, `"## For the admiral" is what the admiral is told`) {
+	if got := calls(); !strings.HasPrefix(got, "Help me work on the Armada roles") || !strings.Contains(got, "governor.md") || !strings.Contains(got, `"## For the admiral" is what the admiral is told`) || !strings.Contains(got, "First read the files in "+role.Folder+",") {
 		t.Errorf("role edit calls: %s", got)
 	}
 	if _, err := armada(t, dir, "role", "edit", "surveyor"); err == nil {
