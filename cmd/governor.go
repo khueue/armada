@@ -73,8 +73,8 @@ func ensureGovernor(root string) (sessionID, said string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	// It edits outside the folder it runs in: in the worktrees of its quick
-	// voyages.
+	// It edits in the folder it runs in, the main checkout, which is no
+	// worktree: there it makes the change of a quick voyage.
 	o := options(settings)
 	o.InPlace = true
 	unlock, err := governor.Lock(root)

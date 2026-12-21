@@ -55,8 +55,6 @@ func stoppable(v voyage.Voyage, name string) error {
 		return fmt.Errorf("the governor is no agent of a voyage: `armada governor --pause` stops its session")
 	case slices.Contains(others, name):
 		return nil
-	case len(others) == 0 && v.Quick:
-		return cmp.Or(role.CheckName(name), fmt.Errorf("voyage %s has no agent %q: it is a quick voyage, and has none", v.Name, name))
 	case len(others) == 0:
 		return cmp.Or(role.CheckName(name), fmt.Errorf("voyage %s has no agent %q: it has only its admiral", v.Name, name))
 	}

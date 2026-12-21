@@ -38,8 +38,8 @@ type View struct {
 	State  string      `json:"state"`
 	Active time.Time   `json:"active,omitzero"`
 	Agents []AgentView `json:"agents"`
-	// Quick is set on a voyage that the governor makes itself. It has no
-	// admiral, and the governor is its agent.
+	// Quick is set on a voyage whose change the governor made itself. It has
+	// no admiral and no worktree, and the governor is its agent.
 	Quick bool `json:"quick,omitzero"`
 	// OnBranch is set on a quick voyage whose branch has commits that its
 	// base lacks: it has not landed. The loader asks git, at each refresh.
