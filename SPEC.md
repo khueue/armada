@@ -971,7 +971,7 @@ You review one change against its plan…
   letter to it holds, what to do with its result. Armada takes it out of what
   `armada guide <role>` prints, and puts it under the role's line in the
   admiral's list. It is written to the admiral and names no other role, so
-  that a role is added or removed with its own file alone.
+  that a role is usually added or removed with its own file alone.
 
 The settings are optional, and a file without the `---` lines is all guide. A
 settings line that starts with `#` is a comment. A line that is not `name:
@@ -1034,7 +1034,9 @@ role files, asks what the user wants, and edits them. Before it finishes it
 settles with the user how the role fits: where in the work it comes, what a
 letter to it holds and what the admiral does with its result, all in the
 role's `## For the admiral` section, and that no guide names another role.
-`admiral.md` names none, so a role is added or removed with its own file.
+`admiral.md` names none, so a role is usually added or removed with its own
+file. Where two roles overlap, their guides and descriptions say which does
+what.
 
 **Permissions.** Every agent starts in the user's default permission mode, with
 its role's tool list as the fence: the lookout, mutineer, surveyor and watch
