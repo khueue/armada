@@ -864,7 +864,7 @@ func TestEnterOnAQuickVoyage(t *testing.T) {
 		m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, act)
 		m.Update(m.refresh())
 		press(m, "v")
-		if got := strings.Join(strings.Fields(shown(m)), " "); !strings.Contains(got, "the governor beside the tree: it makes the quick voyage's change") && !strings.Contains(got, "attach this terminal to the governor: it makes") {
+		if got := strings.Join(strings.Fields(shown(m)), " "); !strings.Contains(got, "the governor beside the tree: it lands the quick voyage or opens its PR") && !strings.Contains(got, "attach this terminal to the governor: it lands") {
 			t.Errorf("the keys: %s", got)
 		}
 		for range 2 {

@@ -266,7 +266,7 @@ func (m *Model) keys() []keyHelp {
 	case m.on(governorRow):
 		enter = governor
 	case m.on(voyageRow) && m.current().voyage.Quick:
-		enter = governor + ": it makes the quick voyage's change. A paused or archived one is resumed first"
+		enter = governor + ": it lands the quick voyage or opens its PR. A paused or archived one is resumed first"
 	case m.act.Open != nil:
 		enter = "show the voyage's agents beside the tree. A paused or archived voyage, or one whose admiral does not run, is resumed first, without a question: resuming loses nothing"
 	}

@@ -93,7 +93,12 @@ remote's, such as `main`. When you do not know it, ask. In order:
    a branch or edit, whether to:
    - leave them: they come along to the new branch, untouched;
    - stash them, with `git stash push -u -m <name>`: say the name, and bring
-     them back only on the user's word;
+     them back only on the user's word. The stash is the whole repo's, the
+     voyages' worktrees' too, and another session may have put an entry on
+     top of yours: never a bare `git stash pop`. Find your entry by its
+     name, with `git stash list --format='%gd %gs'`, run
+     `git stash apply <entry>`, then find it again the same way and
+     `git stash drop <entry>`;
    - commit them, on the branch the checkout is on, with a message the user
      agrees to;
    - or something else the user says.
@@ -144,22 +149,29 @@ the line shows you: you are the voyage's agent. It stays open until the user
 pauses and archives it.
 
 7. **"Land it."** It moves the default branch to the voyage's branch, here,
-   and pushes nothing:
+   and pushes nothing. See first, without switching, whether it can:
+
+   ```
+   git merge-base --is-ancestor <default> <branch>
+   ```
+
+   When that succeeds, the branch fast-forwards the default branch:
 
    ```
    git switch <default>
    git merge --ff-only <branch>
    ```
 
-   When the default branch has moved since the branch was made, so that it
-   no longer fast-forwards, the branch is rebased on it first, which git
-   refuses with uncommitted changes in the checkout: ask about them first,
-   as before a change. With none left, `git switch <branch>`,
-   `git rebase <default>`, run the checks again, and land as above. When the
-   user leaves them, stop, and say that the branch is behind, and that they
-   can land it themselves or have it opened as a PR. On a conflict,
-   `git rebase --abort`, stop, and tell the user. Once landed, the checkout
-   is on the default branch: bring `summary.md` up to date.
+   When it fails, the default branch has moved since the branch was made,
+   and the branch is rebased on it first, which git refuses with
+   uncommitted changes in the checkout: ask about them first, as before a
+   change. With none left, on the branch, `git rebase <default>`, run the
+   checks again, and land as above. When the user leaves them, stop, and
+   say that the branch is behind, and that they can land it themselves or
+   have it opened as a PR. On a conflict, `git rebase --abort`, stop, and
+   tell the user. A landing that cannot go through leaves the checkout on
+   the branch it was on. Once landed, the checkout is on the default branch:
+   bring `summary.md` up to date.
 8. **"Open a PR."** Push, open it, and record it:
 
    ```

@@ -464,8 +464,10 @@ branch of its own, and makes the voyage afterwards. Its guide says, in order:
 1. `git status` first. With changes in the checkout that are not committed,
    the governor names the files and asks, before it makes a branch or edits:
    leave them, and they come along to the new branch untouched; stash them,
-   with `git stash push -u -m <name>`, brought back only on the user's word;
-   or commit them, on the branch the checkout is on, with a message the user
+   with `git stash push -u -m <name>`, brought back only on the user's word,
+   by applying and dropping the entry found by that name, never by a bare
+   `git stash pop`: the stash is the whole repo's, the voyages' worktrees'
+   too, and another session's entry may be on top; or commit them, on the branch the checkout is on, with a message the user
    agrees to. The user may say something else.
 2. A change that belongs to the quick voyage whose branch the checkout is on
    goes on that branch. Another gets a new branch from the default branch,
@@ -495,8 +497,11 @@ branch of its own, and makes the voyage afterwards. Its guide says, in order:
    keeps it so as the voyage goes on.
 6. It stops, with the checkout on the branch, and says so.
 7. "Land it" moves the default branch to the voyage's branch, locally:
-   `git switch <default>` and `git merge --ff-only <branch>`. When the
-   default branch has moved, the branch is rebased on it first, which git
+   `git switch <default>` and `git merge --ff-only <branch>`. The governor
+   sees first, with `git merge-base --is-ancestor <default> <branch>`,
+   whether the branch fast-forwards, and switches only when it can land: a
+   landing that cannot go through leaves the checkout on the branch it was
+   on. When the default branch has moved, the branch is rebased on it first, which git
    refuses with uncommitted changes in the checkout: the governor asks about
    them first, as before a change. With none left, it rebases, runs the
    checks again and lands. When the user leaves them, it stops and says that
@@ -1354,6 +1359,19 @@ tests only:
   with running agents.
 - A role file from another repo.
 - The watch on a real event: a review, a comment, a merge or a close.
+- A governor on its guide of quick voyages, beyond the trial. On 2026-12-21,
+  with the build of a9e0df6, a session that had read the guide, in a scratch
+  repo with no remote and an uncommitted change of the user's in the
+  checkout, was asked for a typo fix. It ran `git status`, named the file and
+  asked before it made a branch. On "leave them" it made the branch,
+  committed its own file alone, ran `armada record --base main`, wrote
+  `summary.md` and stopped on the branch, and the tree read
+  `· quick · on its branch`. With the default branch moved, on "land it" it
+  asked about the file again, and on "stash them" it stashed under a name,
+  rebased, fast-forwarded and brought the summary up to date, and the tree
+  read `· quick`. Not tried: "open a PR" and a merged PR, the answers
+  "commit them" and something else, a rebase with a conflict, and a quick
+  voyage paused, archived and deleted from the screen.
 
 Undecided:
 
