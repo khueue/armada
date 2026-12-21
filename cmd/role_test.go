@@ -41,6 +41,21 @@ func TestGuideAndRoles(t *testing.T) {
 		strings.Contains(out, "- `admiral`") || strings.Contains(out, "- `governor`") || strings.Contains(out, role.Letters) {
 		t.Errorf("guide: %q, %v", out, err)
 	}
+	// A role's section for the admiral is in the admiral's list, under the
+	// role's line, and not in the role's own guide.
+	if !strings.Contains(out, "Changes nothing.\n\n  Send it last, with the PR,") || !strings.HasSuffix(out, "builds, and you push the fix. Review comments it writes of go to the user\n  first.\n") {
+		t.Errorf("guide with the watch's note: %q", out)
+	}
+	testkit.Write(t, file("planner"), "---\ndescription: Reads plans.\n---\n\nYou read plans.\n\n## For the admiral\n\nSend it first.\n\nThen wait.\n")
+	says(t, "You read plans.\n\n"+role.Letters, dir, "guide", "planner")
+	if out, err := armada(t, dir, "guide"); err != nil || !strings.Contains(out, "- `planner`: Reads plans.\n\n  Send it first.\n\n  Then wait.\n\n- `scribe`: ") {
+		t.Errorf("guide with the planner's note: %q, %v", out, err)
+	}
+	if out, err := armada(t, dir, "guide", "watch"); err != nil || strings.Contains(out, "For the admiral") || strings.Contains(out, "Send it last") {
+		t.Errorf("guide watch: %q, %v", out, err)
+	}
+	testkit.Write(t, file("planner"), text)
+
 	// The governor's guide is its own, with no list of roles.
 	if out, err := armada(t, dir, "guide", "governor"); err != nil || !strings.HasPrefix(out, "# Armada: the governor\n") || strings.Contains(out, "## Roles") || strings.Contains(out, role.Letters) {
 		t.Errorf("guide governor: %q, %v", out, err)
@@ -74,7 +89,7 @@ func TestGuideAndRoles(t *testing.T) {
 	calls := fakeclaude.Install(t)
 	fakeclaude.SetSessions(t)
 	says(t, "Roles: admiral, governor, lookout, mutineer, scribe, shipwright, surveyor, swabbie, watch\n", dir, "role", "edit")
-	if got := calls(); !strings.HasPrefix(got, "Help me work on the Armada roles") || !strings.Contains(got, "governor.md") {
+	if got := calls(); !strings.HasPrefix(got, "Help me work on the Armada roles") || !strings.Contains(got, "governor.md") || !strings.Contains(got, `"## For the admiral" is what the admiral is told`) {
 		t.Errorf("role edit calls: %s", got)
 	}
 	if _, err := armada(t, dir, "role", "edit", "surveyor"); err == nil {

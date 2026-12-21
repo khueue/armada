@@ -58,16 +58,34 @@ func guideText(root, name string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		text.WriteString("\n## Roles\n\nThe roles you can write to, from `.armada/roles/` in the main checkout:\n\n")
+		text.WriteString("\n## Roles\n\nThe roles you can write to, from `.armada/roles/` in the main checkout, each with what it is for. Under a role is what its file tells you of working with it.\n\n")
 		for _, r := range roles {
 			// The admiral is the one who reads this, and the governor
 			// is no part of a voyage.
 			if r.Name != role.Admiral && r.Name != role.Governor {
 				fmt.Fprintf(&text, "- `%s`: %s\n", r.Name, r.Description)
+				if r.Note != "" {
+					text.WriteString("\n" + indent(r.Note) + "\n")
+				}
 			}
 		}
+		// A note on the last role leaves a blank line that ends nothing.
+		return strings.TrimRight(text.String(), "\n") + "\n", nil
 	}
 	return text.String(), nil
+}
+
+// indent puts a note under its role's line in the list: every line that
+// is not blank two spaces in, so that it reads as part of the item, and a
+// blank line after it, so that the next item stands apart.
+func indent(note string) string {
+	lines := strings.Split(note, "\n")
+	for i, line := range lines {
+		if strings.TrimSpace(line) != "" {
+			lines[i] = "  " + line
+		}
+	}
+	return strings.Join(lines, "\n") + "\n"
 }
 
 // governorGuide is the mark of the governor's guide as its file has it

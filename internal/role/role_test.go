@@ -36,6 +36,22 @@ func TestParse(t *testing.T) {
 		t.Errorf("settings only: %+v, %v", r, err)
 	}
 
+	// The section for the admiral is taken out of the guide, wherever it
+	// is, up to the next heading of its level or above. A "## " in a code
+	// block is no heading.
+	for text, want := range map[string][2]string{
+		"---\nmodel: x\n---\n# R\n\nDo.\n\n## For the admiral\n\nSend it.\n\nLast.\n": {"# R\n\nDo.\n", "Send it.\n\nLast."},
+		"# R\n\n## For the admiral\nSend it.\n### Why\nSo.\n\n## Do\n\n- this\n":      {"# R\n\n## Do\n\n- this\n", "Send it.\n### Why\nSo."},
+		"## For the admiral  \n\nSend it.\n```\n## not a heading\n```\n# Next\n":      {"# Next\n", "Send it.\n```\n## not a heading\n```"},
+		"# R\n\n## For the admirals\n\nStays.\n":                                      {"# R\n\n## For the admirals\n\nStays.\n", ""},
+		"# R\n\n```\n## For the admiral\n```\n":                                       {"# R\n\n```\n## For the admiral\n```\n", ""},
+	} {
+		r, err := Parse(text)
+		if err != nil || r.Guide != want[0] || r.Note != want[1] {
+			t.Errorf("%q: guide %q, note %q, %v", text, r.Guide, r.Note, err)
+		}
+	}
+
 	// What is wrong is said with the number of its line.
 	for text, want := range map[string]string{
 		"---\nmodel: x\n\ncolour: red\n---\n": `4: unknown setting "colour": the settings are description, model and tools`,

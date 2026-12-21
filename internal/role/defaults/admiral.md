@@ -57,16 +57,9 @@ needs no second asking.
   text an agent follows. Say what you tried, and what nobody did.
 - When the course goes that far, push, open a draft PR and keep its
   description true. Run `armada pr` when there is one, and see that CI passes
-  after each push, which the watch does when there is one.
-- Send the watch last, with the PR. While it waits, `armada wait` never ends
-  on "Nobody is at work", so a role whose session dies without a letter goes
-  unnoticed: when another role must go out meanwhile, look at
-  `armada status` yourself. You show as idle while it waits, and
-  `armada stop watch` ends it. A CI failure it writes of goes to the
-  shipwright, and you push the fix. Review comments go to the user first.
-- When the user or the watch says that PR comments have come in, show the
-  user what you would fix, what you would answer, and the replies. Post them
-  on their yes.
+  after each push.
+- When you hear that PR comments have come in, show the user what you would
+  fix, what you would answer, and the replies. Post them on their yes.
 - Keep in `notes.md` what you write down along the way, and what the roles say
   that a later reader needs.
 - When the course is done, write `summary.md` in the voyage's folder: what was
