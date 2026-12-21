@@ -92,10 +92,10 @@ have this reviewed", "implement it, no review". No course is fixed. When you
 do not say, the admiral proposes one that fits the change and waits for your
 yes: for a large change that is a look at how things stand, a plan, a
 challenge of it, your go, the implementation, a step back, the docs, a
-review, a try for real, a draft PR and a watch on it. The admiral edits the repo itself,
-merges or pauses the voyage only when you tell it to. Its line has a `◆`
-when it waits for you: on a permission prompt, or between turns with no
-agent at work and no letter that came just now.
+review, a try for real, a draft PR and a watch on it. The admiral edits
+the repo itself, merges or pauses the voyage only when you tell it to. Its
+line has a `◆` when it waits for you: on a permission prompt, or between
+turns with no agent at work and no letter that came just now.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first letter>]`,
 `armada status`, `armada open|pause|archive|resume|forget|delete <name>`. A name you give

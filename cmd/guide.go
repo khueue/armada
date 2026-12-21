@@ -76,12 +76,13 @@ func guideText(root, name string) (string, error) {
 				}
 			}
 		}
+		// A note on the last role leaves a blank line that ends nothing.
+		list := strings.TrimRight(text.String(), "\n") + "\n"
 		if len(off) > 0 {
 			slices.Sort(off)
-			text.WriteString("\nTurned off in their files, and not yours to write to: " + strings.Join(off, ", ") + ".\n")
+			list += "\nTurned off in their files, and not yours to write to: " + strings.Join(off, ", ") + ".\n"
 		}
-		// A note on the last role leaves a blank line that ends nothing.
-		return strings.TrimRight(text.String(), "\n") + "\n", nil
+		return list, nil
 	}
 	return text.String(), nil
 }

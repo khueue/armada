@@ -75,7 +75,7 @@ func TestGuideAndRoles(t *testing.T) {
 	}
 	kept := testkit.Read(t, file("surveyor"))
 	testkit.Write(t, file("surveyor"), strings.Replace(kept, "---\n", "---\nenabled: false\n", 1))
-	if out, err := armada(t, dir, "guide"); err != nil || !strings.HasSuffix(out, "to: `planner`, `surveyor`.\n") {
+	if out, err := armada(t, dir, "guide"); err != nil || !strings.HasSuffix(out, "first.\n\nTurned off in their files, and not yours to write to: `planner`, `surveyor`.\n") {
 		t.Errorf("guide with two roles turned off: %q, %v", out, err)
 	}
 	testkit.Write(t, file("surveyor"), kept)
