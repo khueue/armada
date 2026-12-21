@@ -241,7 +241,8 @@ var errNeedRex = errors.New("panes need Rex: start Armada in a Rex terminal")
 
 // openVoyage shows the voyage to the right of the pane Armada runs in, in
 // place of any other voyage there, and focuses the role's pane, or the
-// first pane there is.
+// first pane there is. A quick voyage shows the governor there, which it
+// starts or brings back when it does not run.
 func openVoyage(root, name, agent string) error {
 	if rex.Self() == "" {
 		return errNeedRex
@@ -249,6 +250,14 @@ func openVoyage(root, name, agent string) error {
 	v, err := voyage.Find(root, name)
 	if err != nil {
 		return err
+	}
+	// The governor is a quick voyage's agent.
+	if v.Quick {
+		sessionID, _, err := ensureGovernor(root)
+		if err != nil {
+			return err
+		}
+		return showGovernor(root, sessionID)
 	}
 	sessions, err := claude.Sessions()
 	if err != nil {

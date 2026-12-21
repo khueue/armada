@@ -1,0 +1,7 @@
+{
+  "name": "readme-typo",
+  "branch": "readme-typo",
+  "base": "main",
+  "quick": true,
+  "agents": {}
+}

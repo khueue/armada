@@ -8,7 +8,7 @@
   <img src="assets/demo/full-view.png" alt="Armada in Rex: the tree of voyages on the left, and beside it the open voyage's admiral, mutineer, shipwright, surveyor, lookout, watch, swabbie and scribe, each in a pane">
 </p>
 
-Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the voyage's agents aligned. Beside the voyages sits a governor, who starts, pauses, archives, resumes and forgets voyages, makes small changes and answers questions.
+Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the voyage's agents aligned. Beside the voyages sits a governor, who starts, pauses, archives, resumes and forgets voyages, makes the quick ones itself and answers questions.
 
 ## Why?
 
@@ -16,13 +16,13 @@ I had just started testing Rex while I was reading Steve Yegge's posts about his
 
 So Armada became a small tool to standardise my workflow, while helping me keep track of all the work being done, see what the agents are doing, and easily switch between everything. My workflow is basically: create a plan, then challenge, implement and review it. This works great for most of my work, so this is the default workflow out-of-the-box.
 
-It doesn't fit your needs? That's cool! Armada relies only on the "governor" (which you don't have to use), and that each voyage has an "admiral". Other than that, you should be able to customize any roles to your liking. They communicate by sending (file-based) letters to each other like this, where there is a sole governor and one admiral per voyage:
+It doesn't fit your needs? That's cool! Armada relies only on the "governor" (which you don't have to use), and that each voyage but a quick one has an "admiral". Other than that, you should be able to customize any roles to your liking. They communicate by sending (file-based) letters to each other like this, where there is a sole governor and one admiral per voyage that is not quick:
 
 ```
 governor <-> admiral <-> any other roles
 ```
 
-You create a voyage when you want something bigger, and simply talk to the governor for the smaller stuff.
+You create a voyage when you want something bigger, and simply talk to the governor for the smaller stuff: it makes that a quick voyage, so that it is tracked too.
 
 But hasn't this been done a million times over? Probably, and I don't really care. I wanted to explore Rex's beautiful API-based terminal handling, while putting hats on my agents. They are like pets now.
 
@@ -68,11 +68,11 @@ admiral from starting, Enter on the voyage, or `armada resume <name>`, starts it
 | --- | --- |
 | ↑ ↓, `k` `j` | Move over the governor and the voyages. → or `l` steps into a voyage, onto its agents, where ↑ ↓ move among them and walk out at either end, and ← or `h` steps back out. On an agent, `p`, `a`, `f` and `d` act on its voyage. |
 | `n` | Starts a voyage at once: a branch, a worktree and an admiral. It asks for no name: the admiral names the voyage as soon as it knows the change. In Rex the new voyage opens at once, on the admiral's pane. |
-| Enter | Shows the voyage's agents in panes beside the tree, where a `▸` marks it. A paused or archived voyage, or one whose agents no longer run, as after a restart, is resumed first: an archived one gets its worktree again, from its branch. On an agent's line, focuses that agent's pane. On the governor's line, shows the governor. |
+| Enter | Shows the voyage's agents in panes beside the tree, where a `▸` marks it. A paused or archived voyage, or one whose agents no longer run, as after a restart, is resumed first: an archived one gets its worktree again, from its branch. On an agent's line, focuses that agent's pane. On the governor's line, or on a quick voyage's, shows the governor. |
 | `g` | Opens the governor from anywhere in the tree. |
 | `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number works too. Enter keeps the filter, Esc clears it. |
 | `p` | Pauses the voyage: its agents stop and their panes close. Nothing is lost. Asks first. |
-| `a` | Archives a paused voyage: its worktree goes, and its branch and folder stay. Says what would be lost, such as changes that are not committed and ignored files, and asks first. |
+| `a` | Archives a paused voyage: its worktree goes, if it has one, and its branch and folder stay. Says what would be lost, such as changes that are not committed and ignored files, and asks first. |
 | `f` | Forgets a paused or archived voyage: it leaves the tree, and its folder and branch stay. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. Asks first. |
 | `d` | Deletes an archived voyage: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first. |
 | `p`, `d` on the governor | `p` pauses the governor: its session stops, and Enter brings it back with its conversation. `d` ends a paused governor's session, so the next one starts anew. Each asks first. |
@@ -80,11 +80,11 @@ admiral from starting, Enter on the voyage, or `armada resume <name>`, starts it
 | `q` | Quits. The agents keep running. Esc quits too, once there is nothing for it to put away: first the line that says how the last action went, then a filter, then the news. That holds in verbose mode too. |
 
 A paused voyage keeps its place among the open ones, as one line that says
-`paused`. An archived one, whose worktree is gone, sits at the bottom, under
-ARCHIVED, the one that changed last first. Past nine they fold into one line,
-and Enter on it shows them. So a voyage ends with `p`, then `a` takes its
-worktree and `d` deletes it, each step only after the one before, or `f` takes
-it off the tree, or it stays. Nothing
+`paused`, where a quick one keeps its marks. An archived one, whose worktree
+is gone, sits at the bottom, under ARCHIVED, the one that changed last first.
+Past nine they fold into one line, and Enter on it shows them. So a voyage
+ends with `p`, then `a` takes its worktree and `d` deletes it, each step only
+after the one before, or `f` takes it off the tree, or it stays. Nothing
 happens by itself: no step is taken that you did not ask for.
 
 Open the admiral and tell it the change, and how you want it done: "just
@@ -130,10 +130,25 @@ the admiral's first letter.
 It also pauses, archives, resumes and forgets voyages when you ask, by name or
 by a rule such as "pause every voyage that is finished and pushed": it checks
 each one first, and says which it left and why. Before it archives one that
-would lose something, it shows you what, and waits for your yes. It makes small changes in your own
-checkout, as any Claude session does, and answers questions about the fleet.
-Deleting a voyage stays yours, and so does the go on a plan, which you give
-the admiral.
+would lose something, it shows you what, and waits for your yes. It answers
+questions about the fleet. Deleting a voyage stays yours, and so does the go
+on a plan, which you give the admiral.
+
+A change you ask the governor for it makes itself, as a quick voyage, so
+that no change goes unseen. It looks at `git status` first, and when your
+checkout has uncommitted changes it asks whether to leave, stash or commit
+them. Then it makes a branch from your default branch, in your checkout,
+commits only the files it changed, and records the branch as a voyage with
+`armada record`: a voyage without an admiral or a worktree. It stops with
+your checkout on that branch. The tree reads `<name> · quick · on its branch`
+until you say "land it", which fast-forwards your local default branch and
+leaves the checkout on it, or "open a PR", after which the PR is how it
+lands. The mark is about your local branch: after a merged PR it goes when
+you pull, and stays if the PR was squashed. It writes what it did in the
+voyage's `summary.md`, and leaves the voyage for you to pause and archive.
+`armada record` records a branch of your own the same way, from a shell,
+once it has a commit its base lacks. A fix before landing goes on the same
+branch, and is not recorded again.
 
 What it should know of your repo, such as how you name voyages, goes in
 `.armada/roles/governor.md`. When that file changes, its line says `old guide`:
