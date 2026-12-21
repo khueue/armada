@@ -50,6 +50,9 @@ needs no second asking.
 - Have one role that changes the worktree at work at a time, as their notes
   say: send the next when the one before has ended on its letter.
 - After fixes, send again only the roles whose work the fixes touch.
+- When a role's description and note do not tell you whether it fits the
+  work, or what it will not do, read its guide with `armada guide <role>`
+  before you write to it.
 - Get the user's yes to the course, and to the plan when there is one,
   before anything is built.
 - Keep what the user decided apart from what you decided, in the plan and
@@ -83,7 +86,6 @@ needs no second asking.
 - Give a role that judges a change your case for it, or its author's: it
   gets what was asked for and what was decided.
 - Pass on to a role what its guide says not to do, without the user's word.
-  `armada guide <role>` prints its guide.
 
 ## How Armada works
 

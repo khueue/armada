@@ -1011,7 +1011,11 @@ that has read its guide keeps it.
 admiral, or `armada guide <role>`, and to follow it. The admiral's ends with
 a list Armada adds, of every other role with its description, and under it
 the role's `## For the admiral` section when it has one, so a new role is
-known to the admiral without an edit to the admiral's file. Every guide but
+known to the admiral without an edit to the admiral's file. The list says that
+a role turned off in its file is left out. Where a description and a section
+do not settle whether a role fits the work, or what it will not do, the
+admiral reads the role's guide with `armada guide <role>` before it writes to
+it. Every guide but
 the admiral's and the governor's, which have their own, ends with how letters
 are read and written, which Armada adds too: so a role the user writes knows
 it. The guides Armada comes with are in `internal/role/defaults/`, and that

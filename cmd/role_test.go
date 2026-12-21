@@ -43,7 +43,7 @@ func TestGuideAndRoles(t *testing.T) {
 	}
 	// A role's section for the admiral is in the admiral's list, under the
 	// role's line, and not in the role's own guide.
-	if !strings.Contains(out, "Changes nothing.\n\n  Send it last, with the PR,") || !strings.HasSuffix(out, "builds, and you push the fix. Review comments it writes of go to the user\n  first.\n") {
+	if !strings.Contains(out, "of working with it. A role turned off in its file is left out.\n") || !strings.Contains(out, "Changes nothing.\n\n  Send it last, with the PR,") || !strings.HasSuffix(out, "builds, and you push the fix. Review comments it writes of go to the user\n  first.\n") {
 		t.Errorf("guide with the watch's note: %q", out)
 	}
 	testkit.Write(t, file("planner"), "---\ndescription: Reads plans.\n---\n\nYou read plans.\n\n## For the admiral\n\nSend it first.\n\nThen wait.\n")

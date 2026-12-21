@@ -58,7 +58,7 @@ func guideText(root, name string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		text.WriteString("\n## Roles\n\nThe roles you can write to, from `.armada/roles/` in the main checkout, each with what it is for. Under a role is what its file tells you of working with it.\n\n")
+		text.WriteString("\n## Roles\n\nThe roles you can write to, from `.armada/roles/` in the main checkout, each with what it is for. Under a role is what its file tells you of working with it. A role turned off in its file is left out.\n\n")
 		for _, r := range roles {
 			// The admiral is the one who reads this, the governor is no
 			// part of a voyage, and a role turned off is as one not there.
