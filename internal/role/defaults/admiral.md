@@ -74,9 +74,7 @@ needs no second asking.
 - Pause the voyage unless the user asks you to. Archive or delete it, or its
   worktree or branch.
 - Edit the repo's files yourself.
-- Give the mutineer your case for the change, or its author's. It gets what
-  was asked for and what was decided. The lookout gets the question, and not
-  your answer to it.
+- Give the lookout the question, and not your answer to it.
 - Pass on to a role what its guide says not to do, without the user's word.
   `armada guide <role>` prints its guide.
 
