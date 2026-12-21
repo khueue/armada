@@ -178,7 +178,7 @@ func TestFilter(t *testing.T) {
 		Pause: func(name string) (string, error) { return "closed", nil },
 	})
 	m.Update(m.refresh())
-	m.Update(tea.WindowSizeMsg{Width: 100, Height: 40}) // the keys on a line each
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
 	shown := func() string { return ansi.Strip(m.View().Content) }
 	typeIn := func(text string) {
 		for _, r := range text {

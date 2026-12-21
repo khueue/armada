@@ -812,14 +812,14 @@ On an agent's line `p`, `a`, `f` and `d` act on its voyage. Enter as above, `/`
 filters, `n` starts a voyage, `p` pauses the selected one, `a` archives it, `f`
 forgets it, `d` deletes it, `g` opens the governor, `v` turns verbose mode on
 and off, `q` or Esc quits. Under the tree they stand in three groups, a line
-each, with a label in front: `nav:` for getting around, with `→← agents` for a
-voyage's agents, verbose mode and quitting, `governor:` for the governor's
-keys, `g open · p pause · d end`, when the tree has a governor, and `voyage:`
-for the voyages' in the order of their lives, with deleting last. The keys
-start in one column, after the longest label, and a group that is too long for
-the pane wraps within itself, under its first key. While the screen has news of
-an update, `u` goes through it with Claude and Esc puts it away, see Updates.
-`n` starts a voyage at once, from the default base, without a name and with no
+each, with a label in front: `nav:` for getting around, `↑↓←→ move` for all
+four arrows, verbose mode and quitting, `governor:` for the governor's keys,
+`g open · p pause · d end`, when the tree has a governor, and `voyage:` for the
+voyages' in the order of their lives, with deleting last. The keys start in one
+column, after the longest label, and a group that is too long for the pane
+wraps within itself, under its first key. While the screen has news of an
+update, `u` goes through it with Claude and Esc puts it away, see Updates. `n`
+starts a voyage at once, from the default base, without a name and with no
 letter for the admiral: it asks for nothing, as the admiral names the voyage
 when the user has said what it is for. A voyage is given a name from the start
 with `armada new <name>`. In Rex a new voyage is shown at once, as Enter would

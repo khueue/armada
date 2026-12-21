@@ -203,7 +203,7 @@ func (m *Model) footer(explain bool) string {
 	}
 	// The keys stand in groups, a line each with its label: getting around,
 	// the governor's, and the voyages' in the order of their lives.
-	nav := []string{"↑↓ move", "→← agents", "enter " + enter, "/ filter"}
+	nav := []string{"↑↓←→ move", "enter " + enter, "/ filter"}
 	if m.said != "" || m.filter != "" {
 		nav = append(nav, "esc clear")
 	}
