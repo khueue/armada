@@ -193,6 +193,13 @@ func TestDefaults(t *testing.T) {
 		t.Error("the admiral's guide takes an agent that owes nothing for done")
 	}
 
+	// The user says yes once, on the plan, and until then nothing changes.
+	for _, text := range []string{"Get one yes from the user, on the plan. Until then the work is read-only:", "change no tracked file, commit or remote system, and leave no file behind"} {
+		if !strings.Contains(strings.Join(strings.Fields(admiral.Guide), " "), text) {
+			t.Errorf("the admiral's guide lacks %q", text)
+		}
+	}
+
 	// What a later reader needs is in the voyage's folder, and the governor
 	// knows where.
 	for _, text := range []string{"write `summary.md` in the voyage's folder: what was asked for, what the user decided,", "Tell the user the same, shorter.", "what the roles say that a later reader needs"} {

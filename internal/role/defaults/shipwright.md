@@ -41,6 +41,7 @@ work unless the admiral or the user says otherwise.
 ## For the admiral
 
 It changes the worktree and commits. Send it to build a change, from the plan
-or from a letter, once the user has said yes, and again with the fixes that
-reviews and CI call for. Give it the path of the plan, and say which step to
-build when the user wants to see each one first.
+or from a letter, once the user has said yes, or needs none, and again with
+the fixes that reviews and CI call for. Give it the path of `plan.md` when
+there is one, and say which step to build when the user wants to see each one
+first.
