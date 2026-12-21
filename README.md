@@ -145,7 +145,9 @@ leaves the checkout on it, or "open a PR", after which the PR is how it
 lands. The mark is about your local branch: after a merged PR it goes when
 you pull, and stays if the PR was squashed. It writes what it did in the
 voyage's `summary.md`, and leaves the voyage for you to pause and archive.
-`armada record` records a branch of your own the same way, from a shell.
+`armada record` records a branch of your own the same way, from a shell,
+once it has a commit its base lacks. A fix before landing goes on the same
+branch, and is not recorded again.
 
 What it should know of your repo, such as how you name voyages, goes in
 `.armada/roles/governor.md`. When that file changes, its line says `old guide`:

@@ -103,7 +103,8 @@ remote's, such as `main`. When you do not know it, ask. In order:
      agrees to;
    - or something else the user says.
 2. **The branch.** A change that belongs to the quick voyage whose branch the
-   checkout is on goes on that branch: a fix to it, before it has landed.
+   checkout is on goes on that branch: a fix to it, before it has landed. It
+   is recorded already, so skip step 4 for it.
    Another change gets a new branch, from the default branch:
 
    ```
@@ -132,8 +133,11 @@ remote's, such as `main`. When you do not know it, ask. In order:
    local branch, as landing moves it: a remote's branch is the remote's to
    move. When there is none, the command refuses and says how to make one,
    such as `git branch stable origin/stable`: tell the user, and make it on
-   their word. It refuses the default branch, and a branch that a voyage has
-   already. It prints the voyage's name and its folder.
+   their word. It refuses the default branch, a branch with no commits that
+   its base lacks, so commit first, and a branch that a voyage has already.
+   So for a fix to a quick voyage that has not landed, committed on its
+   branch, you do not run it again: bring that voyage's `summary.md` up to
+   date. It prints the voyage's name and its folder.
 5. **The summary.** Write `summary.md` in the voyage's folder:
    the user's words, quoted as they said them, what changed, the commits, and
    that the change waits on its branch.
@@ -165,8 +169,14 @@ pauses and archives it.
    When it fails, the default branch has moved since the branch was made,
    and the branch is rebased on it first, which git refuses with
    uncommitted changes in the checkout: ask about them first, as before a
-   change. With none left, on the branch, `git rebase <default>`, run the
-   checks again, and land as above. When the user leaves them, stop, and
+   change. With none left, switch to the branch and rebase it:
+
+   ```
+   git switch <branch>
+   git rebase <default>
+   ```
+
+   Run the checks again, and land as above. When the user leaves them, stop, and
    say that the branch is behind, and that they can land it themselves or
    have it opened as a PR. On a conflict, `git rebase --abort`, stop, and
    tell the user. A landing that cannot go through leaves the checkout on

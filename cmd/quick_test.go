@@ -30,9 +30,12 @@ func TestRecord(t *testing.T) {
 	refused(t, "is on no branch", dir, "record")
 	// Not from a branch whose name a voyage cannot have.
 	testkit.Git(t, dir, "switch", "-q", "-c", "fix+typo", "main")
+	testkit.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "Fix")
 	refused(t, "invalid voyage name", dir, "record")
 
 	testkit.Git(t, dir, "switch", "-q", "-c", "typo", "main")
+	// Not before the change is committed: it would read as landed.
+	refused(t, "the branch typo has nothing that its base main lacks: commit the change first", dir, "record")
 	testkit.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "Fix the typo")
 	out := must(t, dir, "record")
 	v := find(t, dir, "typo")
@@ -104,6 +107,7 @@ func TestRecordBase(t *testing.T) {
 	testkit.Git(t, dir, "remote", "set-head", "origin", "stable")
 	must(t, dir, "init")
 	testkit.Git(t, dir, "switch", "-q", "-c", "one")
+	testkit.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "One")
 	refused(t, "origin/stable is none: make one, such as `git branch stable origin/stable`", dir, "record")
 	// Of a base that names no remote's branch, it says only to name another.
 	for _, base := range []string{"missing", "feature/x"} {
@@ -120,6 +124,7 @@ func TestRecordBase(t *testing.T) {
 		t.Errorf("record: %q", out)
 	}
 	testkit.Git(t, dir, "switch", "-q", "-c", "two")
+	testkit.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "Two")
 	if out := must(t, dir, "record", "--base", "main"); !strings.HasPrefix(out, "Voyage two: quick, on branch two, from main, in ") {
 		t.Errorf("record --base: %q", out)
 	}
@@ -182,6 +187,7 @@ func TestOpenQuickVoyage(t *testing.T) {
 	must(t, dir, "init")
 	claudeCalls := fakeclaude.Install(t)
 	testkit.Git(t, dir, "switch", "-q", "-c", "typo")
+	testkit.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "Fix the typo")
 	must(t, dir, "record", "--base", "main")
 	must(t, dir, "pause", "typo")
 	calls := fakerex.Install(t)

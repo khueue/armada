@@ -470,7 +470,9 @@ branch of its own, and makes the voyage afterwards. Its guide says, in order:
    too, and another session's entry may be on top; or commit them, on the branch the checkout is on, with a message the user
    agrees to. The user may say something else.
 2. A change that belongs to the quick voyage whose branch the checkout is on
-   goes on that branch. Another gets a new branch from the default branch,
+   goes on that branch: it is recorded already, so the governor does not run
+   `armada record` again, and brings the voyage's `summary.md` up to date.
+   Another gets a new branch from the default branch,
    `git switch -c <name> <default>`, and the governor says that the earlier
    one waits on its branch. The branch is named by a voyage's rules, as it
    becomes the voyage's name.
@@ -481,7 +483,8 @@ branch of its own, and makes the voyage afterwards. Its guide says, in order:
    on as a quick voyage: the folder and `voyage.json`, with `"quick": true`,
    the branch, the base and no worktree, named as the branch is. It makes no
    branch, no worktree and no agent, and prints the voyage's name and folder.
-   It refuses the default branch, a branch that a voyage has already, a name
+   It refuses the default branch, a branch with no commits that its base
+   lacks, which would read as landed, a branch that a voyage has already, a name
    a voyage cannot have, and a checkout on no branch. The base is a local
    branch: the tree's mark compares with it, and landing moves it, while a
    remote's branch is the remote's, which a fetch into its name would hide
@@ -503,7 +506,8 @@ branch of its own, and makes the voyage afterwards. Its guide says, in order:
    landing that cannot go through leaves the checkout on the branch it was
    on. When the default branch has moved, the branch is rebased on it first, which git
    refuses with uncommitted changes in the checkout: the governor asks about
-   them first, as before a change. With none left, it rebases, runs the
+   them first, as before a change. With none left, it switches to the branch,
+   `git switch <branch>`, rebases it, runs the
    checks again and lands. When the user leaves them, it stops and says that
    the branch is behind, and that the user can land it or have it opened as
    a PR. On a conflict it aborts the rebase, stops and tells the user. The

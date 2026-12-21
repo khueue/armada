@@ -42,8 +42,9 @@ var recordCmd = &cobra.Command{
 // worktree and no agent. Its base is the local default branch unless
 // another is given, and is to be given where the default branch is not
 // known. It must be a local branch: the tree's mark compares
-// with it, and landing moves it. The default branch is no change's, and a
-// branch is one voyage's.
+// with it, and landing moves it. The default branch is no change's, a
+// branch with no commits of its own has no change yet, and a branch is one
+// voyage's.
 func recordVoyage(root, base string) (voyage.Voyage, error) {
 	if err := voyage.NeedFleet(root); err != nil {
 		return voyage.Voyage{}, err
@@ -66,6 +67,11 @@ func recordVoyage(root, base string) (voyage.Voyage, error) {
 	}
 	if branch == base || known && branch == git.LocalDefault(root) {
 		return voyage.Voyage{}, fmt.Errorf("the main checkout is on %s, the default branch, which is no change's: make the change on a branch of its own, such as `git switch -c <name> %s`", branch, base)
+	}
+	// A branch with nothing its base lacks would read as landed. When git
+	// cannot say, nothing is refused.
+	if ahead, err := git.Ahead(root, base, branch); err == nil && ahead == 0 {
+		return voyage.Voyage{}, fmt.Errorf("the branch %s has nothing that its base %s lacks: commit the change first", branch, base)
 	}
 	voyages, err := voyage.Load(root)
 	if err != nil {
