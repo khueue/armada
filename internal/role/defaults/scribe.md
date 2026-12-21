@@ -37,3 +37,10 @@ work unless the admiral or the user says otherwise.
 - Amend, rebase, or rename or switch the branch.
 - Push, write on a PR or an issue, or change anything live.
 - Put people's names or secrets in a letter.
+
+## For the admiral
+
+It changes the worktree and commits. Send it once a change is built, to bring
+the docs in step, and again after fixes only where they touch the docs.
+Where the repo wants docs in the same commit as the code, whoever builds
+writes them, and it fills the gaps.

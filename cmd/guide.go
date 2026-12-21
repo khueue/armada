@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/khueue/armada/internal/claude"
@@ -58,16 +59,52 @@ func guideText(root, name string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		text.WriteString("\n## Roles\n\nThe roles you can write to, from `.armada/roles/` in the main checkout:\n\n")
+		var on strings.Builder
+		var off []string
 		for _, r := range roles {
-			// The admiral is the one who reads this, the governor is no
-			// part of a voyage, and a role turned off is as one not there.
-			if voyage.Directs(r.Name) && !r.Off {
-				fmt.Fprintf(&text, "- `%s`: %s\n", r.Name, r.Description)
+			// The admiral is the one who reads this, and the governor is
+			// no part of a voyage. A role turned off is as one not there,
+			// but named, so that the admiral need not look for it.
+			switch {
+			case !voyage.Directs(r.Name):
+			case r.Off:
+				off = append(off, "`"+r.Name+"`")
+			default:
+				fmt.Fprintf(&on, "- `%s`: %s\n", r.Name, r.Description)
+				if r.Note != "" {
+					on.WriteString("\n" + indent(r.Note) + "\n")
+				}
 			}
 		}
+		text.WriteString("\n## Roles\n\n")
+		if on.Len() == 0 {
+			text.WriteString("No role is on in `.armada/roles/` in the main checkout: there is none you can write to.\n")
+		} else {
+			text.WriteString("The roles you can write to, from `.armada/roles/` in the main checkout, each with what it is for. Under a role is what its file tells you of working with it.\n\n")
+			text.WriteString(on.String())
+		}
+		// A note on the last role leaves a blank line that ends nothing.
+		list := strings.TrimRight(text.String(), "\n") + "\n"
+		if len(off) > 0 {
+			slices.Sort(off)
+			list += "\nTurned off in their files, and not yours to write to: " + strings.Join(off, ", ") + ".\n"
+		}
+		return list, nil
 	}
 	return text.String(), nil
+}
+
+// indent puts a note under its role's line in the list: every line that
+// is not blank two spaces in, so that it reads as part of the item, and a
+// blank line after it, so that the next item stands apart.
+func indent(note string) string {
+	lines := strings.Split(note, "\n")
+	for i, line := range lines {
+		if strings.TrimSpace(line) != "" {
+			lines[i] = "  " + line
+		}
+	}
+	return strings.Join(lines, "\n") + "\n"
 }
 
 // governorGuide is the mark of the governor's guide as its file has it

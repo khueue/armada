@@ -41,6 +41,21 @@ func TestGuideAndRoles(t *testing.T) {
 		strings.Contains(out, "- `admiral`") || strings.Contains(out, "- `governor`") || strings.Contains(out, role.Letters) {
 		t.Errorf("guide: %q, %v", out, err)
 	}
+	// A role's section for the admiral is in the admiral's list, under the
+	// role's line, and not in the role's own guide.
+	if !strings.Contains(out, "of working with it.\n\n- `") || strings.Contains(out, "Turned off") || !strings.Contains(out, "Changes nothing.\n\n  Send it last, with the PR,") || !strings.HasSuffix(out, "builds, and you push the fix. Review comments it writes of go to the user\n  first.\n") {
+		t.Errorf("guide with the watch's note: %q", out)
+	}
+	testkit.Write(t, file("planner"), "---\ndescription: Reads plans.\n---\n\nYou read plans.\n\n## For the admiral\n\nSend it first.\n\nThen wait.\n")
+	says(t, "You read plans.\n\n"+role.Letters, dir, "guide", "planner")
+	if out, err := armada(t, dir, "guide"); err != nil || !strings.Contains(out, "- `planner`: Reads plans.\n\n  Send it first.\n\n  Then wait.\n\n- `scribe`: ") {
+		t.Errorf("guide with the planner's note: %q, %v", out, err)
+	}
+	if out, err := armada(t, dir, "guide", "watch"); err != nil || strings.Contains(out, "For the admiral") || strings.Contains(out, "Send it last") {
+		t.Errorf("guide watch: %q, %v", out, err)
+	}
+	testkit.Write(t, file("planner"), text)
+
 	// The governor's guide is its own, with no list of roles.
 	if out, err := armada(t, dir, "guide", "governor"); err != nil || !strings.HasPrefix(out, "# Armada: the governor\n") || strings.Contains(out, "## Roles") || strings.Contains(out, role.Letters) {
 		t.Errorf("guide governor: %q, %v", out, err)
@@ -55,8 +70,37 @@ func TestGuideAndRoles(t *testing.T) {
 	// A role that is turned off is not on the admiral's list, and role ls
 	// says so. Its guide still prints, for whoever wants to read it.
 	testkit.Write(t, file("planner"), strings.Replace(text, "tools: Read, Grep\n", "tools: Read, Grep\nenabled: false\n", 1))
-	if out, err := armada(t, dir, "guide"); err != nil || strings.Contains(out, "- `planner`") || !strings.Contains(out, "- `surveyor`: ") {
+	if out, err := armada(t, dir, "guide"); err != nil || strings.Contains(out, "- `planner`") || !strings.Contains(out, "- `surveyor`: ") || !strings.HasSuffix(out, "\n\nTurned off in their files, and not yours to write to: `planner`.\n") {
 		t.Errorf("guide with a role turned off: %q, %v", out, err)
+	}
+	kept := testkit.Read(t, file("surveyor"))
+	testkit.Write(t, file("surveyor"), strings.Replace(kept, "---\n", "---\nenabled: false\n", 1))
+	if out, err := armada(t, dir, "guide"); err != nil || !strings.HasSuffix(out, "first.\n\nTurned off in their files, and not yours to write to: `planner`, `surveyor`.\n") {
+		t.Errorf("guide with two roles turned off: %q, %v", out, err)
+	}
+	testkit.Write(t, file("surveyor"), kept)
+	// With every role turned off, the list says so in place of its head.
+	files, _ := filepath.Glob(file("*"))
+	all := map[string]string{}
+	for _, f := range files {
+		if name := strings.TrimSuffix(filepath.Base(f), ".md"); name != "admiral" && name != "governor" {
+			all[f] = testkit.Read(t, f)
+			if strings.Contains(all[f], "enabled: false") {
+				continue
+			}
+			off := strings.Replace(all[f], "enabled: true", "enabled: false", 1)
+			if off == all[f] {
+				off = strings.Replace(off, "---\n", "---\nenabled: false\n", 1)
+			}
+			testkit.Write(t, f, off)
+		}
+	}
+	if out, err := armada(t, dir, "guide"); err != nil || strings.Contains(out, "The roles you can write to") ||
+		!strings.Contains(out, "\n## Roles\n\nNo role is on in `.armada/roles/` in the main checkout: there is none you can write to.\n\nTurned off in their files, and not yours to write to: `lookout`, ") {
+		t.Errorf("guide with every role turned off: %q, %v", out, err)
+	}
+	for f, text := range all {
+		testkit.Write(t, f, text)
 	}
 	if out, err := armada(t, dir, "role", "ls"); err != nil || !strings.Contains(out, "planner (turned off)\n  model: haiku\n") || strings.Contains(out, "surveyor (turned off)") {
 		t.Errorf("role ls with a role turned off: %q, %v", out, err)
@@ -94,7 +138,7 @@ func TestGuideAndRoles(t *testing.T) {
 	calls := fakeclaude.Install(t)
 	fakeclaude.SetSessions(t)
 	says(t, "Roles: admiral, governor, lookout, mutineer, scribe, shipwright, surveyor, swabbie, watch\n", dir, "role", "edit")
-	if got := calls(); !strings.HasPrefix(got, "Help me work on the Armada roles") || !strings.Contains(got, "governor.md") {
+	if got := calls(); !strings.HasPrefix(got, "Help me work on the Armada roles") || !strings.Contains(got, "governor.md") || !strings.Contains(got, `"## For the admiral" is what the admiral is told`) || !strings.Contains(got, "First read the files in "+role.Folder+",") {
 		t.Errorf("role edit calls: %s", got)
 	}
 	if _, err := armada(t, dir, "role", "edit", "surveyor"); err == nil {

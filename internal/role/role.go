@@ -49,9 +49,14 @@ type Role struct {
 	// its file were missing, for whatever starts or continues its agent.
 	Off   bool
 	Guide string
+	Note  string // the section "## For the admiral", which is not in Guide: what the admiral is told of the role
 
 	enabledLine int // the line of the "enabled" setting, or 0 without one
 }
+
+// NoteHeading is the heading of the section of a role file that is for the
+// admiral, and not for the role's own agent.
+const NoteHeading = "## For the admiral"
 
 // CheckName says what is wrong with a role's name, if anything.
 func CheckName(name string) error {
@@ -247,14 +252,14 @@ func Parse(text string) (Role, error) {
 	var r Role
 	lines := strings.Split(text, "\n")
 	if strings.TrimSpace(lines[0]) != "---" {
-		r.Guide = strings.TrimLeft(text, "\n")
+		r.Guide, r.Note = splitNote(strings.TrimLeft(text, "\n"))
 		return r, nil
 	}
 	for i, line := range lines[1:] {
 		n := i + 2
 		line = strings.TrimSpace(line)
 		if line == "---" {
-			r.Guide = strings.TrimLeft(strings.Join(lines[n:], "\n"), "\n")
+			r.Guide, r.Note = splitNote(strings.TrimLeft(strings.Join(lines[n:], "\n"), "\n"))
 			return r, nil
 		}
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -289,4 +294,46 @@ func Parse(text string) (Role, error) {
 		}
 	}
 	return r, fmt.Errorf("1: the settings start with \"---\" and have no closing \"---\"")
+}
+
+// splitNote takes the section headed NoteHeading out of a guide, and returns
+// the guide without it and the section's text without its heading. The
+// section ends at the next heading of its level or above, or at the end. A
+// guide without one comes back as it is.
+func splitNote(guide string) (rest, note string) {
+	lines := strings.Split(guide, "\n")
+	start, end, fence := -1, len(lines), false
+	for i, line := range lines {
+		if strings.HasPrefix(line, "```") {
+			fence = !fence
+		}
+		if fence {
+			continue
+		}
+		heading := strings.HasPrefix(line, "# ") || strings.HasPrefix(line, "## ")
+		switch {
+		case start < 0 && strings.TrimRight(line, " \t") == NoteHeading:
+			start = i
+		case start >= 0 && heading:
+			end = i
+		}
+		if end < len(lines) {
+			break
+		}
+	}
+	if start < 0 {
+		return guide, ""
+	}
+	note = strings.Trim(strings.Join(lines[start+1:end], "\n"), "\n")
+	before := strings.TrimRight(strings.Join(lines[:start], "\n"), "\n")
+	after := strings.Join(lines[end:], "\n")
+	switch {
+	case before == "":
+		rest = after
+	case after == "":
+		rest = before + "\n"
+	default:
+		rest = before + "\n\n" + after
+	}
+	return rest, note
 }

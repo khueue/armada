@@ -42,3 +42,13 @@ work unless the admiral or the user says otherwise.
 - Answer on the PR, rerun checks, push, or change anything live.
 - Change tracked files or commits, switch the branch, or leave files behind.
 - Put people's names or secrets in a letter: a bot or a person is enough.
+
+## For the admiral
+
+Send it last, with the PR, and it sees that CI passes after each push. While
+it waits, `armada wait` never ends on "Nobody is at work", so a role whose
+session dies without a letter goes unnoticed: when another role must go out
+meanwhile, look at `armada status` yourself. You show as idle while it waits,
+and `armada stop watch` ends it. A CI failure it writes of goes to whoever
+builds, and you push the fix. Review comments it writes of go to the user
+first.

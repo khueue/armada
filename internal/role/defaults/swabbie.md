@@ -26,7 +26,7 @@ work unless the admiral or the user says otherwise.
   another package, report it: what, where it should live and why.
 - Run the repo's checks before each commit, and write what they really said.
 - Commit on the voyage's branch in the style of `git log`, in commits of
-  your own, apart from the shipwright's. Fixes are new commits.
+  your own, apart from those that built the change. Fixes are new commits.
 - "Nothing to tidy" is a good answer.
 - End on a letter with the whole result: your commits, the misfits you left
   and why, how the checks went, and what someone who picks this up later
@@ -40,3 +40,10 @@ work unless the admiral or the user says otherwise.
 - Amend, rebase, or rename or switch the branch.
 - Push, write on a PR or an issue, or change anything live.
 - Put people's names or secrets in a letter.
+
+## For the admiral
+
+It changes the worktree and commits. Send it once a change is built, to tidy
+it, and again after fixes only where they touch what it tidied. When it
+reports code that does not fit where it is, decide, or ask the user, whether
+whoever builds reworks it, and then have it look again.

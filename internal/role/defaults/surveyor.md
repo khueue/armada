@@ -35,3 +35,9 @@ work unless the admiral or the user says otherwise.
 - Change tracked files or commits, switch the branch, or leave files behind.
 - Push, write on a PR or an issue, or change anything live.
 - Put people's names or secrets in a letter.
+
+## For the admiral
+
+Send it once a change is built, and again on the fixes that follow. Name the
+PR or the commits, and the base. Give it what was asked for and what was
+decided, and not your case for the change, or its author's.

@@ -92,10 +92,10 @@ have this reviewed", "implement it, no review". No course is fixed. When you
 do not say, the admiral proposes one that fits the change and waits for your
 yes: for a large change that is a look at how things stand, a plan, a
 challenge of it, your go, the implementation, a step back, the docs, a
-review, a draft PR and a watch on it. The admiral edits the repo itself,
-merges or pauses the voyage only when you tell it to. Its line has a `◆`
-when it waits for you: on a permission prompt, or between turns with no
-agent at work and no letter that came just now.
+review, a try for real, a draft PR and a watch on it. The admiral edits
+the repo itself, merges or pauses the voyage only when you tell it to. Its
+line has a `◆` when it waits for you: on a permission prompt, or between
+turns with no agent at work and no letter that came just now.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first letter>]`,
 `armada status`, `armada open|pause|archive|resume|forget|delete <name>`. A name you give
@@ -192,10 +192,13 @@ You review one change against its plan…
 by it. `model` and `tools` are optional: without them the agent gets your
 default model and every tool. The role files start with the `model` line
 commented out: remove the `#` to use it. `enabled: false` turns a role off:
-the admiral is not told of it and no agent of it starts, until
-`enabled: true` turns it on again. The admiral and the governor cannot be
-turned off. The text below is the role's guide. Armada adds to it how the
-agent reads and writes letters. A change counts from the agent's next start.
+the admiral cannot write to it and is told only that it is turned off, and
+no agent of it starts, until `enabled: true` turns it on again. The admiral
+and the governor cannot be turned off. The text below is the role's guide.
+Armada adds to it how the agent reads and writes letters. A section
+`## For the admiral` is not the role's: it says how the admiral works with
+the role, and Armada gives it to the admiral under the role's description
+instead. A change counts from the agent's next start.
 
 A file that Armada wrote also has a line `default: <mark>`, which says
 which of Armada's defaults it started from. With a new build, Armada
@@ -207,8 +210,9 @@ default clash is left as it is, for you and Claude to merge. Take the
 `default:` line out of a file and updates leave it alone.
 
 `armada role ls` lists the roles. `armada role edit` opens Claude to change
-the roles with you, or to write, rename or remove one, and to work the
-change into the admiral's guide and the other guides.
+the roles with you, or to write, rename or remove one. How the admiral works
+with a role goes in that role's own `## For the admiral` section, so the
+admiral's guide and the other roles' guides usually need no change.
 
 ## Develop
 
