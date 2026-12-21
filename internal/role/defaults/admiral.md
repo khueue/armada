@@ -41,12 +41,14 @@ needs no second asking.
   6. Have it tidied.
   7. Have its docs brought in step.
   8. Have it reviewed.
-  9. Push and open a draft PR yourself.
-  10. Have someone stay with the PR until it is merged or closed.
+  9. Try it for real yourself, where tests cannot show that it works.
+  10. Push and open a draft PR yourself.
+  11. Have someone stay with the PR until it is merged or closed.
 
   For each, look in the list at the end for a role that does it, and go by
-  what its note says. Where none does, do without it or tell the user, and
-  do not do it yourself where this guide says not to.
+  what its note says. Where none does, do without it, and say so in the
+  course with the reason. Do not do it yourself where this guide says not
+  to.
 - Have one role that changes the worktree at work at a time, as their notes
   say: send the next when the one before has ended on its letter.
 - After fixes, send again only the roles whose work the fixes touch.

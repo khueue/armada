@@ -171,16 +171,16 @@ does the same, and for it the tree depends on it, see The screen.
 
 **A large change.** What the admiral's guide suggests, as kinds of work in
 order: finding out how things stand, a plan, a challenge of it, the user's
-yes, the build, a step back to tidy it, the docs, a review, a push and a draft
-PR, and someone staying with the PR. The guide names no role: for each kind
-of work the admiral looks in its list for a role that does it and goes by
-that role's `## For the admiral` section, and where none does, it does
-without or tells the user. With the roles Armada comes with, that is the
+yes, the build, a step back to tidy it, the docs, a review, a try for real by
+the admiral, a push and a draft PR, and someone staying with the PR. The guide
+names no role: for each kind of work the admiral looks in its list for a role
+that does it and goes by that role's `## For the admiral` section, and where
+none does, it does without, and says so in the course with the reason. With the roles Armada comes with, that is the
 lookout, the mutineer, the shipwright, the swabbie, the scribe, the surveyor
 and the watch. A role that changes the worktree says so in its section, in the
-same words in each, and the admiral has one such role at work at a time. What
-tests cannot show, such as a text an agent follows, the admiral tries for
-real. Merging, marking a PR ready, deploying and
+same words in each, and the admiral has one such role at work at a time. The
+try for real is for what tests cannot show, such as a text an agent follows.
+Merging, marking a PR ready, deploying and
 releasing happen on the user's word.
 
 **Before the plan.** The lookout finds out how the code works now and what
@@ -1011,8 +1011,9 @@ that has read its guide keeps it.
 admiral, or `armada guide <role>`, and to follow it. The admiral's ends with
 a list Armada adds, of every other role with its description, and under it
 the role's `## For the admiral` section when it has one, so a new role is
-known to the admiral without an edit to the admiral's file. The list says that
-a role turned off in its file is left out. Where a description and a section
+known to the admiral without an edit to the admiral's file. A role turned off
+in its file is not among them: a line after them names the roles turned off,
+sorted, and there is no such line when none is. Where a description and a section
 do not settle whether a role fits the work, or what it will not do, the
 admiral reads the role's guide with `armada guide <role>` before it writes to
 it. Every guide but

@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/khueue/armada/internal/claude"
@@ -58,16 +59,26 @@ func guideText(root, name string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		text.WriteString("\n## Roles\n\nThe roles you can write to, from `.armada/roles/` in the main checkout, each with what it is for. Under a role is what its file tells you of working with it. A role turned off in its file is left out.\n\n")
+		text.WriteString("\n## Roles\n\nThe roles you can write to, from `.armada/roles/` in the main checkout, each with what it is for. Under a role is what its file tells you of working with it.\n\n")
+		var off []string
 		for _, r := range roles {
-			// The admiral is the one who reads this, the governor is no
-			// part of a voyage, and a role turned off is as one not there.
-			if voyage.Directs(r.Name) && !r.Off {
+			// The admiral is the one who reads this, and the governor is
+			// no part of a voyage. A role turned off is as one not there,
+			// but named, so that the admiral need not look for it.
+			switch {
+			case !voyage.Directs(r.Name):
+			case r.Off:
+				off = append(off, "`"+r.Name+"`")
+			default:
 				fmt.Fprintf(&text, "- `%s`: %s\n", r.Name, r.Description)
 				if r.Note != "" {
 					text.WriteString("\n" + indent(r.Note) + "\n")
 				}
 			}
+		}
+		if len(off) > 0 {
+			slices.Sort(off)
+			text.WriteString("\nTurned off in their files, and not yours to write to: " + strings.Join(off, ", ") + ".\n")
 		}
 		// A note on the last role leaves a blank line that ends nothing.
 		return strings.TrimRight(text.String(), "\n") + "\n", nil

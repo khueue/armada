@@ -43,7 +43,7 @@ func TestGuideAndRoles(t *testing.T) {
 	}
 	// A role's section for the admiral is in the admiral's list, under the
 	// role's line, and not in the role's own guide.
-	if !strings.Contains(out, "of working with it. A role turned off in its file is left out.\n") || !strings.Contains(out, "Changes nothing.\n\n  Send it last, with the PR,") || !strings.HasSuffix(out, "builds, and you push the fix. Review comments it writes of go to the user\n  first.\n") {
+	if !strings.Contains(out, "of working with it.\n\n- `") || strings.Contains(out, "Turned off") || !strings.Contains(out, "Changes nothing.\n\n  Send it last, with the PR,") || !strings.HasSuffix(out, "builds, and you push the fix. Review comments it writes of go to the user\n  first.\n") {
 		t.Errorf("guide with the watch's note: %q", out)
 	}
 	testkit.Write(t, file("planner"), "---\ndescription: Reads plans.\n---\n\nYou read plans.\n\n## For the admiral\n\nSend it first.\n\nThen wait.\n")
@@ -70,9 +70,15 @@ func TestGuideAndRoles(t *testing.T) {
 	// A role that is turned off is not on the admiral's list, and role ls
 	// says so. Its guide still prints, for whoever wants to read it.
 	testkit.Write(t, file("planner"), strings.Replace(text, "tools: Read, Grep\n", "tools: Read, Grep\nenabled: false\n", 1))
-	if out, err := armada(t, dir, "guide"); err != nil || strings.Contains(out, "- `planner`") || !strings.Contains(out, "- `surveyor`: ") {
+	if out, err := armada(t, dir, "guide"); err != nil || strings.Contains(out, "- `planner`") || !strings.Contains(out, "- `surveyor`: ") || !strings.HasSuffix(out, "\n\nTurned off in their files, and not yours to write to: `planner`.\n") {
 		t.Errorf("guide with a role turned off: %q, %v", out, err)
 	}
+	kept := testkit.Read(t, file("surveyor"))
+	testkit.Write(t, file("surveyor"), strings.Replace(kept, "---\n", "---\nenabled: false\n", 1))
+	if out, err := armada(t, dir, "guide"); err != nil || !strings.HasSuffix(out, "to: `planner`, `surveyor`.\n") {
+		t.Errorf("guide with two roles turned off: %q, %v", out, err)
+	}
+	testkit.Write(t, file("surveyor"), kept)
 	if out, err := armada(t, dir, "role", "ls"); err != nil || !strings.Contains(out, "planner (turned off)\n  model: haiku\n") || strings.Contains(out, "surveyor (turned off)") {
 		t.Errorf("role ls with a role turned off: %q, %v", out, err)
 	}
