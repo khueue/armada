@@ -39,7 +39,7 @@ func TestGovernor(t *testing.T) {
 	if out, err := armada(t, dir, "status"); err != nil || strings.Contains(out, "governor") {
 		t.Errorf("status before the governor: %q, %v", out, err)
 	}
-	if _, _, ok := paneParts(pane); ok {
+	if _, _, ok := paneParts(dir, pane); ok {
 		t.Error("the governor's pane is taken for a voyage's")
 	}
 

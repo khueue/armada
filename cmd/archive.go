@@ -9,6 +9,7 @@ import (
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/rex"
+	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )
@@ -71,7 +72,7 @@ func archiveQuestion(root, name string) (string, error) {
 		return "", err
 	}
 	lost := worktreeLosses(v.WorktreePath(root))
-	switch has, err := hasShell(name); {
+	switch has, err := hasShell(root, name); {
 	case err != nil:
 		lost = append(lost, "what runs in the voyage's shell, if it has one")
 	case has:
@@ -127,9 +128,16 @@ func archiveVoyage(root, name string) (string, error) {
 			return "", fmt.Errorf("voyage %s stays paused, with its worktree: the %s's session could not be removed: %w", name, agent, err)
 		}
 	}
+	// No shell opens from here until the voyage is archived: it would stay
+	// behind without its worktree.
+	unlock, err := v.LockAgent(role.Shell)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
 	inShell := false
 	err = withRex(func() (err error) {
-		inShell, err = endPanes(voyagePanes(name))
+		inShell, err = endPanes(voyagePanes(root, name))
 		return err
 	})
 	if err != nil {

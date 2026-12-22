@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
@@ -39,18 +41,36 @@ func paneLabel(name, agent string) string {
 	return agent + paneSep + name
 }
 
-// paneParts splits a label as paneLabel makes it into voyage and role. The
-// governor's pane is no voyage's: its label names the repo, and is not
+// shellLabel is the label of a voyage's shell. It ends on the repo's mark:
+// a voyage of another repo may have the same name, and what runs in its shell
+// is not this repo's to end.
+func shellLabel(root, name string) string {
+	return paneLabel(name, role.Shell) + paneSep + repoMark(root)
+}
+
+// repoMark tells the repo from every other, also from one whose folder has
+// the same name: it is made of the path of the main checkout.
+func repoMark(root string) string {
+	sum := sha256.Sum256([]byte(root))
+	return hex.EncodeToString(sum[:4])
+}
+
+// paneParts splits a label as paneLabel or shellLabel makes it into voyage
+// and role. A shell without the repo's mark is another repo's, or the user's.
+// The governor's pane is no voyage's: its label names the repo, and is not
 // taken apart here.
-func paneParts(label string) (name, agent string, ok bool) {
+func paneParts(root, label string) (name, agent string, ok bool) {
 	agent, name, ok = strings.Cut(label, paneSep)
+	if agent == role.Shell {
+		name, ok = strings.CutSuffix(name, paneSep+repoMark(root))
+	}
 	return name, agent, ok && agent != "" && name != "" && agent != role.Governor
 }
 
 // paneOf splits a pane's label into voyage and role, if Armada made it:
 // if it names one of the voyages.
-func paneOf(label string, voyages []voyage.Voyage) (name, agent string, ok bool) {
-	name, agent, ok = paneParts(label)
+func paneOf(root, label string, voyages []voyage.Voyage) (name, agent string, ok bool) {
+	name, agent, ok = paneParts(root, label)
 	return name, agent, ok &&
 		slices.ContainsFunc(voyages, func(v voyage.Voyage) bool { return v.Name == name })
 }
@@ -65,7 +85,7 @@ func ownerOf(root, label string, voyages []voyage.Voyage) (owner, agent string, 
 	case governorShell(root):
 		return governorPane(root), role.Shell, true
 	}
-	return paneOf(label, voyages)
+	return paneOf(root, label, voyages)
 }
 
 // panes makes a tab show a pane for every agent of the voyage whose session
@@ -128,14 +148,19 @@ func (a area) hasAgent() bool {
 }
 
 // makeRoom closes the agents' panes of others, whose sessions go on, and
-// hides their shells, as what runs in a shell ends with its pane.
+// hides their shells, as what runs in a shell ends with its pane. The shells
+// go last: in a tab that is not the active one, Rex shows a hidden pane again
+// when a pane that had the focus after it closes.
 func (a area) makeRoom() error {
+	if err := rex.Close(a.agents...); err != nil {
+		return err
+	}
 	for _, shell := range a.shells {
 		if err := rex.Hide(a.session, shell); err != nil {
 			return err
 		}
 	}
-	return rex.Close(a.agents...)
+	return nil
 }
 
 // putBack puts the shell among the panes shown, when it is to be.
@@ -156,7 +181,7 @@ func (a *area) putBack() error {
 // the voyage and beside is not set: a shell alone draws no agents to it.
 func panesNow(root string, v voyage.Voyage, beside string) (area, error) {
 	if beside != "" {
-		return roomFor(root, v.Name, paneLabel(v.Name, role.Shell), beside)
+		return roomFor(root, v.Name, shellLabel(root, v.Name), beside)
 	}
 	tabs, err := rex.Tabs(context.Background())
 	if err != nil {
@@ -266,14 +291,16 @@ func labelled(match matcher) ([]rex.Pane, error) {
 }
 
 // putAway closes the agents' panes that match, in whatever tab they are, and
-// hides the shell among them: what runs in it goes on.
+// hides the shell among them, last as makeRoom does: what runs in it goes on.
 func putAway(match matcher) error {
 	tabs, err := rex.Tabs(context.Background())
 	if err != nil {
 		return err
 	}
 	var agents []string
+	var shells []area
 	for _, tab := range tabs {
+		a := area{session: tab.Session}
 		for _, p := range tab.Panes {
 			agent, ok := match(p.Label)
 			switch {
@@ -281,13 +308,20 @@ func putAway(match matcher) error {
 			case agent != role.Shell:
 				agents = append(agents, p.ID)
 			case !p.Floating:
-				if err := rex.Hide(tab.Session, p.ID); err != nil {
-					return err
-				}
+				a.shells = append(a.shells, p.ID)
 			}
 		}
+		shells = append(shells, a)
 	}
-	return rex.Close(agents...)
+	if err := rex.Close(agents...); err != nil {
+		return err
+	}
+	for _, a := range shells {
+		if err := a.makeRoom(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // endPanes closes the panes that match, in whatever tab they are, and the
@@ -425,7 +459,7 @@ func besideTree(root string, views []voyage.View) ui.Beside {
 	var beside ui.Beside
 	names := map[string]bool{}
 	for _, p := range tab.Panes {
-		name, agent, ok := paneParts(p.Label)
+		name, agent, ok := paneParts(root, p.Label)
 		switch {
 		case p.ID == rex.Self():
 		case p.Label == governorPane(root), p.Label == governorShell(root) && !p.Floating:
@@ -461,9 +495,9 @@ func closePanes(root string) error {
 }
 
 // voyagePanes matches the panes of the voyage.
-func voyagePanes(name string) matcher {
+func voyagePanes(root, name string) matcher {
 	return func(label string) (string, bool) {
-		of, agent, ok := paneParts(label)
+		of, agent, ok := paneParts(root, label)
 		return agent, ok && of == name
 	}
 }
@@ -482,10 +516,17 @@ func openShell(root, name string) error {
 		if err != nil {
 			return err
 		}
+		// An archive under way is waited for: it ends the shell there is
+		// first, and records that the voyage is archived last.
+		unlock, err := v.LockAgent(role.Shell)
+		if err != nil {
+			return err
+		}
+		defer unlock()
 		if err := voyage.CheckWorktree(v.Name, v.State, v.Quick); err != nil {
 			return err
 		}
-		owner, label, dir = name, paneLabel(name, role.Shell), v.WorktreePath(root)
+		owner, label, dir = name, shellLabel(root, name), v.WorktreePath(root)
 		if _, err := os.Stat(dir); err != nil {
 			return fmt.Errorf("the worktree of voyage %s is gone from the disk: %s", name, dir)
 		}
@@ -508,11 +549,11 @@ func openShell(root, name string) error {
 }
 
 // hasShell says whether the voyage has a shell, hidden or not.
-func hasShell(name string) (bool, error) {
+func hasShell(root, name string) (bool, error) {
 	has := false
 	err := withRex(func() error {
-		found, err := labelled(voyagePanes(name))
-		has = slices.ContainsFunc(found, func(p rex.Pane) bool { return p.Label == paneLabel(name, role.Shell) })
+		found, err := labelled(func(label string) (string, bool) { return role.Shell, label == shellLabel(root, name) })
+		has = len(found) > 0
 		return err
 	})
 	return has, err
@@ -520,14 +561,18 @@ func hasShell(name string) (bool, error) {
 
 // relabelPanes gives the panes of a voyage that changed its name their new
 // labels, in whatever tab they are.
-func relabelPanes(old, name string) error {
-	found, err := labelled(voyagePanes(old))
+func relabelPanes(root, old, name string) error {
+	found, err := labelled(voyagePanes(root, old))
 	if err != nil {
 		return err
 	}
 	for _, p := range found {
-		_, agent, _ := paneParts(p.Label)
-		if err := rex.Relabel(p.ID, paneLabel(name, agent)); err != nil {
+		_, agent, _ := paneParts(root, p.Label)
+		label := paneLabel(name, agent)
+		if agent == role.Shell {
+			label = shellLabel(root, name)
+		}
+		if err := rex.Relabel(p.ID, label); err != nil {
 			return err
 		}
 	}
@@ -540,10 +585,10 @@ func governorPane(root string) string {
 	return paneLabel(filepath.Base(root), role.Governor)
 }
 
-// governorShell is the label of the governor's shell. It is found by the
-// whole of it, as the governor's pane is.
+// governorShell is the label of the governor's shell, with the repo's mark as
+// a voyage's has. It is found by the whole of it, as the governor's pane is.
 func governorShell(root string) string {
-	return governorPane(root) + paneSep + role.Shell
+	return governorPane(root) + paneSep + role.Shell + paneSep + repoMark(root)
 }
 
 // governorPanes matches the governor's pane and its shell.

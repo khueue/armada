@@ -73,8 +73,13 @@ The name is Armada in prose and `armada` as the command.
    first as it tells a voyage's panes apart when the label is cut short, and
    Armada finds the pane by that label: a pane is Armada's when its label names
    one of the voyages. The governor's pane is labelled `governor · <repo>`. A
-   voyage's shell is labelled `shell · <voyage>`, so no role may be named
-   `shell`, and the governor's `governor · <repo> · shell`.
+   voyage's shell is labelled `shell · <voyage> · <mark>`, so no role may be
+   named `shell`, and the governor's `governor · <repo> · shell · <mark>`. The
+   mark is eight characters made of the main checkout's path. Two repos may
+   each have a voyage of one name, in one Rex session, or be in folders of one
+   name: their agents' panes are then taken for each other's, which loses
+   nothing, but what runs in a shell ends with it, so a shell is only touched
+   by its own repo.
 4. **Letters between agents.** Agents write to each other in plain files in
    the voyage's folder. The chain is governor, admiral, roles, both ways.
    The guides keep it: Armada checks nothing about who writes to whom. An
@@ -856,24 +861,28 @@ height.
 └─────────────┴────────────────────┴──────────────┘
 ```
 
-A voyage has one shell: `s` again goes to it. Without an admiral's pane it opens
-under another agent's, and with nothing of the voyage shown it takes the place
-of what is beside the tree, as a voyage does. Agents that open later end up
-around it as in the picture, but in two cases. When `armada send` is typed in
-the shell itself and opens the first pane beside the admiral's, the shell stays
-as wide as both, as the pane a command runs in is not moved. And when the shell
-opened under another agent's pane, the admiral's opens between the two, in the
-same column. `s` resumes nothing and starts no agent: a paused voyage stays
-paused, and Enter then puts the agents beside the shell. A shell is no agent's
-pane: Enter focuses the admiral, and when a letter starts an agent, a tab that
-shows only the voyage's shell gets no pane.
+A voyage has one shell in a Rex session: `s` again goes to it. Armada looks only
+in the Rex session it runs in, so in another one `s` opens a second. Without an
+admiral's pane it opens under another agent's, and with nothing of the voyage
+shown it takes the place of what is beside the tree, as a voyage does. Agents
+that open later end up around it as in the picture, but in two cases. When
+`armada send` is typed in the shell itself and opens the first pane beside the
+admiral's, the shell stays as wide as both, as the pane a command runs in is not
+moved. And when the shell opened under another agent's pane, the admiral's opens
+between the two, in the same column. `s` resumes nothing and starts no agent: a
+paused voyage stays paused, and Enter then puts the agents beside the shell. A
+shell is no agent's pane: Enter focuses the admiral, and when a letter starts an
+agent, a tab that shows only the voyage's shell gets no pane.
 
 A shell is hidden, and what runs in it goes on, wherever the voyage's panes
 close: when another voyage or the governor is shown, on `n`, on a pause and on
 quitting the tree. It comes back when the voyage is shown again, or on `s`, from
 whatever tab of the Rex session it was hidden in. Only an archive closes it, and
-ends what runs in it, as its worktree goes then. A hidden shell is one that is
-not in its tab's layout but floats over it, so one that the user floated is
+ends what runs in it, as its worktree goes then. An archive from another Rex
+session does not see the shell: it says nothing of it, and leaves it running
+without its worktree. `s` on a voyage that is being archived waits for the
+archive, and then says that the voyage is archived. A hidden shell is one that
+is not in its tab's layout but floats over it, so one that the user floated is
 treated the same. It stays in the tab it was hidden in, and ends when the user
 closes that tab. When the last other pane of the tab ends, Rex shows it again.
 
@@ -889,9 +898,12 @@ terminal did. On a quick voyage and an archived one, which have no worktree, `s`
 and `c` say so and do nothing, and so does `s` when the worktree's folder is
 gone from the disk. On the heading of the archived voyages they do nothing.
 
-`s` is no action either: like Enter it runs beside one, and one pane or voyage
-opens at a time. What `s` or `c` has to say while an action runs stands under
-the line that names the action, until the action ends.
+`s` is no action either: like Enter it runs beside one, and while Enter on
+a voyage or `s` opens something, neither does anything more. Opening the governor, with `g` or
+Enter on its line, is an action, so it can run at the same time as either: `g`
+and `s` pressed at the same moment have left the tree a sliver, with the shell
+beside the governor. What `s` or `c` has to say while an action runs stands
+under the line that names the action, until the action ends.
 
 Keys: up and down (or `k` and `j`) move over the governor's line, the voyages'
 and the heading of archived voyages that fold, and pass over the agents' lines
@@ -1413,7 +1425,7 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | Find panes | `rex window ls --json`, with `-s <session>` for each session of `rex ls --json` | Tabs and panes with their labels. One call takes 0.02 s, so the screen makes one at each refresh. | 2026-12-17 |
 | Open a shell | `rex split ... -c <folder> --json --`, with nothing after the `--` | The user's shell runs in the pane, in that folder. | 2026-12-22, Rex 1.0.1 |
 | Close panes | `rex block close <block>...` | The sessions keep running. What else runs in the pane ends, also the command itself when it is run there. | 2026-12-22, Rex 1.0.1 |
-| Hide a pane | `rex api call -s <session> session.float_block <json>`, then `session.set_layer_state` with `"state":"minimized"` | Rex's command line has no command for it. The pane leaves the tab's layout for a layer of its own. What runs in it goes on, and `rex window ls` lists it with its label, in a layer whose `kind` is `floating`. That listing names the session, as `session_id`. When the tab's last pane that is not hidden ends, Rex takes a hidden one out of its minimized state. Not seen: how the app draws a minimized layer. | 2026-12-22, Rex 1.0.1 |
+| Hide a pane | `rex api call -s <session> session.float_block <json>`, then `session.set_layer_state` with `"state":"minimized"` | Rex's command line has no command for it. The pane leaves the tab's layout for a layer of its own. What runs in it goes on, and `rex window ls` lists it with its label, in a layer whose `kind` is `floating`. That listing names the session, as `session_id`. When the tab's last pane that is not hidden ends, Rex takes a hidden one out of its minimized state. So it does in a tab that is not the active one, when a pane that had the focus after the hidden one closes: Armada closes the agents' panes first and hides the shell last. Not seen: how the app draws a minimized layer. | 2026-12-22, Rex 1.0.1 |
 | Put a pane back | `rex api call -s <session> session.move_block <json>` | Puts a pane beside another one of the session, also in another tab, whether it floats or not. `ratio` is the share of the part before the border. A pane with the focus keeps it. | 2026-12-22, Rex 1.0.1 |
 | Copy a text | OSC 52: `ESC ] 52 ; c ; <base64> BEL`, written by the screen | In a Rex pane the text is on the Mac's clipboard: `pbpaste` printed it. | 2026-12-22, Rex 1.0.1 |
 | Relabel a pane | `rex block rename <block> <label>` | The pane is listed under its new label. | 2026-12-15 |
@@ -1527,8 +1539,6 @@ tests only:
   window, with a stand-in for Claude Code. There `c` said `Copied` and nothing
   reached the clipboard. From a Rex pane on screen a copy with OSC 52 did, but
   not one by `c`.
-- `armada governor --end` typed in the governor's own shell, and a rename of a
-  voyage with a hidden shell.
 - The watch on a real event: a review, a comment, a merge or a close.
 - A governor on its guide of quick voyages, beyond the trial. On 2026-12-21,
   with the build of a9e0df6, a session that had read the guide, in a scratch

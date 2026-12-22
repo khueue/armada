@@ -82,7 +82,7 @@ func pauseVoyage(root, name string, idle bool) (string, error) {
 		}
 	}
 	if err == nil {
-		err = withRex(func() error { return putAway(voyagePanes(name)) })
+		err = withRex(func() error { return putAway(voyagePanes(root, name)) })
 	}
 	if err == nil && !v.Quick {
 		err = removeAgent(&v, role.Admiral)
