@@ -224,13 +224,14 @@ armada forget --undo <name>
 - Pausing stops the agents, and whatever they are in the middle of. With
   `--idle` a voyage stays open, and you are told who, when an agent has a turn
   under way or about to start, which the tree does not always show. Nothing is
-  lost: the worktree, the branch and the voyage's folder stay.
-- Archiving takes a paused voyage's worktree, with whatever is in it, and
-  keeps its branch and folder. A quick voyage has no worktree, and the main
-  checkout is not touched. Run it without `--yes`: it prints what would be
-  lost, and archives nothing when no answer comes. When it says that nothing
-  is lost, run it again with `--yes`. Otherwise show the user what goes, and
-  archive with `--yes` on their yes.
+  lost: the worktree, the branch and the voyage's folder stay, and a shell the
+  user has open there is hidden and goes on.
+- Archiving takes a paused voyage's worktree, with whatever is in it, ends what
+  runs in its shell, and keeps its branch and folder. A quick voyage has no
+  worktree, and the main checkout is not touched. Run it without `--yes`: it
+  prints what would be lost, and archives nothing when no answer comes. When it
+  says that nothing is lost, run it again with `--yes`. Otherwise show the user
+  what goes, and archive with `--yes` on their yes.
 - Resuming brings back a voyage whose agents show as `stopped`, or a paused or
   archived one, and makes the worktree again from the branch when it is gone.
   A quick voyage has nothing to bring back, and `armada resume` refuses it:
@@ -241,8 +242,9 @@ armada forget --undo <name>
   stay `stopped` until their next letter, and nothing is wrong with them. Those
   that come back have nothing under way: the admiral shows as `awaiting you`,
   though it may have asked nothing, and the others as `idle`.
-- Forgetting takes a paused or archived voyage off the tree. `armada forget`
-  alone lists the forgotten ones.
+- Forgetting takes a paused or archived voyage off the tree. A paused one's
+  hidden shell goes on, out of the user's reach until the voyage is back.
+  `armada forget` alone lists the forgotten ones.
 
 **Looking.** `armada status` shows every voyage that is not forgotten, with its
 PR and agents, and `--json` adds the ids and each voyage's `state`: `open`,

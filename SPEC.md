@@ -319,7 +319,9 @@ name lists the forgotten voyages, and `armada forget --undo <name>` brings one
 back to the tree, where its state puts it. A forgotten voyage keeps its name,
 which a new voyage cannot take, and `armada archive` and `armada delete` take
 it by that name, in that order. Resuming one opens it again, and it is no
-longer forgotten.
+longer forgotten. The shell of a paused voyage goes on when the voyage is
+forgotten, and stays hidden if it was: no key reaches it until `--undo` or a
+resume brings the voyage back, and it ends with an archive or with its tab.
 
 Deleting `.armada/` by hand takes the worktrees with it, and whatever in
 them is not committed. The sessions and the branches stay, and git still
@@ -834,10 +836,12 @@ voyage's place in the same way, in one pane, and a voyage takes the
 governor's. An agent's pane is a view of a session, so closing it stops nothing,
 and opening it again shows the whole conversation. A shell ends with its pane,
 so it is hidden where the agents' panes close, see below. Only panes Armada
-labelled are closed or hidden: the user's own panes in the tab are left alone,
-and so is the pane that Armada itself runs in, whatever its label. On a voyage's
-line Enter focuses the admiral, on a quick voyage's it shows the governor,
-and on an agent's line, which right steps onto, that agent.
+labelled are closed or hidden: the user's own panes in the tab are left alone.
+So is the pane that Armada itself runs in, whatever its label, when others make
+room or the tree quits: a pause typed in the voyage's own shell hides it, and an
+archive closes it. On a voyage's line Enter focuses the admiral, on a quick
+voyage's it shows the governor, and on an agent's line, which right steps onto,
+that agent.
 
 `s` shows the voyage's shell among its panes and focuses it: the user's own
 shell, in the voyage's worktree, under the admiral's pane with a third of its
@@ -855,10 +859,14 @@ height.
 A voyage has one shell: `s` again goes to it. Without an admiral's pane it opens
 under another agent's, and with nothing of the voyage shown it takes the place
 of what is beside the tree, as a voyage does. Agents that open later end up
-around it as in the picture. `s` resumes nothing and starts no agent: a paused
-voyage stays paused, and Enter then puts the agents beside the shell. A shell is
-no agent's pane: Enter focuses the admiral, and when a letter starts an agent, a
-tab that shows only the voyage's shell gets no pane.
+around it as in the picture, but in two cases. When `armada send` is typed in
+the shell itself and opens the first pane beside the admiral's, the shell stays
+as wide as both, as the pane a command runs in is not moved. And when the shell
+opened under another agent's pane, the admiral's opens between the two, in the
+same column. `s` resumes nothing and starts no agent: a paused voyage stays
+paused, and Enter then puts the agents beside the shell. A shell is no agent's
+pane: Enter focuses the admiral, and when a letter starts an agent, a tab that
+shows only the voyage's shell gets no pane.
 
 A shell is hidden, and what runs in it goes on, wherever the voyage's panes
 close: when another voyage or the governor is shown, on `n`, on a pause and on
@@ -1056,7 +1064,8 @@ You review one change against its plan…
 The settings are optional, and a file without the `---` lines is all guide. A
 settings line that starts with `#` is a comment. A line that is not `name:
 value`, or a setting Armada does not know, is an error that names the file and
-the line. A role's name is its file's: lower case letters, digits and `-`.
+the line. A role's name is its file's: lower case letters, digits and `-`, but
+not `shell`, see Rules.
 
 The files are the roles: Armada has no others. A set-up writes nine, each with
 its `model` line commented out with a `#`, so they run on the user's default
@@ -1400,7 +1409,7 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | Shared worktree | Sessions started inside one worktree | Both write there; `claude rm` leaves the worktree. | |
 | Who runs a command | `CLAUDE_CODE_SESSION_ID` in the environment | Claude Code sets it to the session's id for the commands a session runs, and its changelog says so. Who writes a letter, whose inbox is read and which guide the governor has read rest on it. | 2026-12-17, 2.1.352 |
 | Whether Armada is in Rex, and in which pane | `REX_BLOCK` in the environment | Rex sets it to the pane's id in a terminal it opens, and `rex skill show` says so. | 2026-12-17 |
-| Panes | `rex split -b <block> --split=right --ratio <n> --label <label> ... -- claude attach <id>` | Claude Code's own interface in each pane. | |
+| Open an agent's pane | `rex split -b <block> --split=right --ratio <n> --label <label> ... -- claude attach <id>` | Claude Code's own interface in each pane. | |
 | Find panes | `rex window ls --json`, with `-s <session>` for each session of `rex ls --json` | Tabs and panes with their labels. One call takes 0.02 s, so the screen makes one at each refresh. | 2026-12-17 |
 | Open a shell | `rex split ... -c <folder> --json --`, with nothing after the `--` | The user's shell runs in the pane, in that folder. | 2026-12-22, Rex 1.0.1 |
 | Close panes | `rex block close <block>...` | The sessions keep running. What else runs in the pane ends, also the command itself when it is run there. | 2026-12-22, Rex 1.0.1 |
@@ -1512,8 +1521,14 @@ tests only:
 - A session on an update that leaves a file waiting, and one in a repo
   with running agents.
 - A role file from another repo.
-- `s` and `c` in the tree with Rex's window on screen. The panes were tried in a
-  session without one, with a stand-in for Claude Code, on 2026-12-22.
+- How Rex's window draws a hidden shell, `c` from the tree in a tab on screen,
+  and a shell beside real Claude Code sessions. On 2026-12-22 `s`, and what
+  hides, brings back and ends a shell, were tried in a Rex session without a
+  window, with a stand-in for Claude Code. There `c` said `Copied` and nothing
+  reached the clipboard. From a Rex pane on screen a copy with OSC 52 did, but
+  not one by `c`.
+- `armada governor --end` typed in the governor's own shell, and a rename of a
+  voyage with a hidden shell.
 - The watch on a real event: a review, a comment, a merge or a close.
 - A governor on its guide of quick voyages, beyond the trial. On 2026-12-21,
   with the build of a9e0df6, a session that had read the guide, in a scratch
