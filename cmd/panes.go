@@ -244,8 +244,12 @@ func holding(tabs []rex.Tab, pane string) (rex.Tab, error) {
 	return rex.Tab{}, errNoTab
 }
 
-// labelled returns the panes whose label matches, in whatever tab they are.
-func labelled(match func(label string) bool) ([]rex.Pane, error) {
+// matcher says whether a label is that of a pane looked for, and whose role
+// the pane has: role.Shell for a shell.
+type matcher func(label string) (agent string, ok bool)
+
+// labelled returns the panes that match, in whatever tab they are.
+func labelled(match matcher) ([]rex.Pane, error) {
 	tabs, err := rex.Tabs(context.Background())
 	if err != nil {
 		return nil, err
@@ -253,7 +257,7 @@ func labelled(match func(label string) bool) ([]rex.Pane, error) {
 	var found []rex.Pane
 	for _, tab := range tabs {
 		for _, p := range tab.Panes {
-			if match(p.Label) {
+			if _, ok := match(p.Label); ok {
 				found = append(found, p)
 			}
 		}
@@ -262,9 +266,8 @@ func labelled(match func(label string) bool) ([]rex.Pane, error) {
 }
 
 // putAway closes the agents' panes that match, in whatever tab they are, and
-// hides the shell among them: what runs in it goes on. A match says whose
-// role the pane is.
-func putAway(match func(label string) (agent string, ok bool)) error {
+// hides the shell among them: what runs in it goes on.
+func putAway(match matcher) error {
 	tabs, err := rex.Tabs(context.Background())
 	if err != nil {
 		return err
@@ -291,11 +294,8 @@ func putAway(match func(label string) (agent string, ok bool)) error {
 // shell among them, hidden or not: what runs in it ends. When that is the
 // pane this runs in, which would end this too, it is left and own is set: it
 // is the caller's to close, last.
-func endPanes(match func(label string) (agent string, ok bool)) (own bool, err error) {
-	found, err := labelled(func(label string) bool {
-		_, ok := match(label)
-		return ok
-	})
+func endPanes(match matcher) (own bool, err error) {
+	found, err := labelled(match)
 	if err != nil {
 		return false, err
 	}
@@ -461,7 +461,7 @@ func closePanes(root string) error {
 }
 
 // voyagePanes matches the panes of the voyage.
-func voyagePanes(name string) func(label string) (agent string, ok bool) {
+func voyagePanes(name string) matcher {
 	return func(label string) (string, bool) {
 		of, agent, ok := paneParts(label)
 		return agent, ok && of == name
@@ -511,8 +511,8 @@ func openShell(root, name string) error {
 func hasShell(name string) (bool, error) {
 	has := false
 	err := withRex(func() error {
-		found, err := labelled(func(label string) bool { return label == paneLabel(name, role.Shell) })
-		has = len(found) > 0
+		found, err := labelled(voyagePanes(name))
+		has = slices.ContainsFunc(found, func(p rex.Pane) bool { return p.Label == paneLabel(name, role.Shell) })
 		return err
 	})
 	return has, err
@@ -521,10 +521,7 @@ func hasShell(name string) (bool, error) {
 // relabelPanes gives the panes of a voyage that changed its name their new
 // labels, in whatever tab they are.
 func relabelPanes(old, name string) error {
-	found, err := labelled(func(label string) bool {
-		of, _, ok := paneParts(label)
-		return ok && of == old
-	})
+	found, err := labelled(voyagePanes(old))
 	if err != nil {
 		return err
 	}
@@ -550,7 +547,7 @@ func governorShell(root string) string {
 }
 
 // governorPanes matches the governor's pane and its shell.
-func governorPanes(root string) func(label string) (agent string, ok bool) {
+func governorPanes(root string) matcher {
 	return func(label string) (string, bool) {
 		_, agent, ok := ownerOf(root, label, nil)
 		return agent, ok
