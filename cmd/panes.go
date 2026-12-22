@@ -26,9 +26,9 @@ import (
 // from there.
 const treeShare = 80
 
-// shellShare is how much of the pane above it a voyage's shell takes, in
-// percent.
-const shellShare = 33
+// shellShare is how much of the voyage's space its shell takes, in percent,
+// when it opens. That too is the user's to drag, and to balance, from there.
+const shellShare = 30
 
 // paneSep stands between the role and the voyage in a pane's label. Neither
 // a role's name nor a voyage's can hold it.
@@ -113,12 +113,6 @@ func panes(root string, v voyage.Voyage, sessions map[string]claude.Session, bes
 			if err != nil {
 				return a.shown, err
 			}
-			// The first pane beside the admiral's takes half of the admiral's
-			// alone, over a shell that would then be as wide as both. The
-			// shell goes back under the admiral's, as when it opens last.
-			if shell := a.shown[role.Shell]; shell != "" && anchor == a.shown[role.Admiral] {
-				a.hidden = shell
-			}
 			a.shown[agent] = pane
 			has = true
 		}
@@ -168,12 +162,38 @@ func (a *area) putBack() error {
 	if a.hidden == "" {
 		return nil
 	}
-	anchor, direction, ratio := place(a.shown, nil, role.Shell, "", rex.Self())
-	if err := rex.Move(a.session, a.hidden, anchor, direction, ratio); err != nil {
+	part, ratio, err := a.leftOfShell()
+	if err != nil {
+		return err
+	}
+	if err := rex.Move(a.session, a.hidden, part, ratio); err != nil {
 		return err
 	}
 	a.shown[role.Shell], a.hidden = a.hidden, ""
 	return nil
+}
+
+// leftOfShell says what the shell goes right of, and how much of that it
+// takes: the smallest part of the tab that holds all that is shown, so that it
+// is a column as high as that, or the pane Armada runs in when nothing is.
+// Rex is asked for the layout anew, as panes have opened and closed since it
+// was read.
+func (a area) leftOfShell() (part string, ratio int, err error) {
+	switch len(a.shown) {
+	case 0:
+		return rex.Self(), treeShare, nil
+	case 1:
+		return anyPane(a.shown), shellShare, nil
+	}
+	tab, err := tabWith(context.Background(), anyPane(a.shown))
+	if err != nil {
+		return "", 0, err
+	}
+	part = tab.Around(slices.Collect(maps.Values(a.shown))...)
+	if part == "" { // they all float
+		part = anyPane(a.shown)
+	}
+	return part, shellShare, nil
 }
 
 // panesNow returns what is shown of the voyage in the tab that panes fills,
@@ -356,18 +376,17 @@ func withRex(do func() error) error {
 	return nil
 }
 
-// place says where a role's new pane goes. The admiral has the left of the
+// place says where an agent's new pane goes. The admiral has the left of the
 // voyage's area and the others share the right, top to bottom. The shell is
-// under the admiral, and the governor's under the governor.
+// right of them all: beside it alone the first pane, the governor's too, goes
+// left, and the others go beside panes that are left of it.
 func place(shown map[string]string, agents []string, agent, last, beside string) (anchor, direction string, ratio int) {
 	admiral, hasAdmiral := shown[role.Admiral]
 	switch {
 	case len(shown) == 0:
 		return beside, "right", treeShare
-	case agent == role.Shell:
-		return anyPane(shown), "below", shellShare
-	case shown[role.Shell] != "" && (agent == role.Admiral || agent == role.Governor):
-		return shown[role.Shell], "above", 100 - shellShare
+	case len(shown) == 1 && shown[role.Shell] != "":
+		return shown[role.Shell], "left", 100 - shellShare
 	case agent == role.Admiral:
 		return anyPane(shown), "left", 50
 	case last != "":
@@ -502,7 +521,7 @@ func voyagePanes(root, name string) matcher {
 	}
 }
 
-// openShell shows the voyage's shell among its panes beside the tree, or
+// openShell shows the voyage's shell right of its panes beside the tree, or
 // with no name the governor's, and focuses it: the one it has, brought back
 // when it is hidden, or else a new one, in the voyage's worktree or the main
 // checkout. It starts no agent, and leaves the voyage in the state it is in.
@@ -540,8 +559,11 @@ func openShell(root, name string) error {
 	}
 	pane, has := a.shown[role.Shell]
 	if !has {
-		anchor, direction, ratio := place(a.shown, nil, role.Shell, "", rex.Self())
-		if pane, err = rex.Split(anchor, direction, ratio, label, dir); err != nil {
+		part, ratio, err := a.leftOfShell()
+		if err != nil {
+			return err
+		}
+		if pane, err = rex.OpenShell(a.session, part, ratio, label, dir); err != nil {
 			return err
 		}
 	}

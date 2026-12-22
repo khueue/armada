@@ -6,9 +6,11 @@ package rex
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -34,6 +36,44 @@ type Pane struct {
 type Tab struct {
 	Session string
 	Panes   []Pane
+	layout  layout
+}
+
+// layout is a part of a tab's layout, as Rex lists it: a pane, or a split
+// with a part on either side of its border.
+type layout struct {
+	BlockID string `json:"block_id"`
+	Split   *struct {
+		SplitID string `json:"split_id"`
+		Before  layout `json:"before"`
+		After   layout `json:"after"`
+	} `json:"split"`
+}
+
+// around returns the smallest part that holds those of the panes that are in
+// this one, or "" when none is.
+func (l layout) around(panes []string) string {
+	if l.Split == nil {
+		if slices.Contains(panes, l.BlockID) {
+			return l.BlockID
+		}
+		return ""
+	}
+	before, after := l.Split.Before.around(panes), l.Split.After.around(panes)
+	switch {
+	case before == "":
+		return after
+	case after == "":
+		return before
+	}
+	return l.Split.SplitID
+}
+
+// Around returns the smallest part of the tab's layout that holds all of the
+// panes, leaving out those that float over it: a pane, or the split they are
+// in. It is "" when the layout holds none of them.
+func (t Tab) Around(panes ...string) string {
+	return t.layout.around(panes)
 }
 
 // Has says whether the pane is in the tab.
@@ -86,6 +126,7 @@ func tabs(out []byte) ([]Tab, error) {
 		Windows   []struct {
 			Layers []struct {
 				Kind   string `json:"kind"`
+				Layout layout `json:"layout"`
 				Blocks []struct {
 					BlockID string `json:"block_id"`
 					Label   string `json:"label"`
@@ -100,8 +141,12 @@ func tabs(out []byte) ([]Tab, error) {
 	for _, w := range listing.Windows {
 		tab := Tab{Session: listing.SessionID}
 		for _, layer := range w.Layers {
+			floating := layer.Kind == "floating"
+			if !floating {
+				tab.layout = layer.Layout
+			}
 			for _, b := range layer.Blocks {
-				tab.Panes = append(tab.Panes, Pane{ID: b.BlockID, Label: b.Label, Floating: layer.Kind == "floating"})
+				tab.Panes = append(tab.Panes, Pane{ID: b.BlockID, Label: b.Label, Floating: floating})
 			}
 		}
 		found = append(found, tab)
@@ -110,8 +155,8 @@ func tabs(out []byte) ([]Tab, error) {
 }
 
 // Split adds a pane running the command, in the given direction from the
-// anchor pane and taking ratio percent of it, without focusing it. Without
-// a command it runs the user's shell. It returns the new pane.
+// anchor pane and taking ratio percent of it, without focusing it. It returns
+// the new pane.
 func Split(anchor, direction string, ratio int, label, dir string, command ...string) (string, error) {
 	args := append([]string{
 		"split", "-b", anchor, "--split=" + direction, "--ratio", strconv.Itoa(ratio),
@@ -121,13 +166,46 @@ func Split(anchor, direction string, ratio int, label, dir string, command ...st
 	if err != nil {
 		return "", err
 	}
+	return newPane("split", out)
+}
+
+// newPane reads the pane a command of Rex says it made.
+func newPane(command string, out []byte) (string, error) {
 	var created struct {
 		BlockIDs []string `json:"block_ids"`
 	}
 	if err := jsonfmt.UnmarshalLenient(out, &created); err != nil || len(created.BlockIDs) == 0 {
-		return "", fmt.Errorf("rex split: no pane in %q", strings.TrimSpace(string(out)))
+		return "", fmt.Errorf("rex %s: no pane in %q", command, strings.TrimSpace(string(out)))
 	}
 	return created.BlockIDs[0], nil
+}
+
+// OpenShell adds a pane with the user's shell, in the folder, right of a part
+// of a tab's layout, a pane or a split: a column as high as that part, which
+// gives it ratio percent of its width. It is not focused. It returns the new
+// pane. Rex's command line opens panes beside a pane only, but its API does it
+// beside a split.
+func OpenShell(session, part string, ratio int, label, dir string) (string, error) {
+	return openColumn(session, part, ratio, label, map[string]any{"cwd": dir})
+}
+
+func openColumn(session, part string, ratio int, label string, options map[string]any) (string, error) {
+	out, err := call(session, "session.new_split", map[string]any{
+		"session_id": session, "anchor_id": part, "direction": "horizontal", "side": "after", "ratio": before(ratio),
+		"layout": map[string]any{"block": map[string]any{
+			"flavor": "com.superlogical.terminal.shell", "label": label, "options": options,
+		}},
+	})
+	if err != nil {
+		return "", err
+	}
+	return newPane("api", out)
+}
+
+// before turns the percent that the part after a border takes into what Rex's
+// API asks for: the share of the part before it.
+func before(ratio int) float64 {
+	return float64(100-ratio) / 100
 }
 
 // Relabel changes a pane's label.
@@ -158,19 +236,28 @@ func Hide(session, pane string) error {
 	return err
 }
 
-// Move puts a pane of the session, hidden or not, where Split would open a
-// new one. What runs in it goes on, and a pane with the focus keeps it.
-func Move(session, pane, anchor, direction string, ratio int) error {
-	along, side, before := "horizontal", "after", 100-ratio
-	if direction == "above" || direction == "below" {
-		along = "vertical"
+// Move puts a pane of the session, hidden or not, where OpenShell would open a
+// new one. What runs in it goes on, and a pane with the focus keeps it. Rex
+// moves a pane beside another pane only, so beside a split it takes the place
+// of one opened there for it.
+func Move(session, pane, part string, ratio int) error {
+	if !strings.HasPrefix(part, "split:") {
+		return moveBeside(session, pane, part, ratio)
 	}
-	if direction == "left" || direction == "above" {
-		side, before = "before", ratio
+	// Should this end halfway, the pane goes by itself when its command ends.
+	place, err := openColumn(session, part, ratio, "armada", map[string]any{
+		"shell": "none", "command": []string{"sleep", "60"},
+	})
+	if err != nil {
+		return err
 	}
+	return errors.Join(moveBeside(session, pane, place, 50), Close(place))
+}
+
+func moveBeside(session, pane, anchor string, ratio int) error {
 	_, err := call(session, "session.move_block", map[string]any{
 		"session_id": session, "block_id": pane, "anchor_block_id": anchor,
-		"direction": along, "side": side, "ratio": float64(before) / 100, // the share of the part before the border
+		"direction": "horizontal", "side": "after", "ratio": before(ratio),
 	})
 	return err
 }

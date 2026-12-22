@@ -127,18 +127,49 @@ func TestHideAndMove(t *testing.T) {
 	if got := calls(); got != want {
 		t.Errorf("hide:\n%s\nwant:\n%s", got, want)
 	}
-	for direction, want := range map[string]string{
-		"right": `"direction":"horizontal","ratio":0.2,"session_id":"session:s1","side":"after"`,
-		"left":  `"direction":"horizontal","ratio":0.8,"session_id":"session:s1","side":"before"`,
-		"below": `"direction":"vertical","ratio":0.2,"session_id":"session:s1","side":"after"`,
-		"above": `"direction":"vertical","ratio":0.8,"session_id":"session:s1","side":"before"`,
+	move := func(anchor, ratio string) string {
+		return `api call -s session:s1 session.move_block {"anchor_block_id":"` + anchor + `","block_id":"block:a","direction":"horizontal","ratio":` + ratio + `,"session_id":"session:s1","side":"after"}` + "\n"
+	}
+	if err := rex.Move("session:s1", "block:a", "block:b", 80); err != nil {
+		t.Errorf("move: %v", err)
+	}
+	if got, want := calls(), move("block:b", "0.2"); got != want {
+		t.Errorf("move:\n%s\nwant:\n%s", got, want)
+	}
+	// Rex moves no pane beside a split: it takes the place of one opened there.
+	if err := rex.Move("session:s1", "block:a", "split:b", 30); err != nil {
+		t.Errorf("move beside a split: %v", err)
+	}
+	want = `api call -s session:s1 session.new_split {"anchor_id":"split:b","direction":"horizontal","layout":{"block":{"flavor":"com.superlogical.terminal.shell","label":"armada","options":{"command":["sleep","60"],"shell":"none"}}},"ratio":0.7,"session_id":"session:s1","side":"after"}` + "\n" +
+		move("block:armada", "0.5") + "block close block:armada\n"
+	if got := calls(); got != want {
+		t.Errorf("move beside a split:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// The smallest part of a tab that holds some panes is one of them, or the
+// split they are in, whatever else that holds.
+func TestAround(t *testing.T) {
+	fakerex.Install(t)
+	fakerex.SetTabs(t, fakerex.Tab("w", "a=", "b=", "c=", "d=", "~f="))
+	tabs, err := rex.Tabs(t.Context())
+	if err != nil || len(tabs) != 1 {
+		t.Fatalf("tabs: %v, %v", tabs, err)
+	}
+	for _, c := range []struct {
+		panes []string
+		want  string
+	}{
+		{nil, ""},
+		{[]string{"block:f", "block:gone"}, ""},
+		{[]string{"block:d"}, "block:d"},
+		{[]string{"block:b", "block:f"}, "block:b"},
+		{[]string{"block:d", "block:c"}, "split:c"},
+		{[]string{"block:b", "block:d"}, "split:b"},
+		{[]string{"block:a", "block:b", "block:c", "block:d"}, "split:a"},
 	} {
-		if err := rex.Move("session:s1", "block:a", "block:b", direction, 80); err != nil {
-			t.Errorf("%s: %v", direction, err)
-		}
-		want = `api call -s session:s1 session.move_block {"anchor_block_id":"block:b","block_id":"block:a",` + want + "}\n"
-		if got := calls(); got != want {
-			t.Errorf("%s:\n%s\nwant:\n%s", direction, got, want)
+		if got := tabs[0].Around(c.panes...); got != c.want {
+			t.Errorf("around %v: %q, want %q", c.panes, got, c.want)
 		}
 	}
 }
@@ -160,7 +191,8 @@ func TestWithoutAServer(t *testing.T) {
 		{"block", rex.Close("block:a")},
 		{"focus", rex.Focus("block:a")},
 		{"api", rex.Hide("session:a", "block:a")},
-		{"api", rex.Move("session:a", "block:a", "block:b", "below", 33)},
+		{"api", rex.Move("session:a", "block:a", "block:b", 30)},
+		{"api", rex.Move("session:a", "block:a", "split:b", 30)},
 	} {
 		if c.err == nil || !strings.HasPrefix(c.err.Error(), "rex "+c.command+": ") {
 			t.Errorf("%s: %v", c.command, c.err)

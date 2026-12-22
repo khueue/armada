@@ -23,10 +23,26 @@ func hides(id string) string {
 		`api call -s session:s1 session.set_layer_state {"layer_id":"layer:floated","session_id":"session:s1","state":"minimized"}` + "\n"
 }
 
-// moves is the call that puts the pane below another, or to its right.
-func moves(id, anchor, direction string, before float64) string {
-	return fmt.Sprintf(`api call -s session:s1 session.move_block {"anchor_block_id":"block:%s","block_id":"block:%s","direction":"%s","ratio":%v,"session_id":"session:s1","side":"after"}`+"\n",
-		anchor, id, direction, before)
+// moves is the call that puts the pane right of another.
+func moves(id, anchor string, before float64) string {
+	return fmt.Sprintf(`api call -s session:s1 session.move_block {"anchor_block_id":"block:%s","block_id":"block:%s","direction":"horizontal","ratio":%v,"session_id":"session:s1","side":"after"}`+"\n",
+		anchor, id, before)
+}
+
+// opens is the call that opens a shell right of a pane or a split.
+func opens(part string, before float64, label, dir string) string {
+	return column(part, before, label, `{"cwd":"`+dir+`"}`)
+}
+
+func column(part string, before float64, label, options string) string {
+	return fmt.Sprintf(`api call -s session:s1 session.new_split {"anchor_id":"%s","direction":"horizontal","layout":{"block":{"flavor":"com.superlogical.terminal.shell","label":"%s","options":%s}},"ratio":%v,"session_id":"session:s1","side":"after"}`+"\n",
+		part, label, options, before)
+}
+
+// movesBeside is the calls that put the pane right of a split: in the place
+// of a pane opened there.
+func movesBeside(id, split string) string {
+	return column(split, 0.7, "armada", `{"command":["sleep","60"],"shell":"none"}`) + moves(id, "armada", 0.5) + "block close block:armada\n"
 }
 
 // splits is the call that opens a pane with the label.
@@ -69,24 +85,49 @@ func TestShell(t *testing.T) {
 		panes []string
 		want  string
 	}{
-		{"nothing shown", nil, splits("test", "right", 80, "shell · one · "+mark, worktree, "") + "focus block:shell · one · " + mark + "\n"},
+		{"nothing shown", nil, opens("block:test", 0.2, "shell · one · "+mark, worktree) + "focus block:shell · one · " + mark + "\n"},
 		{
 			"in place of another voyage, whose shell is hidden",
 			[]string{"a=admiral · two", "t=shell · two · " + mark, "u=notes"},
-			"block close block:a\n" + hides("t") + splits("test", "right", 80, "shell · one · "+mark, worktree, "") + "focus block:shell · one · " + mark + "\n",
+			"block close block:a\n" + hides("t") + opens("block:test", 0.2, "shell · one · "+mark, worktree) + "focus block:shell · one · " + mark + "\n",
 		},
-		{"below the admiral", []string{"r=surveyor · one", "l=admiral · one"}, splits("l", "below", 33, "shell · one · "+mark, worktree, "") + "focus block:shell · one · " + mark + "\n"},
-		{"below another agent when the admiral has no pane", []string{"r=surveyor · one"}, splits("r", "below", 33, "shell · one · "+mark, worktree, "") + "focus block:shell · one · " + mark + "\n"},
+		{"right of the admiral", []string{"l=admiral · one"}, opens("block:l", 0.7, "shell · one · "+mark, worktree) + "focus block:shell · one · " + mark + "\n"},
+		{
+			"right of all the voyage's panes, and of no other",
+			[]string{"u=notes", "l=admiral · one", "m=mutineer · one", "r=surveyor · one"},
+			listed + opens("split:l", 0.7, "shell · one · "+mark, worktree) + "focus block:shell · one · " + mark + "\n",
+		},
+		{
+			"right of what is among the voyage's panes",
+			[]string{"l=admiral · one", "u=notes", "r=surveyor · one"},
+			listed + opens("split:l", 0.7, "shell · one · "+mark, worktree) + "focus block:shell · one · " + mark + "\n",
+		},
+		{
+			"right of the panes in the layout, when one floats",
+			[]string{"~l=admiral · one", "r=surveyor · one"},
+			listed + opens("block:r", 0.7, "shell · one · "+mark, worktree) + "focus block:shell · one · " + mark + "\n",
+		},
+		{
+			"right of the admiral, when all float",
+			[]string{"~r=surveyor · one", "~l=admiral · one"},
+			listed + opens("block:l", 0.7, "shell · one · "+mark, worktree) + "focus block:shell · one · " + mark + "\n",
+		},
+		{"right of another agent when the admiral has no pane", []string{"r=surveyor · one"}, opens("block:r", 0.7, "shell · one · "+mark, worktree) + "focus block:shell · one · " + mark + "\n"},
 		{"the one there is", []string{"l=admiral · one", "s=shell · one · " + mark}, "focus block:s\n"},
-		{"a hidden one, below the admiral", []string{"l=admiral · one", "~s=shell · one · " + mark}, moves("s", "l", "vertical", 0.67) + "focus block:s\n"},
-		{"a hidden one, alone", []string{"~s=shell · one · " + mark, "~t=shell · two · " + mark}, moves("s", "test", "horizontal", 0.2) + "focus block:s\n"},
+		{"a hidden one, right of the admiral", []string{"l=admiral · one", "~s=shell · one · " + mark}, moves("s", "l", 0.7) + "focus block:s\n"},
+		{
+			"a hidden one, right of all",
+			[]string{"l=admiral · one", "r=surveyor · one", "~s=shell · one · " + mark},
+			listed + movesBeside("s", "split:l") + "focus block:s\n",
+		},
+		{"a hidden one, alone", []string{"~s=shell · one · " + mark, "~t=shell · two · " + mark}, moves("s", "test", 0.2) + "focus block:s\n"},
 	} {
 		fakerex.SetTabs(t, beside(c.panes...))
 		expect(t, c.about, shell("one"), listed+c.want)
 	}
 	// One hidden in another tab comes to this one.
 	fakerex.SetTabs(t, fakerex.Tab("other", "x=admiral · one", "~s=shell · one · "+mark), beside())
-	expect(t, "hidden in another tab", shell("one"), listed+moves("s", "test", "horizontal", 0.2)+"focus block:s\n")
+	expect(t, "hidden in another tab", shell("one"), listed+moves("s", "test", 0.2)+"focus block:s\n")
 
 	// A paused voyage stays paused, and no session is asked for.
 	fakerex.SetTabs(t, beside())
@@ -123,6 +164,15 @@ func TestShell(t *testing.T) {
 	if err := openShell(dir, "two"); err == nil {
 		t.Error("a shell with Rex failing: no error")
 	}
+
+	// The pane opened to bring the shell back goes also when Rex moves none.
+	fakerex.SetTabs(t, beside("l=admiral · two", "r=surveyor · two", "~s=shell · two · "+mark))
+	t.Setenv(fakerex.StuckEnv, "1")
+	calls()
+	if err := openShell(dir, "two"); err == nil || !strings.Contains(err.Error(), "stuck") {
+		t.Errorf("a shell that Rex does not move: %v", err)
+	}
+	expect(t, "a shell that Rex does not move", calls(), listed+listed+movesBeside("s", "split:l"))
 }
 
 // A shell is never taken for an agent's pane, and ends in the same place
@@ -141,25 +191,33 @@ func TestShellAmongTheAgents(t *testing.T) {
 		expect(t, about, calls(), listed+want)
 	}
 	const attach = " claude attach "
-	admiralAbove := splits("s", "above", 67, "admiral · one", worktree, attach+"aaaaaaaa")
+	admiralLeft := splits("s", "left", 70, "admiral · one", worktree, attach+"aaaaaaaa")
 
 	open("the admiral is focused, not the shell", "focus block:l\n", "s=shell · one · "+mark, "l=admiral · one")
-	open("the admiral opens above a shell that was first", admiralAbove+"focus block:admiral · one\n", "s=shell · one · "+mark)
-	open("a hidden shell comes back", moves("s", "l", "vertical", 0.67)+"focus block:l\n", "l=admiral · one", "~s=shell · one · "+mark)
+	open("the admiral opens left of a shell that was first", admiralLeft+"focus block:admiral · one\n", "s=shell · one · "+mark)
+	open("a hidden shell comes back", moves("s", "l", 0.7)+"focus block:l\n", "l=admiral · one", "~s=shell · one · "+mark)
 	open("another voyage's shell is hidden", "block close block:x\n"+hides("t")+splits("test", "right", 80, "admiral · one", worktree, attach+"aaaaaaaa")+"focus block:admiral · one\n",
 		"x=admiral · two", "t=shell · two · "+mark, "~h=shell · two · "+mark)
 
 	// A tab with only the shell does not show the voyage: a letter opens no
-	// pane beside it. With the admiral there the agent's pane opens, and
-	// the shell goes back under the admiral's alone.
+	// pane beside it. With the admiral there the agent's pane opens between
+	// the two, and the shell stays where it is.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	fakerex.SetTabs(t, beside("s=shell · one · "+mark))
 	write(t, worktree, "shipwright")
 	expect(t, "a letter with only the shell shown", calls(), listed)
 	open("agents beside a shell that was first",
-		admiralAbove+splits("admiral · one", "right", 50, "shipwright · one", worktree, attach+"bbbbbbbb")+
-			moves("s", "admiral · one", "vertical", 0.67)+"focus block:admiral · one\n", "s=shell · one · "+mark)
+		admiralLeft+splits("admiral · one", "right", 50, "shipwright · one", worktree, attach+"bbbbbbbb")+"focus block:admiral · one\n", "s=shell · one · "+mark)
+
+	// An admiral that comes last goes left of the agent beside the shell.
+	open("an admiral after the agent and the shell",
+		splits("r", "left", 50, "admiral · one", worktree, attach+"aaaaaaaa")+"focus block:admiral · one\n", "r=shipwright · one", "s=shell · one · "+mark)
+
+	// An agent that runs without the admiral goes left of the shell too.
+	fakeclaude.SetSessions(t, "bbbbbbbb "+busy)
+	open("an agent alone with the shell",
+		splits("s", "left", 70, "shipwright · one", worktree, attach+"bbbbbbbb")+"focus block:shipwright · one\n", "s=shell · one · "+mark)
 
 	// With no session there is no agent to show, and a shell is none.
 	fakeclaude.SetSessions(t)
@@ -255,7 +313,7 @@ func TestOpenFromAShell(t *testing.T) {
 	}
 }
 
-// The governor's shell is in the main checkout, below the governor's pane,
+// The governor's shell is in the main checkout, right of the governor's pane,
 // and is hidden and ended with the governor as a voyage's is.
 func TestGovernorShell(t *testing.T) {
 	dir, _ := started(t, "one")
@@ -275,16 +333,16 @@ func TestGovernorShell(t *testing.T) {
 		}
 		expect(t, about, calls(), listed+want)
 	}
-	show("in place of a voyage", "block close block:l\n"+hides("s")+splits("test", "right", 80, shell, dir, "")+"focus block:"+shell+"\n", "l=admiral · one", "s=shell · one · "+mark)
-	show("below the governor", splits("g", "below", 33, shell, dir, "")+"focus block:"+shell+"\n", "g="+pane)
+	show("in place of a voyage", "block close block:l\n"+hides("s")+opens("block:test", 0.2, shell, dir)+"focus block:"+shell+"\n", "l=admiral · one", "s=shell · one · "+mark)
+	show("right of the governor", opens("block:g", 0.7, shell, dir)+"focus block:"+shell+"\n", "g="+pane)
 	show("the one there is", "focus block:h\n", "h="+shell)
-	show("a hidden one", moves("h", "g", "vertical", 0.67)+"focus block:h\n", "g="+pane, "~h="+shell)
+	show("a hidden one", moves("h", "g", 0.7)+"focus block:h\n", "g="+pane, "~h="+shell)
 
-	// The governor opens above it, or brings it back, and is focused.
+	// The governor opens left of it, or brings it back, and is focused.
 	attach := " claude attach aaaaaaaa"
 	for _, c := range []struct{ about, pane, want string }{
-		{"the governor above its shell", "h=" + shell, splits("h", "above", 67, pane, dir, attach)},
-		{"the governor with its shell hidden", "~h=" + shell, splits("test", "right", 80, pane, dir, attach) + moves("h", pane, "vertical", 0.67)},
+		{"the governor left of its shell", "h=" + shell, splits("h", "left", 70, pane, dir, attach)},
+		{"the governor with its shell hidden", "~h=" + shell, splits("test", "right", 80, pane, dir, attach) + moves("h", pane, 0.7)},
 	} {
 		fakerex.SetTabs(t, beside(c.pane))
 		if _, err := act.Governor(); err != nil {
@@ -340,12 +398,12 @@ func TestShellOfAnotherRepo(t *testing.T) {
 	if err := openShell(dir, "one"); err != nil {
 		t.Fatal(err)
 	}
-	expect(t, "s", calls(), listed+splits("test", "right", 80, mine, worktree, "")+"focus block:"+mine+"\n")
+	expect(t, "s", calls(), listed+opens("block:test", 0.2, mine, worktree)+"focus block:"+mine+"\n")
 	if err := openShell(dir, ""); err != nil {
 		t.Fatal(err)
 	}
 	mine = governorShell(dir)
-	expect(t, "s on the governor", calls(), listed+splits("test", "right", 80, mine, dir, "")+"focus block:"+mine+"\n")
+	expect(t, "s on the governor", calls(), listed+opens("block:test", 0.2, mine, dir)+"focus block:"+mine+"\n")
 	if got := besideTree(dir, []voyage.View{{ID: "1", Name: "one"}}); got.Governor || len(got.Voyages) != 0 {
 		t.Errorf("marked: %+v", got)
 	}
