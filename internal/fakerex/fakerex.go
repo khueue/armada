@@ -65,6 +65,8 @@ func run(args []string) int {
 		os.Stdout.Write(data)
 	case args[0] == "split":
 		fmt.Println(`{"block_ids":["block:` + label(args) + `"]}`)
+	case strings.Contains(line, " session.float_block "):
+		fmt.Println(`{"layer_id":"layer:floated"}`)
 	}
 	return 0
 }
@@ -91,20 +93,27 @@ func Install(t *testing.T) (calls func() string) {
 	return fake.Calls(t, log)
 }
 
-// Tab is a tab for SetTabs, with the given panes, each written as id=label.
+// Tab is a tab for SetTabs, with the given panes, each written as id=label,
+// or as ~id=label for one that is hidden.
 func Tab(id string, panes ...string) string {
-	blocks := []string{}
+	tiled, layers := []string{}, ""
 	for _, p := range panes {
+		p, hidden := strings.CutPrefix(p, "~")
 		id, label, _ := strings.Cut(p, "=")
-		blocks = append(blocks, `{"block_id":"block:`+id+`","label":"`+label+`"}`)
+		block := `{"block_id":"block:` + id + `","label":"` + label + `"}`
+		if hidden {
+			layers += `,{"kind":"floating","state":"minimized","blocks":[` + block + `]}`
+			continue
+		}
+		tiled = append(tiled, block)
 	}
-	return `{"window_id":"window:` + id + `","layers":[{"blocks":[` + strings.Join(blocks, ",") + `]}]}`
+	return `{"window_id":"window:` + id + `","layers":[{"kind":"tiled","blocks":[` + strings.Join(tiled, ",") + `]}` + layers + `]}`
 }
 
 // SetTabs sets the tabs "rex window ls --json" prints.
 func SetTabs(t *testing.T, tabs ...string) {
 	t.Helper()
-	SetWindows(t, `{"windows":[`+strings.Join(tabs, ",")+`]}`)
+	SetWindows(t, `{"session_id":"session:s1","windows":[`+strings.Join(tabs, ",")+`]}`)
 }
 
 // SetWindows sets what "rex window ls --json" prints. Empty makes it fail.

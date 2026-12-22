@@ -56,6 +56,18 @@ func CheckStep(name, state, step string, quick bool) error {
 	return nil
 }
 
+// CheckWorktree says why a voyage in the given state has no worktree to go
+// to, or nil when it has one.
+func CheckWorktree(name, state string, quick bool) error {
+	switch {
+	case quick:
+		return fmt.Errorf("voyage %s has no worktree: its branch is in the main checkout, and the governor's line acts there", name)
+	case state == Archived:
+		return fmt.Errorf("voyage %s is archived, and its worktree is removed: Enter brings it back", name)
+	}
+	return nil
+}
+
 // Voyage is the content of voyage.json.
 type Voyage struct {
 	Name   string `json:"name"`

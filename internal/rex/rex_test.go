@@ -32,8 +32,8 @@ func TestSelf(t *testing.T) {
 func TestTabs(t *testing.T) {
 	calls := fakerex.Install(t)
 	// A tab's panes are those of all its layers.
-	fakerex.SetWindows(t, `{"windows":[`+
-		`{"window_id":"window:a","layers":[{"blocks":[{"block_id":"block:1","label":"admiral · one"}]},{"blocks":[{"block_id":"block:2","label":""}]}]},`+
+	fakerex.SetWindows(t, `{"session_id":"session:s1","windows":[`+
+		`{"window_id":"window:a","layers":[{"kind":"tiled","blocks":[{"block_id":"block:1","label":"admiral · one"}]},{"kind":"floating","blocks":[{"block_id":"block:2","label":""}]}]},`+
 		`{"window_id":"window:b","layers":[]}]}`)
 	check := func(about string) {
 		t.Helper()
@@ -42,7 +42,7 @@ func TestTabs(t *testing.T) {
 			t.Fatalf("%s: %v", about, err)
 		}
 		if len(tabs) != 2 || len(tabs[0].Panes) != 2 || tabs[0].Panes[0] != (rex.Pane{ID: "block:1", Label: "admiral · one"}) ||
-			len(tabs[1].Panes) != 0 {
+			tabs[0].Session != "session:s1" || !tabs[0].Panes[1].Floating || len(tabs[1].Panes) != 0 {
 			t.Fatalf("%s: %+v", about, tabs)
 		}
 		if !tabs[0].Has("block:2") || tabs[0].Has("block:9") || tabs[1].Has("block:1") {
@@ -115,6 +115,34 @@ func TestPanes(t *testing.T) {
 	}
 }
 
+// A pane is hidden and put back through Rex's API, where a ratio is the
+// share of the part before the border, whichever part the pane is.
+func TestHideAndMove(t *testing.T) {
+	calls := fakerex.Install(t)
+	if err := rex.Hide("session:s1", "block:a"); err != nil {
+		t.Errorf("hide: %v", err)
+	}
+	want := `api call -s session:s1 session.float_block {"block_id":"block:a","bounds":[0.1,0.1,0.5,0.5],"session_id":"session:s1"}` + "\n" +
+		`api call -s session:s1 session.set_layer_state {"layer_id":"layer:floated","session_id":"session:s1","state":"minimized"}` + "\n"
+	if got := calls(); got != want {
+		t.Errorf("hide:\n%s\nwant:\n%s", got, want)
+	}
+	for direction, want := range map[string]string{
+		"right": `"direction":"horizontal","ratio":0.2,"session_id":"session:s1","side":"after"`,
+		"left":  `"direction":"horizontal","ratio":0.8,"session_id":"session:s1","side":"before"`,
+		"below": `"direction":"vertical","ratio":0.2,"session_id":"session:s1","side":"after"`,
+		"above": `"direction":"vertical","ratio":0.8,"session_id":"session:s1","side":"before"`,
+	} {
+		if err := rex.Move("session:s1", "block:a", "block:b", direction, 80); err != nil {
+			t.Errorf("%s: %v", direction, err)
+		}
+		want = `api call -s session:s1 session.move_block {"anchor_block_id":"block:b","block_id":"block:a",` + want + "}\n"
+		if got := calls(); got != want {
+			t.Errorf("%s:\n%s\nwant:\n%s", direction, got, want)
+		}
+	}
+}
+
 func TestWithoutAServer(t *testing.T) {
 	// The fake that no test installed fails as Rex does with no server to
 	// talk to: every call is an error that names the command.
@@ -131,6 +159,8 @@ func TestWithoutAServer(t *testing.T) {
 		{"block", rex.Relabel("block:a", "label")},
 		{"block", rex.Close("block:a")},
 		{"focus", rex.Focus("block:a")},
+		{"api", rex.Hide("session:a", "block:a")},
+		{"api", rex.Move("session:a", "block:a", "block:b", "below", 33)},
 	} {
 		if c.err == nil || !strings.HasPrefix(c.err.Error(), "rex "+c.command+": ") {
 			t.Errorf("%s: %v", c.command, c.err)
