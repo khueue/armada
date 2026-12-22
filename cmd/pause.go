@@ -34,7 +34,7 @@ var pauseCmd = &cobra.Command{
 }
 
 // pauseVoyage pauses a voyage: it stops and removes the sessions of its
-// agents and closes its panes. The worktree, the branch and the folder stay.
+// agents, closes their panes and hides its shell. The worktree, the branch and the folder stay.
 // A voyage whose agents cannot be stopped stays open, but for the admiral,
 // which goes last. With idle so does one with an agent whose turn is under
 // way or about to start, and the error says who. A paused voyage is paused
@@ -82,7 +82,7 @@ func pauseVoyage(root, name string, idle bool) (string, error) {
 		}
 	}
 	if err == nil {
-		err = withRex(func() error { return closeVoyagePanes(name) })
+		err = withRex(func() error { return putAway(voyagePanes(name)) })
 	}
 	if err == nil && !v.Quick {
 		err = removeAgent(&v, role.Admiral)

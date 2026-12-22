@@ -182,10 +182,16 @@ func (m *Model) footer(explain bool) string {
 	case m.mode == modeConfirm:
 		return lipgloss.NewStyle().Width(m.room()).Inherit(needsStyle).Render(m.ask.question) +
 			"\n" + dimStyle.Render("y yes · any other key no")
-	case m.busy != "" && m.aside != "":
-		return workingStyle.Render(m.busy + "\n" + m.aside)
-	case m.busy != "" || m.aside != "":
-		return workingStyle.Render(m.busy + m.aside)
+	case m.busy != "":
+		// What was done beside the action is said while it runs, as the
+		// action's own end takes its place.
+		lines := []string{workingStyle.Render(strings.TrimSpace(m.busy + "\n" + m.aside))}
+		if m.said != "" {
+			lines = append(lines, m.outcome())
+		}
+		return strings.Join(lines, "\n")
+	case m.aside != "":
+		return workingStyle.Render(m.aside)
 	}
 	enter := "attach"
 	switch {
@@ -209,9 +215,9 @@ func (m *Model) footer(explain bool) string {
 	}
 	groups := []keyGroup{{"nav", append(nav, "v verbose", quit)}}
 	if m.governor != nil {
-		groups = append(groups, keyGroup{"governor", []string{"g open", "p pause", "d end"}})
+		groups = append(groups, keyGroup{"governor", []string{"g open", "s shell", "c path", "p pause", "d end"}})
 	}
-	groups = append(groups, keyGroup{"voyage", []string{"n new", "p pause", "a archive", "f forget", "d delete"}})
+	groups = append(groups, keyGroup{"voyage", []string{"n new", "s shell", "c path", "p pause", "a archive", "f forget", "d delete"}})
 	switch {
 	case m.fresh:
 		groups = []keyGroup{{"", []string{"enter set up", quit}}}
@@ -232,15 +238,9 @@ func (m *Model) footer(explain bool) string {
 		lines = append(lines, dimStyle.Render(line))
 	}
 	wide := lipgloss.NewStyle().Width(m.room()) // wraps to the pane
-	// How the last action went has a mark in front, which tells without
-	// colour whether it went well, and a line of air before the keys.
+	// How the last action went has a line of air before the keys.
 	if m.said != "" {
-		mark, said := doneStyle.Render("✓ "), lipgloss.NewStyle()
-		if m.failed {
-			mark, said = needsStyle.Render("✗ "), needsStyle
-		}
-		text := said.Width(max(m.room()-2, 0)).Render(m.said)
-		lines = slices.Insert(lines, 0, lipgloss.JoinHorizontal(lipgloss.Top, mark, text), "")
+		lines = slices.Insert(lines, 0, m.outcome(), "")
 	}
 	// What a new build did to the role files stands over that, until the
 	// user has gone through it or put it away.
@@ -252,6 +252,16 @@ func (m *Model) footer(explain bool) string {
 		lines = slices.Insert(lines, 0, wide.Inherit(needsStyle).Render(staleNote))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// outcome is how the last action went, with a mark in front, which tells
+// without colour whether it went well.
+func (m *Model) outcome() string {
+	mark, said := doneStyle.Render("✓ "), lipgloss.NewStyle()
+	if m.failed {
+		mark, said = needsStyle.Render("✗ "), needsStyle
+	}
+	return lipgloss.JoinHorizontal(lipgloss.Top, mark, said.Width(max(m.room()-2, 0)).Render(m.said))
 }
 
 // keyHelp is a key and what it does.
@@ -281,13 +291,20 @@ func (m *Model) keys() []keyHelp {
 	}
 	pause := "pause the voyage: its agents stop and their panes close. Nothing is lost. Asks first"
 	del := "delete an archived voyage for good: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first"
+	shell := "open a shell in the voyage's worktree, in a pane under the admiral's, or go to the one it has. It is hidden when the voyage's panes close, and what runs in it goes on. An archive ends it"
+	path := "copy the absolute path of the voyage's worktree"
 	if m.on(governorRow) {
+		shell = "open a shell in the main checkout, in a pane under the governor's, or go to the one there is. It is hidden when the governor's pane closes, and what runs in it goes on. Ending the governor's session ends it"
+		path = "copy the absolute path of the main checkout"
 		pause = "pause the governor: its session stops and its pane closes. Enter brings it back, with its conversation. Asks first"
 		del = "end a paused governor's session: the next one starts anew, with nothing of this conversation. Asks first"
 	}
+	if m.act.Shell == nil {
+		shell = "open a shell, in a pane: that needs Rex"
+	}
 	quit := "quit. The agents keep running"
 	if m.act.Open != nil {
-		quit = "quit, and close the agents' panes. The agents keep running"
+		quit = "quit, close the agents' panes and hide the shells. The agents keep running, and so does what runs in the shells"
 	}
 	keys := []keyHelp{
 		{"↑↓", "move over the governor and the voyages, as k and j do. Among a voyage's agents they move over its agents and stay among them: ← steps out"},
@@ -295,8 +312,10 @@ func (m *Model) keys() []keyHelp {
 		{"enter", enter},
 		{"/", "show only the voyages that match what you type"},
 		{"n", "start a voyage: a branch, a worktree and an admiral to talk to"},
+		{"s", shell},
+		{"c", path},
 		{"p", pause},
-		{"a", "archive a paused voyage: its worktree goes, with what is not committed and the files git ignores. The branch and the folder stay, and Enter makes the worktree again. Says what would be lost and asks first"},
+		{"a", "archive a paused voyage: its worktree goes, with what is not committed and the files git ignores, and what runs in its shell ends. The branch and the folder stay, and Enter makes the worktree again. Says what would be lost and asks first"},
 		{"f", "forget a paused or archived voyage: it leaves the tree and nothing is deleted. armada forget --undo brings it back. Asks first"},
 		{"d", del},
 	}

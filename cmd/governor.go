@@ -111,10 +111,10 @@ func ensureGovernor(root string) (sessionID, said string, err error) {
 	return g.SessionID, "runs", nil
 }
 
-// pauseGovernor stops the governor's session and closes its panes, and
-// keeps the record: opening the governor brings the session back, with its
-// conversation. A command that is starting it is waited for. It returns what
-// it did, in a sentence.
+// pauseGovernor stops the governor's session, closes its pane and hides its
+// shell, and keeps the record: opening the governor brings the session back,
+// with its conversation. A command that is starting it is waited for. It
+// returns what it did, in a sentence.
 func pauseGovernor(root string) (string, error) {
 	if err := voyage.NeedFleet(root); err != nil {
 		return "", err
@@ -141,16 +141,16 @@ func pauseGovernor(root string) (string, error) {
 	if err := removeSession(sessions, g.SessionID); err != nil {
 		return "", err
 	}
-	if err := withRex(func() error { return closeGovernorPanes(root) }); err != nil {
+	if err := withRex(func() error { return putAway(governorPanes(root)) }); err != nil {
 		return "", err
 	}
 	return "The governor is paused: opening it brings it back, with its conversation.", nil
 }
 
 // endGovernor ends a paused governor's session and forgets it, and closes
-// its panes: the next governor starts anew, with nothing of the old
-// conversation. One that runs is refused: pause it first. A command that is
-// starting it is waited for. It returns what it did, in a sentence.
+// its panes, its shell too: the next governor starts anew, with nothing of
+// the old conversation. One that runs is refused: pause it first. A command
+// that is starting it is waited for. It returns what it did, in a sentence.
 func endGovernor(root string) (string, error) {
 	if err := voyage.NeedFleet(root); err != nil {
 		return "", err
@@ -177,10 +177,20 @@ func endGovernor(root string) (string, error) {
 	if err := removeSession(sessions, g.SessionID); err != nil {
 		return "", err
 	}
-	if err := withRex(func() error { return closeGovernorPanes(root) }); err != nil {
+	inShell := false
+	err = withRex(func() (err error) {
+		inShell, err = endPanes(governorPanes(root))
+		return err
+	})
+	if err != nil {
 		return "", err
 	}
-	return "The governor's session is ended: the next one starts anew.", governor.Forget(root)
+	err = governor.Forget(root)
+	// Run in the governor's own shell, this ends with it, so that goes last.
+	if inShell && err == nil {
+		err = rex.Close(rex.Self())
+	}
+	return "The governor's session is ended: the next one starts anew.", err
 }
 
 func init() {

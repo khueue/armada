@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"path/filepath"
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/folder"
@@ -31,7 +30,7 @@ var rootCmd = &cobra.Command{
 			return err
 		}
 		inRex := rex.Self() != ""
-		err = ui.Run(filepath.Base(root), version.Short(), screenLoader(root, inRex, replaced()), screenActions(root, inRex))
+		err = ui.Run(root, version.Short(), screenLoader(root, inRex, replaced()), screenActions(root, inRex))
 		// A repo the user left at the welcome has no panes to close.
 		if !inRex || !hasFleet(root) {
 			return err
@@ -137,6 +136,7 @@ func screenActions(root string, inRex bool) ui.Actions {
 			_, err := showVoyage(root, name, role)
 			return err
 		}
+		act.Shell = func(name string) error { return openShell(root, name) }
 	}
 	return act
 }

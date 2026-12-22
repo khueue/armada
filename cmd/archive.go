@@ -8,6 +8,7 @@ import (
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/git"
+	"github.com/khueue/armada/internal/rex"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )
@@ -70,6 +71,12 @@ func archiveQuestion(root, name string) (string, error) {
 		return "", err
 	}
 	lost := worktreeLosses(v.WorktreePath(root))
+	switch has, err := hasShell(name); {
+	case err != nil:
+		lost = append(lost, "what runs in the voyage's shell, if it has one")
+	case has:
+		lost = append(lost, "what runs in the voyage's shell")
+	}
 	if len(lost) == 0 {
 		return "Archive " + name + "? Nothing is lost: the branch and the folder stay.", nil
 	}
@@ -120,7 +127,12 @@ func archiveVoyage(root, name string) (string, error) {
 			return "", fmt.Errorf("voyage %s stays paused, with its worktree: the %s's session could not be removed: %w", name, agent, err)
 		}
 	}
-	if err := withRex(func() error { return closeVoyagePanes(name) }); err != nil {
+	inShell := false
+	err = withRex(func() (err error) {
+		inShell, err = endPanes(voyagePanes(name))
+		return err
+	})
+	if err != nil {
 		return "", fmt.Errorf("voyage %s stays paused, with its worktree: its panes could not be closed: %w", name, err)
 	}
 	// A voyage without a worktree, as a quick one, has none to remove: the
@@ -146,6 +158,12 @@ func archiveVoyage(root, name string) (string, error) {
 	})
 	if err != nil {
 		return "", err
+	}
+	// Run in the voyage's own shell, this ends with it, so that goes last.
+	if inShell {
+		if err := rex.Close(rex.Self()); err != nil {
+			return "", fmt.Errorf("voyage %s is archived, but its shell could not be closed: %w", name, err)
+		}
 	}
 	return "Voyage " + name + " archived: " + said, nil
 }

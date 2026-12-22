@@ -5,6 +5,7 @@ package rex
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -24,11 +25,15 @@ func Self() string {
 type Pane struct {
 	ID    string
 	Label string
+	// Floating is set on a pane that is not in the tab's layout but in a
+	// layer over it, as one that Hide has hidden.
+	Floating bool
 }
 
-// Tab is a tab: its panes.
+// Tab is a tab: its panes, and the Rex session it is in.
 type Tab struct {
-	Panes []Pane
+	Session string
+	Panes   []Pane
 }
 
 // Has says whether the pane is in the tab.
@@ -77,8 +82,10 @@ func Tabs(ctx context.Context) ([]Tab, error) {
 
 func tabs(out []byte) ([]Tab, error) {
 	var listing struct {
-		Windows []struct {
+		SessionID string `json:"session_id"`
+		Windows   []struct {
 			Layers []struct {
+				Kind   string `json:"kind"`
 				Blocks []struct {
 					BlockID string `json:"block_id"`
 					Label   string `json:"label"`
@@ -91,10 +98,10 @@ func tabs(out []byte) ([]Tab, error) {
 	}
 	found := []Tab{}
 	for _, w := range listing.Windows {
-		tab := Tab{}
+		tab := Tab{Session: listing.SessionID}
 		for _, layer := range w.Layers {
 			for _, b := range layer.Blocks {
-				tab.Panes = append(tab.Panes, Pane{ID: b.BlockID, Label: b.Label})
+				tab.Panes = append(tab.Panes, Pane{ID: b.BlockID, Label: b.Label, Floating: layer.Kind == "floating"})
 			}
 		}
 		found = append(found, tab)
@@ -103,8 +110,8 @@ func tabs(out []byte) ([]Tab, error) {
 }
 
 // Split adds a pane running the command, in the given direction from the
-// anchor pane and taking ratio percent of it, without focusing it. It
-// returns the new pane.
+// anchor pane and taking ratio percent of it, without focusing it. Without
+// a command it runs the user's shell. It returns the new pane.
 func Split(anchor, direction string, ratio int, label, dir string, command ...string) (string, error) {
 	args := append([]string{
 		"split", "-b", anchor, "--split=" + direction, "--ratio", strconv.Itoa(ratio),
@@ -129,8 +136,57 @@ func Relabel(pane, label string) error {
 	return err
 }
 
+// Hide takes a pane of the session out of its tab's layout and minimizes
+// it. What runs in it goes on, and Tabs lists it as floating. Rex's command
+// line has no command for it, but its API does.
+func Hide(session, pane string) error {
+	out, err := call(session, "session.float_block", map[string]any{
+		"session_id": session, "block_id": pane, "bounds": []float64{0.1, 0.1, 0.5, 0.5},
+	})
+	if err != nil {
+		return err
+	}
+	var floated struct {
+		LayerID string `json:"layer_id"`
+	}
+	if err := jsonfmt.UnmarshalLenient(out, &floated); err != nil || floated.LayerID == "" {
+		return fmt.Errorf("rex api: no layer in %q", strings.TrimSpace(string(out)))
+	}
+	_, err = call(session, "session.set_layer_state", map[string]any{
+		"session_id": session, "layer_id": floated.LayerID, "state": "minimized",
+	})
+	return err
+}
+
+// Move puts a pane of the session, hidden or not, where Split would open a
+// new one. What runs in it goes on, and a pane with the focus keeps it.
+func Move(session, pane, anchor, direction string, ratio int) error {
+	along, side, before := "horizontal", "after", 100-ratio
+	if direction == "above" || direction == "below" {
+		along = "vertical"
+	}
+	if direction == "left" || direction == "above" {
+		side, before = "before", ratio
+	}
+	_, err := call(session, "session.move_block", map[string]any{
+		"session_id": session, "block_id": pane, "anchor_block_id": anchor,
+		"direction": along, "side": side, "ratio": float64(before) / 100, // the share of the part before the border
+	})
+	return err
+}
+
+// call calls a method of Rex's API on the session.
+func call(session, method string, args map[string]any) ([]byte, error) {
+	data, err := json.Marshal(args)
+	if err != nil {
+		return nil, err
+	}
+	return run("api", "call", "-s", session, method, string(data))
+}
+
 // Close closes panes. What runs in them is another matter: a pane attached
-// to a Claude Code session leaves the session running.
+// to a Claude Code session leaves the session running, and a shell ends with
+// its pane.
 func Close(panes ...string) error {
 	if len(panes) == 0 {
 		return nil

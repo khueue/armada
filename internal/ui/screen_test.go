@@ -298,7 +298,7 @@ func TestNarrowPane(t *testing.T) {
 	if narrow := ansi.Strip(m.View().Content); !strings.Contains(narrow, "└─ admiral       …") || !strings.Contains(narrow, " ✓ Voyage solo") || !strings.Contains(narrow, "\n   paused, nothing") {
 		t.Errorf("a narrow pane cuts lines and wraps the message: %s", narrow)
 	}
-	if !strings.Contains(got, "\n nav:       ↑↓←→ move\n            enter attach\n") || !strings.Contains(got, "\n voyage:    n new · p pause\n            a archive · f forget\n            d delete") {
+	if !strings.Contains(got, "\n nav:       ↑↓←→ move\n            enter attach\n") || !strings.Contains(got, "\n voyage:    n new · s shell\n            c path · p pause\n            a archive · f forget\n            d delete") {
 		t.Errorf("narrow screen: %s", got)
 	}
 }
@@ -389,7 +389,7 @@ func TestGovernor(t *testing.T) {
 	if name, _ := selection(m); name != "solo" || m.on(governorRow) {
 		t.Fatalf("first selection: %q, on the governor: %v", name, m.on(governorRow))
 	}
-	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "\n   governor         ○ idle\n\n / filter\n\n OLDER\n   solo") || !strings.Contains(got, "\n nav:       ↑↓←→ move · enter open · / filter · v verbose · q/esc quit\n governor:  g open · p pause · d end\n voyage:    n new · p pause") {
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "\n   governor         ○ idle\n\n / filter\n\n OLDER\n   solo") || !strings.Contains(got, "\n nav:       ↑↓←→ move · enter open · / filter · v verbose · q/esc quit\n governor:  g open · s shell · c path · p pause · d end\n voyage:    n new · s shell · c path · p pause") {
 		t.Errorf("view: %s", got)
 	}
 	press(m, "k")
@@ -562,7 +562,7 @@ func TestWelcome(t *testing.T) {
 		t.Errorf("a long version: %s", got)
 	}
 	// The tree's keys have nothing to act on yet.
-	for _, key := range []string{"n", "g", "/", "c", "d", "r", "j"} {
+	for _, key := range []string{"n", "g", "/", "s", "c", "d", "r", "j"} {
 		if press(m, key) != nil || m.mode != modeTree {
 			t.Errorf("%s at the welcome did something", key)
 		}
@@ -598,7 +598,7 @@ func TestWelcome(t *testing.T) {
 	fail = nil
 	do(press(m, "enter"))
 	if got := shown(m); m.fresh || !strings.Contains(got, "\n   governor         ○ not started\n\n / filter\n\n No voyages.\n\n ✓ The fleet is ready.\n\n") ||
-		!strings.Contains(got, "governor:  g open · p pause · d end") {
+		!strings.Contains(got, "governor:  g open · s shell · c path · p pause · d end") {
 		t.Errorf("after the set-up: %s", got)
 	}
 }
@@ -698,8 +698,8 @@ func TestExplainedKeys(t *testing.T) {
 	}
 	// With no room left for the list, the short keys stand in its place,
 	// and the tree keeps its selected line.
-	m.Update(tea.WindowSizeMsg{Width: 40, Height: 16})
-	if got := shown(m); strings.Count(got, "\n") >= 16 || !strings.Contains(got, "ARCHIVED (10)") || !strings.Contains(got, "v verbose") || strings.Contains(got, "…") {
+	m.Update(tea.WindowSizeMsg{Width: 40, Height: 17})
+	if got := shown(m); strings.Count(got, "\n") >= 17 || !strings.Contains(got, "ARCHIVED (10)") || !strings.Contains(got, "v verbose") || strings.Contains(got, "…") {
 		t.Errorf("in a low pane: %s", got)
 	}
 
