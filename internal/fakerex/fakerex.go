@@ -3,9 +3,11 @@
 package fakerex
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +22,9 @@ const LostEnv = "FAKE_REX_LOST"
 // HangEnv, when set, makes the fake never answer "window ls", as a Rex that
 // hangs.
 const HangEnv = "FAKE_REX_HANG"
+
+// StuckEnv, when set, makes the fake move no pane.
+const StuckEnv = "FAKE_REX_STUCK"
 
 const (
 	logEnv     = "FAKE_REX_LOG"     // file that calls are appended to
@@ -65,6 +70,20 @@ func run(args []string) int {
 		os.Stdout.Write(data)
 	case args[0] == "split":
 		fmt.Println(`{"block_ids":["block:` + label(args) + `"]}`)
+	case strings.Contains(line, " session.new_split "):
+		var asked struct {
+			Layout struct {
+				Block struct{ Label string }
+			}
+		}
+		if err := json.Unmarshal([]byte(args[len(args)-1]), &asked); err != nil {
+			fmt.Fprintln(os.Stderr, "fake rex:", err)
+			return 1
+		}
+		fmt.Println(`{"block_ids":["block:` + asked.Layout.Block.Label + `"]}`)
+	case strings.Contains(line, " session.move_block ") && os.Getenv(StuckEnv) != "":
+		fmt.Fprintln(os.Stderr, "Error: stuck")
+		return 1
 	case strings.Contains(line, " session.float_block "):
 		fmt.Println(`{"layer_id":"layer:floated"}`)
 	}
@@ -94,9 +113,11 @@ func Install(t *testing.T) (calls func() string) {
 }
 
 // Tab is a tab for SetTabs, with the given panes, each written as id=label,
-// or as ~id=label for one that is hidden.
+// or as ~id=label for one that is hidden. Each pane has all that follow on its
+// right, and the split around them is named after it: split:b holds b and what
+// comes after it.
 func Tab(id string, panes ...string) string {
-	tiled, layers := []string{}, ""
+	tiled, ids, layers := []string{}, []string{}, ""
 	for _, p := range panes {
 		p, hidden := strings.CutPrefix(p, "~")
 		id, label, _ := strings.Cut(p, "=")
@@ -106,8 +127,18 @@ func Tab(id string, panes ...string) string {
 			continue
 		}
 		tiled = append(tiled, block)
+		ids = append(ids, id)
 	}
-	return `{"window_id":"window:` + id + `","layers":[{"kind":"tiled","blocks":[` + strings.Join(tiled, ",") + `]}` + layers + `]}`
+	layout := "{}"
+	for i, id := range slices.Backward(ids) {
+		pane := `{"block_id":"block:` + id + `"}`
+		if i == len(ids)-1 {
+			layout = pane
+			continue
+		}
+		layout = `{"split":{"split_id":"split:` + id + `","direction":"horizontal","ratio":0.5,"before":` + pane + `,"after":` + layout + `}}`
+	}
+	return `{"window_id":"window:` + id + `","layers":[{"kind":"tiled","layout":` + layout + `,"blocks":[` + strings.Join(tiled, ",") + `]}` + layers + `]}`
 }
 
 // SetTabs sets the tabs "rex window ls --json" prints.

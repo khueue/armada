@@ -849,30 +849,33 @@ voyage's it shows the governor, and on an agent's line, which right steps onto,
 that agent.
 
 `s` shows the voyage's shell among its panes and focuses it: the user's own
-shell, in the voyage's worktree, under the admiral's pane with a third of its
-height.
+shell, in the voyage's worktree, right of everything of the voyage, as high as
+all of it and with 30 percent of its width.
 
 ```text
-┌─────────────┬────────────────────┬──────────────┐
-│ armada tree │ admiral            │ mutineer     │
-│             │                    ├──────────────┤
-│ ▸ voyage a  ├────────────────────┤ surveyor     │
-│   voyage b  │ shell              │              │
-└─────────────┴────────────────────┴──────────────┘
+┌─────────────┬──────────────┬──────────────┬─────────────┐
+│ armada tree │ admiral      │ mutineer     │ shell       │
+│             │              ├──────────────┤             │
+│ ▸ voyage a  │              │ surveyor     │             │
+│   voyage b  │              │              │             │
+└─────────────┴──────────────┴──────────────┴─────────────┘
 ```
 
+Everything of the voyage is the smallest part of the tab's layout that holds all
+of its panes there: one pane, or the split around them. So a pane of the user's
+own beside that part is left out of it, and one that the user opened among the
+voyage's panes is in it.
+
 A voyage has one shell in a Rex session: `s` again goes to it. Armada looks only
-in the Rex session it runs in, so in another one `s` opens a second. Without an
-admiral's pane it opens under another agent's, and with nothing of the voyage
-shown it takes the place of what is beside the tree, as a voyage does. Agents
-that open later end up around it as in the picture, but in two cases. When
-`armada send` is typed in the shell itself and opens the first pane beside the
-admiral's, the shell stays as wide as both, as the pane a command runs in is not
-moved. And when the shell opened under another agent's pane, the admiral's opens
-between the two, in the same column. `s` resumes nothing and starts no agent: a
-paused voyage stays paused, and Enter then puts the agents beside the shell. A
-shell is no agent's pane: Enter focuses the admiral, and when a letter starts an
-agent, a tab that shows only the voyage's shell gets no pane.
+in the Rex session it runs in, so in another one `s` opens a second. With
+nothing of the voyage shown it takes the place of what is beside the tree, as a
+voyage does, and the first agent's pane then opens left of it, with 70 percent.
+Agents that open later open beside or under the voyage's other agents, so left
+of the shell too. Enter and `s` leave a shell that is shown where it is. `s`
+resumes nothing and starts no agent: a paused voyage stays paused, and Enter
+then puts the agents beside the shell. A shell is no agent's pane: Enter focuses
+the admiral, and when a letter starts an agent, a tab that shows only the
+voyage's shell gets no pane.
 
 A shell is hidden, and what runs in it goes on, wherever the voyage's panes
 close: when another voyage or the governor is shown, on `n`, on a pause and on
@@ -886,10 +889,10 @@ is not in its tab's layout but floats over it, so one that the user floated is
 treated the same. It stays in the tab it was hidden in, and ends when the user
 closes that tab. When the last other pane of the tab ends, Rex shows it again.
 
-On the governor's line `s` shows a shell in the main checkout, under the
-governor's pane when that is shown, and starts no governor. It is hidden and
-comes back as a voyage's is, also when the governor is paused, and is closed
-when the governor's session is ended.
+On the governor's line `s` shows a shell in the main checkout, right of the
+governor's pane with 30 percent when that is shown, and starts no governor. It
+is hidden and comes back as a voyage's is, also when the governor is paused, and
+is closed when the governor's session is ended.
 
 `c` copies the absolute path of the voyage's worktree, or on the governor's line
 of the main checkout, and the line under the tree says `Copied <path>`. It asks
@@ -1423,10 +1426,12 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | Whether Armada is in Rex, and in which pane | `REX_BLOCK` in the environment | Rex sets it to the pane's id in a terminal it opens, and `rex skill show` says so. | 2026-12-17 |
 | Open an agent's pane | `rex split -b <block> --split=right --ratio <n> --label <label> ... -- claude attach <id>` | Claude Code's own interface in each pane. | |
 | Find panes | `rex window ls --json`, with `-s <session>` for each session of `rex ls --json` | Tabs and panes with their labels. One call takes 0.02 s, so the screen makes one at each refresh. | 2026-12-17 |
-| Open a shell | `rex split ... -c <folder> --json --`, with nothing after the `--` | The user's shell runs in the pane, in that folder. | 2026-12-22, Rex 1.0.1 |
+| Find what a voyage's panes take of a tab | `layout` of the tiled layer in `rex window ls --json` | A tree: a part has a `block_id`, or a `split` with its `split_id` and the parts `before` and `after` its border. | 2026-12-23, Rex 1.0.1 |
+| Open a shell | `rex api call -s <session> session.new_split <json>`, with the folder as `cwd` in the block's `options` | The user's shell runs in the pane, in that folder, as with `rex split`, which opens a pane beside a pane only. This opens it beside a split too, and takes the space from that alone: no other pane moves. | 2026-12-23, Rex 1.0.1 |
+| The share a pane gets | `ratio` and `--ratio` | A first guess. The user drags borders, and Rex's app can balance the splits of a tab (`pane.balance`), which the server never does by itself: a tab of the user's stood at half and half between the tree and the admiral, with no border dragged. | 2026-12-23, Rex 1.0.1 |
 | Close panes | `rex block close <block>...` | The sessions keep running. What else runs in the pane ends, also the command itself when it is run there. | 2026-12-22, Rex 1.0.1 |
 | Hide a pane | `rex api call -s <session> session.float_block <json>`, then `session.set_layer_state` with `"state":"minimized"` | Rex's command line has no command for it. The pane leaves the tab's layout for a layer of its own. What runs in it goes on, and `rex window ls` lists it with its label, in a layer whose `kind` is `floating`. That listing names the session, as `session_id`. When the tab's last pane that is not hidden ends, Rex takes a hidden one out of its minimized state. So it does in a tab that is not the active one, when a pane that had the focus after the hidden one closes: Armada closes the agents' panes first and hides the shell last. Not seen: how the app draws a minimized layer. | 2026-12-22, Rex 1.0.1 |
-| Put a pane back | `rex api call -s <session> session.move_block <json>` | Puts a pane beside another one of the session, also in another tab, whether it floats or not. `ratio` is the share of the part before the border. A pane with the focus keeps it. | 2026-12-22, Rex 1.0.1 |
+| Put a pane back | `rex api call -s <session> session.move_block <json>` | Puts a pane beside another one of the session, also in another tab, whether it floats or not. `ratio` is the share of the part before the border. A pane with the focus keeps it. It takes no split to put the pane beside. There Armada opens a pane that sleeps for a minute with `session.new_split`, moves the shell next to it and closes it, so that the shell has its place. It is closed also when the move fails. | 2026-12-23, Rex 1.0.1 |
 | Copy a text | OSC 52: `ESC ] 52 ; c ; <base64> BEL`, written by the screen | In a Rex pane the text is on the Mac's clipboard: `pbpaste` printed it. | 2026-12-22, Rex 1.0.1 |
 | Relabel a pane | `rex block rename <block> <label>` | The pane is listed under its new label. | 2026-12-15 |
 | Show a pane | `rex focus <block>` | Switches to the pane's tab and focuses it. | |
@@ -1534,9 +1539,9 @@ tests only:
   with running agents.
 - A role file from another repo.
 - How Rex's window draws a hidden shell, `c` from the tree in a tab on screen,
-  and a shell beside real Claude Code sessions. On 2026-12-22 `s`, and what
-  hides, brings back and ends a shell, were tried in a Rex session without a
-  window, with a stand-in for Claude Code. There `c` said `Copied` and nothing
+  and a shell beside real Claude Code sessions. On 2026-12-22 and 23 `s`, and
+  what hides, brings back and ends a shell, were tried in a Rex session without
+  a window, with a stand-in for Claude Code. There `c` said `Copied` and nothing
   reached the clipboard. From a Rex pane on screen a copy with OSC 52 did, but
   not one by `c`.
 - The watch on a real event: a review, a comment, a merge or a close.

@@ -291,10 +291,10 @@ func (m *Model) keys() []keyHelp {
 	}
 	pause := "pause the voyage: its agents stop and their panes close. Nothing is lost. Asks first"
 	del := "delete an archived voyage for good: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first"
-	shell := "open a shell in the voyage's worktree, in a pane under the admiral's, or go to the one it has. It is hidden when the voyage's panes close, and what runs in it goes on. An archive ends it"
+	shell := "open a shell in the voyage's worktree, in a pane right of all the voyage's, or go to the one it has. It is hidden when the voyage's panes close, and what runs in it goes on. An archive ends it"
 	path := "copy the absolute path of the voyage's worktree"
 	if m.on(governorRow) {
-		shell = "open a shell in the main checkout, in a pane under the governor's, or go to the one there is. It is hidden when the governor's pane closes, and what runs in it goes on. Ending the governor's session ends it"
+		shell = "open a shell in the main checkout, in a pane right of the governor's, or go to the one there is. It is hidden when the governor's pane closes, and what runs in it goes on. Ending the governor's session ends it"
 		path = "copy the absolute path of the main checkout"
 		pause = "pause the governor: its session stops and its pane closes. Enter brings it back, with its conversation. Asks first"
 		del = "end a paused governor's session: the next one starts anew, with nothing of this conversation. Asks first"
