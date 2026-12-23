@@ -62,7 +62,8 @@ you are in the tree. `armada init` does the same from a shell, and
 
 No agent starts in a repo that Claude Code does not trust yet: run `claude`
 there once first, and say yes to its question. When that kept a voyage's
-admiral from starting, Enter on the voyage, or `armada resume <name>`, starts it.
+admiral from starting, Enter on the voyage, or `armada resume <name>`, starts
+it.
 
 | Key | Does |
 | --- | --- |
@@ -110,8 +111,8 @@ prompt, or between turns with no agent at work and no letter that came just
 now.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first letter>]`,
-`armada status`, `armada open|pause|archive|resume|forget|delete <name>`. A name you give
-there stays.
+`armada status`, `armada open|pause|archive|resume|forget|delete <name>`. A
+name you give there stays.
 
 ## Letters
 
@@ -181,6 +182,7 @@ the governor. The roles it comes with:
   comes in. It comes turned off: `enabled: true` in its file turns it on.
 
 While a watch waits for its PR, the admiral shows idle rather than `◆`.
+
 Edit the files, add your own, or remove one:
 
 ```markdown

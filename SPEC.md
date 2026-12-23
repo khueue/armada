@@ -137,17 +137,17 @@ The name is Armada in prose and `armada` as the command.
 ## A voyage's life
 
 **New.** Armada fetches the base, creates the branch and worktree, writes
-`voyage.json`, and starts the admiral in the worktree. A quick voyage is
-not made so: `armada record` records it after its change, see The governor.
-The admiral's first message names
-the voyage, or says that it has no name yet, names its folder and says to run
-`armada guide` and follow it. A text the voyage is started with is its first
-letter: from the governor when the governor's session started it, and otherwise
-from `user`, also when another Claude session started it. The first message
-then names the admiral's inbox too. Without text, the admiral asks the user
-what the change is. When the admiral does not start, for one because Claude
-Code does not trust the folder, the voyage stays: Armada says that `armada
-resume <name>` starts it once the cause is gone.
+`voyage.json`, and starts the admiral in the worktree. A quick voyage is not
+made so: `armada record` records it after its change, see The governor. The
+admiral's first message names the voyage, or says that it has no name yet,
+names its folder and says to run `armada guide` and follow it. A text the
+voyage is started with is its first letter: from the governor when the
+governor's session started it, and otherwise from `user`, also when another
+Claude session started it. The first message then names the admiral's inbox
+too. Without text, the admiral asks the user what the change is. When the
+admiral does not start, for one because Claude Code does not trust the folder,
+the voyage stays: Armada says that `armada resume <name>` starts it once the
+cause is gone.
 
 **From the governor.** A voyage the governor starts is an `armada new` with a
 name and a text: the user's words in quotes, as they said them, and what they
@@ -190,18 +190,18 @@ is pushed. The admiral tells the user the name.
 **Work.** The admiral writes to a role with `armada send`, and goes on or ends
 its turn. Armada tells it when a letter comes for it. It reads the letter,
 judges it, and hands out what follows in new letters. A letter that asks for
-work points to `plan.md` when there is one, and otherwise holds what it
-would. One that asks for a review names the PR or the commits, and the base. A
-role that judges a change gets what was asked for and what was decided, and
-not the admiral's case for the change or its author's.
-The shipwright commits on the voyage's branch, also where the repo's
-instructions say not to, as the worktree is the voyage's own: one commit for
-each part that stands by itself and passes the checks, so that a reader can
-review them one at a time. A role ends on a letter with its result. It writes
-along the way when something changes what the admiral would do: a blocker, a
-question, a finding that cannot wait, or a plan that turns out wrong. The
-shipwright then goes on with what does not depend on the answer. Several
-letters may be written before any is answered.
+work points to `plan.md` when there is one, and otherwise holds what it would.
+One that asks for a review names the PR or the commits, and the base. A role
+that judges a change gets what was asked for and what was decided, and not the
+admiral's case for the change or its author's. The shipwright commits on the
+voyage's branch, also where the repo's instructions say not to, as the
+worktree is the voyage's own: one commit for each part that stands by itself
+and passes the checks, so that a reader can review them one at a time. A role
+ends on a letter with its result. It writes along the way when something
+changes what the admiral would do: a blocker, a question, a finding that
+cannot wait, or a plan that turns out wrong. The shipwright then goes on with
+what does not depend on the answer. Several letters may be written before any
+is answered.
 
 **An open question.** A letter can reach the admiral while its question to the
 user is open, and the knock gives it a turn. It deals with the letter and ends
@@ -307,7 +307,8 @@ summary and the letters. The remote branch and the PR are left alone. A paused
 voyage is refused, archive it first, and an open one too, pause it and archive
 it first. No step runs the ones before it, and no flag skips one. A voyage
 whose branch a checkout is on is refused, with a line that says to switch
-first: git deletes no such branch. Before deleting, it names what goes, a line each, and what stays:
+first: git deletes no such branch. Before deleting, it names what goes, a line
+each, and what stays:
 
 ```text
 Delete <name> for good? This goes:
@@ -320,12 +321,12 @@ Stays: the remote branch and PR #8.
 What goes is the commits of the branch that no other branch, remote branch or
 tag has, the files and folders in the voyage's folder by their names, and how
 many letters there are. So a branch merged into another, pushed, or tagged
-loses no commits, with a remote or without.
-A voyage whose worktree is in its folder, and still there, is refused, as
-deleting the folder would take the worktree along. Archiving removes it, so it
-is there only when it was made again by hand.
-The `Stays` line names only what there is: without a remote branch and a PR it
-is left out. With nothing to lose the question is one line, such as `Delete
+loses no commits, with a remote or without. A voyage whose worktree is in its
+folder, and still there, is refused, as deleting the folder would take the
+worktree along. Archiving removes it, so it is there only when it was made
+again by hand. The `Stays` line names only what there is: without a remote
+branch and a PR it is left out. With nothing to lose the question is one line,
+such as `Delete
 <name> for good? Nothing is lost. Stays: the remote branch.` `--yes`, or `-y`,
 skips the question, and without an answer it deletes nothing.
 
@@ -412,6 +413,11 @@ reader hears of it. What it does follows from the reader's session:
 | Is a role that does not run | Continues its session from the transcript, with the same prompt, and opens its pane again |
 | Is a role the voyage has no agent for | Starts it, with the role's model and tools. Its first message names its guide, and says that it has a letter |
 | Is an admiral or a governor that does not run | Does nothing: they are the user's sessions, which no letter stops, continues or starts. The letter waits, and the tree shows it |
+
+A role that is started gets its pane where a tab shows the voyage; continuing
+closes the pane an agent had, so Armada opens it again in the same place. If a
+role does not start or continue, the letter stays in the inbox and
+`armada send` says so.
 
 When a knock fails, an idle role is stopped and continued with the prompt. A
 role that works, the admiral and the governor are left alone. The letter is in
@@ -561,17 +567,17 @@ of its own, and makes the voyage afterwards. Its guide says, in order:
 6. It stops, with the checkout on the branch, and says so.
 7. "Land it" moves the default branch to the voyage's branch, locally:
    `git switch <default>` and `git merge --ff-only <branch>`. The governor
-   sees first, with `git merge-base --is-ancestor <default> <branch>`,
-   whether the branch fast-forwards, and switches only when it can land: a
-   landing that cannot go through leaves the checkout on the branch it was
-   on. When the default branch has moved, the branch is rebased on it first, which git
+   sees first, with `git merge-base --is-ancestor <default> <branch>`, whether
+   the branch fast-forwards, and switches only when it can land: a landing
+   that cannot go through leaves the checkout on the branch it was on. When
+   the default branch has moved, the branch is rebased on it first, which git
    refuses with uncommitted changes in the checkout: the governor asks about
    them first, as before a change. With none left, it switches to the branch,
-   `git switch <branch>`, rebases it, runs the
-   checks again and lands. When the user leaves them, it stops and says that
-   the branch is behind, and that the user can land it or have it opened as
-   a PR. On a conflict it aborts the rebase, stops and tells the user. The
-   checkout is left on the default branch.
+   `git switch <branch>`, rebases it, runs the checks again and lands. When
+   the user leaves them, it stops and says that the branch is behind, and that
+   the user can land it or have it opened as a PR. On a conflict it aborts the
+   rebase, stops and tells the user. The checkout is left on the default
+   branch.
 8. "Open a PR" pushes the branch and opens one, which the governor records
    with `armada pr --voyage <name>`. A quick voyage that is a PR lands
    through the PR: on "land it" for one the governor says so, and neither
@@ -762,7 +768,7 @@ their agents and keep their order, and the line says how many are left:
 `/ api  2 of 4`. When none is left the tree says so. While the filter is typed
 the letters are text, so only up and down move, as on the tree, and right and
 left do nothing; Enter keeps the filter and gives the keys back to the tree,
-and Esc clears it, also a kept one, see the keys below. A refresh keeps the
+and Esc clears it, also a kept one, see The keys below. A refresh keeps the
 filter. A voyage started with `n` that the filter would hide takes the filter
 away, so it is shown. The governor's line stays whatever the filter says.
 `armada status` has no filter.
@@ -917,16 +923,22 @@ terminal did. On a quick voyage and an archived one, which have no worktree, `s`
 and `c` say so and do nothing, and so does `s` when the worktree's folder is
 gone from the disk. On the heading of the archived voyages they do nothing.
 
-`s` is no action either: like Enter it runs beside one, and while Enter on
-a voyage or `s` opens something, neither does anything more. Opening the governor, with `g` or
-Enter on its line, is an action, so it can run at the same time as either: `g`
-and `s` pressed at the same moment have left the tree a sliver, with the shell
-beside the governor. What `s` or `c` has to say while an action runs stands
-under the line that names the action, until the action ends.
+`s` is no action either: like Enter it runs beside one, and while Enter on a
+voyage or `s` opens something, neither does anything more. Opening the
+governor, with `g` or Enter on its line, is an action, so it can run at the
+same time as either: `g` and `s` pressed at the same moment have left the tree
+a sliver, with the shell beside the governor. What `s` or `c` has to say while
+an action runs stands under the line that names the action, until the action
+ends.
 
-Keys: up and down (or `k` and `j`) move over the governor's line, the voyages'
-and the heading of archived voyages that fold, and pass over the agents' lines
-as over the headings. Right (or `l`) on a voyage's line steps into the voyage,
+**The keys.** Enter, `s` and `c` act as above, `/` filters, `n` starts a
+voyage, `p` pauses the selected one, `a` archives it, `f` forgets it, `d`
+deletes it, `g` opens the governor, `v` turns verbose mode on and off, `q` or
+Esc quits.
+
+Up and down (or `k` and `j`) move over the governor's line, the voyages' and
+the heading of archived voyages that fold, and pass over the agents' lines as
+over the headings. Right (or `l`) on a voyage's line steps into the voyage,
 onto its first agent's line, and left (or `h`) on an agent's line steps back
 out onto its voyage's. On other lines they do nothing, as on a voyage's line
 with no agents' lines under it: a paused, archived or quick voyage's. On an
@@ -936,35 +948,48 @@ out. So right and left change between the voyages and a voyage's agents, and
 up and down never do. Only right steps into a voyage: a refresh keeps the
 selection on an agent's line, but neither a refresh, a filter nor a new voyage
 puts it on one. On an agent's line `s`, `c`, `p`, `a`, `f` and `d` act on its
-voyage. Enter, `s` and `c` as above, `/` filters, `n` starts a voyage, `p`
-pauses the selected one, `a` archives it, `f` forgets it, `d` deletes it, `g`
-opens the governor, `v` turns verbose mode on and off, `q` or Esc quits. Under
-the tree they stand in three groups, a line each, with a label in front: `nav:`
-for getting around, `↑↓←→ move` for all four arrows, verbose mode and quitting,
-`governor:` for the governor's keys, `g open · s shell · c path · p pause · d
-end`, when the tree has a governor, and `voyage:` for the voyages' in the order
-of their lives, with deleting last. The keys start in one column, after the
-longest label, and a group that is too long for the pane wraps within itself,
-under its first key. While the screen has news of an update, `u` goes through it
-with Claude and Esc puts it away, see Updates. `n` starts a voyage at once, from
-the default base, without a name and with no letter for the admiral: it asks for
-nothing, as the admiral names the voyage when the user has said what it is for.
-A voyage is given a name from the start with `armada new <name>`. In Rex a new
-voyage is shown at once, as Enter would show it, with the admiral's pane
-focused; so is a resumed one. `p` asks first, "Pause <name>? Its agents stop.",
-and only `y` pauses. `d` asks too, with the question `armada delete` puts, and
-`a` with the one `armada archive` puts. A key on a voyage in the wrong state,
-such as `p` on an archived one, asks nothing: the line under the tree says which
-step comes first. `f` asks too, "Forget <name>? It leaves the tree, and nothing
-is deleted: armada forget --undo brings it back.", though forgetting loses
-nothing: a voyage that leaves the tree by a slip of the key is hard to see. One
-action runs at a time; the line under the tree says what is under way, and then
-how it went, with `✓` in front when it went well and `✗` when it did not, and an
-empty line before the keys. Esc takes that line away, before it clears a filter,
-hides the news or quits, and while the line is there the keys say `esc clear`
-and `q quit`. Quitting closes the agents' panes beside the tree, the governor's
-too, as they belong to it, hides the shells there, and stops no session. Panes
-that `armada open` made from a shell stay until the user closes them.
+voyage.
+
+Under the tree the keys stand in three groups, a line each, with a label in
+front:
+
+- `nav:` for getting around, `↑↓←→ move` for all four arrows, verbose mode and
+  quitting.
+- `governor:` for the governor's keys,
+  `g open · s shell · c path · p pause · d end`, when the tree has a governor.
+- `voyage:` for the voyages', in the order of their lives, with deleting last.
+
+They start in one column, after the longest label, and a group that is too
+long for the pane wraps within itself, under its first key. While the screen
+has news of an update, `u` goes through it with Claude and Esc puts it away,
+see Updates.
+
+`n` starts a voyage at once, from the default base, without a name and with no
+letter for the admiral: it asks for nothing, as the admiral names the voyage
+when the user has said what it is for. A voyage is given a name from the start
+with `armada new <name>`. In Rex a new voyage is shown at once, as Enter would
+show it, with the admiral's pane focused; so is a resumed one.
+
+These ask first, and only `y` goes ahead:
+
+- `p`: "Pause <name>? Its agents stop."
+- `a` and `d`: the questions that `armada archive` and `armada delete` put.
+- `f`: "Forget <name>? It leaves the tree, and nothing is deleted: armada
+  forget --undo brings it back." Forgetting loses nothing, but a voyage that
+  leaves the tree by a slip of the key is hard to see.
+
+A key on a voyage in the wrong state, such as `p` on an archived one, asks
+nothing: the line under the tree says which step comes first.
+
+One action runs at a time; the line under the tree says what is under way, and
+then how it went, with `✓` in front when it went well and `✗` when it did not,
+and an empty line before the keys. Esc takes that line away, before it clears
+a filter, hides the news or quits, and while the line is there the keys say
+`esc clear` and `q quit`.
+
+Quitting closes the agents' panes beside the tree, the governor's too, as they
+belong to it, hides the shells there, and stops no session. Panes that
+`armada open` made from a shell stay until the user closes them.
 
 `v` is verbose mode. The lines of keys under the tree become a list, a line
 or a few per key, of what it does, whether it asks first and what is kept.
@@ -1003,15 +1028,14 @@ screen finds in its state when it starts, the transcript says it where it can:
 for one between turns, from the end of its last turn; for one in a turn, from
 its last prompt, or for a role at work from when it was told of its letter. A
 stopped agent shows its time once the screen has seen it stop. Without verbose
-mode only a role at work says for how long, as before. The governor gets its
-time in its state and nothing more. The detail lines cannot be selected, and
-the filter works as before. Only `v` leaves verbose mode: Esc does as it does
-without it, clearing a filter, putting news away or quitting, and `?` does
-nothing. The tree takes the room first, as it does with the short lines of
-keys, and the list of keys gets what is left: cut where it ends, with a last
-line `…` that says so, or, when that leaves no line of it, the short lines of
-keys in its place. The screen starts without verbose mode, and `armada status`
-never shows it.
+mode only a role at work says for how long. The governor gets its time in its
+state and nothing more. The detail lines cannot be selected, and the filter
+works as without it. Only `v` leaves verbose mode: Esc does as it does without
+it, clearing a filter, putting news away or quitting. The tree takes the room
+first, as it does with the short lines of keys, and the list of keys gets what
+is left: cut where it ends, with a last line `…` that says so, or, when that
+leaves no line of it, the short lines of keys in its place. The screen starts
+without verbose mode, and `armada status` never shows it.
 
 Verbose mode costs the refresh nothing it waits for, and nothing at all
 while it is off. It asks only about the voyages whose lines are shown, not
@@ -1303,7 +1327,7 @@ For the agents. Inside a voyage's worktree the worktree names the voyage:
 | Command | Does |
 | --- | --- |
 | `armada guide [role]` | Prints a role's guide from its file, and without a role the admiral's, each with what Armada adds, see The guide under Roles. When the governor's own session asks for its guide, Armada notes that it read it, see The governor. |
-| `armada send <to> <file>` | Files a letter to a role, the admiral or the governor, and tells it so, see Letters. `-` reads the letter from stdin. `--voyage <name>` names the voyage from outside its worktree. It prints the letter's number, where it is and what was done with its reader. If a role does not start or continue, the letter stays in the inbox and Armada says so. A role that is started gets its pane where a tab shows the voyage; continuing closes the pane an agent had, so Armada opens it again in the same place. |
+| `armada send <to> <file>` | Files a letter to a role, the admiral or the governor, and tells it so, see Letters. `-` reads the letter from stdin. `--voyage <name>` names the voyage from outside its worktree. It prints the letter's number, where it is and what was done with its reader. |
 | `armada inbox` | Prints the caller's unread letters and marks them read, see Letters. With none it says so. |
 | `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the admiral's guide says to change the name and the branch with this command only, and the guides of the roles it directs leave the branch alone. |
 | `armada pr [number]` | Records the voyage's pull request, so the tree shows it. Without a number it looks up the branch's PR with `gh`. `--voyage <name>` names the voyage from outside its worktree, as the governor does for a quick one. |
@@ -1385,10 +1409,9 @@ The worktree is `.armada/voyages/<id>/worktree/`, on the voyage's branch, and
 older voyage may still have `.armada/worktrees/<id>`: it keeps the path its
 `voyage.json` records, and nothing moves it. Every worktree in either place is
 Armada's, and a new voyage takes no id that a worktree left behind in
-`.armada/worktrees/` has.
-Neither the worktree nor the folder carries the name, so a rename moves
-nothing an agent was told about: Claude Code ties a session to the folder
-it runs in, and a moved worktree could not be resumed.
+`.armada/worktrees/` has. Neither the worktree nor the folder carries the
+name, so a rename moves nothing an agent was told about: Claude Code ties a
+session to the folder it runs in, and a moved worktree could not be resumed.
 
 The base, what the branch starts from, is the default branch of the remote
 `origin` as git knows it (`origin/HEAD`). Where git does not know it, the base
@@ -1421,7 +1444,7 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | Continue a session | `claude rm <id>`, then `claude --bg --resume <session id> -- <prompt>` | Same id, same conversation. Without `rm` it starts a copy. | |
 | Continue with a pane attached | The same, then `claude attach <id>` in a new pane | `claude rm` closes the pane, and the tab when it was the only pane. The new pane shows the whole conversation. | |
 | Merge a new default into a changed role file | `git merge-file -p <ours> <original> <theirs>` | Exits with the number of conflicts, and prints the merged text. Changes on lines next to each other count as a conflict. | |
-| Hand a running session a prompt | `claude --resume <session id> <prompt>` in a pseudo-terminal, in the session's folder | Prints "Sent your prompt" after about 3 seconds. Armada takes those words as the sign that it worked, and anything else within 20 seconds as a failure. A session in the middle of a command reads the prompt when the command is done and goes on with its work, or, by one agent's account, has the command moved to the background and reads the prompt during it. An idle one takes a turn. Hanging up then ends the command and leaves the session as it was. Not tried: a session attached in a Rex pane, one on a permission prompt, and one whose process Claude Code ended by itself. | 2026-12-17, 2.1.351 |
+| Hand a running session a prompt | `claude --resume <session id> <prompt>` in a pseudo-terminal, in the session's folder | Prints "Sent your prompt" after about 3 seconds. One that works reads it and goes on, an idle one takes a turn, see A prompt handed over below. | 2026-12-17, 2.1.351 |
 | Stop a session | `claude stop <id>` | Listed only with `--all`, with state `stopped`. A new prompt after `claude rm` continues the conversation. | |
 | Restart a session | `claude rm <id>`, then `claude --bg --resume <session id>`, with no prompt | Listed again as idle, with its conversation and no new turn. | |
 | A branch's PR | `gh pr list --head <branch> --state all --json number,state` | An empty list for a branch without one. | |
@@ -1429,7 +1452,7 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | Edit in a voyage's worktree | The same setting, with `claude --bg` started in the main checkout | The session writes and edits files in a voyage's worktree. | 2026-12-20, 2.1.353 |
 | A quick voyage on its branch | `git --no-optional-locks rev-list --count refs/heads/<branch> --not <base> --` | The commits that the branch has and its local base lacks: none once it has landed there. The branch is named in full, as git takes a bare name for a tag of the same name. | 2026-12-20 |
 | A worktree's work | `git --no-optional-locks status --porcelain=v2 --branch` | One command: a line for each changed or new file, and `# branch.ab +<ahead> -<behind>` when the branch has an upstream. Without one, `git --no-optional-locks rev-list --count <branch> --not --remotes` counts what no remote has. A plain `git status` refreshes the index and takes `.git/index.lock` to do it: every 3 seconds that made one in six of an agent's `git add` fail. | 2026-12-19 |
-| When a session's turn started, or its last turn ended | The last line of `projects/<folder>/<session id>.jsonl` under Claude Code's folder that is a prompt, or a turn's end | A prompt has `"type":"user"`, no `isMeta`, and text for its `message.content`, as a string or in blocks of type `text`; a tool's result is a user's line too, with blocks of type `tool_result`. A letter handed to a session is a prompt like any other. A turn's end has `"type":"system"` and `"subtype":"turn_duration"`. Claude Code goes on writing the file between turns, such as a `pr-link` line, and one governor's file was changed an hour after its last line: so the file's time of change says nothing. Armada reads the last 8 MB: a turn that started or ended before them has no time. Not made for others to read: what is not as expected is left out. | 2026-12-19, 2.1.353 |
+| When a session's turn started, or its last turn ended | The last line of `projects/<folder>/<session id>.jsonl` under Claude Code's folder that is a prompt, or a turn's end | A prompt has `"type":"user"`, no `isMeta`, and text for its `message.content`. A turn's end has `"type":"system"` and `"subtype":"turn_duration"`. See The transcript below. | 2026-12-19, 2.1.353 |
 | Whether a session has a process | `claude agents --json --all` | One with a process has a `pid` and a `status`; one that is `done` and has none has neither. So a session runs when it has a status. | 2026-12-17, 2.1.351 |
 | After a reboot | `claude agents --json --all`, `claude attach <id>` | Sessions that had ended their turn are still listed as `done`, with no status and no process, and attaching shows the whole conversation. One that had been removed comes back from its transcript with the restart above. | 2026-12-16 |
 | Shared worktree | Sessions started inside one worktree | Both write there; `claude rm` leaves the worktree. | |
@@ -1441,7 +1464,7 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | Open a shell | `rex api call -s <session> session.new_split <json>`, with the folder as `cwd` in the block's `options` | The user's shell runs in the pane, in that folder, as with `rex split`, which opens a pane beside a pane only. This opens it beside a split too, and takes the space from that alone: no other pane moves. | 2026-12-23, Rex 1.0.1 |
 | The share a pane gets | `ratio` and `--ratio` | A first guess. The user drags borders, and Rex's app can balance the splits of a tab (`pane.balance`), which the server never does by itself: a tab of the user's stood at half and half between the tree and the admiral, with no border dragged. | 2026-12-23, Rex 1.0.1 |
 | Close panes | `rex block close <block>...` | The sessions keep running. What else runs in the pane ends, also the command itself when it is run there. | 2026-12-22, Rex 1.0.1 |
-| Hide a pane | `rex api call -s <session> session.float_block <json>`, then `session.set_layer_state` with `"state":"minimized"` | Rex's command line has no command for it. The pane leaves the tab's layout for a layer of its own. What runs in it goes on, and `rex window ls` lists it with its label, in a layer whose `kind` is `floating`. That listing names the session, as `session_id`. When the tab's last pane that is not hidden ends, Rex takes a hidden one out of its minimized state. So it does in a tab that is not the active one, when a pane that had the focus after the hidden one closes: Armada closes the agents' panes first and hides the shell last. Not seen: how the app draws a minimized layer. | 2026-12-22, Rex 1.0.1 |
+| Hide a pane | `rex api call -s <session> session.float_block <json>`, then `session.set_layer_state` with `"state":"minimized"` | The pane leaves the tab's layout for a layer of its own, and what runs in it goes on, see A hidden pane below. | 2026-12-22, Rex 1.0.1 |
 | Put a pane back | `rex api call -s <session> session.move_block <json>` | Puts a pane beside another one of the session, also in another tab, whether it floats or not. `ratio` is the share of the part before the border. A pane with the focus keeps it. It takes no split to put the pane beside. There Armada opens a pane that sleeps for a minute with `session.new_split`, moves the shell next to it and closes it, so that the shell has its place. It is closed also when the move fails. | 2026-12-23, Rex 1.0.1 |
 | Copy a text | OSC 52: `ESC ] 52 ; c ; <base64> BEL`, written by the screen | In a Rex pane the text is on the Mac's clipboard: `pbpaste` printed it. | 2026-12-22, Rex 1.0.1 |
 | Relabel a pane | `rex block rename <block> <label>` | The pane is listed under its new label. | 2026-12-15 |
@@ -1454,9 +1477,35 @@ makes the changes of its quick voyages there, on their branches, so it gets the
 setting that lifts this, on every start and every resume. No voyage's agent
 gets it.
 
-`claude --bg` refuses to start in a folder Claude Code does not trust yet,
-and says to run `claude` there once. Armada passes that message on. Trust
-follows the repo, not the path: a session starts without a question in a
+**A prompt handed over.** Armada takes the words "Sent your prompt" as the
+sign that it worked, and anything else within 20 seconds as a failure. A
+session in the middle of a command reads the prompt when the command is done
+and goes on with its work, or, by one agent's account, has the command moved
+to the background and reads the prompt during it. Hanging up then ends the
+command and leaves the session as it was. Not tried: a session attached in a
+Rex pane, one on a permission prompt, and one whose process Claude Code ended
+by itself.
+
+**The transcript.** The text of a prompt is a string or stands in blocks of
+type `text`; a tool's result is a user's line too, with blocks of type
+`tool_result`. A letter handed to a session is a prompt like any other. Claude
+Code goes on writing the file between turns, such as a `pr-link` line, and one
+governor's file was changed an hour after its last line: so the file's time of
+change says nothing. Armada reads the last 8 MB: a turn that started or ended
+before them has no time. The file is not made for others to read: what is not
+as expected is left out.
+
+**A hidden pane.** Rex's command line has no command to hide one.
+`rex window ls` lists it with its label, in a layer whose `kind` is
+`floating`. That listing names the session, as `session_id`. When the tab's
+last pane that is not hidden ends, Rex takes a hidden one out of its minimized
+state. So it does in a tab that is not the active one, when a pane that had
+the focus after the hidden one closes: Armada closes the agents' panes first
+and hides the shell last. Not seen: how the app draws a minimized layer.
+
+**Trust.** `claude --bg` refuses to start in a folder Claude Code does not
+trust yet, and says to run `claude` there once. Armada passes that message on.
+Trust follows the repo, not the path: a session starts without a question in a
 worktree of a trusted repo, in the voyage's folder at
 `.armada/voyages/<id>/worktree/`, under `.armada/worktrees/` or outside the
 repo. A new repo below trusted folders is refused, in its `.claude/worktrees/`
@@ -1559,17 +1608,16 @@ tests only:
 - The watch on a real event: a review, a comment, a merge or a close.
 - A governor on its guide of quick voyages, beyond the trial. On 2026-12-21,
   with the build of a9e0df6, a session that had read the guide, in a scratch
-  repo with no remote and an uncommitted change of the user's in the
-  checkout, was asked for a typo fix. It ran `git status`, named the file and
-  asked before it made a branch. On "leave them" it made the branch,
-  committed its own file alone, ran `armada record --base main`, wrote
-  `summary.md` and stopped on the branch, and the tree read
-  `· quick · on its branch`. With the default branch moved, on "land it" it
-  asked about the file again, and on "stash them" it stashed under a name,
-  rebased, fast-forwarded and brought the summary up to date, and the tree
-  read `· quick`. Not tried: "open a PR" and a merged PR, the answers
-  "commit them" and something else, a rebase with a conflict, and a quick
-  voyage paused, archived and deleted from the screen.
+  repo with no remote and an uncommitted change of the user's in the checkout,
+  was asked for a typo fix. It ran `git status`, named the file and asked
+  before it made a branch. On "leave them" it made the branch, committed its
+  own file alone, ran `armada record --base main`, wrote `summary.md` and
+  stopped on the branch, and the tree read `· quick · on its branch`. With the
+  default branch moved, on "land it" it asked about the file again, and on
+  "stash them" it stashed under a name, rebased, fast-forwarded and brought
+  the summary up to date, and the tree read `· quick`. Not tried: "open a PR"
+  and a merged PR, the answers "commit them" and something else, a rebase with
+  a conflict, and a quick voyage paused, archived and deleted from the screen.
 - The admiral on the one yes, beyond a trial on paper. On 2026-12-21, on this
   change as it was before its last fixes, three fresh sessions read the guide
   and wrote out what they would do: for a small change, for a large one with
@@ -1617,7 +1665,6 @@ Follow-ups:
   and the admiral checks `armada status` itself. A way to leave a waiting
   watch out of what counts as at work would settle that, and let
   `armada pause --idle` pause the voyage.
-
 - **An upgrader:** numbered steps from one layout of `.armada/` to the next,
   run in order, each safe to run twice, keeping what it changes as an update
   keeps role files, and told in the news. A step never moves what a running
