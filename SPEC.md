@@ -835,10 +835,11 @@ loses nothing. While it works, the line under the tree says "Opening <name>…",
 or "Resuming <name>…" when the voyage is resumed first, as that takes seconds.
 An agent that could not be brought back, as one whose role is turned off or
 gone, does not keep the voyage from being shown: the line says which and why.
-Only when the resume fails altogether, as without the voyage's branch, is
-nothing shown. Enter is no action: it runs beside one, so that a voyage can be
-shown while another is paused, and both are then said, a line each. On a
-voyage whose agents run it only shows them:
+Only when the resume fails altogether, as without the voyage's branch, or
+leaves no agent with a session to show, is the voyage not shown, and what is
+beside the tree stays. Enter is no action: it runs beside one, so that a
+voyage can be shown while another is paused, and both are then said, a line
+each. On a voyage whose agents run it only shows them:
 
 ```text
 ┌─────────────┬────────────────────┬──────────────┐
@@ -1077,8 +1078,9 @@ with `claude attach`, and leaving the session returns to the tree. `s` opens
 nothing there, and says that a shell pane needs Rex. A voyage that Enter
 resumes there is not attached: Enter again does that. When an agent could not
 be brought back it would not be the next time either, so Enter then attaches
-to the selected agent, or to the admiral when the selected one is not back, if
-that ran before, and what went wrong is said when the session is left.
+to the selected agent, or to the admiral when the selected one is the one that
+could not be brought back, if that ran before, and what went wrong is said
+when the session is left.
 
 ## Roles
 

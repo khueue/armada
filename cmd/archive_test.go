@@ -387,3 +387,25 @@ func TestShownWithoutAnAgent(t *testing.T) {
 		})
 	}
 }
+
+// A voyage none of whose agents came back has nothing to show: it takes no
+// other voyage's place, and only why they did not is said.
+func TestNothingToShowLeavesTheOther(t *testing.T) {
+	dir, _ := started(t, "one")
+	calls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside("l=admiral · two", "s="+shellLabel(dir, "two")))
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	must(t, dir, "new", "two", "--base", "main")
+	fakeclaude.SetSessions(t, "bbbbbbbb "+done)
+	os.Remove(filepath.Join(dir, ".armada", "roles", "admiral.md"))
+	calls()
+	err := screenActions(dir, true).Open("one", "admiral")
+	if err == nil || !strings.Contains(err.Error(), `admiral: no role "admiral"`) || strings.Contains(err.Error(), "no running session") {
+		t.Errorf("enter: %v", err)
+	}
+	refused(t, `admiral: no role "admiral"`, dir, "open", "one")
+	if got := calls(); got != "" {
+		t.Errorf("rex calls: %s", got)
+	}
+}

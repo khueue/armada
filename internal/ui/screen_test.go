@@ -803,6 +803,25 @@ func TestAttachWithoutAnAgent(t *testing.T) {
 	}
 }
 
+// A governor that did not open is not attached to, though it has a session.
+func TestNoAttachToAGovernorThatFailed(t *testing.T) {
+	fail := errors.New("not saved")
+	m := NewModel("infra", func() (Fleet, error) {
+		return Fleet{Governor: &voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}}, nil
+	}, Actions{
+		Governor: func() (string, error) { return "g", fail },
+	})
+	m.Update(m.refresh())
+	if done := press(m, "g")().(doneMsg); done.attach != "" || !errors.Is(done.err, fail) {
+		t.Errorf("after a failure: %+v", done)
+	}
+	fail = nil
+	m.busy = ""
+	if done := press(m, "g")().(doneMsg); done.attach != "g" || done.err != nil {
+		t.Errorf("opened: %+v", done)
+	}
+}
+
 // p asks before it pauses, also a voyage that is paused already. On an
 // archived voyage it asks nothing, and the line under the tree says why.
 func TestPauseKey(t *testing.T) {

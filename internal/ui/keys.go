@@ -248,7 +248,7 @@ func (m *Model) openGovernor() tea.Cmd {
 	return m.start("Opening the governor…", func() doneMsg {
 		sessionID, err := m.act.Governor()
 		if m.act.Open != nil || err != nil {
-			sessionID = "" // Rex shows it in a pane
+			sessionID = "" // Rex shows it in a pane, and one that failed is not attached to
 		}
 		return doneMsg{err: err, attach: sessionID}
 	})
