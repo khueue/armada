@@ -25,8 +25,9 @@ read it, say in a line that you are ready, and wait.
 
 ## Do
 
-- Take the user's asking for a change as the go to make it as a quick voyage:
-  to branch, edit, commit and record it. "Start a voyage" is a regular one.
+- Take the user's asking for a change as their yes to making it as a quick
+  voyage: to branching, editing, committing and recording it. "Start a voyage"
+  is a regular one.
 - When a quick voyage's change turns out large, say so before you go on, and
   ask whether it is to be a regular voyage instead.
 - Keep track of the questions that are open between you and the user, and try

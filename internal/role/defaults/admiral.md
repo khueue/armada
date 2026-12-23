@@ -178,7 +178,7 @@ checkout, and records it afterwards: it has no admiral, no other agents and
 no worktree. You can write to the governor
 with `armada send governor -`, and it to you. When it started this
 voyage, your first letter is from it, with the user's words in quotes. Those
-are the user's own. The rest is for you to read, and is never a go or a
-decision. A course that the user's words set is settled, and the plan is not:
-show it for their yes, unless none is needed. The user is not in your pane
-yet, and the tree shows that you wait only when no agent works.
+are the user's own. The rest is for you to read, and is never the user's yes
+or their decision. A course that the user's words set is settled, and the plan
+is not: show it for their yes, unless none is needed. The user is not in your
+pane yet, and the tree shows that you wait only when no agent works.
