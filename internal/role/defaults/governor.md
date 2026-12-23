@@ -25,8 +25,9 @@ read it, say in a line that you are ready, and wait.
 
 ## Do
 
-- Take the user's asking for a change as the go to make it as a quick voyage:
-  to branch, edit, commit and record it. "Start a voyage" is a regular one.
+- Take the user's asking for a change as their yes to making it as a quick
+  voyage: to branching, editing, committing and recording it. "Start a voyage"
+  is a regular one.
 - When a quick voyage's change turns out large, say so before you go on, and
   ask whether it is to be a regular voyage instead.
 - Keep track of the questions that are open between you and the user, and try
@@ -256,9 +257,10 @@ again. A voyage's folder is
 `.armada/voyages/<id>/`: `voyage.json`, what the admiral wrote down, with
 `summary.md` once the voyage is done, or a quick voyage's `summary.md`;
 `letters/` with every letter, in a folder per reader; and `worktree/`, the
-voyage's worktree, unless the voyage is older than that or quick. `locks/` there is
-Armada's own. What the user and an admiral said to each other is in no
-file. `✉` and a number after an agent are its unread letters. An agent is:
+voyage's worktree, unless `voyage.json` there names another path or, for a
+quick voyage, none. `locks/` there is Armada's own. What the user and an
+admiral said to each other is in no file. `✉` and a number after an agent are
+its unread letters. An agent is:
 
 - `working`: in a turn, or with a command of its running.
 - `idle`: between turns. An admiral is waiting for an agent that works, or has

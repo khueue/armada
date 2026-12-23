@@ -106,12 +106,11 @@ func TestDelete(t *testing.T) {
 	}
 
 	// status names Armada's worktrees that have no voyage, and only those:
-	// in a voyage's folder, and where older voyages have them.
+	// in a voyage's folder and nowhere else.
 	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "x", filepath.Join(dir, ".armada", "worktrees", "lost"))
 	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "y", filepath.Join(dir, ".claude", "worktrees", "other"))
 	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "z", filepath.Join(dir, ".armada", "voyages", "gone", "worktree"))
 	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "w", filepath.Join(dir, ".armada", "voyages", "gone", "other"))
-	want = "No voyages.\nWorktree without a voyage: " + filepath.Join(".armada", "voyages", "gone", "worktree") +
-		"\nWorktree without a voyage: " + filepath.Join(".armada", "worktrees", "lost") + "\n"
+	want = "No voyages.\nWorktree without a voyage: " + filepath.Join(".armada", "voyages", "gone", "worktree") + "\n"
 	says(t, want, dir, "status")
 }

@@ -83,12 +83,6 @@ type Voyage struct {
 	Quick bool `json:"quick,omitzero"`
 	// State is Open, Paused or Archived.
 	State string `json:"state,omitempty"`
-	// Closed is read from a voyage.json written before State, and never
-	// written: see read. A stopgap, to go when the upgrader comes.
-	Closed bool `json:"closed,omitzero"`
-	// fromClosed says that State was read from Closed, and so from whether
-	// the worktree is there.
-	fromClosed bool
 	// Forgotten is set on a paused or archived voyage that the user has
 	// taken off the tree. Nothing of it is gone.
 	Forgotten bool `json:"forgotten,omitzero"`

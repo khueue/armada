@@ -378,8 +378,7 @@ func TestNewID(t *testing.T) {
 		}
 	}
 
-	// The time to the second; a letter more when a voyage's folder, or a
-	// worktree an older voyage left behind in .armada/worktrees, has it.
+	// The time to the second; a letter more when a voyage's folder has it.
 	if got := NewID(root, now); got != "261215-104230" {
 		t.Errorf("a free second: %s", got)
 	}
@@ -387,14 +386,10 @@ func TestNewID(t *testing.T) {
 	if got := NewID(root, now); got != "261215-104230a" {
 		t.Errorf("with the second taken: %s", got)
 	}
-	taken(filepath.Join(root, OldWorktreeOf("261215-104230a")))
-	if got := NewID(root, now); got != "261215-104230b" {
-		t.Errorf("with a worktree in the way: %s", got)
-	}
 
 	// With every letter taken the id is still one nothing has, and a name
 	// a voyage can go by.
-	for _, letter := range "bcdefghijklmnopqrstuvwxyz" {
+	for _, letter := range "abcdefghijklmnopqrstuvwxyz" {
 		taken(FolderOf(root, "261215-104230"+string(letter)))
 	}
 	got := NewID(root, now)
@@ -446,8 +441,8 @@ func TestSaveAndFind(t *testing.T) {
 			t.Errorf("voyage.json has no %q: %s", key, data)
 		}
 	}
-	if strings.Contains(string(data), root) || strings.Contains(string(data), "closed") {
-		t.Errorf("voyage.json holds the repo's folder, or a closed that is not so: %s", data)
+	if strings.Contains(string(data), root) {
+		t.Errorf("voyage.json holds the repo's folder: %s", data)
 	}
 	if info, err := os.Stat(filepath.Join(v.Folder, "letters")); err != nil || !info.IsDir() {
 		t.Errorf("the letters folder: %v", err)
@@ -667,29 +662,20 @@ func TestChange(t *testing.T) {
 	}
 }
 
-// A voyage.json from before State says "closed": such a voyage is paused
-// while its worktree is there and archived when it is gone, and the next
-// change writes State in place of "closed". A stopgap, until the upgrader.
-func TestClosedIsRead(t *testing.T) {
+// A field Armada does not know says nothing, and the next change leaves it
+// out. A record without a state is an open voyage's.
+func TestUnknownField(t *testing.T) {
 	root := t.TempDir()
-	base := filepath.Join(root, folder.Name, "voyages")
-	testkit.Write(t, filepath.Join(base, "a", "voyage.json"), `{"name":"kept","worktree":"w/a","closed":true}`)
-	testkit.Write(t, filepath.Join(base, "b", "voyage.json"), `{"name":"gone","worktree":"w/b","closed":true}`)
-	testkit.Write(t, filepath.Join(base, "c", "voyage.json"), `{"name":"open"}`)
-	if err := os.MkdirAll(filepath.Join(root, "w", "a"), 0o755); err != nil {
-		t.Fatal(err)
+	file := filepath.Join(FolderOf(root, "a"), "voyage.json")
+	testkit.Write(t, file, `{"name":"one","worktree":"w/a","closed":true}`)
+	v, err := Find(root, "one")
+	if err != nil || v.State != Open {
+		t.Fatalf("got %+v, %v", v, err)
 	}
-	for name, want := range map[string]string{"kept": Paused, "gone": Archived, "open": Open} {
-		v, err := Find(root, name)
-		if err != nil || v.State != want || v.Closed {
-			t.Errorf("%s: %+v, %v, want %s", name, v, err, want)
-		}
-	}
-	v, _ := Find(root, "kept")
 	if err := v.Change(func(v *Voyage) { v.PR = 3 }); err != nil {
 		t.Fatal(err)
 	}
-	if got := testkit.Read(t, filepath.Join(base, "a", "voyage.json")); strings.Contains(got, "closed") || !strings.Contains(got, `"state": "paused"`) {
+	if got := testkit.Read(t, file); strings.Contains(got, "closed") || !strings.Contains(got, `"state": "open"`) {
 		t.Errorf("written again: %s", got)
 	}
 }
@@ -714,7 +700,7 @@ func TestCreatedAt(t *testing.T) {
 func TestIsWorktree(t *testing.T) {
 	for rel, want := range map[string]bool{
 		WorktreeOf("261215-104230"):                               true,
-		OldWorktreeOf("261215-104230"):                            true,
+		filepath.Join(".armada", "worktrees", "261215-104230"):    false,
 		filepath.Join(".armada", "voyages", "261215-104230", "x"): false,
 		filepath.Join(".armada", "voyages", "worktree"):           false,
 		filepath.Join(".claude", "worktrees", "261215-104230"):    false,
@@ -723,6 +709,40 @@ func TestIsWorktree(t *testing.T) {
 	} {
 		if got := IsWorktree(rel); got != want {
 			t.Errorf("IsWorktree(%s) = %v", rel, got)
+		}
+	}
+}
+
+// A voyage is resumed before it is shown when it is not open, or when its
+// admiral, or an agent that owes a letter, does not run. A letter that was
+// read and not answered is owed as an unread one is.
+func TestNeedsResume(t *testing.T) {
+	runs := claude.Session{Status: "idle"}
+	both := map[string]claude.Session{"a": runs, "s": runs}
+	noSurveyor := map[string]claude.Session{"a": runs, "s": {State: "done"}} // listed, without a process
+	letter := mail("surveyor")
+	answered := append(mail("surveyor"), Letter{Number: 2, From: "surveyor", To: "admiral"})
+	for _, c := range []struct {
+		when     string
+		v        Voyage
+		surveyor Agent
+		sessions map[string]claude.Session
+		want     bool
+	}{
+		{"all run", Voyage{State: Open, Letters: letter}, Agent{SessionID: "s"}, both, false},
+		{"the admiral is gone", Voyage{State: Open}, Agent{SessionID: "s"}, map[string]claude.Session{"s": runs}, true},
+		{"a letter not read", Voyage{State: Open, Letters: letter}, Agent{SessionID: "s"}, noSurveyor, true},
+		{"a letter read and not answered", Voyage{State: Open, Letters: letter}, Agent{SessionID: "s", Read: 1, CountAtRead: 1}, noSurveyor, true},
+		{"a letter answered", Voyage{State: Open, Letters: answered}, Agent{SessionID: "s", Read: 1, CountAtRead: 1}, noSurveyor, false},
+		{"never got a letter", Voyage{State: Open}, Agent{SessionID: "s"}, noSurveyor, false},
+		{"never started", Voyage{State: Open, Letters: letter}, Agent{}, noSurveyor, false},
+		{"paused", Voyage{State: Paused}, Agent{SessionID: "s"}, both, true},
+		{"archived", Voyage{State: Archived}, Agent{SessionID: "s"}, both, true},
+		{"quick and paused", Voyage{State: Paused, Quick: true}, Agent{SessionID: "s"}, nil, false},
+	} {
+		c.v.Agents = map[string]Agent{"admiral": {SessionID: "a"}, "surveyor": c.surveyor}
+		if got := c.v.NeedsResume(c.sessions); got != c.want || c.v.View(c.sessions).NeedsResume != c.want {
+			t.Errorf("%s: %v, want %v", c.when, got, c.want)
 		}
 	}
 }

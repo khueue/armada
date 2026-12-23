@@ -28,7 +28,7 @@ func TestStatusJSON(t *testing.T) {
 	write(t, worktree, "surveyor")
 	must(t, worktree, "pr", "12")
 	// A worktree without a voyage is in the plain tree only.
-	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "x", filepath.Join(dir, ".armada", "worktrees", "lost"))
+	testkit.Git(t, dir, "worktree", "add", "-q", "-b", "x", filepath.Join(dir, ".armada", "voyages", "lost", "worktree"))
 	if out, _ := armada(t, dir, "status"); !strings.Contains(out, "Worktree without a voyage") {
 		t.Errorf("status: %s", out)
 	}
@@ -68,7 +68,7 @@ func TestStatusJSON(t *testing.T) {
 			t.Errorf("status --json has no %q: %s", key, out)
 		}
 	}
-	if strings.Contains(out, filepath.Join("worktrees", "lost")) {
+	if strings.Contains(out, "lost") {
 		t.Errorf("status --json names a worktree without a voyage: %s", out)
 	}
 }

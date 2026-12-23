@@ -22,7 +22,7 @@ func sample() []voyage.View {
 			{Role: "admiral", State: voyage.Idle, SessionID: "s2"},
 			{Role: "surveyor", State: voyage.Working, SessionID: "s3", Since: now.Add(-12 * time.Minute)},
 		}},
-		{ID: "group/two", Name: "group/two", Active: now.Add(-48 * time.Hour), Agents: []voyage.AgentView{
+		{ID: "group/two", Name: "group/two", NeedsResume: true, Active: now.Add(-48 * time.Hour), Agents: []voyage.AgentView{
 			{Role: "admiral", State: voyage.Stopped, SessionID: "s4"},
 		}},
 	}

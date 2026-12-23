@@ -42,7 +42,6 @@ type Entry struct {
 	Action string `json:"action"`
 	From   string `json:"from,omitempty"` // the mark the file had
 	To     string `json:"to,omitempty"`   // the mark of the build's default
-	Was    string `json:"was,omitempty"`  // the role's old name, when the update renamed its file
 }
 
 // Report is what one update did.
@@ -168,10 +167,7 @@ func Run(root, build string, restore bool) (Report, error) {
 		}
 	}
 
-	moved, changed, kept, err := rename(root, rec, Before(root, report.ID))
-	if err != nil {
-		return report, err
-	}
+	changed, kept := false, false // the record, and a file as it was
 	for _, name := range role.Defaults() {
 		fresh, _ := role.Default(name)
 		to := role.Hash(fresh)
@@ -191,7 +187,7 @@ func Run(root, build string, restore bool) (Report, error) {
 
 		file := role.File(root, name)
 		data, err := os.ReadFile(file)
-		entry := Entry{Role: name, To: to, Was: moved[name]}
+		entry := Entry{Role: name, To: to}
 		text := "" // what the file becomes, when it changes
 		switch {
 		case os.IsNotExist(err):
@@ -229,8 +225,7 @@ func Run(root, build string, restore bool) (Report, error) {
 			}
 		}
 		if text != "" {
-			// A file renamed is kept under its old name already.
-			if data != nil && entry.Was == "" {
+			if data != nil {
 				before := Before(root, report.ID)
 				if err := errors.Join(os.MkdirAll(before, 0o755), os.WriteFile(filepath.Join(before, name+".md"), data, 0o644)); err != nil {
 					return report, err
@@ -247,15 +242,13 @@ func Run(root, build string, restore bool) (Report, error) {
 	if !kept {
 		report.ID = ""
 	}
-	done := func(e Entry) bool { return e.Changes() || e.Was != "" }
-	news := !report.SetUp && slices.ContainsFunc(report.Entries, done)
+	news := !report.SetUp && slices.ContainsFunc(report.Entries, Entry.Changes)
 	if news {
 		// What waits for the user is found again at every run, so only
-		// what was done is held for them to read: a file renamed is, also
-		// when it waits.
+		// what was done is held for them to read.
 		unread := Report{ID: report.ID}
 		for _, e := range report.Entries {
-			if done(e) {
+			if e.Changes() {
 				unread.Entries = append(unread.Entries, e)
 			}
 		}
@@ -296,23 +289,13 @@ func (r Report) Waiting() []Entry {
 }
 
 // Line says in a sentence or two what the entries are, for the user to
-// read at a glance. It is "" for none. A file given twice, as one renamed
-// that waits is, counts once.
+// read at a glance. It is "" for none.
 func Line(entries []Entry) string {
 	by := map[string][]string{}
-	var renamed []string
 	for _, e := range entries {
-		if r := e.Was + ".md to " + e.Role + ".md"; e.Was != "" && !slices.Contains(renamed, r) {
-			renamed = append(renamed, r)
-		}
-		if !slices.Contains(by[e.Action], e.Role+".md") {
-			by[e.Action] = append(by[e.Action], e.Role+".md")
-		}
+		by[e.Action] = append(by[e.Action], e.Role+".md")
 	}
 	var did []string
-	if len(renamed) > 0 {
-		did = append(did, "renamed "+List(renamed))
-	}
 	for _, part := range []struct{ action, one, many string }{
 		{Written, "wrote %s", "wrote %s"},
 		{Replaced, "replaced %s with its new default", "replaced %s with their new defaults"},

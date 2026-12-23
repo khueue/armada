@@ -208,9 +208,10 @@ func TestDefaults(t *testing.T) {
 		}
 	}
 
-	// The governor starts, closes and resumes voyages, makes the quick ones
-	// itself and answers questions. It has every tool, the user's connectors
-	// among them: a ticket is read with whatever reads it.
+	// The governor starts, pauses, archives, resumes and forgets voyages,
+	// makes the quick ones itself and answers questions. It has every tool,
+	// the user's connectors among them: a ticket is read with whatever reads
+	// it.
 	governor, _ := Find(root, Governor)
 	if len(governor.Tools) != 0 || !strings.Contains(governor.Guide, "armada new <name> [--base <branch>] -- ") || !strings.Contains(governor.Guide, "armada forget <name>\n") {
 		t.Errorf("the governor: tools %v", governor.Tools)

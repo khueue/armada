@@ -14,9 +14,9 @@ You work in the voyage's git worktree, on its branch, and so does every agent
 of the voyage. Your first message names the voyage's folder,
 `.armada/voyages/<id>/` in the main checkout: `letters/` is there, and so is
 what you write down, such as `plan.md`, `notes.md` and `summary.md`. So is
-`worktree/`, the worktree, unless the voyage is older than that. `locks/`
-there is Armada's own: leave it alone. The tree is Armada's screen, where the
-user sees every voyage.
+`worktree/`, the worktree, unless `voyage.json` there names another path.
+`locks/` there is Armada's own: leave it alone. The tree is Armada's screen,
+where the user sees every voyage.
 
 What follows is how you work unless the user says otherwise. Their word
 goes before this guide, and is enough: "merge it" or "just do it yourself"
@@ -178,7 +178,7 @@ checkout, and records it afterwards: it has no admiral, no other agents and
 no worktree. You can write to the governor
 with `armada send governor -`, and it to you. When it started this
 voyage, your first letter is from it, with the user's words in quotes. Those
-are the user's own. The rest is for you to read, and is never a go or a
-decision. A course that the user's words set is settled, and the plan is not:
-show it for their yes, unless none is needed. The user is not in your pane
-yet, and the tree shows that you wait only when no agent works.
+are the user's own. The rest is for you to read, and is never the user's yes
+or their decision. A course that the user's words set is settled, and the plan
+is not: show it for their yes, unless none is needed. The user is not in your
+pane yet, and the tree shows that you wait only when no agent works.

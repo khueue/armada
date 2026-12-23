@@ -1,14 +1,17 @@
 package cmd
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakerex"
 	"github.com/khueue/armada/internal/testkit"
+	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -194,56 +197,6 @@ func TestArchiveTakesWhatIsLeft(t *testing.T) {
 	}
 }
 
-// A voyage.json from before state says "closed". Each step that changes
-// such a voyage does it, and writes state, also when the step itself moves
-// the worktree that the stopgap reads the state from.
-func TestClosedVoyageSteps(t *testing.T) {
-	dir, worktree := started(t, "one")
-	must(t, dir, "pause", "one")
-	file := filepath.Join(find(t, dir, "one").Folder, "voyage.json")
-	// closed writes the record as one from before state.
-	closed := func() {
-		t.Helper()
-		s := strings.Replace(testkit.Read(t, file), `"state": "paused"`, `"closed": true`, 1)
-		s = strings.Replace(s, `"state": "archived"`, `"closed": true`, 1)
-		if !strings.Contains(s, `"closed": true`) {
-			t.Fatalf("no state to replace: %s", s)
-		}
-		testkit.Write(t, file, s)
-	}
-	written := func(step, want string) {
-		t.Helper()
-		if got := testkit.Read(t, file); strings.Contains(got, "closed") || !strings.Contains(got, `"state": "`+want+`"`) {
-			t.Errorf("after %s: %s", step, got)
-		}
-	}
-
-	closed()
-	must(t, dir, "pause", "one")
-	written("pause", voyage.Paused)
-
-	closed()
-	must(t, dir, "forget", "one")
-	written("forget", voyage.Paused)
-	must(t, dir, "forget", "--undo", "one")
-
-	closed()
-	says(t, "Voyage one archived: its worktree is removed, and its branch and folder stay\n", dir, "archive", "one", "--yes")
-	written("archive", voyage.Archived)
-
-	closed()
-	must(t, dir, "resume", "one")
-	written("resume", voyage.Open)
-	if !testkit.Exists(worktree) {
-		t.Error("resume made no worktree")
-	}
-
-	must(t, dir, "pause", "one")
-	must(t, dir, "archive", "one", "--yes")
-	closed()
-	says(t, "Voyage one deleted\n", dir, "delete", "one", "--yes")
-}
-
 // Enter on an agent's line, in Rex, resumes a paused voyage and shows that
 // agent, not the admiral.
 func TestOpenResumesOnTheAgent(t *testing.T) {
@@ -265,5 +218,219 @@ func TestOpenResumesOnTheAgent(t *testing.T) {
 	}
 	if find(t, dir, "one").State != voyage.Open {
 		t.Error("not resumed")
+	}
+}
+
+// Enter in the screen resumes by the rule of "armada open": an agent that
+// has read its letter, not answered and no longer runs owes a letter, and is
+// brought back. One that has answered is not. In Rex the line under the tree
+// says which it does, and outside Rex Enter itself resumes.
+func TestEnterResumesForALetterOwed(t *testing.T) {
+	dir, worktree := started(t, "one")
+	fakerex.Install(t)
+	fakerex.SetTabs(t, beside())
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	write(t, worktree, "surveyor")
+	by(t, "bbbbbbbb")
+	must(t, worktree, "inbox")
+	by(t, "")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+ended)
+
+	// enter presses Enter on the voyage's line, and returns the screen as it
+	// is then and what Enter does next.
+	enter := func(inRex bool) (string, tea.Cmd) {
+		t.Helper()
+		m := ui.NewModel("repo", screenLoader(dir, inRex, func() bool { return false }), screenActions(dir, inRex))
+		m.Update(m.Init()())
+		_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+		return m.View().Content, cmd
+	}
+	if got, _ := enter(true); !strings.Contains(got, "Resuming one…") {
+		t.Errorf("in Rex, with a letter owed: %s", got)
+	}
+	got, cmd := enter(false)
+	if !strings.Contains(got, "Resuming one…") {
+		t.Fatalf("outside Rex, with a letter owed: %s", got)
+	}
+	calls := fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+ended)
+	if cmd(); !strings.Contains(calls(), "--resume bbbbbbbb-full") {
+		t.Error("outside Rex the surveyor is not brought back")
+	}
+
+	// Once it has answered, it owes nothing.
+	by(t, "bbbbbbbb")
+	stdin = "Done."
+	must(t, worktree, "send", "admiral", "-")
+	by(t, "")
+	if got, _ := enter(true); !strings.Contains(got, "Opening one…") {
+		t.Errorf("in Rex, with nothing owed: %s", got)
+	}
+	if got, _ := enter(false); strings.Contains(got, "Resuming") {
+		t.Errorf("outside Rex, with nothing owed: %s", got)
+	}
+}
+
+// An agent that owes a letter and cannot be brought back, as its role is
+// turned off or has no file, does not keep its voyage from being shown: the
+// others are, and why it did not come back is said. A resume that fails
+// altogether still shows nothing.
+func TestShownWithoutAnAgent(t *testing.T) {
+	for _, c := range []struct{ when, want string }{
+		{"off", `surveyor: role "surveyor" is turned off`},
+		{"gone", `surveyor: no role "surveyor"`},
+	} {
+		t.Run(c.when, func(t *testing.T) {
+			dir, worktree := started(t, "one")
+			calls := fakerex.Install(t)
+			fakerex.SetTabs(t, beside())
+			fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
+			t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+			write(t, worktree, "surveyor")
+			fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+			file := filepath.Join(dir, ".armada", "roles", "surveyor.md")
+			if c.when == "gone" {
+				os.Remove(file)
+			} else {
+				testkit.Write(t, file, strings.Replace(testkit.Read(t, file), "enabled: true", "enabled: false", 1))
+			}
+
+			// In Rex: "armada open", and Enter, also on the agent's own line.
+			calls()
+			if _, err := armada(t, dir, "open", "one"); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("open: %v", err)
+			}
+			if got := calls(); !strings.HasSuffix(got, "focus block:admiral · one\n") {
+				t.Errorf("open shows: %s", got)
+			}
+			for _, role := range []string{"admiral", "surveyor"} {
+				if err := screenActions(dir, true).Open("one", role); err == nil || !strings.Contains(err.Error(), c.want) {
+					t.Errorf("enter on the %s: %v", role, err)
+				}
+				if got := calls(); !strings.HasSuffix(got, "focus block:admiral · one\n") {
+					t.Errorf("enter on the %s shows: %s", role, got)
+				}
+			}
+
+			// Outside Rex Enter attaches to the admiral, and says it too.
+			m := ui.NewModel("repo", screenLoader(dir, false, func() bool { return false }), screenActions(dir, false))
+			m.Update(m.Init()())
+			_, resume := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+			_, next := m.Update(resume())
+			if got := fmt.Sprintf("%T", next()); got != "tea.execMsg" {
+				t.Errorf("enter outside Rex does not attach: %s", got)
+			}
+			if got := m.View().Content; !strings.Contains(got, c.want) {
+				t.Errorf("enter outside Rex: %s", got)
+			}
+
+			// Without its worktree and its branch nothing is resumed or shown.
+			must(t, dir, "pause", "one")
+			must(t, dir, "archive", "one", "--yes")
+			testkit.Git(t, dir, "branch", "-D", find(t, dir, "one").Branch)
+			calls()
+			refused(t, "there is nothing to make it again from", dir, "open", "one")
+			if got := calls(); strings.Contains(got, "focus") {
+				t.Errorf("shown without a worktree: %s", got)
+			}
+		})
+	}
+}
+
+// A voyage none of whose agents came back has nothing to show: it takes no
+// other voyage's place, and only why they did not is said.
+func TestNothingToShowLeavesTheOther(t *testing.T) {
+	dir, _ := started(t, "one")
+	calls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside("l=admiral · two", "s="+shellLabel(dir, "two")))
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	must(t, dir, "new", "two", "--base", "main")
+	fakeclaude.SetSessions(t, "bbbbbbbb "+done)
+	os.Remove(filepath.Join(dir, ".armada", "roles", "admiral.md"))
+	calls()
+	err := screenActions(dir, true).Open("one", "admiral")
+	if err == nil || !strings.Contains(err.Error(), `admiral: no role "admiral"`) || strings.Contains(err.Error(), "no running session") {
+		t.Errorf("enter: %v", err)
+	}
+	refused(t, `admiral: no role "admiral"`, dir, "open", "one")
+	if got := calls(); got != "" {
+		t.Errorf("rex calls: %s", got)
+	}
+}
+
+// An admiral that cannot come back does not keep the others from being
+// shown: one agent with a session is enough.
+func TestShownWithoutTheAdmiral(t *testing.T) {
+	dir, worktree := started(t, "one")
+	calls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside())
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	write(t, worktree, "surveyor")
+	fakeclaude.SetSessions(t, "bbbbbbbb "+done)
+	os.Remove(filepath.Join(dir, ".armada", "roles", "admiral.md"))
+	for what, show := range map[string]func() error{
+		"enter": func() error { return screenActions(dir, true).Open("one", "admiral") },
+		"open":  func() error { _, err := armada(t, dir, "open", "one"); return err },
+	} {
+		calls()
+		if err := show(); err == nil || !strings.Contains(err.Error(), `admiral: no role "admiral"`) {
+			t.Errorf("%s: %v", what, err)
+		}
+		if got := calls(); !strings.HasSuffix(got, "focus block:surveyor · one\n") {
+			t.Errorf("%s shows: %s", what, got)
+		}
+	}
+}
+
+// A voyage's worktree is where its record says, also outside its folder:
+// each step of its life finds it there, and a resume makes it there again.
+func TestWorktreeElsewhere(t *testing.T) {
+	dir, worktree := started(t, "one")
+	v := find(t, dir, "one")
+	rel := filepath.Join(".armada", "worktrees", v.ID)
+	elsewhere := filepath.Join(dir, rel)
+	if err := os.MkdirAll(filepath.Dir(elsewhere), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	testkit.Git(t, dir, "worktree", "move", worktree, elsewhere)
+	if err := v.Change(func(v *voyage.Voyage) { v.Worktree = rel }); err != nil {
+		t.Fatal(err)
+	}
+	at := func(step, state string, there bool) {
+		t.Helper()
+		if v := find(t, dir, "one"); v.State != state || v.Worktree != rel || testkit.Exists(elsewhere) != there || testkit.Exists(worktree) {
+			t.Errorf("after %s: %s at %s, there: %v", step, v.State, v.Worktree, testkit.Exists(elsewhere))
+		}
+	}
+
+	// An agent in it is the voyage's, and status takes it for no stray.
+	must(t, elsewhere, "pr", "12")
+	if out := must(t, dir, "status"); !strings.Contains(out, "one") || strings.Contains(out, "Worktree without a voyage") {
+		t.Errorf("status: %s", out)
+	}
+	calls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside())
+	must(t, dir, "open", "one")
+	if got := calls(); !strings.Contains(got, "admiral · one") {
+		t.Errorf("open shows: %s", got)
+	}
+
+	must(t, dir, "pause", "one")
+	at("pause", voyage.Paused, true)
+	must(t, dir, "resume", "one")
+	at("resume", voyage.Open, true)
+	must(t, dir, "pause", "one")
+	must(t, dir, "archive", "one", "--yes")
+	at("archive", voyage.Archived, false)
+	must(t, dir, "resume", "one")
+	at("resume from the archive", voyage.Open, true)
+	must(t, dir, "pause", "one")
+	must(t, dir, "archive", "one", "--yes")
+	must(t, dir, "delete", "one", "--yes")
+	if testkit.Exists(v.Folder) || testkit.Exists(elsewhere) {
+		t.Error("delete left something")
 	}
 }

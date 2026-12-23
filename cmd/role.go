@@ -140,7 +140,7 @@ Before you finish, read admiral.md and the other guides again, and for every rol
 
 - Where it comes in: its "%[2]s" section says where it fits in the work, such as "before there is a plan" or "once a change is built", and not after which role. A role that changes the worktree says so there in the words the others use: "It changes the worktree and commits."
 - What a letter to it holds, and what the admiral keeps from it: a role that judges a change is not given its author's account of it.
-- What the admiral does with its result: what goes to me, what goes on to another role, and what waits for my go. This goes in the role's "%[2]s" section.
+- What the admiral does with its result: what goes to me, what goes on to another role, and what waits for my yes. This goes in the role's "%[2]s" section.
 - Names: no guide names another role, and admiral.md names none. Where a guide says what its role does not do, it says so without saying whose that is.
 - Overlap: where two roles would do the same work, the guides and descriptions say which does what.
 

@@ -264,7 +264,7 @@ func TestModelActions(t *testing.T) {
 	}
 
 	// Enter on a paused voyage resumes it, and an action that fails.
-	views[0].State = voyage.Paused
+	views[0].State, views[0].NeedsResume = voyage.Paused, true
 	m.Update(m.refresh())
 	fail = errors.New("boom")
 	do(press(m, "enter"))
@@ -757,6 +757,71 @@ func TestAttachToAGoneSession(t *testing.T) {
 	}
 }
 
+// Outside Rex a resume that leaves an agent behind attaches all the same: to
+// the selected agent when it runs, and to the admiral when the selected one
+// is left behind. What went wrong is still said after the session.
+func TestAttachWithoutAnAgent(t *testing.T) {
+	left := voyage.NotBack{Roles: []string{"surveyor"}, Err: errors.New("surveyor: off")}
+	v := voyage.View{ID: "one", Name: "one", Active: time.Now(), NeedsResume: true, Agents: []voyage.AgentView{
+		{Role: "admiral", State: voyage.Idle, SessionID: "a"},
+		{Role: "surveyor", State: voyage.Stopped, SessionID: "r"},
+		{Role: "shipwright", State: voyage.Working, SessionID: "s"},
+		{Role: "scribe", State: voyage.Stopped, SessionID: "c"},
+	}}
+	for _, c := range []struct {
+		role string
+		err  error
+		want string
+	}{
+		{"", left, "a"},
+		{"surveyor", left, "a"},
+		{"shipwright", left, "s"},
+		{"scribe", left, ""},
+		{"", errors.New("no branch"), ""},
+		{"", nil, ""},
+	} {
+		m := NewModel("infra", func() (Fleet, error) { return Fleet{Voyages: []voyage.View{v}}, nil }, Actions{
+			Resume: func(string) (string, error) { return "resumed", c.err },
+		})
+		m.Update(m.refresh())
+		goTo(t, m, "one", c.role)
+		done := press(m, "enter")().(doneMsg)
+		if done.attach != c.want {
+			t.Errorf("on %q after %v: attaches to %q, want %q", c.role, c.err, done.attach, c.want)
+		}
+		m.Update(done)
+		m.Update(done.back(nil))
+		if got := shown(m); c.err != nil && !strings.Contains(got, "✗ Error: "+c.err.Error()) {
+			t.Errorf("after the session: %s", got)
+		}
+	}
+
+	// An admiral that did not run before the resume is not attached to yet.
+	v.Agents[0].State = voyage.Stopped
+	if got := without(v, v.Agents[0], left); got != "" {
+		t.Errorf("attaches to an admiral that did not run: %q", got)
+	}
+}
+
+// A governor that did not open is not attached to, though it has a session.
+func TestNoAttachToAGovernorThatFailed(t *testing.T) {
+	fail := errors.New("not saved")
+	m := NewModel("infra", func() (Fleet, error) {
+		return Fleet{Governor: &voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}}, nil
+	}, Actions{
+		Governor: func() (string, error) { return "g", fail },
+	})
+	m.Update(m.refresh())
+	if done := press(m, "g")().(doneMsg); done.attach != "" || !errors.Is(done.err, fail) {
+		t.Errorf("after a failure: %+v", done)
+	}
+	fail = nil
+	m.busy = ""
+	if done := press(m, "g")().(doneMsg); done.attach != "g" || done.err != nil {
+		t.Errorf("opened: %+v", done)
+	}
+}
+
 // p asks before it pauses, also a voyage that is paused already. On an
 // archived voyage it asks nothing, and the line under the tree says why.
 func TestPauseKey(t *testing.T) {
@@ -833,16 +898,16 @@ func trimmed(m *Model) string {
 	return strings.Join(lines, "\n")
 }
 
-// Enter resumes a voyage before it shows it when it is paused or archived,
-// or when its admiral, or an agent that a letter waits for, does not run.
+// Enter resumes a voyage before it shows it when the voyage's view says that
+// it needs it: see NeedsResume in internal/voyage.
 // In Rex, Open does both, and shows the selected agent; elsewhere Enter
 // resumes, and Enter again attaches. r is no key any more.
 func TestEnterResumes(t *testing.T) {
 	running := []voyage.AgentView{{Role: "admiral", State: voyage.Idle, SessionID: "a"}}
 	views := []voyage.View{
 		{ID: "o", Name: "o", State: voyage.Open, Active: time.Now(), Agents: running},
-		{ID: "w", Name: "w", State: voyage.Open, Active: time.Now(), Agents: append(running, voyage.AgentView{Role: "surveyor", State: voyage.Stopped, SessionID: "r", Unread: 1})},
-		{ID: "p", Name: "p", State: voyage.Paused, Active: time.Now(), Agents: running},
+		{ID: "w", Name: "w", State: voyage.Open, NeedsResume: true, Active: time.Now(), Agents: append(running, voyage.AgentView{Role: "surveyor", State: voyage.Stopped, SessionID: "r"})},
+		{ID: "p", Name: "p", State: voyage.Paused, NeedsResume: true, Active: time.Now(), Agents: running},
 	}
 	var calls []string
 	act := Actions{

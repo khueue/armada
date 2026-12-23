@@ -30,28 +30,18 @@ func FolderOf(root, id string) string {
 	return filepath.Join(root, folder.Name, "voyages", id)
 }
 
-// OldWorktrees is the folder where older voyages have their worktrees,
-// relative to the main checkout. Every worktree in it is Armada's.
-var OldWorktrees = filepath.Join(folder.Name, "worktrees")
-
 // WorktreeOf returns a new voyage's worktree, relative to the main checkout:
-// the folder worktree in the voyage's folder. An older voyage's is
-// OldWorktreeOf, and voyage.json records which.
+// the folder worktree in the voyage's folder. voyage.json records the path,
+// and that is where a voyage's worktree is, wherever it points.
 func WorktreeOf(id string) string {
 	return filepath.Join(folder.Name, "voyages", id, "worktree")
 }
 
-// OldWorktreeOf returns where an older voyage's worktree is, relative to
-// the main checkout.
-func OldWorktreeOf(id string) string {
-	return filepath.Join(OldWorktrees, id)
-}
-
 // IsWorktree says whether rel, relative to the main checkout, is where
-// Armada puts a voyage's worktree, now or before.
+// Armada puts a voyage's worktree.
 func IsWorktree(rel string) bool {
 	rel = filepath.Clean(rel)
-	return filepath.Dir(rel) == OldWorktrees || rel == WorktreeOf(filepath.Base(filepath.Dir(rel)))
+	return rel == WorktreeOf(filepath.Base(filepath.Dir(rel)))
 }
 
 // WorktreePath returns where the voyage's worktree is, or "" for a voyage
@@ -64,14 +54,12 @@ func (v Voyage) WorktreePath(root string) string {
 	return filepath.Join(root, v.Worktree)
 }
 
-// NewID returns an id for a voyage that starts now, which neither a voyage
-// nor a worktree that one left behind in OldWorktrees has. A worktree in a
-// voyage's folder has the folder too.
+// NewID returns an id for a voyage that starts now, which no voyage's folder
+// has.
 func NewID(root string, now time.Time) string {
 	return folder.NewID(now, func(id string) bool {
-		_, voyage := os.Stat(FolderOf(root, id))
-		_, worktree := os.Stat(filepath.Join(root, OldWorktreeOf(id)))
-		return voyage == nil || worktree == nil
+		_, err := os.Stat(FolderOf(root, id))
+		return err == nil
 	})
 }
 
@@ -134,21 +122,9 @@ func read(file string) (Voyage, error) {
 	if v.Agents == nil {
 		v.Agents = map[string]Agent{}
 	}
-	// A stopgap, to go when the upgrader comes: a voyage.json from before
-	// State says "closed" instead. Such a voyage is paused while its
-	// worktree is there, and archived when it is gone. "closed" is not
-	// written again: the next change writes State in its place.
 	if v.State == "" {
 		v.State = Open
-		if v.Closed {
-			v.fromClosed = true
-			v.State = Archived
-			if _, err := os.Stat(v.WorktreePath(filepath.Dir(filepath.Dir(filepath.Dir(v.Folder))))); err == nil {
-				v.State = Paused
-			}
-		}
 	}
-	v.Closed = false
 	if info, err := os.Stat(file); err == nil {
 		v.Active = info.ModTime()
 	}
@@ -203,17 +179,6 @@ func (v *Voyage) Change(change func(*Voyage)) error {
 		change(v)
 		return nil
 	})
-}
-
-// KeepState writes the state of a voyage whose voyage.json says "closed",
-// as read from whether its worktree is there, so that a step that makes or
-// removes the worktree does not change the state it read. Part of the
-// stopgap in read, to go with it.
-func (v *Voyage) KeepState() error {
-	if !v.fromClosed {
-		return nil
-	}
-	return v.Change(func(*Voyage) {})
 }
 
 // TryChange is Change for a change that can fail. The record is then left as
