@@ -409,3 +409,28 @@ func TestNothingToShowLeavesTheOther(t *testing.T) {
 		t.Errorf("rex calls: %s", got)
 	}
 }
+
+// An admiral that cannot come back does not keep the others from being
+// shown: one agent with a session is enough.
+func TestShownWithoutTheAdmiral(t *testing.T) {
+	dir, worktree := started(t, "one")
+	calls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside())
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	write(t, worktree, "surveyor")
+	fakeclaude.SetSessions(t, "bbbbbbbb "+done)
+	os.Remove(filepath.Join(dir, ".armada", "roles", "admiral.md"))
+	for what, show := range map[string]func() error{
+		"enter": func() error { return screenActions(dir, true).Open("one", "admiral") },
+		"open":  func() error { _, err := armada(t, dir, "open", "one"); return err },
+	} {
+		calls()
+		if err := show(); err == nil || !strings.Contains(err.Error(), `admiral: no role "admiral"`) {
+			t.Errorf("%s: %v", what, err)
+		}
+		if got := calls(); !strings.HasSuffix(got, "focus block:surveyor · one\n") {
+			t.Errorf("%s shows: %s", what, got)
+		}
+	}
+}
