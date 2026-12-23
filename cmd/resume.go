@@ -54,9 +54,6 @@ func resumeVoyage(root, name string) (string, error) {
 	if err == nil && v.Quick {
 		err = fmt.Errorf("voyage %s is quick, and has nothing to resume: its change is on the branch %s", name, v.Branch)
 	}
-	if err == nil {
-		err = v.KeepState()
-	}
 	if err != nil {
 		return "", err
 	}

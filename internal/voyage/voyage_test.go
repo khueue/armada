@@ -446,8 +446,8 @@ func TestSaveAndFind(t *testing.T) {
 			t.Errorf("voyage.json has no %q: %s", key, data)
 		}
 	}
-	if strings.Contains(string(data), root) || strings.Contains(string(data), "closed") {
-		t.Errorf("voyage.json holds the repo's folder, or a closed that is not so: %s", data)
+	if strings.Contains(string(data), root) {
+		t.Errorf("voyage.json holds the repo's folder: %s", data)
 	}
 	if info, err := os.Stat(filepath.Join(v.Folder, "letters")); err != nil || !info.IsDir() {
 		t.Errorf("the letters folder: %v", err)
@@ -667,29 +667,20 @@ func TestChange(t *testing.T) {
 	}
 }
 
-// A voyage.json from before State says "closed": such a voyage is paused
-// while its worktree is there and archived when it is gone, and the next
-// change writes State in place of "closed". A stopgap, until the upgrader.
-func TestClosedIsRead(t *testing.T) {
+// A field Armada does not know says nothing, and the next change leaves it
+// out. A record without a state is an open voyage's.
+func TestUnknownField(t *testing.T) {
 	root := t.TempDir()
-	base := filepath.Join(root, folder.Name, "voyages")
-	testkit.Write(t, filepath.Join(base, "a", "voyage.json"), `{"name":"kept","worktree":"w/a","closed":true}`)
-	testkit.Write(t, filepath.Join(base, "b", "voyage.json"), `{"name":"gone","worktree":"w/b","closed":true}`)
-	testkit.Write(t, filepath.Join(base, "c", "voyage.json"), `{"name":"open"}`)
-	if err := os.MkdirAll(filepath.Join(root, "w", "a"), 0o755); err != nil {
-		t.Fatal(err)
+	file := filepath.Join(FolderOf(root, "a"), "voyage.json")
+	testkit.Write(t, file, `{"name":"one","worktree":"w/a","closed":true}`)
+	v, err := Find(root, "one")
+	if err != nil || v.State != Open {
+		t.Fatalf("got %+v, %v", v, err)
 	}
-	for name, want := range map[string]string{"kept": Paused, "gone": Archived, "open": Open} {
-		v, err := Find(root, name)
-		if err != nil || v.State != want || v.Closed {
-			t.Errorf("%s: %+v, %v, want %s", name, v, err, want)
-		}
-	}
-	v, _ := Find(root, "kept")
 	if err := v.Change(func(v *Voyage) { v.PR = 3 }); err != nil {
 		t.Fatal(err)
 	}
-	if got := testkit.Read(t, filepath.Join(base, "a", "voyage.json")); strings.Contains(got, "closed") || !strings.Contains(got, `"state": "paused"`) {
+	if got := testkit.Read(t, file); strings.Contains(got, "closed") || !strings.Contains(got, `"state": "open"`) {
 		t.Errorf("written again: %s", got)
 	}
 }

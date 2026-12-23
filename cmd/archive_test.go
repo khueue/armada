@@ -197,56 +197,6 @@ func TestArchiveTakesWhatIsLeft(t *testing.T) {
 	}
 }
 
-// A voyage.json from before state says "closed". Each step that changes
-// such a voyage does it, and writes state, also when the step itself moves
-// the worktree that the stopgap reads the state from.
-func TestClosedVoyageSteps(t *testing.T) {
-	dir, worktree := started(t, "one")
-	must(t, dir, "pause", "one")
-	file := filepath.Join(find(t, dir, "one").Folder, "voyage.json")
-	// closed writes the record as one from before state.
-	closed := func() {
-		t.Helper()
-		s := strings.Replace(testkit.Read(t, file), `"state": "paused"`, `"closed": true`, 1)
-		s = strings.Replace(s, `"state": "archived"`, `"closed": true`, 1)
-		if !strings.Contains(s, `"closed": true`) {
-			t.Fatalf("no state to replace: %s", s)
-		}
-		testkit.Write(t, file, s)
-	}
-	written := func(step, want string) {
-		t.Helper()
-		if got := testkit.Read(t, file); strings.Contains(got, "closed") || !strings.Contains(got, `"state": "`+want+`"`) {
-			t.Errorf("after %s: %s", step, got)
-		}
-	}
-
-	closed()
-	must(t, dir, "pause", "one")
-	written("pause", voyage.Paused)
-
-	closed()
-	must(t, dir, "forget", "one")
-	written("forget", voyage.Paused)
-	must(t, dir, "forget", "--undo", "one")
-
-	closed()
-	says(t, "Voyage one archived: its worktree is removed, and its branch and folder stay\n", dir, "archive", "one", "--yes")
-	written("archive", voyage.Archived)
-
-	closed()
-	must(t, dir, "resume", "one")
-	written("resume", voyage.Open)
-	if !testkit.Exists(worktree) {
-		t.Error("resume made no worktree")
-	}
-
-	must(t, dir, "pause", "one")
-	must(t, dir, "archive", "one", "--yes")
-	closed()
-	says(t, "Voyage one deleted\n", dir, "delete", "one", "--yes")
-}
-
 // Enter on an agent's line, in Rex, resumes a paused voyage and shows that
 // agent, not the admiral.
 func TestOpenResumesOnTheAgent(t *testing.T) {

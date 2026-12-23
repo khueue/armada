@@ -1400,14 +1400,6 @@ when it was told. The governor has such an entry too once it gets a letter,
 without a session id. What a letter says, who it is from and who it is to is
 in its file alone.
 
-A `voyage.json` from before `state` says `"closed": true` instead, and is
-still read: such a voyage is paused while its worktree is there, and archived
-when it is gone. `closed` is never written again: the next command that writes
-the record writes `state` in its place. A step of its life, from archive to
-delete and resume, writes the `state` it read before it makes or removes the
-worktree, so that the step does not change what it reads. This is a stopgap,
-see Known issues and follow-ups.
-
 The worktree is `.armada/voyages/<id>/worktree/`, on the voyage's branch, and
 `voyage.json` records the path. So a voyage is one folder and a branch. An
 older voyage may still have `.armada/worktrees/<id>`: it keeps the path its
@@ -1657,8 +1649,6 @@ Bugs:
 
 Stopgaps:
 
-- **`"closed": true`** in a `voyage.json` from before the states (see State,
-  and `read` in `internal/voyage/store.go`). It goes when the upgrader comes.
 - **Renamed roles:** the moves an update makes for them (see Updates, and
   `internal/update/rename.go`). They go when the upgrader comes.
 
@@ -1715,6 +1705,4 @@ Follow-ups:
 
 Not tried for real since pause, archive and delete came (#9):
 
-- The keys `p`, `a`, `d` and Enter in the screen, in Rex and outside it.
 - Archiving a voyage whose session was left running.
-- A step on a voyage with `"closed": true` that still has its worktree.

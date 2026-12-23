@@ -134,21 +134,9 @@ func read(file string) (Voyage, error) {
 	if v.Agents == nil {
 		v.Agents = map[string]Agent{}
 	}
-	// A stopgap, to go when the upgrader comes: a voyage.json from before
-	// State says "closed" instead. Such a voyage is paused while its
-	// worktree is there, and archived when it is gone. "closed" is not
-	// written again: the next change writes State in its place.
 	if v.State == "" {
 		v.State = Open
-		if v.Closed {
-			v.fromClosed = true
-			v.State = Archived
-			if _, err := os.Stat(v.WorktreePath(filepath.Dir(filepath.Dir(filepath.Dir(v.Folder))))); err == nil {
-				v.State = Paused
-			}
-		}
 	}
-	v.Closed = false
 	if info, err := os.Stat(file); err == nil {
 		v.Active = info.ModTime()
 	}
@@ -203,17 +191,6 @@ func (v *Voyage) Change(change func(*Voyage)) error {
 		change(v)
 		return nil
 	})
-}
-
-// KeepState writes the state of a voyage whose voyage.json says "closed",
-// as read from whether its worktree is there, so that a step that makes or
-// removes the worktree does not change the state it read. Part of the
-// stopgap in read, to go with it.
-func (v *Voyage) KeepState() error {
-	if !v.fromClosed {
-		return nil
-	}
-	return v.Change(func(*Voyage) {})
 }
 
 // TryChange is Change for a change that can fail. The record is then left as
