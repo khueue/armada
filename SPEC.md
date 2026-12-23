@@ -1298,7 +1298,7 @@ For the user:
 | `armada archive <name>` | Archives a paused voyage, after a question that `--yes`, or `-y`, skips, see A voyage's life. |
 | `armada delete <name>` | Deletes an archived voyage for good, after a question that `--yes`, or `-y`, skips, see A voyage's life. |
 | `armada forget [name]` | Takes a paused or archived voyage off the tree, without a name lists the forgotten ones, and with `--undo <name>` brings one back, see A voyage's life. |
-| `armada status` | Prints the tree, with the governor's line first once the governor has a session or an unread letter, then each worktree of Armada's that no voyage has, in a voyage's folder or in `.armada/worktrees/`. `--json` for scripts: the voyages but the forgotten ones, each with its `state`, without the governor and those worktrees. There an agent on a permission prompt, or on another question in the middle of a turn, has `"onPrompt": true`, and a quick voyage has `"quick": true`, with `"onBranch": true` while it waits on its branch. |
+| `armada status` | Prints the tree, with the governor's line first once the governor has a session or an unread letter, then each worktree of Armada's that no voyage has, in a voyage's folder. `--json` for scripts: the voyages but the forgotten ones, each with its `state`, without the governor and those worktrees. There an agent on a permission prompt, or on another question in the middle of a turn, has `"onPrompt": true`, and a quick voyage has `"quick": true`, with `"onBranch": true` while it waits on its branch. |
 
 For the agents. Inside a voyage's worktree the worktree names the voyage:
 
@@ -1344,8 +1344,6 @@ voyages it runs `armada record` and `armada pr --voyage <name>`.
           <number>-<from>.md   # a letter, put here by "armada send"
       locks/          # Armada's own: the locks of the voyage and its agents
       worktree/       # the voyage's git worktree, where its agents work
-  worktrees/
-    <id>/             # an older voyage's git worktree
 ```
 
 Armada belongs to one repo and always behaves as if started in its root,
@@ -1375,13 +1373,11 @@ without a session id. What a letter says, who it is from and who it is to is
 in its file alone.
 
 The worktree is `.armada/voyages/<id>/worktree/`, on the voyage's branch, and
-`voyage.json` records the path. So a voyage is one folder and a branch. An
-older voyage may still have `.armada/worktrees/<id>`: it keeps the path its
-`voyage.json` records, and nothing moves it. Every worktree in either place is
-Armada's, and a new voyage takes no id that a worktree left behind in
-`.armada/worktrees/` has. Neither the worktree nor the folder carries the
-name, so a rename moves nothing an agent was told about: Claude Code ties a
-session to the folder it runs in, and a moved worktree could not be resumed.
+`voyage.json` records the path. That is where Armada looks for it, wherever it
+points, and nothing moves it. So a voyage is one folder and a branch. Neither
+the worktree nor the folder carries the name, so a rename moves nothing an
+agent was told about: Claude Code ties a session to the folder it runs in, and
+a moved worktree could not be resumed.
 
 The base, what the branch starts from, is the default branch of the remote
 `origin` as git knows it (`origin/HEAD`). Where git does not know it, the base

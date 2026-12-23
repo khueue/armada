@@ -384,3 +384,53 @@ func TestShownWithoutTheAdmiral(t *testing.T) {
 		}
 	}
 }
+
+// A voyage's worktree is where its record says, also outside its folder:
+// each step of its life finds it there, and a resume makes it there again.
+func TestWorktreeElsewhere(t *testing.T) {
+	dir, worktree := started(t, "one")
+	v := find(t, dir, "one")
+	rel := filepath.Join(".armada", "worktrees", v.ID)
+	elsewhere := filepath.Join(dir, rel)
+	if err := os.MkdirAll(filepath.Dir(elsewhere), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	testkit.Git(t, dir, "worktree", "move", worktree, elsewhere)
+	if err := v.Change(func(v *voyage.Voyage) { v.Worktree = rel }); err != nil {
+		t.Fatal(err)
+	}
+	at := func(step, state string, there bool) {
+		t.Helper()
+		if v := find(t, dir, "one"); v.State != state || v.Worktree != rel || testkit.Exists(elsewhere) != there || testkit.Exists(worktree) {
+			t.Errorf("after %s: %s at %s, there: %v", step, v.State, v.Worktree, testkit.Exists(elsewhere))
+		}
+	}
+
+	// An agent in it is the voyage's, and status takes it for no stray.
+	must(t, elsewhere, "pr", "12")
+	if out := must(t, dir, "status"); !strings.Contains(out, "one") || strings.Contains(out, "Worktree without a voyage") {
+		t.Errorf("status: %s", out)
+	}
+	calls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside())
+	must(t, dir, "open", "one")
+	if got := calls(); !strings.Contains(got, "admiral · one") {
+		t.Errorf("open shows: %s", got)
+	}
+
+	must(t, dir, "pause", "one")
+	at("pause", voyage.Paused, true)
+	must(t, dir, "resume", "one")
+	at("resume", voyage.Open, true)
+	must(t, dir, "pause", "one")
+	must(t, dir, "archive", "one", "--yes")
+	at("archive", voyage.Archived, false)
+	must(t, dir, "resume", "one")
+	at("resume from the archive", voyage.Open, true)
+	must(t, dir, "pause", "one")
+	must(t, dir, "archive", "one", "--yes")
+	must(t, dir, "delete", "one", "--yes")
+	if testkit.Exists(v.Folder) || testkit.Exists(elsewhere) {
+		t.Error("delete left something")
+	}
+}

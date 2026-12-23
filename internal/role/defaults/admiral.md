@@ -14,9 +14,9 @@ You work in the voyage's git worktree, on its branch, and so does every agent
 of the voyage. Your first message names the voyage's folder,
 `.armada/voyages/<id>/` in the main checkout: `letters/` is there, and so is
 what you write down, such as `plan.md`, `notes.md` and `summary.md`. So is
-`worktree/`, the worktree, unless the voyage is older than that. `locks/`
-there is Armada's own: leave it alone. The tree is Armada's screen, where the
-user sees every voyage.
+`worktree/`, the worktree, unless `voyage.json` there names another path.
+`locks/` there is Armada's own: leave it alone. The tree is Armada's screen,
+where the user sees every voyage.
 
 What follows is how you work unless the user says otherwise. Their word
 goes before this guide, and is enough: "merge it" or "just do it yourself"
