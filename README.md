@@ -68,7 +68,7 @@ admiral from starting, Enter on the voyage, or `armada resume <name>`, starts it
 | --- | --- |
 | ↑ ↓, `k` `j` | Move over the governor and the voyages. → or `l` steps into a voyage, onto its agents, and ← or `h` steps back out. On an agent, `s`, `c`, `p`, `a`, `f` and `d` act on its voyage. |
 | `n` | Starts a voyage at once: a branch, a worktree and an admiral. It asks for no name: the admiral names the voyage as soon as it knows the change. In Rex the new voyage opens at once, on the admiral's pane. |
-| Enter | Shows the voyage's agents in panes beside the tree, where a `▸` marks it. A paused or archived voyage, or one whose admiral or an agent with a letter to answer no longer runs, as after a restart, is resumed first: an archived one gets its worktree again, from its branch. On an agent's line, focuses that agent's pane. On the governor's line, or on a quick voyage's, shows the governor. |
+| Enter | Shows the voyage's agents in panes beside the tree, where it gets a `▸`. A paused or archived voyage, or one whose admiral or an agent with a letter to answer no longer runs, as after a restart, is resumed first: an archived one gets its worktree again, from its branch. On an agent's line, focuses that agent's pane. On the governor's line, or on a quick voyage's, shows the governor. |
 | `g` | Opens the governor from anywhere in the tree. |
 | `s` | Opens a shell in the voyage's worktree, in a pane right of all the voyage's, or goes to the one it has. When the voyage's panes close the shell is hidden, and what runs in it goes on: it is back when you show the voyage again. Archiving the voyage ends it. Needs Rex. |
 | `c` | Copies the absolute path of the voyage's worktree. |
@@ -143,8 +143,8 @@ It also pauses, archives, resumes and forgets voyages when you ask, by name or
 by a rule such as "pause every voyage that is finished and pushed": it checks
 each one first, and says which it left and why. Before it archives one that
 would lose something, it shows you what, and waits for your yes. It answers
-questions about the fleet. Deleting a voyage stays yours, and so does the go
-on a plan, which you give the admiral.
+questions about the fleet. Deleting a voyage stays yours, and so does the yes
+to a plan, which you give the admiral.
 
 A change you ask the governor for it makes itself, as a quick voyage, so that
 no change goes unseen: a voyage without an admiral or a worktree, on a branch
