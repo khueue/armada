@@ -66,29 +66,27 @@ admiral from starting, Enter on the voyage, or `armada resume <name>`, starts it
 
 | Key | Does |
 | --- | --- |
-| ↑ ↓, `k` `j` | Move over the governor and the voyages. → or `l` steps into a voyage, onto its agents, where ↑ ↓ move among them and stop at either end, and ← or `h` steps back out. On an agent, `s`, `c`, `p`, `a`, `f` and `d` act on its voyage. |
+| ↑ ↓, `k` `j` | Move over the governor and the voyages. → or `l` steps into a voyage, onto its agents, and ← or `h` steps back out. On an agent, `s`, `c`, `p`, `a`, `f` and `d` act on its voyage. |
 | `n` | Starts a voyage at once: a branch, a worktree and an admiral. It asks for no name: the admiral names the voyage as soon as it knows the change. In Rex the new voyage opens at once, on the admiral's pane. |
-| Enter | Shows the voyage's agents in panes beside the tree, where a `▸` marks it. A paused or archived voyage, or one whose admiral or an agent with a letter to answer no longer runs, as after a restart, is resumed first: an archived one gets its worktree again, from its branch. On an agent's line, focuses that agent's pane. On the governor's line, or on a quick voyage's, shows the governor: a quick voyage is never resumed, and stays paused or archived. |
+| Enter | Shows the voyage's agents in panes beside the tree, where a `▸` marks it. A paused or archived voyage, or one whose admiral or an agent with a letter to answer no longer runs, as after a restart, is resumed first: an archived one gets its worktree again, from its branch. On an agent's line, focuses that agent's pane. On the governor's line, or on a quick voyage's, shows the governor. |
 | `g` | Opens the governor from anywhere in the tree. |
 | `s` | Opens a shell in the voyage's worktree, in a pane right of all the voyage's, or goes to the one it has. When the voyage's panes close the shell is hidden, and what runs in it goes on: it is back when you show the voyage again. Archiving the voyage ends it. Needs Rex. |
 | `c` | Copies the absolute path of the voyage's worktree. |
 | `s`, `c` on the governor | The same for the main checkout. Ending the governor's session ends its shell. |
 | `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number works too. Enter keeps the filter, Esc clears it. |
 | `p` | Pauses the voyage: its agents stop and their panes close. Its shell is hidden, and goes on. Nothing is lost. Asks first. |
-| `a` | Archives a paused voyage: its worktree goes, if it has one, and its branch and folder stay. What runs in its shell ends. Says what would be lost, such as changes that are not committed and ignored files, and asks first. |
-| `f` | Forgets a paused or archived voyage: it leaves the tree, and its folder and branch stay. A paused one's hidden shell goes on, out of reach until the voyage is back. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. Asks first. |
+| `a` | Archives a paused voyage: its worktree goes, and its branch and folder stay. What runs in its shell ends. Says what would be lost, such as changes that are not committed and ignored files, and asks first. |
+| `f` | Forgets a paused or archived voyage: it leaves the tree, and nothing is deleted. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. Asks first. |
 | `d` | Deletes an archived voyage: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first. |
 | `p`, `d` on the governor | `p` pauses the governor: its session stops, and Enter brings it back with its conversation. `d` ends a paused governor's session, so the next one starts anew. Each asks first. |
 | `v` | Verbose mode: lists the keys with what each does, and shows more about each voyage: its age, its PR's state and checks, what is not committed or not pushed, and how long each agent has been in its state. `v` again leaves it. |
 | `q` | Quits. The agents keep running. Esc quits too, once there is nothing for it to put away: first the line that says how the last action went, then a filter, then the news. That holds in verbose mode too. |
 
 A paused voyage keeps its place among the open ones, as one line that says
-`paused`, where a quick one keeps its marks. An archived one, whose worktree
-is gone, sits at the bottom, under ARCHIVED, the one that changed last first.
-Past nine they fold into one line, and Enter on it shows them. So a voyage
-ends with `p`, then `a` takes its worktree and `d` deletes it, each step only
-after the one before, or `f` takes it off the tree, or it stays. Nothing
-happens by itself: no step is taken that you did not ask for.
+`paused`. An archived one sits at the bottom, under ARCHIVED, and past nine
+they fold into one line that Enter opens. A voyage ends with `p`, `a` and `d`,
+each only after the one before, and it can stay at any of them: no step is
+taken that you did not ask for.
 
 Open the admiral and tell it the change, and how you want it done: "just have
 this reviewed", "implement it, no review". The admiral works out a plan, a few
@@ -148,30 +146,23 @@ would lose something, it shows you what, and waits for your yes. It answers
 questions about the fleet. Deleting a voyage stays yours, and so does the go
 on a plan, which you give the admiral.
 
-A change you ask the governor for it makes itself, as a quick voyage, so
-that no change goes unseen. It looks at `git status` first, and when your
-checkout has uncommitted changes it asks whether to leave, stash or commit
-them. Then it makes a branch from your default branch, in your checkout,
-commits only the files it changed, and records the branch as a voyage with
-`armada record`: a voyage without an admiral or a worktree. It stops with
-your checkout on that branch. The tree reads `<name> · quick · on its branch`
+A change you ask the governor for it makes itself, as a quick voyage, so that
+no change goes unseen: a voyage without an admiral or a worktree, on a branch
+in your own checkout. When the checkout has uncommitted changes, it asks first
+what to do with them. It commits only the files it changed, and stops with
+your checkout on the branch. The tree reads `<name> · quick · on its branch`
 until you say "land it", which fast-forwards your local default branch and
-leaves the checkout on it, or "open a PR", after which the PR is how it
-lands. The mark is about your local branch: after a merged PR it goes when
-you pull, and stays if the PR was squashed. It writes what it did in the
-voyage's `summary.md`, and leaves the voyage for you to pause and archive.
-`armada record` records a branch of your own the same way, from a shell,
-once it has a commit its base lacks. A fix before landing goes on the same
-branch, and is not recorded again.
+leaves the checkout on it, or "open a PR", after which the PR is how it lands:
+`on its branch` then goes when you pull, and stays if the PR was squashed. You
+pause and archive the voyage as any other. `armada record` records a branch of
+your own the same way, from a shell, once it has a commit its base lacks.
 
 What it should know of your repo, such as how you name voyages, goes in
-`.armada/roles/governor.md`. When that file changes, its line says `old guide`:
-tell it to run `armada guide governor` again, or pause it with `p`, end its
-session with `d` and open a new one. Do that too when its conversation has
-grown long.
-
-From a shell: `armada governor`, `armada governor --pause` to pause it, and
-`armada governor --end` to end a paused one's session.
+`.armada/roles/governor.md`. When that file changes, its line says
+`old guide`: tell it to run `armada guide governor` again, or pause it with
+`p`, end its session with `d` and open a new one. Do that too when its
+conversation has grown long. From a shell: `armada governor`, with `--pause`
+to pause it or `--end` to end a paused one's session.
 
 ## Roles
 
@@ -202,17 +193,15 @@ tools: Read, Bash, Grep, Glob
 You review one change against its plan…
 ```
 
-`description` says what the role is for: you and the admiral choose a role
-by it. `model` and `tools` are optional: without them the agent gets your
-default model and every tool. The role files start with the `model` line
-commented out: remove the `#` to use it. `enabled: false` turns a role off:
-the admiral cannot write to it and is told only that it is turned off, and
-no agent of it starts, until `enabled: true` turns it on again. The admiral
-and the governor cannot be turned off. The text below is the role's guide.
-Armada adds to it how the agent reads and writes letters. A section
-`## For the admiral` is not the role's: it says how the admiral works with
-the role, and Armada gives it to the admiral under the role's description
-instead. A change counts from the agent's next start.
+`description` says what the role is for: you and the admiral choose a role by
+it. `model` and `tools` are optional: without them the agent gets your default
+model and every tool. The role files start with the `model` line commented
+out: remove the `#` to use it. `enabled: false` turns a role off, and
+`enabled: true` on again: the admiral cannot write to one that is off. The
+admiral and the governor cannot be turned off. The text below is the role's
+guide. A section `## For the admiral` in it is not the role's: it tells the
+admiral how to work with the role, so the other files usually need no change
+for a new role. A change counts from the agent's next start.
 
 A file that Armada wrote also has a line `default: <mark>`, which says
 which of Armada's defaults it started from. With a new build, Armada
@@ -224,9 +213,7 @@ default clash is left as it is, for you and Claude to merge. Take the
 `default:` line out of a file and updates leave it alone.
 
 `armada role ls` lists the roles. `armada role edit` opens Claude to change
-the roles with you, or to write, rename or remove one. How the admiral works
-with a role goes in that role's own `## For the admiral` section, so the
-admiral's guide and the other roles' guides usually need no change.
+the roles with you, or to write, rename or remove one.
 
 ## Develop
 
