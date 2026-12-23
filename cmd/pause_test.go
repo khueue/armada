@@ -53,8 +53,8 @@ func TestPauseAndResume(t *testing.T) {
 		!strings.Contains(got, "--bg --resume bbbbbbbb-full --tools Read,Edit,Write,Bash,Grep,Glob\n") || strings.Contains(got, "cccccccc") {
 		t.Errorf("resume calls: %s", got)
 	}
-	// An agent whose role is gone, as one of a role Armada renamed is,
-	// does not hold the others back: they restart, and the error names it.
+	// An agent whose role is gone does not hold the others back: they
+	// restart, and the error names it.
 	shipwright := filepath.Join(dir, ".armada", "roles", "shipwright.md")
 	kept := testkit.Read(t, shipwright)
 	os.Remove(shipwright)
