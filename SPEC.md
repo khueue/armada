@@ -356,14 +356,15 @@ its whole conversation, and takes no turn until someone talks to it: the user
 to the admiral, the admiral to an agent with a new letter. Work that was cut
 off stays so until the admiral writes, and its `armada wait` is gone: its
 guide says to ask its agents where they stand. Until someone talks to them the
-admiral shows as awaiting you, also with letters unread (see When the admiral
-waits), and the other agents as idle. An agent that owes nothing comes back
-with its next letter. An admiral that never started is started, with the first
-message that `armada new` would have given it. Resuming a paused or archived
-voyage opens it again. A quick voyage has no agents to restart and no worktree
-to make, so it is not resumed: `armada resume` refuses it, whatever its state,
-and Enter on its line shows the governor without opening the voyage again.
-Once paused or archived it stays so.
+admiral shows as awaiting you when no agent is at work, also with letters
+unread (see When the admiral waits), and the other agents as idle. An agent
+that owes nothing comes back with its next letter. An admiral that never
+started is started, with the first message that `armada new` would have given
+it. Resuming a paused or archived voyage opens it again. A quick voyage has no
+agents to restart and no worktree to make, so it is not resumed:
+`armada resume` refuses it, whatever its state, and Enter on its line shows
+the governor without opening the voyage again. Once paused or archived it
+stays so.
 
 Whenever a voyage's worktree is missing, as an archived one's is, resume makes
 it again from the branch, at the path `voyage.json` records, so that Claude
