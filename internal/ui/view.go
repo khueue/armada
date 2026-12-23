@@ -270,7 +270,7 @@ type keyHelp struct{ key, does string }
 // keys are the tree's keys with what each does, for the selected line where
 // that makes a difference.
 func (m *Model) keys() []keyHelp {
-	enter := "attach this terminal to the agent. A paused or archived voyage, or one whose admiral does not run, is resumed first"
+	enter := "attach this terminal to the agent. A paused or archived voyage, or one whose admiral, or an agent that owes a letter, does not run, is resumed first"
 	governor := "attach this terminal to the governor"
 	if m.act.Open != nil {
 		governor = "show the governor beside the tree"
@@ -285,9 +285,9 @@ func (m *Model) keys() []keyHelp {
 	case m.on(voyageRow) && m.current().voyage.Quick:
 		enter = governor + ": it lands the quick voyage or opens its PR. A quick voyage is never resumed, and stays paused or archived"
 	case m.on(agentRow) && m.act.Open != nil:
-		enter = "show the voyage's agents beside the tree, with this agent's pane focused. A voyage whose admiral, or an agent that a letter waits for, does not run is resumed first, without a question: resuming loses nothing"
+		enter = "show the voyage's agents beside the tree, with this agent's pane focused. A voyage whose admiral, or an agent that owes a letter, does not run is resumed first, without a question: resuming loses nothing"
 	case m.act.Open != nil:
-		enter = "show the voyage's agents beside the tree. A paused or archived voyage, or one whose admiral does not run, is resumed first, without a question: resuming loses nothing"
+		enter = "show the voyage's agents beside the tree. A paused or archived voyage, or one whose admiral, or an agent that owes a letter, does not run, is resumed first, without a question: resuming loses nothing"
 	}
 	pause := "pause the voyage: its agents stop and their panes close. Nothing is lost. Asks first"
 	del := "delete an archived voyage for good: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first"

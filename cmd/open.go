@@ -44,31 +44,12 @@ func showVoyage(root, name, agent string) (string, error) {
 		return "", err
 	}
 	said := ""
-	if needsResume(v, sessions) {
+	if v.NeedsResume(sessions) {
 		if said, err = resumeVoyage(root, name); err != nil {
 			return said, err
 		}
 	}
 	return said, openVoyage(root, name, agent)
-}
-
-// needsResume says whether the voyage is to be resumed before it is shown:
-// it is not open, or its admiral, or an agent that owes a letter, does not
-// run. A quick voyage never is: it has nothing to resume.
-func needsResume(v voyage.Voyage, sessions map[string]claude.Session) bool {
-	if v.Quick {
-		return false
-	}
-	if v.State != voyage.Open {
-		return true
-	}
-	for _, name := range v.Roles() {
-		agent := v.Agents[name]
-		if (name == role.Admiral || agent.SessionID != "" && v.Owes(name)) && !sessions[agent.SessionID].Runs() {
-			return true
-		}
-	}
-	return false
 }
 
 func init() {

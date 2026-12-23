@@ -45,6 +45,9 @@ type View struct {
 	// base lacks: it has not landed. The loader asks git, at each refresh.
 	OnBranch bool `json:"onBranch,omitzero"`
 
+	// NeedsResume says that the voyage is to be resumed before it is shown:
+	// see Voyage.NeedsResume.
+	NeedsResume bool `json:"-"`
 	// Created is when the voyage was started, read from its id. Zero when
 	// the id does not say.
 	Created time.Time `json:"-"`
@@ -134,9 +137,25 @@ func (v Voyage) InTurn(sessions map[string]claude.Session) []string {
 	return at
 }
 
+// NeedsResume says whether the voyage is to be resumed before it is shown:
+// it is not open, or its admiral, or an agent that owes a letter, does not
+// run. A quick voyage never is: it has nothing to resume.
+func (v Voyage) NeedsResume(sessions map[string]claude.Session) bool {
+	if v.Quick {
+		return false
+	}
+	if v.State != Open {
+		return true
+	}
+	return slices.ContainsFunc(v.Roles(), func(name string) bool {
+		agent := v.Agents[name]
+		return (name == role.Admiral || agent.SessionID != "" && v.Owes(name)) && !sessions[agent.SessionID].Runs()
+	})
+}
+
 // View combines the voyage with Claude Code's sessions.
 func (v Voyage) View(sessions map[string]claude.Session) View {
-	view := View{ID: v.ID, Name: v.Name, PR: v.PR, State: v.State, Active: v.Active, Quick: v.Quick}
+	view := View{ID: v.ID, Name: v.Name, PR: v.PR, State: v.State, Active: v.Active, Quick: v.Quick, NeedsResume: v.NeedsResume(sessions)}
 	view.Created, _ = CreatedAt(v.ID)
 	for _, name := range v.Roles() {
 		view.Agents = append(view.Agents, v.agentView(name, sessions))

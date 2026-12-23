@@ -726,3 +726,37 @@ func TestIsWorktree(t *testing.T) {
 		}
 	}
 }
+
+// A voyage is resumed before it is shown when it is not open, or when its
+// admiral, or an agent that owes a letter, does not run. A letter that was
+// read and not answered is owed as an unread one is.
+func TestNeedsResume(t *testing.T) {
+	runs := claude.Session{Status: "idle"}
+	both := map[string]claude.Session{"a": runs, "s": runs}
+	noSurveyor := map[string]claude.Session{"a": runs, "s": {State: "done"}} // listed, without a process
+	letter := mail("surveyor")
+	answered := append(mail("surveyor"), Letter{Number: 2, From: "surveyor", To: "admiral"})
+	for _, c := range []struct {
+		when     string
+		v        Voyage
+		surveyor Agent
+		sessions map[string]claude.Session
+		want     bool
+	}{
+		{"all run", Voyage{State: Open, Letters: letter}, Agent{SessionID: "s"}, both, false},
+		{"the admiral is gone", Voyage{State: Open}, Agent{SessionID: "s"}, map[string]claude.Session{"s": runs}, true},
+		{"a letter not read", Voyage{State: Open, Letters: letter}, Agent{SessionID: "s"}, noSurveyor, true},
+		{"a letter read and not answered", Voyage{State: Open, Letters: letter}, Agent{SessionID: "s", Read: 1, CountAtRead: 1}, noSurveyor, true},
+		{"a letter answered", Voyage{State: Open, Letters: answered}, Agent{SessionID: "s", Read: 1, CountAtRead: 1}, noSurveyor, false},
+		{"never got a letter", Voyage{State: Open}, Agent{SessionID: "s"}, noSurveyor, false},
+		{"never started", Voyage{State: Open, Letters: letter}, Agent{}, noSurveyor, false},
+		{"paused", Voyage{State: Paused}, Agent{SessionID: "s"}, both, true},
+		{"archived", Voyage{State: Archived}, Agent{SessionID: "s"}, both, true},
+		{"quick and paused", Voyage{State: Paused, Quick: true}, Agent{SessionID: "s"}, nil, false},
+	} {
+		c.v.Agents = map[string]Agent{"admiral": {SessionID: "a"}, "surveyor": c.surveyor}
+		if got := c.v.NeedsResume(c.sessions); got != c.want || c.v.View(c.sessions).NeedsResume != c.want {
+			t.Errorf("%s: %v, want %v", c.when, got, c.want)
+		}
+	}
+}

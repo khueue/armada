@@ -6,9 +6,11 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakerex"
 	"github.com/khueue/armada/internal/testkit"
+	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -265,5 +267,56 @@ func TestOpenResumesOnTheAgent(t *testing.T) {
 	}
 	if find(t, dir, "one").State != voyage.Open {
 		t.Error("not resumed")
+	}
+}
+
+// Enter in the screen resumes by the rule of "armada open": an agent that
+// has read its letter, not answered and no longer runs owes a letter, and is
+// brought back. One that has answered is not. In Rex the line under the tree
+// says which it does, and outside Rex Enter itself resumes.
+func TestEnterResumesForALetterOwed(t *testing.T) {
+	dir, worktree := started(t, "one")
+	fakerex.Install(t)
+	fakerex.SetTabs(t, beside())
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	write(t, worktree, "surveyor")
+	by(t, "bbbbbbbb")
+	must(t, worktree, "inbox")
+	by(t, "")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+ended)
+
+	// enter presses Enter on the voyage's line, and returns the screen as it
+	// is then and what Enter does next.
+	enter := func(inRex bool) (string, tea.Cmd) {
+		t.Helper()
+		m := ui.NewModel("repo", screenLoader(dir, inRex, func() bool { return false }), screenActions(dir, inRex))
+		m.Update(m.Init()())
+		_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+		return m.View().Content, cmd
+	}
+	if got, _ := enter(true); !strings.Contains(got, "Resuming one…") {
+		t.Errorf("in Rex, with a letter owed: %s", got)
+	}
+	got, cmd := enter(false)
+	if !strings.Contains(got, "Resuming one…") {
+		t.Fatalf("outside Rex, with a letter owed: %s", got)
+	}
+	calls := fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+ended)
+	if cmd(); !strings.Contains(calls(), "--resume bbbbbbbb-full") {
+		t.Error("outside Rex the surveyor is not brought back")
+	}
+
+	// Once it has answered, it owes nothing.
+	by(t, "bbbbbbbb")
+	stdin = "Done."
+	must(t, worktree, "send", "admiral", "-")
+	by(t, "")
+	if got, _ := enter(true); !strings.Contains(got, "Opening one…") {
+		t.Errorf("in Rex, with nothing owed: %s", got)
+	}
+	if got, _ := enter(false); strings.Contains(got, "Resuming") {
+		t.Errorf("outside Rex, with nothing owed: %s", got)
 	}
 }

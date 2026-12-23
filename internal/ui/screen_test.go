@@ -264,7 +264,7 @@ func TestModelActions(t *testing.T) {
 	}
 
 	// Enter on a paused voyage resumes it, and an action that fails.
-	views[0].State = voyage.Paused
+	views[0].State, views[0].NeedsResume = voyage.Paused, true
 	m.Update(m.refresh())
 	fail = errors.New("boom")
 	do(press(m, "enter"))
@@ -833,16 +833,16 @@ func trimmed(m *Model) string {
 	return strings.Join(lines, "\n")
 }
 
-// Enter resumes a voyage before it shows it when it is paused or archived,
-// or when its admiral, or an agent that a letter waits for, does not run.
+// Enter resumes a voyage before it shows it when the voyage's view says that
+// it needs it: see NeedsResume in internal/voyage.
 // In Rex, Open does both, and shows the selected agent; elsewhere Enter
 // resumes, and Enter again attaches. r is no key any more.
 func TestEnterResumes(t *testing.T) {
 	running := []voyage.AgentView{{Role: "admiral", State: voyage.Idle, SessionID: "a"}}
 	views := []voyage.View{
 		{ID: "o", Name: "o", State: voyage.Open, Active: time.Now(), Agents: running},
-		{ID: "w", Name: "w", State: voyage.Open, Active: time.Now(), Agents: append(running, voyage.AgentView{Role: "surveyor", State: voyage.Stopped, SessionID: "r", Unread: 1})},
-		{ID: "p", Name: "p", State: voyage.Paused, Active: time.Now(), Agents: running},
+		{ID: "w", Name: "w", State: voyage.Open, NeedsResume: true, Active: time.Now(), Agents: append(running, voyage.AgentView{Role: "surveyor", State: voyage.Stopped, SessionID: "r"})},
+		{ID: "p", Name: "p", State: voyage.Paused, NeedsResume: true, Active: time.Now(), Agents: running},
 	}
 	var calls []string
 	act := Actions{

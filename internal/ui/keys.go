@@ -3,11 +3,9 @@ package ui
 import (
 	"cmp"
 	"errors"
-	"slices"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/khueue/armada/internal/claude"
-	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -259,7 +257,7 @@ func (m *Model) openGovernor() tea.Cmd {
 // the governor on a quick voyage's: in Rex as a pane beside the tree,
 // elsewhere in this terminal, coming back to the tree when the user leaves
 // the session. A voyage that is paused or archived, or whose admiral or an
-// agent with unread letters does not run, is resumed first: in Rex the
+// agent that owes a letter does not run, is resumed first: in Rex the
 // selected agent is then shown, and elsewhere Enter again attaches. On the
 // governor's line it shows the governor, and on the heading of the archived
 // voyages it folds them or shows them.
@@ -294,12 +292,12 @@ func (m *Model) attach() tea.Cmd {
 		}
 		name := r.voyage.Name
 		m.aside = "Opening " + name + "…"
-		if stale(r.voyage) {
+		if r.voyage.NeedsResume {
 			m.aside = "Resuming " + name + "…"
 		}
 		return func() tea.Msg { return openedMsg{m.act.Open(name, agent.Role)} }
 	}
-	if stale(r.voyage) {
+	if r.voyage.NeedsResume {
 		name := r.voyage.Name
 		return m.run("Resuming "+name+"…", func() (string, error) { return m.act.Resume(name) })
 	}
@@ -307,21 +305,4 @@ func (m *Model) attach() tea.Cmd {
 		return nil
 	}
 	return tea.ExecProcess(claude.Attach(agent.SessionID), func(error) tea.Msg { return asideMsg{} })
-}
-
-// stale says whether the voyage is to be resumed before it is shown: it is
-// paused or archived, or its admiral, or an agent that a letter waits for,
-// does not run. A quick voyage never is.
-func stale(v voyage.View) bool {
-	// A quick voyage is never resumed: it has nothing to bring back.
-	if v.Quick {
-		return false
-	}
-	if v.State == voyage.Paused || v.State == voyage.Archived {
-		return true
-	}
-	return slices.ContainsFunc(v.Agents, func(a voyage.AgentView) bool {
-		gone := a.State == voyage.Stopped || a.State == voyage.NotStarted
-		return gone && (a.Role == role.Admiral || a.Unread > 0 && a.SessionID != "")
-	})
 }

@@ -833,12 +833,9 @@ admiral or an agent that owes a letter does not run, is resumed first, as
 Enter asks nothing, also on an archived voyage: making the worktree again
 loses nothing. While it works, the line under the tree says "Opening <name>…",
 or "Resuming <name>…" when the voyage is resumed first, as that takes seconds.
-The line goes by less than the resume does: of the agents besides the admiral
-it counts only those with unread letters. So when the one that does not run
-has read its letter and owes an answer, the voyage is resumed and the line
-still says "Opening <name>…". Enter is no action: it runs beside one, so that
-a voyage can be shown while another is paused, and both are then said, a line
-each. On a voyage whose agents run it only shows them:
+It is no action: it runs beside one, so that a voyage can be shown while
+another is paused, and both are then said, a line each. On a voyage whose
+agents run it only shows them:
 
 ```text
 ┌─────────────┬────────────────────┬──────────────┐
@@ -1074,10 +1071,8 @@ Armada is made for Rex, and Rex is what its users are told to run it in.
 Outside Rex it still starts, as a fallback nobody is promised: there are no
 panes, Enter attaches the terminal to the selected agent, or to the governor,
 with `claude attach`, and leaving the session returns to the tree. `s` opens
-nothing there, and says that a shell pane needs Rex. Enter resumes a voyage
-there that is paused or archived, or whose admiral or an agent with unread
-letters does not run, but not one whose agent only owes an answer. A voyage
-that it resumes is not attached: Enter again does that.
+nothing there, and says that a shell pane needs Rex. A voyage that Enter
+resumes there is not attached: Enter again does that.
 
 ## Roles
 
