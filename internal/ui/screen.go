@@ -100,6 +100,10 @@ type doneMsg struct {
 	attach string // the session to attach this terminal to, outside Rex
 }
 
+// back ends the session that the action attached to. What went wrong with
+// the action is still there to read.
+func (d doneMsg) back(error) tea.Msg { return asideMsg{d.err} }
+
 // asideMsg ends something done beside the actions, such as showing a pane.
 // An action under way goes on.
 type asideMsg struct{ err error }
@@ -242,8 +246,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if msg.err != nil {
 			m.fail(msg.err)
-		} else if msg.attach != "" {
-			return m, tea.ExecProcess(claude.Attach(msg.attach), func(error) tea.Msg { return asideMsg{} })
+		}
+		if msg.attach != "" {
+			return m, tea.ExecProcess(claude.Attach(msg.attach), msg.back)
 		}
 		return m, m.reload
 	case openedMsg:

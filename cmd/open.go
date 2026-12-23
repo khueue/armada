@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/khueue/armada/internal/claude"
@@ -30,7 +31,9 @@ var openCmd = &cobra.Command{
 // showVoyage shows the voyage as openVoyage does, and focuses the role's
 // pane. A voyage that is paused or archived, or whose admiral or an agent
 // that owes a letter does not run, is resumed first, without a question:
-// resuming loses nothing. It returns what the resume did, or "".
+// resuming loses nothing. It returns what the resume did, or "". An agent
+// that could not be brought back is in the error, and the voyage is shown
+// without it.
 func showVoyage(root, name, agent string) (string, error) {
 	if rex.Self() == "" {
 		return "", errNeedRex
@@ -45,11 +48,12 @@ func showVoyage(root, name, agent string) (string, error) {
 	}
 	said := ""
 	if v.NeedsResume(sessions) {
-		if said, err = resumeVoyage(root, name); err != nil {
+		said, err = resumeVoyage(root, name)
+		if _, ok := errors.AsType[voyage.NotBack](err); err != nil && !ok {
 			return said, err
 		}
 	}
-	return said, openVoyage(root, name, agent)
+	return said, errors.Join(err, openVoyage(root, name, agent))
 }
 
 func init() {

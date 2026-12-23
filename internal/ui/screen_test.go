@@ -757,6 +757,52 @@ func TestAttachToAGoneSession(t *testing.T) {
 	}
 }
 
+// Outside Rex a resume that leaves an agent behind attaches all the same: to
+// the selected agent when it runs, and to the admiral when the selected one
+// is left behind. What went wrong is still said after the session.
+func TestAttachWithoutAnAgent(t *testing.T) {
+	left := voyage.NotBack{Roles: []string{"surveyor"}, Err: errors.New("surveyor: off")}
+	v := voyage.View{ID: "one", Name: "one", Active: time.Now(), NeedsResume: true, Agents: []voyage.AgentView{
+		{Role: "admiral", State: voyage.Idle, SessionID: "a"},
+		{Role: "surveyor", State: voyage.Stopped, SessionID: "r"},
+		{Role: "shipwright", State: voyage.Working, SessionID: "s"},
+		{Role: "scribe", State: voyage.Stopped, SessionID: "c"},
+	}}
+	for _, c := range []struct {
+		role string
+		err  error
+		want string
+	}{
+		{"", left, "a"},
+		{"surveyor", left, "a"},
+		{"shipwright", left, "s"},
+		{"scribe", left, ""},
+		{"", errors.New("no branch"), ""},
+		{"", nil, ""},
+	} {
+		m := NewModel("infra", func() (Fleet, error) { return Fleet{Voyages: []voyage.View{v}}, nil }, Actions{
+			Resume: func(string) (string, error) { return "resumed", c.err },
+		})
+		m.Update(m.refresh())
+		goTo(t, m, "one", c.role)
+		done := press(m, "enter")().(doneMsg)
+		if done.attach != c.want {
+			t.Errorf("on %q after %v: attaches to %q, want %q", c.role, c.err, done.attach, c.want)
+		}
+		m.Update(done)
+		m.Update(done.back(nil))
+		if got := shown(m); c.err != nil && !strings.Contains(got, "✗ Error: "+c.err.Error()) {
+			t.Errorf("after the session: %s", got)
+		}
+	}
+
+	// An admiral that did not run before the resume is not attached to yet.
+	v.Agents[0].State = voyage.Stopped
+	if got := without(v, v.Agents[0], left); got != "" {
+		t.Errorf("attaches to an admiral that did not run: %q", got)
+	}
+}
+
 // p asks before it pauses, also a voyage that is paused already. On an
 // archived voyage it asks nothing, and the line under the tree says why.
 func TestPauseKey(t *testing.T) {

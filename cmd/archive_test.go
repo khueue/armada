@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -318,5 +319,71 @@ func TestEnterResumesForALetterOwed(t *testing.T) {
 	}
 	if got, _ := enter(false); strings.Contains(got, "Resuming") {
 		t.Errorf("outside Rex, with nothing owed: %s", got)
+	}
+}
+
+// An agent that owes a letter and cannot be brought back, as its role is
+// turned off or has no file, does not keep its voyage from being shown: the
+// others are, and why it did not come back is said. A resume that fails
+// altogether still shows nothing.
+func TestShownWithoutAnAgent(t *testing.T) {
+	for _, c := range []struct{ when, want string }{
+		{"off", `surveyor: role "surveyor" is turned off`},
+		{"gone", `surveyor: no role "surveyor"`},
+	} {
+		t.Run(c.when, func(t *testing.T) {
+			dir, worktree := started(t, "one")
+			calls := fakerex.Install(t)
+			fakerex.SetTabs(t, beside())
+			fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
+			t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+			write(t, worktree, "surveyor")
+			fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+			file := filepath.Join(dir, ".armada", "roles", "surveyor.md")
+			if c.when == "gone" {
+				os.Remove(file)
+			} else {
+				testkit.Write(t, file, strings.Replace(testkit.Read(t, file), "enabled: true", "enabled: false", 1))
+			}
+
+			// In Rex: "armada open", and Enter, also on the agent's own line.
+			calls()
+			if _, err := armada(t, dir, "open", "one"); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("open: %v", err)
+			}
+			if got := calls(); !strings.HasSuffix(got, "focus block:admiral · one\n") {
+				t.Errorf("open shows: %s", got)
+			}
+			for _, role := range []string{"admiral", "surveyor"} {
+				if err := screenActions(dir, true).Open("one", role); err == nil || !strings.Contains(err.Error(), c.want) {
+					t.Errorf("enter on the %s: %v", role, err)
+				}
+				if got := calls(); !strings.HasSuffix(got, "focus block:admiral · one\n") {
+					t.Errorf("enter on the %s shows: %s", role, got)
+				}
+			}
+
+			// Outside Rex Enter attaches to the admiral, and says it too.
+			m := ui.NewModel("repo", screenLoader(dir, false, func() bool { return false }), screenActions(dir, false))
+			m.Update(m.Init()())
+			_, resume := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+			_, next := m.Update(resume())
+			if got := fmt.Sprintf("%T", next()); got != "tea.execMsg" {
+				t.Errorf("enter outside Rex does not attach: %s", got)
+			}
+			if got := m.View().Content; !strings.Contains(got, c.want) {
+				t.Errorf("enter outside Rex: %s", got)
+			}
+
+			// Without its worktree and its branch nothing is resumed or shown.
+			must(t, dir, "pause", "one")
+			must(t, dir, "archive", "one", "--yes")
+			testkit.Git(t, dir, "branch", "-D", find(t, dir, "one").Branch)
+			calls()
+			refused(t, "there is nothing to make it again from", dir, "open", "one")
+			if got := calls(); strings.Contains(got, "focus") {
+				t.Errorf("shown without a worktree: %s", got)
+			}
+		})
 	}
 }

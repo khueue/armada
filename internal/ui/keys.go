@@ -3,6 +3,7 @@ package ui
 import (
 	"cmp"
 	"errors"
+	"slices"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/khueue/armada/internal/claude"
@@ -246,7 +247,7 @@ func (m *Model) run(busy string, action func() (string, error)) tea.Cmd {
 func (m *Model) openGovernor() tea.Cmd {
 	return m.start("Opening the governor…", func() doneMsg {
 		sessionID, err := m.act.Governor()
-		if m.act.Open != nil {
+		if m.act.Open != nil || err != nil {
 			sessionID = "" // Rex shows it in a pane
 		}
 		return doneMsg{err: err, attach: sessionID}
@@ -258,7 +259,8 @@ func (m *Model) openGovernor() tea.Cmd {
 // elsewhere in this terminal, coming back to the tree when the user leaves
 // the session. A voyage that is paused or archived, or whose admiral or an
 // agent that owes a letter does not run, is resumed first: in Rex the
-// selected agent is then shown, and elsewhere Enter again attaches. On the
+// selected agent is then shown, and elsewhere Enter again attaches, or this
+// one when an agent could not be brought back: see without. On the
 // governor's line it shows the governor, and on the heading of the archived
 // voyages it folds them or shows them.
 func (m *Model) attach() tea.Cmd {
@@ -299,10 +301,37 @@ func (m *Model) attach() tea.Cmd {
 	}
 	if r.voyage.NeedsResume {
 		name := r.voyage.Name
-		return m.run("Resuming "+name+"…", func() (string, error) { return m.act.Resume(name) })
+		return m.start("Resuming "+name+"…", func() doneMsg {
+			said, err := m.act.Resume(name)
+			return doneMsg{said: said, err: err, attach: without(r.voyage, agent, err)}
+		})
 	}
-	if agent.State == voyage.NotStarted || agent.State == voyage.Stopped {
+	if gone(agent) {
 		return nil
 	}
 	return tea.ExecProcess(claude.Attach(agent.SessionID), func(error) tea.Msg { return asideMsg{} })
+}
+
+// gone says whether the agent has no session that runs.
+func gone(a voyage.AgentView) bool {
+	return a.State == voyage.NotStarted || a.State == voyage.Stopped
+}
+
+// without returns the session to attach to after a resume that left agents
+// behind, as it would each time: the selected agent's, or when that is one
+// of them the admiral's. It is "" when the resume went well or failed
+// altogether, and when the session did not run before it: Enter again then
+// attaches.
+func without(v voyage.View, agent voyage.AgentView, err error) string {
+	left, ok := errors.AsType[voyage.NotBack](err)
+	if !ok {
+		return ""
+	}
+	if slices.Contains(left.Roles, agent.Role) {
+		agent = v.Agents[0]
+	}
+	if gone(agent) {
+		return ""
+	}
+	return agent.SessionID
 }

@@ -833,9 +833,12 @@ admiral or an agent that owes a letter does not run, is resumed first, as
 Enter asks nothing, also on an archived voyage: making the worktree again
 loses nothing. While it works, the line under the tree says "Opening <name>…",
 or "Resuming <name>…" when the voyage is resumed first, as that takes seconds.
-It is no action: it runs beside one, so that a voyage can be shown while
-another is paused, and both are then said, a line each. On a voyage whose
-agents run it only shows them:
+An agent that could not be brought back, as one whose role is turned off or
+gone, does not keep the voyage from being shown: the line says which and why.
+Only when the resume fails altogether, as without the voyage's branch, is
+nothing shown. Enter is no action: it runs beside one, so that a voyage can be
+shown while another is paused, and both are then said, a line each. On a
+voyage whose agents run it only shows them:
 
 ```text
 ┌─────────────┬────────────────────┬──────────────┐
@@ -1072,7 +1075,10 @@ Outside Rex it still starts, as a fallback nobody is promised: there are no
 panes, Enter attaches the terminal to the selected agent, or to the governor,
 with `claude attach`, and leaving the session returns to the tree. `s` opens
 nothing there, and says that a shell pane needs Rex. A voyage that Enter
-resumes there is not attached: Enter again does that.
+resumes there is not attached: Enter again does that. When an agent could not
+be brought back it would not be the next time either, so Enter then attaches
+to the selected agent, or to the admiral when the selected one is not back, if
+that ran before, and what went wrong is said when the session is left.
 
 ## Roles
 
@@ -1310,7 +1316,7 @@ For the user:
 | `armada new [name]` | Creates the voyage: worktree, folder, and the admiral. `--base` and `--branch` name another base and branch than those under State. Text after `--` is the voyage's first letter, to the admiral. More than one word before the `--`, and a `--` with no text after it, are refused. |
 | `armada record [--base <branch>]` | Records the branch the main checkout is on as a quick voyage, once its change is committed. See The governor for what it makes, prints and refuses, and when `--base` is needed. |
 | `armada governor` | Makes sure the governor's session runs, see The governor. In Rex it then shows the governor to the right of the pane it is run in, in place of a voyage shown there, and focuses it; elsewhere it says how to attach. `--pause` pauses it, and `--end` ends a paused one's session. |
-| `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter on its line does in the screen, see there: it too resumes first a voyage that needs it, and for a quick one shows the governor. It says what the resume did. Outside Rex it fails, and says that panes need Rex. |
+| `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter on its line does in the screen, see there: it too resumes first a voyage that needs it, and for a quick one shows the governor. It says what the resume did, and fails after showing the voyage when an agent could not be brought back. Outside Rex it fails, and says that panes need Rex. |
 | `armada pause <name>` | Pauses the voyage, see A voyage's life. With `--idle` it refuses, changes nothing and names the agents when one has a turn under way or about to start: one that works, one on a permission prompt or another question in the middle of a turn, and one that is about to start, see Letters. |
 | `armada resume <name>` | Brings a voyage back after a restart, or opens a paused or archived one again, see A voyage's life, and says which agents it restarted. In Rex it then shows the voyage, as `armada open` does, unless the governor runs it: the voyage would take the governor's place. |
 | `armada archive <name>` | Archives a paused voyage, after a question that `--yes`, or `-y`, skips, see A voyage's life. |

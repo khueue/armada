@@ -153,6 +153,18 @@ func (v Voyage) NeedsResume(sessions map[string]claude.Session) bool {
 	})
 }
 
+// NotBack says that a voyage was resumed, but that some of its agents could
+// not be brought back, as one whose role is turned off or gone cannot. The
+// voyage can be shown all the same.
+type NotBack struct {
+	Roles []string // the agents that are not back
+	Err   error    // why, for each
+}
+
+func (n NotBack) Error() string { return n.Err.Error() }
+
+func (n NotBack) Unwrap() error { return n.Err }
+
 // View combines the voyage with Claude Code's sessions.
 func (v Voyage) View(sessions map[string]claude.Session) View {
 	view := View{ID: v.ID, Name: v.Name, PR: v.PR, State: v.State, Active: v.Active, Quick: v.Quick, NeedsResume: v.NeedsResume(sessions)}

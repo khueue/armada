@@ -46,7 +46,7 @@ var resumeCmd = &cobra.Command{
 // waits for the user or the admiral. The others come back with their next
 // letter. An admiral that never started is started, as a new voyage's is. It
 // returns what it did, in a sentence: when some came back and others did
-// not, with an error.
+// not, with a voyage.NotBack.
 func resumeVoyage(root, name string) (string, error) {
 	v, err := voyage.Find(root, name)
 	// A quick voyage has no agent to bring back and no worktree to make, so
@@ -72,12 +72,13 @@ func resumeVoyage(root, name string) (string, error) {
 		}
 		did = append(did, "made its worktree again")
 	}
-	var restarted []string
+	var restarted, missing []string
 	var errs []error
 	for _, agent := range v.Roles() {
 		what, err := resumeAgent(root, &v, agent)
 		switch {
 		case err != nil:
+			missing = append(missing, agent)
 			errs = append(errs, fmt.Errorf("%s: %w", agent, err))
 		case what == wasStarted:
 			did = append(did, "started "+agent)
@@ -90,8 +91,11 @@ func resumeVoyage(root, name string) (string, error) {
 	}
 	// An open voyage is in the tree, whether it was forgotten or not. For one
 	// that was open the writing alone counts: it has changed today.
-	errs = append(errs, v.Change(func(v *voyage.Voyage) { v.State, v.Forgotten = voyage.Open, false }))
-	err = errors.Join(errs...)
+	changed := v.Change(func(v *voyage.Voyage) { v.State, v.Forgotten = voyage.Open, false })
+	err = errors.Join(append(errs, changed)...)
+	if changed == nil && len(missing) > 0 {
+		err = voyage.NotBack{Roles: missing, Err: err}
+	}
 	switch {
 	case len(did) > 0:
 		return "Voyage " + name + ": " + strings.Join(did, ", "), err
