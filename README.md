@@ -8,7 +8,7 @@
   <img src="assets/demo/full-view.png" alt="Armada in Rex: the tree of voyages on the left, and beside it the open voyage's admiral, mutineer, shipwright, surveyor, lookout, watch, swabbie and scribe, each in a pane">
 </p>
 
-Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the voyage's agents aligned. Beside the voyages sits a governor, who starts, pauses, archives, resumes and forgets voyages, makes the quick ones itself and answers questions.
+Armada lets you embark on multiple voyages in parallel, maintains a set of agents with different roles, each displayed in a separate Rex pane. You talk to the admiral, the admiral keeps the voyage's agents aligned. Beside the voyages sits a governor, who starts, pauses, archives, resumes and forgets voyages, makes small changes itself and answers questions.
 
 ## Why?
 
@@ -16,13 +16,13 @@ I had just started testing Rex while I was reading Steve Yegge's posts about his
 
 So Armada became a small tool to standardise my workflow, while helping me keep track of all the work being done, see what the agents are doing, and easily switch between everything. My workflow is basically: create a plan, then challenge, implement and review it. This works great for most of my work, so this is the default workflow out-of-the-box.
 
-It doesn't fit your needs? That's cool! Armada relies only on the "governor" (which you don't have to use), and that each voyage but a quick one has an "admiral". Other than that, you should be able to customize any roles to your liking. They communicate by sending (file-based) letters to each other like this, where there is a sole governor and one admiral per voyage that is not quick:
+It doesn't fit your needs? That's cool! Armada relies only on the "governor" (which you don't have to use), and that each voyage has an "admiral". Other than that, you should be able to customize any roles to your liking. They communicate by sending (file-based) letters to each other like this, where there is a sole governor and one admiral per voyage:
 
 ```
 governor <-> admiral <-> any other roles
 ```
 
-You create a voyage when you want something bigger, and simply talk to the governor for the smaller stuff: it makes that a quick voyage, so that it is tracked too.
+You create a voyage when you want something bigger, and simply talk to the governor for the smaller stuff.
 
 But hasn't this been done a million times over? Probably, and I don't really care. I wanted to explore Rex's beautiful API-based terminal handling, while putting hats on my agents. They are like pets now.
 
@@ -70,7 +70,7 @@ it.
 | --- | --- |
 | ↑ ↓, `k` `j` | Move over the governor and the voyages. → or `l` steps into a voyage, onto its agents, and ← or `h` steps back out. On an agent, `c`, `p`, `a`, `f` and `d` act on its voyage. |
 | `n` | Starts a voyage at once: a branch, a worktree and an admiral. It asks for no name: the admiral names the voyage as soon as it knows the change. In Rex the new voyage opens at once, on the admiral's pane. |
-| Enter | Shows the voyage's agents in panes beside the tree, where it gets a `▸`. A paused or archived voyage, or one whose admiral or an agent with a letter to answer no longer runs, as after a restart, is resumed first: an archived one gets its worktree again, from its branch. An agent that cannot come back, as its role is turned off, is named, and the rest is shown. On an agent's line, focuses that agent's pane. On the governor's line, or on a quick voyage's, shows the governor. |
+| Enter | Shows the voyage's agents in panes beside the tree, where it gets a `▸`. A paused or archived voyage, or one whose admiral or an agent with a letter to answer no longer runs, as after a restart, is resumed first: an archived one gets its worktree again, from its branch. An agent that cannot come back, as its role is turned off, is named, and the rest is shown. On an agent's line, focuses that agent's pane. On the governor's line, shows the governor. |
 | `g` | Opens the governor from anywhere in the tree. |
 | `c` | Copies the absolute path of the voyage's worktree. |
 | `c` on the governor | The same for the main checkout. |
@@ -151,16 +151,11 @@ would lose something, it shows you what, and waits for your yes. It answers
 questions about the fleet. Deleting a voyage stays yours, and so does the yes
 to a plan, which you give the admiral.
 
-A change you ask the governor for it makes itself, as a quick voyage, so that
-no change goes unseen: a voyage without an admiral or a worktree, on a branch
-in your own checkout. When the checkout has uncommitted changes, it asks first
-what to do with them. It commits only the files it changed, and stops with
-your checkout on the branch. The tree reads `<name> · quick · on its branch`
-until you say "land it", which fast-forwards your local default branch and
-leaves the checkout on it, or "open a PR", after which the PR is how it lands:
-`on its branch` then goes when you pull, and stays if the PR was squashed. You
-pause and archive the voyage as any other. `armada record` records a branch of
-your own the same way, from a shell, once it has a commit its base lacks.
+Ask it for a small change and it makes it straight away, in your own checkout.
+For one that looks like more it offers a voyage first, or else a branch, and
+waits for your answer. It says what it changed and leaves it uncommitted: it
+commits when you ask, and pushes or opens a PR only when you say so. The tree
+shows nothing of these changes.
 
 What it should know of your repo, such as how you name voyages, goes in
 `.armada/roles/governor.md`. When that file changes, its line says

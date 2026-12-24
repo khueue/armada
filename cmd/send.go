@@ -31,11 +31,6 @@ var sendCmd = &cobra.Command{
 		if v.State != voyage.Open {
 			return fmt.Errorf("voyage %s is %s: `armada resume %s` opens it again", v.Name, v.State, v.Name)
 		}
-		// A quick voyage is the governor's: an agent of its own would run
-		// unseen, as the tree shows none.
-		if v.Quick && to != role.Governor {
-			return fmt.Errorf("voyage %s is a quick one, and has no agents of its own: it is the governor's, which makes its change", v.Name)
-		}
 		// A letter to nobody would wait for ever.
 		if to != role.Governor {
 			if _, err := role.FindEnabled(root, to); err != nil {

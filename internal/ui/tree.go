@@ -283,7 +283,7 @@ func sameDay(a, b time.Time) bool {
 
 // voyageRows are a voyage's line, its details in verbose mode and, while it
 // is open, the lines of its agents that have started, or that a letter waits
-// for, which hang off it. A quick voyage has none: the governor is its agent.
+// for, which hang off it.
 func voyageRows(v voyage.View, nameWidth int, d *details, now time.Time) []row {
 	rows := []row{{
 		kind: voyageRow, id: v.ID,
@@ -292,7 +292,7 @@ func voyageRows(v voyage.View, nameWidth int, d *details, now time.Time) []row {
 		voyage: v,
 	}}
 	var agents []voyage.AgentView
-	if v.State != voyage.Paused && v.State != voyage.Archived && !v.Quick {
+	if v.State != voyage.Paused && v.State != voyage.Archived {
 		for _, a := range v.Agents {
 			if a.State != voyage.NotStarted || a.Unread > 0 {
 				agents = append(agents, a)
@@ -316,12 +316,11 @@ func voyageRows(v voyage.View, nameWidth int, d *details, now time.Time) []row {
 	return rows
 }
 
-// voyageLine is a voyage's own line: its title, and in a column after the
-// names its pull request when it has one, or after the title where that is
-// longer, as a quick voyage's may be. A paused voyage's says "paused" there
-// instead, and nothing else. An archived voyage's is all dim.
+// voyageLine is a voyage's own line: its name, and in a column after the
+// names its pull request when it has one. A paused voyage's says "paused"
+// there instead, and nothing else. An archived voyage's is all dim.
 func voyageLine(v voyage.View, nameWidth int, l look) string {
-	name, more := title(v), ""
+	name, more := v.Name, ""
 	switch {
 	case v.State == voyage.Paused:
 		more = "  " + voyage.Paused
@@ -335,31 +334,10 @@ func voyageLine(v voyage.View, nameWidth int, l look) string {
 		return l.dim.Render(name + more)
 	}
 	text := l.voyage.Render(name)
-	if v.Quick {
-		text = l.voyage.Render(v.Name) + l.dim.Render(strings.TrimPrefix(name, v.Name))
-	}
 	if more != "" {
 		text += l.dim.Render(more)
 	}
 	return text
-}
-
-// Marks after a quick voyage's name.
-const (
-	quickMark    = " · quick"
-	onBranchMark = " · on its branch"
-)
-
-// title is a voyage's name as its line reads it. A quick voyage's says so,
-// and while it has not landed that it waits on its branch.
-func title(v voyage.View) string {
-	switch {
-	case !v.Quick:
-		return v.Name
-	case v.OnBranch:
-		return v.Name + quickMark + onBranchMark
-	}
-	return v.Name + quickMark
 }
 
 // branchLine is an agent's line, on its branch off the voyage's. An agent

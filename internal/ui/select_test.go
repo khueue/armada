@@ -603,35 +603,21 @@ func TestEnterOnAnAgentInRex(t *testing.T) {
 	}
 }
 
-// A quick voyage's line is a voyage's line with no agents under it: up and
-// down stop on it, and right and left do nothing there.
-func TestQuickVoyageCursor(t *testing.T) {
-	idle := func(role string) voyage.AgentView {
-		return voyage.AgentView{Role: role, State: voyage.Idle, SessionID: role}
-	}
+// A paused voyage has no agents' lines under its own: up and down stop on it,
+// and right and left do nothing there.
+func TestCursorOnAPausedVoyage(t *testing.T) {
+	agents := []voyage.AgentView{{Role: "admiral", State: voyage.Idle, SessionID: "a"}, {Role: "surveyor", State: voyage.Idle, SessionID: "s"}}
 	views := []voyage.View{
-		{ID: "a", Name: "a", Active: now, Agents: []voyage.AgentView{idle("admiral"), idle("surveyor")}},
-		{ID: "q", Name: "q", Active: now.Add(-time.Minute), Quick: true},
-		{ID: "c", Name: "c", Active: now.Add(-2 * time.Minute), Agents: []voyage.AgentView{idle("admiral")}},
+		{ID: "a", Name: "a", Active: now, Agents: agents},
+		{ID: "p", Name: "p", State: voyage.Paused, Active: now.Add(-time.Minute), Agents: agents},
+		{ID: "c", Name: "c", Active: now.Add(-2 * time.Minute), Agents: agents},
 	}
 	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{})
 	m.Update(m.refresh())
-	at := func(name, role, why string) {
-		t.Helper()
-		if got, gotRole := selection(m); got != name || gotRole != role {
-			t.Errorf("%s: %q %q, want %q %q", why, got, gotRole, name, role)
+	for _, step := range []struct{ key, name string }{{"j", "p"}, {"l", "p"}, {"h", "p"}, {"j", "c"}, {"k", "p"}} {
+		press(m, step.key)
+		if name, role := selection(m); name != step.name || role != "" {
+			t.Errorf("after %s: %q %q, want %q", step.key, name, role, step.name)
 		}
 	}
-	press(m, "j")
-	at("q", "", "down past a's agents")
-	for _, key := range []string{"l", "h"} {
-		press(m, key)
-		at("q", "", key+" on a quick voyage")
-	}
-	press(m, "j")
-	at("c", "", "down from the quick voyage")
-	press(m, "k")
-	at("q", "", "up to the quick voyage")
-	m.Update(m.refresh())
-	at("q", "", "after a reload")
 }

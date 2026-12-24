@@ -12,7 +12,7 @@ shipwright, a swabbie, a scribe, a surveyor and a watch to begin with. It
 shows every voyage and every agent at a glance, and puts each agent in a pane
 of the Rex terminal so the user can watch it work. Beside the voyages sits a
 governor, an agent the user talks to about the fleet as a whole, and which
-makes a small change itself, as a quick voyage.
+makes a small change itself.
 
 It is one Go binary. The user runs it to see and manage voyages, and so does
 the governor, when the user asks. The agents run it to write to each other and
@@ -24,11 +24,7 @@ The name is Armada in prose and `armada` as the command.
 
 - **Voyage:** one change to the repo, of code or anything else in it, taken
   as far as the user wants: often from an idea to a merged PR. It has an
-  id, a name, a branch, a folder, and but for a quick one a worktree and
-  agents of its own.
-- **Quick voyage:** a voyage without an admiral, agents or worktree, whose
-  change the governor makes itself, on a branch in the main checkout, and
-  records afterwards. See The governor. Any other is a **regular voyage**.
+  id, a name, a branch, a folder, a worktree and agents of its own.
 - **Id:** what a voyage is, and never changes: the time it started, such as
   `261215-104230`, with a letter added when two start in the same second. Its
   folder and its worktree are named by it.
@@ -41,7 +37,7 @@ The name is Armada in prose and `armada` as the command.
 - **Role:** what an agent is for, and its settings: one file in
   `.armada/roles/`. A repo starts with the ones Armada comes with, and the
   user edits, adds and removes roles there, see Roles. The admiral is the one
-  role every voyage has, but a quick one.
+  role every voyage has.
 - **Governor:** the one agent of a repo that is no part of a voyage. It stays
   in the main checkout, beside the tree, and its guide is the role file
   `governor.md`. See The governor.
@@ -117,12 +113,11 @@ The name is Armada in prose and `armada` as the command.
    user asks, it starts, pauses, archives, resumes and forgets voyages, and it
    answers questions about them. It may write to a voyage's admiral, and the
    admiral to it. It writes to no role, stops and renames nothing, and changes
-   nothing in a voyage's worktree but by archiving it. In a voyage's folder it
-   writes only the `summary.md` of its own quick voyages, whose changes it
-   makes on branches in the main checkout. It gives no yes: the user's yes on
-   a plan goes to the admiral, in the admiral's pane. It deletes no voyage:
-   what `armada delete` takes may exist nowhere else, so that is the user's,
-   with `d`. Its guide says so, and nothing enforces it.
+   nothing in a voyage's worktree but by archiving it, and nothing in its
+   folder. The changes it makes itself are in the main checkout. It gives no
+   yes: the user's yes on a plan goes to the admiral, in the admiral's pane.
+   It deletes no voyage: what `armada delete` takes may exist nowhere else, so
+   that is the user's, with `d`. Its guide says so, and nothing enforces it.
 10. **A new build changes only what Armada wrote.** A role file is the user's
     to change in any way, and an update loses nothing of theirs. It says what
     it did, and offers to go through it. See Updates.
@@ -130,17 +125,15 @@ The name is Armada in prose and `armada` as the command.
 ## A voyage's life
 
 **New.** Armada fetches the base, creates the branch and worktree, writes
-`voyage.json`, and starts the admiral in the worktree. A quick voyage is not
-made so: `armada record` records it after its change, see The governor. The
-admiral's first message names the voyage, or says that it has no name yet,
-names its folder and says to run `armada guide` and follow it. A text the
-voyage is started with is its first letter: from the governor when the
-governor's session started it, and otherwise from `user`, also when another
-Claude session started it. The first message then names the admiral's inbox
-too. Without text, the admiral asks the user what the change is. When the
-admiral does not start, for one because Claude Code does not trust the folder,
-the voyage stays: Armada says that `armada resume <name>` starts it once the
-cause is gone.
+`voyage.json`, and starts the admiral in the worktree. The admiral's first
+message names the voyage, or says that it has no name yet, names its folder and
+says to run `armada guide` and follow it. A text the voyage is started with is
+its first letter: from the governor when the governor's session started it, and
+otherwise from `user`, also when another Claude session started it. The first
+message then names the admiral's inbox too. Without text, the admiral asks the
+user what the change is. When the admiral does not start, for one because
+Claude Code does not trust the folder, the voyage stays: Armada says that
+`armada resume <name>` starts it once the cause is gone.
 
 **From the governor.** A voyage the governor starts is an `armada new` with a
 name and a text: the user's words in quotes, as they said them, and what they
@@ -285,9 +278,9 @@ has, as one whose admiral could not be stopped at pause has, so that no session
 runs in a worktree that is gone. When a session cannot be removed, or in Rex
 the panes cannot be closed, it stops, removes nothing and says so. When Claude
 Code cannot list its sessions, it does nothing. On a paused voyage whose
-worktree is gone already, or that has none, as a quick one, archiving only
-marks it archived. No step happens by itself: pausing never removes a worktree,
-and nothing archives a voyage that is done unasked.
+worktree is gone already, archiving only marks it archived. No step happens by
+itself: pausing never removes a worktree, and nothing archives a voyage that is
+done unasked.
 
 **Delete.** `armada delete`, and `d` in the tree, take an archived voyage away
 for good: its local branch and its folder, with the plan, the notes, the
@@ -346,11 +339,7 @@ admiral shows as awaiting you when no agent is at work, also with letters
 unread (see When the admiral waits), and the other agents as idle. An agent
 that owes nothing comes back with its next letter. An admiral that never
 started is started, with the first message that `armada new` would have given
-it. Resuming a paused or archived voyage opens it again. A quick voyage has no
-agents to restart and no worktree to make, so it is not resumed:
-`armada resume` refuses it, whatever its state, and Enter on its line shows
-the governor without opening the voyage again. Once paused or archived it
-stays so.
+it. Resuming a paused or archived voyage opens it again.
 
 Whenever a voyage's worktree is missing, as an archived one's is, resume makes
 it again from the branch, at the path `voyage.json` records, so that Claude
@@ -376,8 +365,7 @@ session, as in a shell, it is the user. From a session Armada does not know, or
 of another voyage, nothing is sent. The voyage is the one whose worktree the
 command runs in, or the one `--voyage` names, which is how the governor writes.
 A letter is refused when it is empty, when it is to a role that has no file or
-is turned off, when the voyage is not open, or when it is to anyone but the
-governor in a quick voyage, which has no agents of its own.
+is turned off, or when the voyage is not open.
 
 **Reading.** `armada inbox` says how many unread letters the caller has, and
 prints them whole, the oldest first, each under a line with its number, who
@@ -507,94 +495,19 @@ After starting a voyage, or resuming one, the governor stays where it is,
 beside the tree: the voyage shows in the tree, and its admiral's line says when
 it waits for the user, so several voyages can be started in one breath.
 
-**Quick voyages.** Every change to the files git tracks is a voyage, so that
-none goes unseen. A change the user asks the governor for is a quick voyage,
-and the asking is the yes to branch, edit, commit and record it; "start a
-voyage" is a regular one. The governor works in the main checkout, on a branch
-of its own, and makes the voyage afterwards. Its guide says, in order:
+**Its own changes.** The governor may change the repo itself when the user
+asks, in the main checkout. How it goes about it is its judgment, loosely
+guided: a small change it makes straight away, and for one that looks like
+more it offers a voyage first, then a branch, and waits for the answer. It
+leaves its change uncommitted and says what it changed. It commits when the
+user asks, and pushes or opens a PR only when the user says so. The user's own
+uncommitted changes it does not touch, and when git refuses something it stops
+and says so. Such a change is plain git: Armada does not record it, and the
+tree does not show it.
 
-1. `git status` first. With changes in the checkout that are not committed,
-   the governor names the files and asks, before it makes a branch or edits:
-   leave them, and they come along to the new branch untouched; stash them,
-   with `git stash push -u -m <name>`, brought back only when the user says
-   so, by applying and dropping the entry found by that name, never by a bare
-   `git stash pop`: the stash is the whole repo's, the voyages' worktrees'
-   too, and another session's entry may be on top; or commit them, on the
-   branch the checkout is on, with a message the user agrees to. The user may
-   say something else.
-2. A change that belongs to the quick voyage whose branch the checkout is on
-   goes on that branch: it is recorded already, so the governor does not run
-   `armada record` again, and brings the voyage's `summary.md` up to date.
-   Another gets a new branch from the default branch,
-   `git switch -c <name> <default>`, and the governor says that the earlier
-   one waits on its branch. The branch is named by a voyage's rules, as it
-   becomes the voyage's name.
-3. It edits, runs the checks, and commits only the files it changed itself,
-   by name. A file that still has the user's uncommitted changes it does not
-   touch without asking again: `git add` would take them into its commit.
-4. `armada record --base <default>` records the branch the main checkout is on
-   as a quick voyage: the folder and `voyage.json`, with `"quick": true`, the
-   branch, the base and no worktree, named as the branch is. It makes no
-   branch, no worktree and no agent, and prints the voyage's name, branch,
-   base and folder. It refuses the default branch, a branch with no commits
-   that its base lacks, which would read as landed, a branch that a voyage has
-   already, a name a voyage cannot have, and a checkout on no branch. The base
-   is a local branch: the tree's `on its branch` compares with it, and landing
-   moves it, while a remote's branch is the remote's, which a fetch into its
-   name would hide behind a local branch of that name. So it refuses another,
-   and says how to make one, such as `git branch stable origin/stable`.
-   Without `--base` the base is the local default branch, which git knows from
-   `origin/HEAD`. Without `origin/HEAD` git would guess the branch the
-   checkout is on, which is the change's own, so `record` refuses without
-   `--base` there, and the guide gives it every time: the governor knows the
-   branch it branched from. Anyone may run it, from a shell too.
-5. It writes `summary.md` in the voyage's folder: the user's words in quotes,
-   what changed, the commits, and that the change waits on its branch, and
-   keeps it so as the voyage goes on.
-6. It stops, with the checkout on the branch, and says so.
-7. "Land it" moves the default branch to the voyage's branch, locally:
-   `git switch <default>` and `git merge --ff-only <branch>`. The governor
-   sees first, with `git merge-base --is-ancestor <default> <branch>`, whether
-   the branch fast-forwards, and switches only when it can land: a landing
-   that cannot go through leaves the checkout on the branch it was on. When
-   the default branch has moved, the branch is rebased on it first, which git
-   refuses with uncommitted changes in the checkout: the governor asks about
-   them first, as before a change. With none left, it switches to the branch,
-   `git switch <branch>`, rebases it, runs the checks again and lands. When
-   the user leaves them, it stops and says that the branch is behind, and that
-   the user can land it or have it opened as a PR. On a conflict it aborts the
-   rebase, stops and tells the user. The checkout is left on the default
-   branch.
-8. "Open a PR" pushes the branch and opens one, which the governor records
-   with `armada pr --voyage <name>`. A quick voyage that is a PR lands
-   through the PR: on "land it" for one the governor says so, and neither
-   rebases nor fast-forwards, as the rebase would rewrite pushed commits.
-   When it learns that the PR is merged, it brings `summary.md` up to date.
-9. When git refuses, the governor stops and says what git said, and changes
-   nothing to get past it.
-
-When one turns out large the governor says so and asks. Armada has no
-command that branches, commits or lands: the guide names git's. A governor
-that makes a branch and does not run `armada record` leaves a change that
-the tree does not show: the guide is all that stands against it.
-
-A quick voyage has the states of any voyage, and nothing makes a worktree or
-an agent for it, in any state. How it is archived, and that it is never
-resumed, is under A voyage's life. So is that a branch a checkout is on cannot
-be deleted: the main checkout is on a quick voyage's until the user says
-otherwise. The main checkout is no voyage's worktree, so a command run there
-acts on no voyage unless `--voyage` names one. `armada rename` works only in a
-voyage's worktree, and so on no quick voyage, whose name is its branch's.
-
-A landed quick voyage stays open until the user pauses and archives it, as
-any voyage. The governor is busy while it makes one, and its conversation
-fills faster, so it is ended more often. What git does not track, such as
-`.armada/roles/` in a repo that has not checked it in, the governor changes
-where it is, when asked.
-
-Where git does not know `origin/HEAD`, the governor names a regular voyage's
-base itself while the main checkout is on another branch than the default one:
-the base would come from that branch, see State.
+Where git does not know `origin/HEAD`, the governor names a voyage's base
+itself while the main checkout is on another branch than the default one: the
+base would come from that branch, see State.
 
 Armada knows no ticket system, and no other place a change comes from.
 The governor reads a ticket with whatever tools its session has, the
@@ -671,8 +584,6 @@ TODAY
   docs-install-guide
   └─ admiral       ◆ awaiting you
 
-  readme-typo · quick · on its branch
-
 OLDER
   ci/go-cache         paused
 
@@ -702,28 +613,15 @@ forgotten or brought back. In these two, voyages are sorted by name, so the
 ones that share a prefix before a `/` sit together, and an empty line parts
 them. A voyage's line shows its full name. A paused voyage has no heading of
 its own: it stays in its place, as one line with its name and `paused` where a
-pull request would stand, and nothing else, neither its agents nor its PR. A
-quick voyage still says there what it is:
-`<name> · quick · on its branch  paused`.
+pull request would stand, and nothing else, neither its agents nor its PR.
 
 **ARCHIVED** comes last, with the archived voyages, the one that changed last
 first: mostly the one archived last. An archived voyage is one dim line with
-its PR and without its agents; Enter on one resumes it, unless it is quick.
-More than nine of them fold into their heading, which says how many they are,
-such as `ARCHIVED (14)`. Enter on it shows them, and Enter again folds them.
-The screen starts with them folded, a filter shows those it lets through, and
-`armada status` shows them all. A forgotten voyage is in no section, see A
-voyage's life.
-
-**A quick voyage** reads `<name> · quick` in dim after its name, and
-`<name> · quick · on its branch` while its branch has commits that its base, a
-local branch, lacks: it has not landed there. A merged PR does not clear
-`on its branch`, as the local base gets the commits when the user pulls, and
-never by hash after a squash. Git says so at each refresh, one call for each
-quick voyage, and when git fails the line reads `· quick` alone. Its PR stands
-after it, in the column of the others, or two spaces after a line longer than
-the names. It has no agent lines: Enter on it shows the governor, its agent,
-beside the tree, and resumes nothing, whatever the voyage's state.
+its PR and without its agents; Enter on one resumes it. More than nine of them
+fold into their heading, which says how many they are, such as `ARCHIVED (14)`.
+Enter on it shows them, and Enter again folds them. The screen starts with them
+folded, a filter shows those it lets through, and `armada status` shows them
+all. A forgotten voyage is in no section, see A voyage's life.
 
 A section without voyages is not shown. A heading cannot be selected, but
 for the one of archived voyages that fold.
@@ -815,17 +713,17 @@ itself.
 Enter shows the selected voyage beside the tree, in the same tab, and focuses
 the selected agent's pane. A voyage that is paused or archived, or whose
 admiral or an agent that owes a letter does not run, is resumed first, as
-`armada resume` does, and then shown, unless it is a quick one, see above.
-Enter asks nothing, also on an archived voyage: making the worktree again
-loses nothing. While it works, the line under the tree says "Opening <name>…",
-or "Resuming <name>…" when the voyage is resumed first, as that takes seconds.
-An agent that could not be brought back, as one whose role is turned off or
-gone, does not keep the voyage from being shown: the line says which and why.
-Only when the resume fails altogether, as without the voyage's branch, or
-leaves no agent with a session to show, is the voyage not shown, and what is
-beside the tree stays. Enter is no action: it runs beside one, so that a
-voyage can be shown while another is paused, and both are then said, a line
-each. On a voyage whose agents run it only shows them:
+`armada resume` does, and then shown. Enter asks nothing, also on an archived
+voyage: making the worktree again loses nothing. While it works, the line under
+the tree says "Opening <name>…", or "Resuming <name>…" when the voyage is
+resumed first, as that takes seconds. An agent that could not be brought back,
+as one whose role is turned off or gone, does not keep the voyage from being
+shown: the line says which and why. Only when the resume fails altogether, as
+without the voyage's branch, or leaves no agent with a session to show, is the
+voyage not shown, and what is beside the tree stays. Enter is no action: it
+runs beside one, so that a voyage can be shown while another is paused, and
+both are then said, a line each. On a voyage whose agents run it only shows
+them:
 
 ```text
 ┌─────────────┬────────────────────┬──────────────┐
@@ -857,9 +755,9 @@ agent's line, which right steps onto, that agent.
 `c` copies the absolute path of the voyage's worktree, or on the governor's
 line of the main checkout, and the line under the tree says `Copied <path>`. It
 asks the terminal to, with OSC 52, in Rex and outside it, and cannot know
-whether the terminal did. On a quick voyage and an archived one, which have no
-worktree, it says so and copies nothing. On the heading of the archived voyages
-it does nothing.
+whether the terminal did. On an archived voyage, which has no worktree, it
+says so and copies nothing. On the heading of the archived voyages it does
+nothing.
 
 While Enter on a voyage opens something, Enter on a voyage does nothing more.
 What `c` has to say while an action runs stands under the line that names the
@@ -875,13 +773,13 @@ the heading of archived voyages that fold, and pass over the agents' lines as
 over the headings. Right (or `l`) on a voyage's line steps into the voyage,
 onto its first agent's line, and left (or `h`) on an agent's line steps back
 out onto its voyage's. On other lines they do nothing, as on a voyage's line
-with no agents' lines under it: a paused, archived or quick voyage's. On an
-agent's line up and down move over the agents of its voyage and stay among
-them: up on the first and down on the last do nothing, and only left steps out.
-So right and left change between the voyages and a voyage's agents, and up and
-down never do. Only right steps into a voyage: a refresh keeps the selection on
-an agent's line, but neither a refresh, a filter nor a new voyage puts it on
-one. On an agent's line `c`, `p`, `a`, `f` and `d` act on its voyage.
+with no agents' lines under it: a paused or archived voyage's. On an agent's
+line up and down move over the agents of its voyage and stay among them: up on
+the first and down on the last do nothing, and only left steps out. So right
+and left change between the voyages and a voyage's agents, and up and down
+never do. Only right steps into a voyage: a refresh keeps the selection on an
+agent's line, but neither a refresh, a filter nor a new voyage puts it on one.
+On an agent's line `c`, `p`, `a`, `f` and `d` act on its voyage.
 
 Under the tree the keys stand in three groups, a line each, with a label in
 front:
@@ -958,28 +856,26 @@ The first line is the voyage's id, which names its folder
 request's state, draft, open, merged or closed, with its checks: pass, fail or
 running. The second is what its worktree holds that is not committed, and how
 many of its commits no remote has: ahead of its upstream, or, without one, not
-on any remote, also when another local branch or a tag has them, and nothing
-in a repo without a remote, where that would be the whole history. That is not
+on any remote, also when another local branch or a tag has them, and nothing in
+a repo without a remote, where that would be the whole history. That is not
 what delete counts: it counts what no other branch, remote branch or tag has.
 With nothing of either it reads `clean, all pushed`. A branch that was never
 committed on has no commit missing from a remote either, as it still stands on
 its base, so there the line says `no commits yet` in place of `all pushed`:
 what its worktree holds is all there is of the voyage's work, and archiving
-would lose it. What is not known is left out, never guessed and never an
-error: a voyage without a pull request has no PR part, an archived one no
-second line, nor a quick one, which has no worktree: the main checkout is the
-user's, and its line says whether its branch waits, and the PR part waits for
-`gh`'s answer, and stays out when `gh` is missing or fails. An agent's time in
-its state counts from when the screen saw the state change. For an agent the
-screen finds in its state when it starts, the transcript says it where it can:
-for one between turns, from the end of its last turn; for one in a turn, from
-its last prompt, or for a role at work from when it was told of its letter. A
-stopped agent shows its time once the screen has seen it stop. Without verbose
-mode only a role at work says for how long. The governor gets its time in its
-state and nothing more. The detail lines cannot be selected, and the filter
-works as without it. A screen that was left in verbose mode asks for the details
-with its first load, as `v` does. `armada status` never shows them, nor the list
-of keys.
+would lose it. What is not known is left out, never guessed and never an error:
+a voyage without a pull request has no PR part, an archived one no second line,
+and the PR part waits for `gh`'s answer, and stays out when `gh` is missing or
+fails. An agent's time in its state counts from when the screen saw the state
+change. For an agent the screen finds in its state when it starts, the
+transcript says it where it can: for one between turns, from the end of its
+last turn; for one in a turn, from its last prompt, or for a role at work from
+when it was told of its letter. A stopped agent shows its time once the screen
+has seen it stop. Without verbose mode only a role at work says for how long.
+The governor gets its time in its state and nothing more. The detail lines
+cannot be selected, and the filter works as without it. A screen that was left
+in verbose mode asks for the details with its first load, as `v` does. `armada
+status` never shows them, nor the list of keys.
 
 Verbose mode costs the refresh nothing it waits for, and nothing at all
 while it is off. It asks only about the voyages whose lines are shown, not
@@ -1247,15 +1143,14 @@ For the user:
 | `armada role ls` | Lists the roles with their model, tools and description, a role that is turned off as such, and for a file that follows a default whether it is unchanged or changed. |
 | `armada role edit` | Opens Claude Code in the terminal, in the main checkout, to change, create, rename or remove a role with the user, see Roles. When the session ends Armada reads every role file. It names what is wrong with one, and a role without a description. When a file changed while a voyage is open it says that the agents under way keep the guide they have read, and when the governor's guide changed it says how the governor gets the new one. |
 | `armada new [name]` | Creates the voyage: worktree, folder, and the admiral. `--base` and `--branch` name another base and branch than those under State. Text after `--` is the voyage's first letter, to the admiral. More than one word before the `--`, and a `--` with no text after it, are refused. |
-| `armada record [--base <branch>]` | Records the branch the main checkout is on as a quick voyage, once its change is committed. See The governor for what it makes, prints and refuses, and when `--base` is needed. |
 | `armada governor` | Makes sure the governor's session runs, see The governor. In Rex it then shows the governor to the right of the pane it is run in, in place of a voyage shown there, and focuses it; elsewhere it says how to attach. `--pause` pauses it, and `--end` ends a paused one's session. |
-| `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter on its line does in the screen, see there: it too resumes first a voyage that needs it, and for a quick one shows the governor. It says what the resume did, and fails after showing the voyage when an agent could not be brought back. Outside Rex it fails, and says that panes need Rex. |
+| `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter on its line does in the screen, see there: it too resumes first a voyage that needs it. It says what the resume did, and fails after showing the voyage when an agent could not be brought back. Outside Rex it fails, and says that panes need Rex. |
 | `armada pause <name>` | Pauses the voyage, see A voyage's life. With `--idle` it refuses, changes nothing and names the agents when one has a turn under way or about to start: one that works, one on a permission prompt or another question in the middle of a turn, and one that is about to start, see Letters. |
 | `armada resume <name>` | Brings a voyage back after a restart, or opens a paused or archived one again, see A voyage's life, and says which agents it restarted. In Rex it then shows the voyage, as `armada open` does, unless the governor runs it: the voyage would take the governor's place. |
 | `armada archive <name>` | Archives a paused voyage, after a question that `--yes`, or `-y`, skips, see A voyage's life. |
 | `armada delete <name>` | Deletes an archived voyage for good, after a question that `--yes`, or `-y`, skips, see A voyage's life. |
 | `armada forget [name]` | Takes a paused or archived voyage off the tree, without a name lists the forgotten ones, and with `--undo <name>` brings one back, see A voyage's life. |
-| `armada status` | Prints the tree, with the governor's line first once the governor has a session or an unread letter, then each worktree of Armada's that no voyage has, in a voyage's folder. `--json` for scripts: the voyages but the forgotten ones, each with its `state`, without the governor and those worktrees. There an agent on a permission prompt, or on another question in the middle of a turn, has `"onPrompt": true`, and a quick voyage has `"quick": true`, with `"onBranch": true` while it waits on its branch. |
+| `armada status` | Prints the tree, with the governor's line first once the governor has a session or an unread letter, then each worktree of Armada's that no voyage has, in a voyage's folder. `--json` for scripts: the voyages but the forgotten ones, each with its `state`, without the governor and those worktrees. There an agent on a permission prompt, or on another question in the middle of a turn, has `"onPrompt": true`. |
 
 For the agents. Inside a voyage's worktree the worktree names the voyage:
 
@@ -1265,14 +1160,13 @@ For the agents. Inside a voyage's worktree the worktree names the voyage:
 | `armada send <to> <file>` | Files a letter to a role, the admiral or the governor, and tells it so, see Letters. `-` reads the letter from stdin. `--voyage <name>` names the voyage from outside its worktree. It prints the letter's number, where it is and what was done with its reader. |
 | `armada inbox` | Prints the caller's unread letters and marks them read, see Letters. With none it says so. |
 | `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the admiral's guide says to change the name and the branch with this command only, and the guides of the roles it directs leave the branch alone. |
-| `armada pr [number]` | Records the voyage's pull request, so the tree shows it. Without a number it looks up the branch's PR with `gh`. `--voyage <name>` names the voyage from outside its worktree, as the governor does for a quick one. |
+| `armada pr [number]` | Records the voyage's pull request, so the tree shows it. Without a number it looks up the branch's PR with `gh`. |
 | `armada stop <role>...` | Stops the named agents in the middle of their work, for when the user calls something off. The next letter to one continues the same conversation. A name that is no agent of the voyage is refused, and so are the admiral and the governor: none of those named is stopped then. |
 | `armada wait` | Returns when the caller has unread letters, when an agent waits on a permission prompt or another question in the middle of a turn, or when nobody else is at work, see Letters. |
 
 The governor, in the main checkout, runs `armada guide governor`, `armada
 inbox`, `armada send --voyage <name> admiral -`, and for the user `armada
-status`, `new`, `pause`, `archive`, `resume` and `forget`. For its quick
-voyages it runs `armada record` and `armada pr --voyage <name>`.
+status`, `new`, `pause`, `archive`, `resume` and `forget`.
 
 ## State
 
@@ -1332,14 +1226,13 @@ has such a lock too, `.armada/internal/locks/governor`, and so have
 `.armada/internal/locks/update`: whoever takes that one reads `armada.json`
 after it has it. A lock goes with the process, so nothing is left locked.
 
-`voyage.json` holds the voyage's name, branch, base, worktree, which a quick
-voyage has none of, PR number, whether it is quick, its `state`, which is
-`open`, `paused` or `archived`, and whether it is forgotten; the number of its
-newest letter; and per agent the session id, the newest letter it has read,
-the voyage's newest letter at that time, the newest letter it was told of, and
-when it was told. The governor has such an entry too once it gets a letter,
-without a session id. What a letter says, who it is from and who it is to is
-in its file alone.
+`voyage.json` holds the voyage's name, branch, base, worktree, PR number, its
+`state`, which is `open`, `paused` or `archived`, and whether it is forgotten;
+the number of its newest letter; and per agent the session id, the newest
+letter it has read, the voyage's newest letter at that time, the newest letter
+it was told of, and when it was told. The governor has such an entry too once
+it gets a letter, without a session id. What a letter says, who it is from and
+who it is to is in its file alone.
 
 The worktree is `.armada/voyages/<id>/worktree/`, on the voyage's branch, and
 `voyage.json` records the path. That is where Armada looks for it, wherever it
@@ -1351,8 +1244,7 @@ a moved worktree could not be resumed.
 The base, what the branch starts from, is the default branch of the remote
 `origin` as git knows it (`origin/HEAD`). Where git does not know it, the base
 is the remote's copy of the branch the main checkout is on, and in a repo
-without a remote that branch itself. `--base` names another. A quick voyage's
-base is a local branch instead, see The governor.
+without a remote that branch itself. `--base` names another.
 
 The branch is the voyage's name, or what `--branch` says. A voyage without
 a name starts on `armada/<id>`.
@@ -1385,7 +1277,6 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | A branch's PR | `gh pr list --head <branch> --state all --json number,state` | An empty list for a branch without one. | |
 | A PR's state and checks | `gh pr view <number> --json state,isDraft,statusCheckRollup` | `state` is `OPEN`, `MERGED` or `CLOSED`, and `isDraft` tells a draft. Each check run has a `status`, `COMPLETED` when done, and then a `conclusion`; a status context has a `state` instead. gh writes hints to standard error, which is no part of the answer. | 2026-12-19, gh 2.107.0 |
 | Edit in a voyage's worktree | The same setting, with `claude --bg` started in the main checkout | The session writes and edits files in a voyage's worktree. | 2026-12-20, 2.1.353 |
-| A quick voyage on its branch | `git --no-optional-locks rev-list --count refs/heads/<branch> --not <base> --` | The commits that the branch has and its local base lacks: none once it has landed there. The branch is named in full, as git takes a bare name for a tag of the same name. | 2026-12-20 |
 | A worktree's work | `git --no-optional-locks status --porcelain=v2 --branch` | One command: a line for each changed or new file, and `# branch.ab +<ahead> -<behind>` when the branch has an upstream. Without one, `git --no-optional-locks rev-list --count <branch> --not --remotes` counts what no remote has. A plain `git status` refreshes the index and takes `.git/index.lock` to do it: every 3 seconds that made one in six of an agent's `git add` fail. | 2026-12-19 |
 | When a session's turn started, or its last turn ended | The last line of `projects/<folder>/<session id>.jsonl` under Claude Code's folder that is a prompt, or a turn's end | A prompt has `"type":"user"`, no `isMeta`, and text for its `message.content`. A turn's end has `"type":"system"` and `"subtype":"turn_duration"`. See The transcript below. | 2026-12-19, 2.1.353 |
 | Whether a session has a process | `claude agents --json --all` | One with a process has a `pid` and a `status`; one that is `done` and has none has neither. So a session runs when it has a status. | 2026-12-17, 2.1.351 |
@@ -1401,12 +1292,11 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | Relabel a pane | `rex block rename <block> <label>` | The pane is listed under its new label. | 2026-12-15 |
 | Show a pane | `rex focus <block>` | Switches to the pane's tab and focuses it. | |
 
-A background session started outside a worktree refuses file edits until it
-has made a worktree of its own. Starting it inside the voyage's worktree
-avoids that. The governor is started outside one, in the main checkout, and
-makes the changes of its quick voyages there, on their branches, so it gets the
-setting that lifts this, on every start and every resume. No voyage's agent
-gets it.
+A background session started outside a worktree refuses file edits until it has
+made a worktree of its own. Starting it inside the voyage's worktree avoids
+that. The governor is started outside one, in the main checkout, and makes the
+changes the user asks it for there, so it gets the setting that lifts this, on
+every start and every resume. No voyage's agent gets it.
 
 **A prompt handed over.** Armada takes the words "Sent your prompt" as the
 sign that it worked, and anything else within 20 seconds as a failure. A
@@ -1527,18 +1417,9 @@ tests only:
   clipboard. From a Rex pane on screen a copy with OSC 52 did, but that one was
   not made by `c`.
 - The watch on a real event: a review, a comment, a merge or a close.
-- A governor on its guide of quick voyages, beyond the trial. On 2026-12-21,
-  with the build of a9e0df6, a session that had read the guide, in a scratch
-  repo with no remote and an uncommitted change of the user's in the checkout,
-  was asked for a typo fix. It ran `git status`, named the file and asked
-  before it made a branch. On "leave them" it made the branch, committed its
-  own file alone, ran `armada record --base main`, wrote `summary.md` and
-  stopped on the branch, and the tree read `· quick · on its branch`. With the
-  default branch moved, on "land it" it asked about the file again, and on
-  "stash them" it stashed under a name, rebased, fast-forwarded and brought
-  the summary up to date, and the tree read `· quick`. Not tried: "open a PR"
-  and a merged PR, the answers "commit them" and something else, a rebase with
-  a conflict, and a quick voyage paused, archived and deleted from the screen.
+- A governor on its guide's passage on the changes it makes itself. Nothing of
+  it is tried: a small change made straight away, a larger one for which it
+  offers a voyage, a no to the voyage and then the branch, and "commit it".
 - The admiral on the one yes, beyond a trial on paper. On 2026-12-21, on this
   change as it was before its last fixes, three fresh sessions read the guide
   and wrote out what they would do: for a small change, for a large one with
@@ -1620,12 +1501,6 @@ Follow-ups:
   aboard on purpose: a session the user starts on a voyage, that the admiral
   does not write to and that answers only to the user. Pausing and archiving
   would have to stop it or name it first.
-- **A quick voyage made regular:** one that turns out large gets an admiral,
-  who takes it from where the governor left it. Today the governor says so and
-  asks, and a regular voyage is a new one.
-- **A branch no voyage records:** the tree could flag a branch the main
-  checkout is on that no voyage has, for a governor that did not run
-  `armada record`.
 - **More roles:** a pilot, which tries the build for real and edits nothing;
   a surgeon, which finds and proves a bug's cause and does not fix it; a
   navigator, which writes the plan so that the admiral only relays and

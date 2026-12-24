@@ -222,8 +222,7 @@ func fleet(root string) (ui.Fleet, error) {
 
 // viewsOf combines voyages, which are sorted by name, with Claude Code's
 // sessions. A forgotten voyage is not shown. An archived voyage has no
-// worktree. Of a quick voyage git says whether it waits on its branch, one
-// call each.
+// worktree.
 func viewsOf(root string, voyages []voyage.Voyage, sessions map[string]claude.Session) []voyage.View {
 	views := make([]voyage.View, 0, len(voyages))
 	for _, v := range voyages {
@@ -231,13 +230,8 @@ func viewsOf(root string, voyages []voyage.Voyage, sessions map[string]claude.Se
 			continue
 		}
 		view := v.View(sessions)
-		if v.State != voyage.Archived && v.Worktree != "" {
+		if v.State != voyage.Archived {
 			view.Worktree = v.WorktreePath(root)
-		}
-		// A quick voyage that git cannot say of has no mark.
-		if v.Quick {
-			ahead, err := git.Ahead(root, v.Base, v.Branch)
-			view.OnBranch = err == nil && ahead > 0
 		}
 		views = append(views, view)
 	}

@@ -475,22 +475,11 @@ func TestSaveAndFind(t *testing.T) {
 			t.Errorf("the voyage of %s: %+v, %v", folder, got, err)
 		}
 	}
+	// The main checkout is no voyage's.
 	for _, folder := range []string{root, filepath.Join(worktree, "sub"), filepath.Join(root, "missing")} {
 		if _, err := ForWorktree(root, folder); err == nil || !strings.Contains(err.Error(), "is not a voyage's worktree") {
 			t.Errorf("the voyage of %s: %v", folder, err)
 		}
-	}
-	// A voyage without a worktree, as a quick one, has no path to one, and
-	// the main checkout is still no voyage's.
-	quick := Voyage{ID: "261216-101500", Name: "typo", Quick: true, Folder: FolderOf(root, "261216-101500")}
-	if err := quick.Save(); err != nil {
-		t.Fatal(err)
-	}
-	if got := quick.WorktreePath(root); got != "" {
-		t.Errorf("the worktree of a voyage without one: %q", got)
-	}
-	if got, err := ForWorktree(root, root); err == nil {
-		t.Errorf("the main checkout is %s's worktree", got.Name)
 	}
 
 	// Saving again replaces the file, and leaves nothing beside it.
@@ -539,22 +528,6 @@ func TestFormat(t *testing.T) {
 }
 `; got != want {
 		t.Errorf("an empty voyage: %s, want %s", got, want)
-	}
-
-	// A quick voyage has no worktree, and says it is quick.
-	quick := Voyage{ID: "q", Name: "typo", Branch: "typo", Base: "main", Quick: true, Folder: filepath.Join(t.TempDir(), "q")}
-	if err := quick.Save(); err != nil {
-		t.Fatal(err)
-	}
-	if got, want := testkit.Read(t, filepath.Join(quick.Folder, "voyage.json")), `{
-  "name": "typo",
-  "branch": "typo",
-  "base": "main",
-  "quick": true,
-  "agents": {}
-}
-`; got != want {
-		t.Errorf("a quick voyage: %s, want %s", got, want)
 	}
 
 	v.PR, v.State, v.Forgotten = 7, Archived, true
@@ -738,7 +711,6 @@ func TestNeedsResume(t *testing.T) {
 		{"never started", Voyage{State: Open, Letters: letter}, Agent{}, noSurveyor, false},
 		{"paused", Voyage{State: Paused}, Agent{SessionID: "s"}, both, true},
 		{"archived", Voyage{State: Archived}, Agent{SessionID: "s"}, both, true},
-		{"quick and paused", Voyage{State: Paused, Quick: true}, Agent{SessionID: "s"}, nil, false},
 	} {
 		c.v.Agents = map[string]Agent{"admiral": {SessionID: "a"}, "surveyor": c.surveyor}
 		if got := c.v.NeedsResume(c.sessions); got != c.want || c.v.View(c.sessions).NeedsResume != c.want {

@@ -37,11 +37,9 @@ const (
 
 // CheckStep says why a voyage in the given state cannot take the step, and
 // which step comes first, or nil when it can. Forgetting takes a paused or
-// an archived voyage. A quick voyage is not told to resume: it never is.
-func CheckStep(name, state, step string, quick bool) error {
+// an archived voyage.
+func CheckStep(name, state, step string) error {
 	switch {
-	case step == Pause && state == Archived && quick:
-		return fmt.Errorf("voyage %s is archived, and has nothing to pause", name)
 	case step == Pause && state == Archived:
 		return fmt.Errorf("voyage %s is archived, and has nothing to pause: `armada resume %s` opens it again", name, name)
 	case step == Archive && state == Archived:
@@ -58,11 +56,8 @@ func CheckStep(name, state, step string, quick bool) error {
 
 // CheckWorktree says why a voyage in the given state has no worktree to go
 // to, or nil when it has one.
-func CheckWorktree(name, state string, quick bool) error {
-	switch {
-	case quick:
-		return fmt.Errorf("voyage %s has no worktree: its branch is in the main checkout, and the governor's line acts there", name)
-	case state == Archived:
+func CheckWorktree(name, state string) error {
+	if state == Archived {
 		return fmt.Errorf("voyage %s is archived, and its worktree is removed: Enter brings it back", name)
 	}
 	return nil
@@ -74,13 +69,9 @@ type Voyage struct {
 	Branch string `json:"branch"`
 	Base   string `json:"base"`
 	// Worktree is where the voyage's worktree is, relative to the main
-	// checkout, and "" for a voyage without one, as a quick one.
-	Worktree string `json:"worktree,omitempty"`
+	// checkout.
+	Worktree string `json:"worktree"`
 	PR       int    `json:"pr,omitzero"`
-	// Quick is set on a voyage that the governor records after its change,
-	// made on a branch in the main checkout: it has no admiral, no other
-	// agent and no worktree.
-	Quick bool `json:"quick,omitzero"`
 	// State is Open, Paused or Archived.
 	State string `json:"state,omitempty"`
 	// Forgotten is set on a paused or archived voyage that the user has
@@ -122,13 +113,9 @@ type Agent struct {
 
 // Roles lists the voyage's roles in the order the screen shows them: the
 // admiral, then the others as they got their first letter, then any agent
-// without one. The governor is no part of a voyage, and a quick voyage has
-// no admiral.
+// without one. The governor is no part of a voyage.
 func (v Voyage) Roles() []string {
 	roles := []string{role.Admiral}
-	if v.Quick {
-		roles = nil
-	}
 	add := func(name string) {
 		if name != role.Governor && !slices.Contains(roles, name) {
 			roles = append(roles, name)

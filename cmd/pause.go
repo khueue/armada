@@ -45,7 +45,7 @@ func pauseVoyage(root, name string, idle bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := voyage.CheckStep(v.Name, v.State, voyage.Pause, v.Quick); err != nil {
+	if err := voyage.CheckStep(v.Name, v.State, voyage.Pause); err != nil {
 		return "", err
 	}
 	// Nothing is done when Claude Code cannot say what runs.
@@ -57,7 +57,7 @@ func pauseVoyage(root, name string, idle bool) (string, error) {
 	// been stopped. One that is being started now is waited for.
 	wasOpen := v.State == voyage.Open
 	err = v.TryChange(func(v *voyage.Voyage) error {
-		if err := voyage.CheckStep(v.Name, v.State, voyage.Pause, v.Quick); err != nil {
+		if err := voyage.CheckStep(v.Name, v.State, voyage.Pause); err != nil {
 			return err
 		}
 		if at := v.InTurn(sessions); idle && len(at) > 0 {
@@ -84,7 +84,7 @@ func pauseVoyage(root, name string, idle bool) (string, error) {
 	if err == nil {
 		err = withRex(func() error { return closeVoyagePanes(name) })
 	}
-	if err == nil && !v.Quick {
+	if err == nil {
 		err = removeAgent(&v, role.Admiral)
 		wasOpen = false
 	}

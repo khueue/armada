@@ -281,8 +281,6 @@ func (m *Model) keys() []keyHelp {
 		enter = "show the archived voyages"
 	case m.on(governorRow):
 		enter = governor
-	case m.on(voyageRow) && m.current().voyage.Quick:
-		enter = governor + ": it lands the quick voyage or opens its PR. A quick voyage is never resumed, and stays paused or archived"
 	case m.on(agentRow) && m.act.Open != nil:
 		enter = "show the voyage's agents beside the tree, with this agent's pane focused. A voyage whose admiral, or an agent that owes a letter, does not run is resumed first, without a question: resuming loses nothing"
 	case m.act.Open != nil:
@@ -313,7 +311,7 @@ func (m *Model) keys() []keyHelp {
 		{"d", del},
 	}
 	if m.governor != nil {
-		keys = append(keys, keyHelp{"g", "open the governor, who starts, pauses, archives, resumes and forgets voyages, makes the quick ones itself and answers questions"})
+		keys = append(keys, keyHelp{"g", "open the governor, who starts, pauses, archives, resumes and forgets voyages, makes small changes itself and answers questions"})
 	}
 	return append(keys,
 		keyHelp{"?", "show or hide this list of the keys. The next start has it as you leave it"},

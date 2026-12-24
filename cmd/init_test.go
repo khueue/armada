@@ -31,7 +31,6 @@ func TestOutsideARepoAndWithoutInit(t *testing.T) {
 		{"wait"},
 		{"rename", "x"},
 		{"pr", "1"},
-		{"record"},
 		{"role", "edit"},
 	}
 	fakeclaude.Install(t)
@@ -116,7 +115,7 @@ func TestOlderLayout(t *testing.T) {
 	dir, worktree := started(t, "one")
 	firstLayout(t, dir)
 	// Every command but init stops, wherever it is run, and changes nothing.
-	for _, args := range [][]string{{"status"}, {"new", "x"}, {"guide"}, {"role", "ls"}, {"governor"}, {"pause", "one"}, {"inbox"}, {"record"}, {"wait"}} {
+	for _, args := range [][]string{{"status"}, {"new", "x"}, {"guide"}, {"role", "ls"}, {"governor"}, {"pause", "one"}, {"inbox"}, {"wait"}} {
 		for _, from := range []string{dir, worktree} {
 			refused(t, "`.armada/` has an older layout. The user must start `armada`, or run `armada init`", from, args...)
 		}

@@ -159,7 +159,7 @@ func (m *Model) folder() (path string, ok bool) {
 		return "", false
 	}
 	v := m.current().voyage
-	if err := voyage.CheckWorktree(v.Name, v.State, v.Quick); err != nil {
+	if err := voyage.CheckWorktree(v.Name, v.State); err != nil {
 		m.fail(err)
 		return "", false
 	}
@@ -170,7 +170,7 @@ func (m *Model) folder() (path string, ok bool) {
 // the line under the tree says why, and which step comes first.
 func (m *Model) can(step string) bool {
 	v := m.current().voyage
-	if err := voyage.CheckStep(v.Name, v.State, step, v.Quick); err != nil {
+	if err := voyage.CheckStep(v.Name, v.State, step); err != nil {
 		m.fail(err)
 		return false
 	}
@@ -250,15 +250,14 @@ func (m *Model) openGovernor() tea.Cmd {
 	})
 }
 
-// attach shows the selected agent, or the admiral on a voyage's line, and
-// the governor on a quick voyage's: in Rex as a pane beside the tree,
-// elsewhere in this terminal, coming back to the tree when the user leaves
-// the session. A voyage that is paused or archived, or whose admiral or an
-// agent that owes a letter does not run, is resumed first: in Rex the
-// selected agent is then shown, and elsewhere Enter again attaches, or this
-// one when an agent could not be brought back: see without. On the
-// governor's line it shows the governor, and on the heading of the archived
-// voyages it folds them or shows them.
+// attach shows the selected agent, or the admiral on a voyage's line: in Rex
+// as a pane beside the tree, elsewhere in this terminal, coming back to the
+// tree when the user leaves the session. A voyage that is paused or
+// archived, or whose admiral or an agent that owes a letter does not run, is
+// resumed first: in Rex the selected agent is then shown, and elsewhere
+// Enter again attaches, or this one when an agent could not be brought back:
+// see without. On the governor's line it shows the governor, and on the
+// heading of the archived voyages it folds them or shows them.
 func (m *Model) attach() tea.Cmd {
 	r := m.current()
 	agent := r.agent
@@ -272,13 +271,7 @@ func (m *Model) attach() tea.Cmd {
 		m.show()
 		return nil
 	case voyageRow:
-		// A quick voyage has no admiral: the governor is its agent, and
-		// outside Rex Enter attaches to it, whatever the voyage's state.
-		if !r.voyage.Quick {
-			agent = r.voyage.Agents[0]
-		} else if m.act.Open == nil {
-			return m.openGovernor()
-		}
+		agent = r.voyage.Agents[0]
 	}
 	// In Rex, Open resumes a voyage that needs it, and shows the selected
 	// agent. It runs beside the actions, so that one voyage can be looked at

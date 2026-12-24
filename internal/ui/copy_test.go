@@ -11,8 +11,8 @@ import (
 )
 
 // folders is a fleet with a line of each kind that c meets: the
-// governor's, an open and a paused voyage's, and those of a quick and of an
-// archived one, which have no worktree.
+// governor's, an open and a paused voyage's, and that of an archived one,
+// which has no worktree.
 func folders() (Fleet, error) {
 	agents := []voyage.AgentView{{Role: "admiral", State: voyage.Idle, SessionID: "a"}}
 	return Fleet{
@@ -20,7 +20,6 @@ func folders() (Fleet, error) {
 		Voyages: []voyage.View{
 			{ID: "o", Name: "o", State: voyage.Open, Active: time.Now(), Agents: agents, Worktree: "/repo/o"},
 			{ID: "p", Name: "p", State: voyage.Paused, Active: time.Now(), Worktree: "/repo/p"},
-			{ID: "q", Name: "q", State: voyage.Open, Active: time.Now(), Quick: true},
 			{ID: "x", Name: "x", State: voyage.Archived},
 		},
 	}, nil
@@ -32,12 +31,6 @@ func goToGovernor(m *Model) {
 	for range 10 {
 		press(m, "k")
 	}
-}
-
-// refusals is what c says on a voyage without a worktree.
-var refusals = map[string]string{
-	"q": "✗ Error: voyage q has no worktree: its branch is in the main checkout, and the governor's line acts there",
-	"x": "✗ Error: voyage x is archived, and its worktree is removed: Enter brings it back",
 }
 
 // c copies the path of the selected line's folder through the terminal, in
@@ -70,11 +63,9 @@ func TestCopyKey(t *testing.T) {
 	copies("a paused voyage", "/repo/p")
 	goToGovernor(m)
 	copies("the governor", "/repo")
-	for name, want := range refusals {
-		goTo(t, m, name, "")
-		if press(m, "c") != nil || !strings.Contains(shown(m), want) {
-			t.Errorf("c on %s: %s", name, shown(m))
-		}
+	goTo(t, m, "x", "")
+	if press(m, "c") != nil || !strings.Contains(shown(m), "✗ Error: voyage x is archived, and its worktree is removed: Enter brings it back") {
+		t.Errorf("c on an archived voyage: %s", shown(m))
 	}
 	goTo(t, m, "o", "")
 	press(m, "p")
