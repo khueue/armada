@@ -34,8 +34,9 @@ type outcome struct {
 // runs is knocked on, and goes on with what it does. A role that does not
 // run is started, or brought back from its transcript. The admiral and the
 // governor are the user's sessions, and are knocked on when they run and
-// otherwise left alone, as anyone is who waits for the user. Nobody is told
-// twice of the same letter.
+// otherwise left alone, as anyone is who waits for the user. The one exception
+// is a session that Claude Code does not knock on because it was left up over an
+// update: see restarted. Nobody is told twice of the same letter.
 //
 // In a voyage that has been paused meanwhile, or archived, nobody is told but the
 // governor, who is no part of it.
@@ -56,6 +57,13 @@ func reach(root string, v *voyage.Voyage, to string) (outcome, error) {
 	agent := v.Agents[to]
 	dir := v.WorktreePath(root)
 	if to == role.Governor {
+		// Every voyage has the same governor, so the voyage's lock does not
+		// do: what another one started it on would be cut off by a restart.
+		unlock, err := governor.Lock(root)
+		if err != nil {
+			return outcome{}, err
+		}
+		defer unlock()
 		g, err := governor.Load(root)
 		if err != nil {
 			return outcome{}, err
@@ -95,10 +103,40 @@ func reach(root string, v *voyage.Voyage, to string) (outcome, error) {
 	if len(v.Unread(to)) == 0 {
 		return outcome{said: "has read it"}, nil
 	}
-	if directs && idle(agent, sessions[agent.SessionID], time.Now()) {
+	free := idle(agent, sessions[agent.SessionID], time.Now())
+	switch {
+	case directs && free:
 		return outcome{"is stopped, continued and told", true}, continueAgent(root, v, to)
+	case !directs && errors.Is(missed, claude.ErrOtherBuild) && free:
+		return restarted(v, to, dir, agent)
+	case !directs && errors.Is(missed, claude.ErrOtherBuild):
+		return outcome{said: "runs an older Claude Code and could not be told: the letter waits until it looks in its inbox or is restarted"}, nil
 	}
 	return outcome{said: fmt.Sprintf("could not be told, and the letter waits until it looks in its inbox (%v)", missed)}, nil
+}
+
+// restarted gets the admiral or the governor, idle and left up over an update
+// of Claude Code, onto the build that is installed, and knocks once more. Its
+// pane stays open and its conversation is kept, so it is not brought back as a
+// role is.
+func restarted(v *voyage.Voyage, to, dir string, agent voyage.Agent) (outcome, error) {
+	if err := claude.Respawn(claude.ShortID(agent.SessionID)); err != nil {
+		return outcome{said: fmt.Sprintf("runs an older Claude Code and could not be restarted: the letter waits until it looks in its inbox or is restarted (%v)", err)}, nil
+	}
+	// Without a process there is nobody to knock on.
+	agent.ToldAt = time.Now()
+	session, err := settled(agent)
+	if err != nil {
+		return outcome{}, err
+	}
+	missed := errors.New("its session does not run")
+	if session.Runs() {
+		missed = claude.Knock(dir, agent.SessionID, knockPrompt)
+	}
+	if missed != nil {
+		return outcome{said: fmt.Sprintf("ran an older Claude Code and was restarted, but could not be told, and the letter waits until it looks in its inbox (%v)", missed)}, nil
+	}
+	return outcome{said: "ran an older Claude Code, and is restarted and told"}, told(v, to, nil)
 }
 
 // settled returns the agent's session as Claude Code lists it. One that was

@@ -183,7 +183,7 @@ func TestDefaults(t *testing.T) {
 	// commands, what "armada wait" answers, and a first letter from the
 	// governor.
 	admiral, _ := Find(root, Admiral)
-	for _, text := range []string{"\narmada send <role> - <<'LETTER'\n", "`armada inbox`", "`armada wait`", "\n- You have unread letters.", "\n- An agent waits for the user in the middle of a turn", "\n- Nobody is at work.", "`armada stop <role>...`", "`armada rename <name>`", "`armada pr`", "`armada pause <name>`", "`armada send governor -`", "`armada guide <role>`", "**A first letter from `user`** is the text that `armada new` was given"} {
+	for _, text := range []string{"\narmada send <role> - <<'LETTER'\n", "`armada inbox`", "`armada wait`", "`armada wait --past <role>...`", "\n- You have unread letters.", "\n- An agent waits for the user in the middle of a turn", "\n- Nobody is at work.", "`armada stop <role>...`", "`armada rename <name>`", "`armada pr`", "`armada pause <name>`", "`armada send governor -`", "`armada guide <role>`", "**A first letter from `user`** is the text that `armada new` was given"} {
 		if !strings.Contains(admiral.Guide, text) {
 			t.Errorf("the admiral's guide lacks %q", text)
 		}

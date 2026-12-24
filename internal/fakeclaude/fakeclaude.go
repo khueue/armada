@@ -30,7 +30,10 @@ const FailEnv = "FAKE_CLAUDE_FAIL"
 // KnockEnv says how a prompt handed to a session that runs goes. Unset, it
 // is sent, and the fake then shows the session until its terminal hangs
 // up. "refused" ends the fake without sending it, and "silent" shows the
-// session and never says that it was sent.
+// session and never says that it was sent. "other build" ends the fake as
+// Claude Code does for a session that runs another build of it, until "claude
+// respawn" has been called for the session, and "other build still" also
+// after that.
 const KnockEnv = "FAKE_CLAUDE_KNOCK"
 
 // EditEnv names a file that every call appends a line to, as a session
@@ -87,19 +90,38 @@ func run(args []string) int {
 		}
 		fmt.Printf("backgrounded · %s · a name\n", id)
 	case "--resume":
-		return knock()
+		return knock(args[1])
+	case "respawn":
+		if err := os.WriteFile(respawned(args[1]), nil, 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, "fake claude:", err)
+			return 99
+		}
 	}
 	return 0
 }
 
+// respawned is the file that says that the session has been respawned, by its
+// short id.
+func respawned(id string) string {
+	return os.Getenv(logEnv) + ".respawned-" + id
+}
+
 // knock is "claude --resume <session id> <prompt>" for a session that runs.
-func knock() int {
+func knock(sessionID string) int {
 	// Without a terminal Claude Code refuses.
 	if info, err := os.Stdout.Stat(); err != nil || info.Mode()&os.ModeCharDevice == 0 {
 		fmt.Fprintln(os.Stderr, "That session is running in the background")
 		return 1
 	}
-	switch os.Getenv(KnockEnv) {
+	id, _, _ := strings.Cut(sessionID, "-")
+	how := os.Getenv(KnockEnv)
+	if _, err := os.Stat(respawned(id)); err == nil && how == "other build" {
+		how = ""
+	}
+	switch how {
+	case "other build", "other build still":
+		fmt.Printf("Your prompt was not sent to it: it runs a\x1b[1Cdifferent Claude\r\nCode build. Run `claude attach %s` to open it, or `claude stop %s` first to resume it here.\r\n", id, id)
+		return 1
 	case "refused":
 		fmt.Println("No conversation found")
 		return 1

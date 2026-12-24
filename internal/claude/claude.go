@@ -368,6 +368,15 @@ func Stop(id string) error {
 	return err
 }
 
+// Respawn restarts a session on the build of Claude Code that is installed.
+// It keeps its conversation, its model and its tools, and a terminal it is
+// attached in stays open, but what was typed there and not sent is lost. Only
+// call it for a session that is idle. id is the short id.
+func Respawn(id string) error {
+	_, err := run("respawn", id)
+	return err
+}
+
 // Remove stops a session and takes it off Claude Code's list. Its
 // transcript stays. id is the short id.
 func Remove(id string) error {

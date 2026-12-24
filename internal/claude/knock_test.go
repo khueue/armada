@@ -1,6 +1,7 @@
 package claude_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -31,7 +32,23 @@ func TestKnock(t *testing.T) {
 	if err := claude.Knock(dir, "aaaaaaaa-1111", "x"); err == nil || !strings.Contains(err.Error(), "claude --resume aaaaaaaa: the prompt was not sent: No conversation found") {
 		t.Errorf("refused: %v", err)
 	}
-	// So is one it says nothing of, after a while.
+	if err := claude.Knock(dir, "aaaaaaaa-1111", "x"); errors.Is(err, claude.ErrOtherBuild) {
+		t.Errorf("refused for another reason: %v", err)
+	}
+	// A session that runs another build is told apart from that, and takes
+	// the prompt once it is respawned.
+	t.Setenv(fakeclaude.KnockEnv, "other build")
+	if err := claude.Knock(dir, "aaaaaaaa-1111", "x"); !errors.Is(err, claude.ErrOtherBuild) || !strings.Contains(err.Error(), "`claude attach aaaaaaaa`") {
+		t.Errorf("another build: %v", err)
+	}
+	calls()
+	if err := claude.Respawn("aaaaaaaa"); err != nil || calls() != "respawn aaaaaaaa\n" {
+		t.Errorf("respawn: %v", err)
+	}
+	if err := claude.Knock(dir, "aaaaaaaa-1111", "x"); err != nil {
+		t.Errorf("respawned: %v", err)
+	}
+	// One it says nothing of, after a while, is an error too.
 	t.Setenv(fakeclaude.KnockEnv, "silent")
 	was := claude.KnockWait
 	claude.KnockWait = 200 * time.Millisecond
