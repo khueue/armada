@@ -1246,11 +1246,11 @@ So a command that changes it locks the voyage for a moment, with the file
 own change. A command that starts or continues an agent, or knocks on it,
 holds a lock of that agent's for as long as it takes, the file
 `locks/agent-<role>`, and the voyage is free meanwhile. The governor's session
-has such a lock too, `.armada/internal/locks/governor`, as every voyage's
-letters go to the same one, and so have
-`armada.json`, the layout and the updates of role files,
-`.armada/internal/locks/update`: whoever takes that one reads `armada.json`
-after it has it. A lock goes with the process, so nothing is left locked.
+has such a lock too, `.armada/internal/locks/governor`, one for all voyages, as
+their letters go to the same governor. So have `armada.json`, the layout and the
+updates of role files, `.armada/internal/locks/update`: whoever takes that one
+reads `armada.json` after it has it. A lock goes with the process, so nothing is
+left locked.
 
 `voyage.json` holds the voyage's name, branch, base, worktree, PR number, its
 `state`, which is `open`, `paused` or `archived`, and whether it is forgotten;
@@ -1328,13 +1328,12 @@ every start and every resume. No voyage's agent gets it.
 
 **A prompt handed over.** Armada takes the words "Sent your prompt" as the
 sign that it worked, and anything else within 20 seconds as a failure, with
-the refusal for another build told apart. A
-session in the middle of a command reads the prompt when the command is done
-and goes on with its work, or, by one agent's account, has the command moved
-to the background and reads the prompt during it. Hanging up then ends the
-command and leaves the session as it was. Not tried: a session attached in a
-Rex pane, one on a permission prompt, and one whose process Claude Code ended
-by itself.
+the refusal for another build told apart. A session in the middle of a command
+reads the prompt when the command is done and goes on with its work, or, by one
+agent's account, has the command moved to the background and reads the prompt
+during it. Hanging up then ends the command and leaves the session as it was.
+Not tried: a session attached in a Rex pane, one on a permission prompt, and one
+whose process Claude Code ended by itself.
 
 **The transcript.** The text of a prompt is a string or stands in blocks of
 type `text`; a tool's result is a user's line too, with blocks of type
