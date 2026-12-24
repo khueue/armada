@@ -56,9 +56,10 @@ armada
 ```
 
 The first time, it says what it will set up and waits for Enter: a folder
-`.armada/` with a file per role, and a line for it in `.gitignore`. Then
-you are in the tree. `armada init` does the same from a shell, and
-`armada init --no-ignore` leaves `.gitignore` to you.
+`.armada/` with a file per role. Git ignores the folder, by a `.gitignore`
+inside it, and nothing else in the repo changes. Then you are in the tree.
+`armada init` does the same from a shell. To check the roles in, see
+[Share the roles](#share-the-roles).
 
 No agent starts in a repo that Claude Code does not trust yet: run `claude`
 there once first, and say yes to its question. When that kept a voyage's
@@ -80,8 +81,12 @@ it.
 | `f` | Forgets a paused or archived voyage: it leaves the tree, and nothing is deleted. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. Asks first. |
 | `d` | Deletes an archived voyage: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first. |
 | `p`, `d` on the governor | `p` pauses the governor: its session stops, and Enter brings it back with its conversation. `d` ends a paused governor's session, so the next one starts anew. Each asks first. |
-| `v` | Verbose mode: lists the keys with what each does, and shows more about each voyage: its age, its PR's state and checks, what is not committed or not pushed, and how long each agent has been in its state. `v` again leaves it. |
-| `q` | Quits. The agents keep running. Esc quits too, once there is nothing for it to put away: first the line that says how the last action went, then a filter, then the news. That holds in verbose mode too. |
+| `?` | Lists the keys with what each does. `?` again hides the list. |
+| `v` | Verbose mode: shows more about each voyage: its age, its PR's state and checks, what is not committed or not pushed, and how long each agent has been in its state. `v` again leaves it. |
+| `q` | Quits. The agents keep running. Esc quits too, once there is nothing for it to put away: first the line that says how the last action went, then a filter, then the news. It leaves what `?` and `v` show. |
+
+`?` and `v` do not touch each other, and the next time you start `armada` in
+the repo each is as you left it.
 
 A paused voyage keeps its place among the open ones, as one line that says
 `paused`. An archived one sits at the bottom, under ARCHIVED, and past nine
@@ -209,13 +214,39 @@ A file that Armada wrote also has a line `default: <mark>`, which says
 which of Armada's defaults it started from. With a new build, Armada
 replaces a file you never changed with its new default, and merges the new
 default into one you did change. It keeps the files as they were in
-`.armada/updates/`, and the tree says what it did: `u` goes through it
-with Claude, Esc puts it away. A file where your change and the new
-default clash is left as it is, for you and Claude to merge. Take the
-`default:` line out of a file and updates leave it alone.
+`.armada/internal/updates/`, and the tree says what it did: `u` goes through
+it with Claude, Esc puts it away. A file where your change and the new default
+clash is left as it is, for you and Claude to merge. Take the `default:` line
+out of a file and updates leave it alone.
 
 `armada role ls` lists the roles. `armada role edit` opens Claude to change
 the roles with you, or to write, rename or remove one.
+
+### Share the roles
+
+To check the role files in, so that others who work on the repo get them:
+
+1. If the repo's own `.gitignore` has a line for `.armada/`, as a repo set up
+   by an earlier build has, take it out. Git does not look inside a folder that
+   is ignored there.
+2. Edit `.armada/.gitignore` to hold these two lines in place of the `*`:
+
+   ```text
+   /voyages/
+   /internal/
+   ```
+
+Then add `.armada/` and commit. Armada never changes that file once it is
+there.
+
+Some of this does not work well yet:
+
+- Agents follow the role files of the main checkout, also when the voyage's
+  branch has others.
+- Each clone takes in a new build's defaults by itself, so two people can get
+  the same update twice, and clash over it in git.
+- In a fresh clone a default role that you deleted comes back, and a role file
+  that you changed may wait for you to merge a new default by hand.
 
 ## Develop
 

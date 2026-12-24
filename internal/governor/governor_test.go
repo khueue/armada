@@ -18,7 +18,7 @@ func TestRecord(t *testing.T) {
 	if err := (Governor{SessionID: "g-full"}).Save(root); err == nil {
 		t.Error("saved without the .armada folder")
 	}
-	if err := os.MkdirAll(filepath.Join(root, folder.Name), 0o755); err != nil {
+	if err := os.MkdirAll(folder.Internal(root), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
@@ -147,7 +147,7 @@ func TestOldGuide(t *testing.T) {
 	}
 	// The record keeps the guide, and one without it is written as before.
 	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, folder.Name), 0o755); err != nil {
+	if err := os.MkdirAll(folder.Internal(root), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := (Governor{SessionID: "g-full", Guide: "aaa"}).Save(root); err != nil {
@@ -161,5 +161,25 @@ func TestOldGuide(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(File(root)); strings.Contains(string(data), "guide") {
 		t.Errorf("a record without a guide: %s", data)
+	}
+}
+
+func TestLock(t *testing.T) {
+	// A repo without Armada's folder gets none from a lock.
+	root := t.TempDir()
+	if _, err := Lock(root); err == nil || testkit.Exists(filepath.Join(root, folder.Name)) {
+		t.Errorf("a lock without the .armada folder: %v", err)
+	}
+	// A clone with the roles checked in has no internal/ yet.
+	testkit.Write(t, filepath.Join(root, folder.Name, "roles", "governor.md"), "x")
+	for range 2 {
+		unlock, err := Lock(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := (Governor{SessionID: "g-full"}).Save(root); err != nil {
+			t.Error(err)
+		}
+		unlock()
 	}
 }

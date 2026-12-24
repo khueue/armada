@@ -3,6 +3,7 @@ package ui
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"slices"
 
 	tea "charm.land/bubbletea/v2"
@@ -22,6 +23,18 @@ func (m *Model) welcomeKey(key string) tea.Cmd {
 	return nil
 }
 
+// keep notes the switches for the next start, before anything else is done:
+// of two quick presses the last must be the one that is kept. When that
+// fails the key has worked all the same, until the screen quits.
+func (m *Model) keep() {
+	if m.act.Keep == nil {
+		return
+	}
+	if err := m.act.Keep(m.switches); err != nil {
+		m.fail(fmt.Errorf("the screen will not remember this: %w", err))
+	}
+}
+
 // key handles a key in the tree.
 func (m *Model) key(key string) tea.Cmd {
 	name := m.current().voyage.Name // none on the governor's line
@@ -30,8 +43,8 @@ func (m *Model) key(key string) tea.Cmd {
 		return tea.Quit
 	case "esc":
 		// Esc takes away how the last action went, then a filter, and then
-		// the news, before it quits. It leaves verbose mode on: only v turns
-		// it off.
+		// the news, before it quits. It leaves the list of keys and verbose
+		// mode on: only their own keys turn them off.
 		switch {
 		case m.said != "":
 			m.said, m.failed = "", false
@@ -51,11 +64,16 @@ func (m *Model) key(key string) tea.Cmd {
 			return m.discuss
 		}
 	case "v":
-		// Verbose mode: the keys explained, and more about each voyage,
-		// asked for only while it is on.
-		m.verbose = !m.verbose
+		// Verbose mode: more about each voyage and agent, asked for only
+		// while it is on.
+		m.switches.Details = !m.switches.Details
+		m.keep()
 		m.show()
 		return m.fetch()
+	case "?":
+		// The keys, listed with what each does.
+		m.switches.Keys = !m.switches.Keys
+		m.keep()
 	case "/":
 		m.mode = modeFilter
 	case "up", "k":

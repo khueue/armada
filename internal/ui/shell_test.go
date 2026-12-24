@@ -146,15 +146,15 @@ func TestCopyKey(t *testing.T) {
 	}
 }
 
-// On the heading of the archived voyages there is no folder to go to. In
-// verbose mode the keys say which folder they go to.
+// On the heading of the archived voyages there is no folder to go to. The
+// list of keys says which folder they go to.
 func TestFolderKeysElsewhere(t *testing.T) {
 	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
 	m := NewModel("repo", func() (Fleet, error) { return Fleet{Governor: &governor, Voyages: closedViews(10)}, nil },
 		Actions{Shell: func(string) error { return nil }})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 300, Height: 60})
-	press(m, "v")
+	press(m, "?")
 	for range 10 {
 		press(m, "j")
 	}

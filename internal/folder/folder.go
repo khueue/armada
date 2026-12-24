@@ -11,6 +11,13 @@ import (
 // Name is the folder's name, in the repo's main checkout.
 const Name = ".armada"
 
+// Internal returns the folder in it that holds what is Armada's own: the
+// records, what the screen remembers, the locks, the defaults the repo has been
+// offered, and the role files as they were before an update.
+func Internal(root string) string {
+	return filepath.Join(root, Name, "internal")
+}
+
 // Rel returns the path as it is from the main checkout, for a person or an
 // agent to read.
 func Rel(root, path string) string {

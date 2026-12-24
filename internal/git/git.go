@@ -194,12 +194,6 @@ func Worktrees(root string) ([]string, error) {
 	return paths, nil
 }
 
-// Ignored says whether git ignores the path in the repo.
-func Ignored(root, path string) bool {
-	_, err := run(root, "check-ignore", "-q", path)
-	return err == nil
-}
-
 // RenameBranch renames a local branch.
 func RenameBranch(root, from, to string) error {
 	_, err := run(root, "branch", "-m", from, to)

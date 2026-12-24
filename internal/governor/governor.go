@@ -1,8 +1,8 @@
 // Package governor holds the repo's governor: the one agent that is no
 // part of a voyage. It stays in the main checkout, and on the user's word
 // starts, pauses, archives, resumes and forgets voyages, makes the quick ones
-// itself and answers questions. Armada keeps its session's id in .armada/governor.json, with the
-// guide that session has read.
+// itself and answers questions. Armada keeps its session's id in
+// .armada/internal/governor.json, with the guide that session has read.
 package governor
 
 import (
@@ -29,7 +29,7 @@ type Governor struct {
 
 // File is where the repo's governor is recorded.
 func File(root string) string {
-	return filepath.Join(root, folder.Name, "governor.json")
+	return filepath.Join(folder.Internal(root), "governor.json")
 }
 
 // Load reads the governor's record. A repo whose governor never started
@@ -56,9 +56,14 @@ func (g Governor) Save(root string) error {
 }
 
 // Lock keeps every other command from starting, bringing back or ending the
-// governor's session until unlock is called.
+// governor's session until unlock is called. A clone of a repo that has its
+// roles checked in has .armada/ without internal/, so that is made first, and
+// only that: a repo without .armada/ gets none from a lock.
 func Lock(root string) (unlock func(), err error) {
-	return lock.Take(filepath.Join(root, folder.Name, "locks", "governor"))
+	if err := os.Mkdir(folder.Internal(root), 0o755); err != nil && !os.IsExist(err) {
+		return nil, err
+	}
+	return lock.Take(filepath.Join(folder.Internal(root), "locks", "governor"))
 }
 
 // Forget removes the record, so that the next governor starts a session of

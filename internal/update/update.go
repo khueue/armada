@@ -20,12 +20,13 @@ import (
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/jsonfmt"
+	"github.com/khueue/armada/internal/lock"
 	"github.com/khueue/armada/internal/role"
 )
 
 // Layout is the layout of .armada that this build reads and writes. It
 // goes up when a build must change what is there before it can use it.
-const Layout = 1
+const Layout = 2
 
 // What an update did to a role file, or found it could not do.
 const (
@@ -46,8 +47,8 @@ type Entry struct {
 
 // Report is what one update did.
 type Report struct {
-	// ID names the folder under .armada/updates that holds the files as
-	// they were. It is empty when none changed.
+	// ID names the folder under .armada/internal/updates that holds the files
+	// as they were. It is empty when none changed.
 	ID      string  `json:"id,omitempty"`
 	Entries []Entry `json:"entries,omitempty"`
 	// SetUp is set when the folder had no role files: the entries are
@@ -69,10 +70,10 @@ type Record struct {
 	Unread *Report `json:"unread,omitzero"`
 }
 
-// DefaultsDir returns where the folder keeps the defaults it has been
-// offered.
+// DefaultsDir returns where the folder keeps the defaults of the role files
+// it has been offered.
 func DefaultsDir(root string) string {
-	return filepath.Join(root, folder.Name, "defaults")
+	return filepath.Join(folder.Internal(root), "defaults", "roles")
 }
 
 // Original returns where the folder keeps the default with the given mark.
@@ -83,17 +84,25 @@ func Original(root, mark string) string {
 // Before returns where the folder keeps the role files that an update
 // changed, as they were.
 func Before(root, id string) string {
-	return filepath.Join(root, folder.Name, "updates", id, "before")
+	return filepath.Join(folder.Internal(root), "updates", id, "before")
 }
 
 func recordFile(root string) string {
-	return filepath.Join(root, folder.Name, "armada.json")
+	return filepath.Join(folder.Internal(root), "armada.json")
 }
 
-// Load reads the folder's record, and says whether it has one.
+// Load reads the folder's record, and says whether it has one. Where the
+// record stands tells the first layout from the later ones, whatever it says
+// itself: see Migrate. A folder without a record has this build's layout.
 func Load(root string) (Record, bool, error) {
 	rec := Record{Layout: Layout, Defaults: map[string][]string{}}
-	data, err := os.ReadFile(recordFile(root))
+	file := recordFile(root)
+	data, err := os.ReadFile(file)
+	first := os.IsNotExist(err)
+	if first {
+		file = firstRecordFile(root)
+		data, err = os.ReadFile(file)
+	}
 	if os.IsNotExist(err) {
 		return rec, false, nil
 	}
@@ -101,7 +110,10 @@ func Load(root string) (Record, bool, error) {
 		return rec, false, err
 	}
 	if err := json.Unmarshal(data, &rec); err != nil {
-		return rec, false, fmt.Errorf("%s: %w", recordFile(root), err)
+		return rec, false, fmt.Errorf("%s: %w", file, err)
+	}
+	if first {
+		rec.Layout = 1
 	}
 	if rec.Defaults == nil {
 		rec.Defaults = map[string][]string{}
@@ -109,12 +121,37 @@ func Load(root string) (Record, bool, error) {
 	return rec, true, nil
 }
 
+// hasFolder says whether there is anything at the folder's place.
+func hasFolder(root string) bool {
+	_, err := os.Lstat(filepath.Join(root, folder.Name))
+	return !os.IsNotExist(err)
+}
+
+// takeLock has those that change the record, the layout or the role files take
+// turns: the screen and "armada init" may start at the same moment. Whoever has
+// it loads the record anew, as the one before may have changed it. A folder that
+// a newer build has changed is refused before the lock is made in it. The lock is
+// in internal/, which a migration leaves in place, and makes that folder. Nobody
+// takes it twice: they would wait for themselves.
+func takeLock(root string) (unlock func(), err error) {
+	if rec, _, err := Load(root); err != nil {
+		return nil, err
+	} else if rec.Layout > Layout {
+		return nil, Check(root)
+	}
+	if err := os.MkdirAll(folder.Internal(root), 0o755); err != nil {
+		return nil, err
+	}
+	return lock.Take(filepath.Join(folder.Internal(root), "locks", "update"))
+}
+
 func (rec Record) save(root string) error {
 	return jsonfmt.Write(recordFile(root), rec)
 }
 
 // Check says what keeps this build from using the repo's folder: a newer
-// build has given it a layout this one does not know.
+// build has given it a layout this one does not know, or it still has an
+// older one, which only Migrate changes.
 func Check(root string) error {
 	rec, _, err := Load(root)
 	if err != nil {
@@ -124,18 +161,52 @@ func Check(root string) error {
 		return fmt.Errorf("%s was written by a newer Armada (%s, layout %d) than this one (layout %d): install the newer build",
 			filepath.Join(root, folder.Name), rec.Version, rec.Layout, Layout)
 	}
+	if rec.Layout < Layout {
+		return fmt.Errorf("`%s/` has an older layout. The user must start `armada`, or run `armada init`, to move it. An agent stops here and tells the user", folder.Name)
+	}
 	return nil
 }
 
 // Read notes that the user has gone through the last update, or put it
 // away.
 func Read(root string) error {
+	if !hasFolder(root) {
+		return nil
+	}
+	unlock, err := takeLock(root)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	rec, has, err := Load(root)
 	if err != nil || !has || rec.Unread == nil {
 		return err
 	}
 	rec.Unread = nil
 	return rec.save(root)
+}
+
+// SetUp gives the repo its folder, with the role files Armada comes with, and
+// has git ignore it. A folder that is there gets this build's layout, and moved
+// says whether it had an older one, and then the update that Run does, with the
+// defaults that the user deleted. All of it is done under one lock.
+func SetUp(root, build string) (moved bool, report Report, err error) {
+	unlock, err := takeLock(root)
+	if err != nil {
+		return false, Report{}, err
+	}
+	defer unlock()
+	if moved, err = migrate(root); err != nil {
+		return moved, Report{}, err
+	}
+	if err := os.MkdirAll(filepath.Join(root, folder.Name, "voyages"), 0o755); err != nil {
+		return moved, Report{}, err
+	}
+	if err := ignore(root); err != nil {
+		return moved, Report{}, err
+	}
+	report, err = run(root, build, true)
+	return moved, report, err
 }
 
 // Run brings the role files of the repo's folder up to the build's
@@ -148,11 +219,21 @@ func Read(root string) error {
 // update: it is no news. Otherwise the files that change are kept as they
 // were, and the record holds what was done until the user has read it.
 func Run(root, build string, restore bool) (Report, error) {
+	unlock, err := takeLock(root)
+	if err != nil {
+		return Report{}, err
+	}
+	defer unlock()
+	return run(root, build, restore)
+}
+
+// run is Run for one that has the lock.
+func run(root, build string, restore bool) (Report, error) {
 	rec, had, err := Load(root)
 	if err != nil {
 		return Report{}, err
 	}
-	if rec.Layout > Layout {
+	if rec.Layout != Layout {
 		return Report{}, Check(root)
 	}
 	report := Report{ID: folder.NewID(time.Now(), func(id string) bool {

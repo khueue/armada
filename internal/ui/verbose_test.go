@@ -101,7 +101,7 @@ func TestVerbose(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 60})
 	load(m)
 
-	// Off, the screen asks for nothing, and shows the keys' short lines.
+	// Off, the screen asks for nothing.
 	if got := shown(m); strings.Contains(got, "old") || !strings.Contains(got, "v verbose") || c.total(c.work)+c.total(c.pr)+c.total(c.wrote) > 0 {
 		t.Errorf("verbose mode off: %v %v %v\n%s", c.work, c.pr, c.wrote, got)
 	}
@@ -116,7 +116,6 @@ func TestVerbose(t *testing.T) {
 		// An id that tells no time is shown alone.
 		"\n   gone        PR #3\n      old\n",
 		"\n   governor         ○ idle\n",
-		"\n v      leave verbose mode",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("verbose mode lacks %q:\n%s", want, got)
@@ -168,14 +167,89 @@ func TestVerbose(t *testing.T) {
 	press(m, "v")
 	before := c.total(c.work) + c.total(c.pr) + c.total(c.wrote)
 	load(m)
-	if got := shown(m); m.verbose || strings.Contains(got, "days old") || strings.Contains(got, "0s") || c.total(c.work)+c.total(c.pr)+c.total(c.wrote) != before {
+	if got := shown(m); m.switches.Details || strings.Contains(got, "days old") || strings.Contains(got, "0s") || c.total(c.work)+c.total(c.pr)+c.total(c.wrote) != before {
 		t.Errorf("after v: %v %v %v\n%s", c.work, c.pr, c.wrote, got)
 	}
+}
 
-	// ? does nothing now.
+// ? and v turn on and off one thing each, whatever the other is at, and each
+// press is kept before the next one is taken.
+func TestSwitches(t *testing.T) {
+	v := voyage.View{ID: "x-id", Name: "x", Active: time.Now(), Worktree: "/wt/x"}
+	asked := 0
+	var kept []Switches
+	var fail error
+	act := Actions{
+		Work: func(string) (git.Work, error) { asked++; return git.Work{Pushed: true}, nil },
+		Keep: func(s Switches) error { kept = append(kept, s); return fail },
+	}
+	start := func(left Switches) *Model {
+		m := NewModel("infra", func() (Fleet, error) { return Fleet{Voyages: []voyage.View{v}}, nil }, act)
+		m.switches = left
+		m.Update(tea.WindowSizeMsg{Width: 120, Height: 60})
+		load(m)
+		return m
+	}
+	check := func(m *Model, when string, want Switches) {
+		t.Helper()
+		got := shown(m)
+		if m.switches != want || strings.Contains(got, "delete an archived voyage for good") != want.Keys || strings.Contains(got, "clean, all pushed") != want.Details {
+			t.Errorf("%s: %+v, want %+v:\n%s", when, m.switches, want, got)
+		}
+	}
+
+	m := start(Switches{})
+	check(m, "at first", Switches{})
+	if len(kept) > 0 {
+		t.Errorf("kept without a press: %v", kept)
+	}
+	for _, step := range []struct {
+		key  string
+		want Switches
+	}{
+		{"?", Switches{Keys: true}},
+		{"v", Switches{Keys: true, Details: true}},
+		{"?", Switches{Details: true}},
+		{"?", Switches{Keys: true, Details: true}},
+		{"v", Switches{Keys: true}},
+		{"?", Switches{}},
+	} {
+		kept = nil
+		cmd := press(m, step.key)
+		// Kept by the press itself, not by what it asks for.
+		if len(kept) != 1 || kept[0] != step.want {
+			t.Errorf("%s kept %v, want %+v", step.key, kept, step.want)
+		}
+		answer(m, cmd)
+		check(m, "after "+step.key, step.want)
+	}
+
+	// The screen starts as it was left, and its first load asks for the
+	// details as v does.
+	check(start(Switches{Keys: true}), "left with the keys", Switches{Keys: true})
+	asked = 0
+	check(start(Switches{Details: true}), "left with the details", Switches{Details: true})
+	if asked != 1 {
+		t.Errorf("the first load asked %d times", asked)
+	}
+
+	// When it cannot be kept the line says so, and the key works.
+	fail = errors.New("disk full")
+	m = start(Switches{})
 	press(m, "?")
-	if m.verbose {
-		t.Error("? turned verbose mode on")
+	check(m, "not kept", Switches{Keys: true})
+	if got := shown(m); !strings.Contains(got, "✗ Error: the screen will not remember this: disk full") {
+		t.Errorf("not kept: %s", got)
+	}
+
+	// Neither key does anything before the repo has a fleet.
+	kept = nil
+	m = NewModel("infra", func() (Fleet, error) { return Fleet{Fresh: true}, nil }, act)
+	load(m)
+	press(m, "?")
+	press(m, "v")
+	if m.switches != (Switches{}) || len(kept) > 0 {
+		t.Errorf("without a fleet: %+v, %v", m.switches, kept)
 	}
 }
 
@@ -259,8 +333,8 @@ func TestVerboseTimeAtStart(t *testing.T) {
 	}
 }
 
-// In a pane of 28 lines the voyage's details are seen, and the list of
-// keys gets what the tree leaves.
+// With both on, in a pane of 28 lines, the voyage's details are seen, and the
+// list of keys gets what the tree leaves.
 func TestVerboseInALowPane(t *testing.T) {
 	now := time.Now()
 	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
@@ -275,6 +349,7 @@ func TestVerboseInALowPane(t *testing.T) {
 		Actions{Work: func(string) (git.Work, error) { return git.Work{Pushed: true}, nil }})
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 28})
 	load(m)
+	press(m, "?")
 	answer(m, press(m, "v"))
 	got := shown(m)
 	if strings.Count(got, "\n") >= 28 || !strings.Contains(got, "│  "+v.ID+" · 2 days old\n") || !strings.Contains(got, "│  clean, all pushed\n") ||

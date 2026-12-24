@@ -2,15 +2,18 @@
 package cmd
 
 import (
+	"encoding/json/v2"
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/gh"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/governor"
+	"github.com/khueue/armada/internal/jsonfmt"
 	"github.com/khueue/armada/internal/rex"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/ui"
@@ -25,12 +28,12 @@ var rootCmd = &cobra.Command{
 	Short: "armada - a few Claude Code agents per change to a repo",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		root, err := repoRoot()
+		root, err := migratedRoot()
 		if err != nil {
 			return err
 		}
 		inRex := rex.Self() != ""
-		err = ui.Run(root, version.Short(), screenLoader(root, inRex, replaced()), screenActions(root, inRex))
+		err = ui.Run(root, version.Short(), switches(root), screenLoader(root, inRex, replaced()), screenActions(root, inRex))
 		// A repo the user left at the welcome has no panes to close.
 		if !inRex || !hasFleet(root) {
 			return err
@@ -40,13 +43,29 @@ var rootCmd = &cobra.Command{
 	},
 }
 
+// switchesFile is where the screen keeps what the user has turned on in it.
+func switchesFile(root string) string {
+	return filepath.Join(folder.Internal(root), "screen.json")
+}
+
+// switches returns the screen's switches as the last one left them. They are
+// all off when there is no telling: that is worth no error.
+func switches(root string) ui.Switches {
+	var s ui.Switches
+	data, err := os.ReadFile(switchesFile(root))
+	if err != nil || json.Unmarshal(data, &s) != nil {
+		return ui.Switches{}
+	}
+	return s
+}
+
 // screenLoader is what the screen shows: a welcome in a repo without a
 // fleet, and otherwise the fleet, with a word on whether the build that
 // draws it is still the one installed and, in Rex, on what is shown beside it.
 func screenLoader(root string, inRex bool, stale func() bool) ui.Loader {
 	return func() (ui.Fleet, error) {
 		if !hasFleet(root) {
-			return ui.Fleet{Fresh: true, Welcome: welcome(root)}, nil
+			return ui.Fleet{Fresh: true, Welcome: welcome()}, nil
 		}
 		f, err := fleet(root)
 		f.Stale = stale()
@@ -119,12 +138,13 @@ func screenActions(root string, inRex bool) ui.Actions {
 		PauseGovernor: func() (string, error) { return pauseGovernor(root) },
 		EndGovernor:   func() (string, error) { return endGovernor(root) },
 		SetUp: func() (string, error) {
-			_, err := setUp(root, true)
+			_, _, err := update.SetUp(root, version.String())
 			return "The fleet is ready in " + folder.Name + "/. n starts a voyage, and g opens the governor, who starts them on your word.", err
 		},
 		News:    func() (string, error) { return news(root) },
 		Discuss: func() (*exec.Cmd, error) { return updateSession(root) },
 		Read:    func() error { return update.Read(root) },
+		Keep:    func(s ui.Switches) error { return jsonfmt.Write(switchesFile(root), s) },
 		// What verbose mode shows about the voyages and the agents.
 		Work:      git.WorkIn,
 		PR:        func(number int) (gh.Status, error) { return gh.StatusOf(root, number) },
@@ -148,18 +168,33 @@ func Execute() error {
 	return rootCmd.Execute()
 }
 
-// repoRoot returns the main checkout of the repo Armada is started in.
+// repoRoot returns the main checkout of the repo Armada is started in. A
+// folder there that has another layout than this build's is refused.
 func repoRoot() (string, error) {
+	root, err := mainCheckout()
+	if err != nil {
+		return "", err
+	}
+	return root, update.Check(root)
+}
+
+// migratedRoot is repoRoot for the screen: it moves a folder with an older
+// layout to this build's. "armada init" does that as it sets up.
+func migratedRoot() (string, error) {
+	root, err := mainCheckout()
+	if err != nil {
+		return "", err
+	}
+	_, err = update.Migrate(root)
+	return root, err
+}
+
+func mainCheckout() (string, error) {
 	dir, err := os.Getwd()
 	if err != nil {
 		return "", err
 	}
-	root, err := git.MainCheckout(dir)
-	if err != nil {
-		return "", err
-	}
-	// A folder that a newer build has changed is not for this one.
-	return root, update.Check(root)
+	return git.MainCheckout(dir)
 }
 
 // fleet loads the repo's governor and voyages, and combines them with

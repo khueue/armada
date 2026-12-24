@@ -10,7 +10,9 @@ import (
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakegh"
 	"github.com/khueue/armada/internal/fakerex"
+	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/testkit"
+	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -144,20 +146,11 @@ func TestFirstRun(t *testing.T) {
 	fresh, err := load()
 	want := "This repo has no fleet yet. Enter sets one up:\n\n" +
 		"- Makes the folder .armada/ here.\n" +
-		"- Writes a file for each role to .armada/roles/, yours to edit: admiral, governor, lookout, mutineer, scribe, shipwright, surveyor, swabbie and watch.\n" +
-		"- Adds .armada/ to .gitignore.\n\n" +
-		"Nothing else in the repo changes."
+		"- Writes a file for each role to .armada/roles/, yours to edit: admiral, governor, lookout, mutineer, scribe, shipwright, surveyor, swabbie and watch.\n\n" +
+		"Git ignores the folder, by a .gitignore inside it. Nothing else in the repo changes."
 	if err != nil || !fresh.Fresh || fresh.Stale || fresh.Welcome != want || hasFleet(dir) {
 		t.Errorf("a repo without a fleet: %+v, %v", fresh, err)
 	}
-	// A repo that ignores the folder already keeps its .gitignore, and
-	// the welcome says so.
-	other := testkit.Repo(t)
-	testkit.Write(t, filepath.Join(other, ".git", "info", "exclude"), ".armada/\n")
-	if got := welcome(other); !strings.HasSuffix(got, "swabbie and watch.\n- Leaves .gitignore as it is: git ignores the folder already.\n\nNothing else in the repo changes.") {
-		t.Errorf("welcome in a repo that ignores the folder: %q", got)
-	}
-
 	// Enter sets the fleet up as armada init does, and says what to do
 	// next. The screen then shows the fleet, with the governor not started.
 	fakeclaude.Install(t)
@@ -165,9 +158,8 @@ func TestFirstRun(t *testing.T) {
 	if err != nil || said != "The fleet is ready in .armada/. n starts a voyage, and g opens the governor, who starts them on your word." {
 		t.Errorf("set up: %q, %v", said, err)
 	}
-	data := testkit.Read(t, filepath.Join(dir, ".gitignore"))
-	if data != ".armada/\n" || !hasFleet(dir) {
-		t.Errorf(".gitignore after the set-up: %q", data)
+	if got := testkit.Git(t, dir, "status", "--porcelain"); got != "" || !hasFleet(dir) {
+		t.Errorf("git status after the set-up: %q", got)
 	}
 	if !testkit.Exists(filepath.Join(dir, ".armada", "roles", "governor.md")) {
 		t.Error("the set-up wrote no role files")
@@ -181,6 +173,74 @@ func TestFirstRun(t *testing.T) {
 	testkit.Write(t, filepath.Join(blocked, ".armada"), "")
 	if _, err := screenActions(blocked, false).SetUp(); err == nil {
 		t.Error("a set-up over a file: no error")
+	}
+}
+
+// A folder of this build's layout that cannot be written is still shown: the
+// screen starts, and says under the tree why the role files were not updated.
+func TestScreenInAReadOnlyFolder(t *testing.T) {
+	dir := testkit.Repo(t)
+	must(t, dir, "init")
+	fakeclaude.Install(t)
+	internal := folder.Internal(dir)
+	if err := os.RemoveAll(filepath.Join(internal, "locks")); err != nil {
+		t.Fatal(err)
+	}
+	for _, closed := range []string{filepath.Join(dir, folder.Name), internal} {
+		if err := os.Chmod(closed, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(closed, 0o755) })
+	}
+	t.Chdir(dir)
+	if root, err := migratedRoot(); err != nil || root != dir {
+		t.Errorf("the screen's way in: %q, %v", root, err)
+	}
+	if _, err := screenActions(dir, false).News(); err == nil {
+		t.Error("an update that cannot be written: no error")
+	}
+	if fleet, err := screenLoader(dir, false, func() bool { return false })(); err != nil || fleet.Fresh || fleet.Governor == nil {
+		t.Errorf("the tree: %+v, %v", fleet, err)
+	}
+}
+
+// The screen's switches are in internal/screen.json, and are off when that
+// does not say.
+func TestSwitchesAreKept(t *testing.T) {
+	dir := testkit.Repo(t)
+	if got := switches(dir); got != (ui.Switches{}) || hasFleet(dir) {
+		t.Errorf("without a fleet: %+v", got)
+	}
+	must(t, dir, "init")
+	if got := switches(dir); got != (ui.Switches{}) {
+		t.Errorf("never pressed: %+v", got)
+	}
+	act := screenActions(dir, false)
+	for _, want := range []ui.Switches{{Keys: true}, {Keys: true, Details: true}, {Details: true}, {}} {
+		if err := act.Keep(want); err != nil {
+			t.Fatal(err)
+		}
+		if got := switches(dir); got != want {
+			t.Errorf("got %+v, want %+v", got, want)
+		}
+	}
+	file := filepath.Join(folder.Internal(dir), "screen.json")
+	if got := testkit.Read(t, file); got != "{\n  \"keys\": false,\n  \"details\": false\n}\n" {
+		t.Errorf("screen.json: %q", got)
+	}
+	// One that does not read counts for nothing, also what it does say.
+	for _, broken := range []string{"", "{", `{"keys": true, "details": 1}`} {
+		testkit.Write(t, file, broken)
+		if got := switches(dir); got != (ui.Switches{}) {
+			t.Errorf("%q: %+v", broken, got)
+		}
+	}
+	// A place that cannot be written is an error, for the screen to say.
+	if err := os.RemoveAll(folder.Internal(dir)); err != nil {
+		t.Fatal(err)
+	}
+	if err := act.Keep(ui.Switches{Keys: true}); err == nil {
+		t.Error("kept without internal/")
 	}
 }
 

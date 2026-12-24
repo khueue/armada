@@ -389,7 +389,7 @@ func TestGovernor(t *testing.T) {
 	if name, _ := selection(m); name != "solo" || m.on(governorRow) {
 		t.Fatalf("first selection: %q, on the governor: %v", name, m.on(governorRow))
 	}
-	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "\n   governor         ○ idle\n\n / filter\n\n OLDER\n   solo") || !strings.Contains(got, "\n nav:       ↑↓←→ move · enter open · / filter · v verbose · q/esc quit\n governor:  g open · s shell · c path · p pause · d end\n voyage:    n new · s shell · c path · p pause") {
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "\n   governor         ○ idle\n\n / filter\n\n OLDER\n   solo") || !strings.Contains(got, "\n nav:       ↑↓←→ move · enter open · / filter · ? keys · v verbose · q/esc quit\n governor:  g open · s shell · c path · p pause · d end\n voyage:    n new · s shell · c path · p pause") {
 		t.Errorf("view: %s", got)
 	}
 	press(m, "k")
@@ -651,19 +651,19 @@ func TestPaneDuringAnAction(t *testing.T) {
 	}
 }
 
-// v lists the keys with what each does, and v or Esc folds them again.
+// ? lists the keys with what each does, and ? folds them again.
 func TestExplainedKeys(t *testing.T) {
 	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
 	load := func() (Fleet, error) { return Fleet{Governor: &governor, Voyages: closedViews(10)}, nil }
 	m := NewModel("infra", load, Actions{Open: func(string, string) error { return nil }})
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 60})
 	m.Update(m.refresh())
-	if got := shown(m); !strings.Contains(got, "v verbose") || !strings.Contains(got, "q/esc quit") || strings.Contains(got, "for good") {
+	if got := shown(m); !strings.Contains(got, "? keys") || !strings.Contains(got, "q/esc quit") || strings.Contains(got, "for good") {
 		t.Errorf("the short keys: %s", got)
 	}
-	press(m, "v")
+	press(m, "?")
 	got := shown(m)
-	for _, want := range []string{"\n d      delete an archived voyage for good: ", "\n enter  show the voyage's agents", "\n p      pause the voyage: ", "\n v      leave verbose mode"} {
+	for _, want := range []string{"\n d      delete an archived voyage for good: ", "\n enter  show the voyage's agents", "\n p      pause the voyage: ", "\n ?      show or hide this list of the keys.", "\n v      show or hide the details of the voyages and the"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the explained keys lack %q: %s", want, got)
 		}
@@ -699,18 +699,18 @@ func TestExplainedKeys(t *testing.T) {
 	// With no room left for the list, the short keys stand in its place,
 	// and the tree keeps its selected line.
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 17})
-	if got := shown(m); strings.Count(got, "\n") >= 17 || !strings.Contains(got, "ARCHIVED (10)") || !strings.Contains(got, "v verbose") || strings.Contains(got, "…") {
+	if got := shown(m); strings.Count(got, "\n") >= 17 || !strings.Contains(got, "ARCHIVED (10)") || !strings.Contains(got, "? keys") || strings.Contains(got, "…") {
 		t.Errorf("in a low pane: %s", got)
 	}
 
-	// Esc leaves verbose mode on: with nothing to clear or hide it quits,
-	// and only v folds the keys.
-	if cmd := press(m, "esc"); cmd == nil || !m.verbose {
-		t.Errorf("esc in verbose mode: %v, %v", cmd, m.verbose)
+	// Esc leaves the list open: with nothing to clear or hide it quits, and
+	// only ? folds the keys.
+	if cmd := press(m, "esc"); cmd == nil || !m.switches.Keys {
+		t.Errorf("esc with the keys listed: %v, %v", cmd, m.switches)
 	}
-	press(m, "v")
-	if m.verbose || strings.Contains(shown(m), "for good") || !strings.Contains(shown(m), "v verbose") {
-		t.Errorf("after v: %s", shown(m))
+	press(m, "?")
+	if m.switches.Keys || strings.Contains(shown(m), "for good") || !strings.Contains(shown(m), "? keys") {
+		t.Errorf("after ?: %s", shown(m))
 	}
 
 	// Outside Rex Enter attaches, and a filter is cleared with Esc.
@@ -721,7 +721,7 @@ func TestExplainedKeys(t *testing.T) {
 	if got := shown(m); !strings.Contains(got, "esc clear") || strings.Contains(got, "q/esc") {
 		t.Errorf("under a filter: %s", got)
 	}
-	press(m, "v")
+	press(m, "?")
 	if got := shown(m); !strings.Contains(got, "enter  attach this terminal to the agent") || !strings.Contains(got, "esc    step back: clear how the last action went, clear") {
 		t.Errorf("outside Rex: %s", got)
 	}
@@ -958,7 +958,7 @@ func TestEnterOnAQuickVoyage(t *testing.T) {
 		calls = nil
 		m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, act)
 		m.Update(m.refresh())
-		press(m, "v")
+		press(m, "?")
 		if got := strings.Join(strings.Fields(shown(m)), " "); !strings.Contains(got, "the governor beside the tree: it lands the quick voyage or opens its PR") && !strings.Contains(got, "attach this terminal to the governor: it lands") {
 			t.Errorf("the keys: %s", got)
 		}

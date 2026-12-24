@@ -25,12 +25,11 @@ var (
 func (m *Model) View() tea.View {
 	head := m.head()
 	room := m.height - strings.Count(head, "\n") - 1 // the tree and the footer, under an empty line
-	foot := m.footer(m.verbose)
-	// In verbose mode the tree takes the room first, as it does with the
-	// short keys, and the keys' list gets what is left: cut, with a line
-	// that says so, or the short keys in its place when even that is too
-	// much.
-	if short := m.footer(false); m.verbose && m.height > 0 && foot != short {
+	foot := m.footer(m.switches.Keys)
+	// The tree takes the room first, as it does with the short keys, and the
+	// keys' list gets what is left: cut, with a line that says so, or the short
+	// keys in its place when even that is too much.
+	if short := m.footer(false); m.switches.Keys && m.height > 0 && foot != short {
 		tree := strings.Count(m.body(room-lipgloss.Height(short)), "\n")
 		switch left := room - tree; {
 		case lipgloss.Height(foot) <= left:
@@ -176,7 +175,7 @@ func (m *Model) margin(content string) string {
 
 // footer is the line under the tree: a question, what is going on, or how
 // the last action went above the keys. With explain the keys are listed
-// with what each does, as verbose mode has them.
+// with what each does, as "?" has them.
 func (m *Model) footer(explain bool) string {
 	switch {
 	case m.mode == modeConfirm:
@@ -213,7 +212,7 @@ func (m *Model) footer(explain bool) string {
 	if m.said != "" || m.filter != "" {
 		nav = append(nav, "esc clear")
 	}
-	groups := []keyGroup{{"nav", append(nav, "v verbose", quit)}}
+	groups := []keyGroup{{"nav", append(nav, "? keys", "v verbose", quit)}}
 	if m.governor != nil {
 		groups = append(groups, keyGroup{"governor", []string{"g open", "s shell", "c path", "p pause", "d end"}})
 	}
@@ -323,7 +322,8 @@ func (m *Model) keys() []keyHelp {
 		keys = append(keys, keyHelp{"g", "open the governor, who starts, pauses, archives, resumes and forgets voyages, makes the quick ones itself and answers questions"})
 	}
 	return append(keys,
-		keyHelp{"v", "leave verbose mode: fold these keys, and the details of the voyages and the agents"},
+		keyHelp{"?", "show or hide this list of the keys. The next start has it as you leave it"},
+		keyHelp{"v", "show or hide the details of the voyages and the agents. The next start has them as you leave them"},
 		keyHelp{"q", quit},
 		keyHelp{"esc", "step back: clear how the last action went, clear the filter, hide the news of a build, and with none of those left quit"},
 	)

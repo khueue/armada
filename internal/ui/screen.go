@@ -65,6 +65,9 @@ type Actions struct {
 	Discuss func() (*exec.Cmd, error)
 	// Read notes that the user has gone through the news, or put it away.
 	Read func() error
+	// Keep notes the switches as they are now, for the next start. Nil
+	// keeps them nowhere.
+	Keep func(Switches) error
 
 	// What verbose mode shows, each read off the screen's thread. Work
 	// reads the work in a voyage's worktree, PR the state and checks of a
@@ -75,6 +78,15 @@ type Actions struct {
 	PR        func(number int) (gh.Status, error)
 	TurnEnd   func(sessionID string) (time.Time, bool)
 	TurnStart func(sessionID string) (time.Time, bool)
+}
+
+// Switches is what the user turns on and off in the screen, each by its own
+// key. The screen starts as it was left.
+type Switches struct {
+	// Keys lists the keys with what each does, by "?".
+	Keys bool `json:"keys"`
+	// Details is verbose mode, by "v": more about the voyages and agents.
+	Details bool `json:"details"`
 }
 
 type loadedMsg struct {
@@ -147,7 +159,7 @@ type Model struct {
 	rows     []row
 	selected int  // index into rows
 	unfolded bool // the archived voyages are shown, also when they fold
-	verbose  bool // the keys are listed with what each does, and the voyages with more about them
+	switches Switches
 	err      error
 	loaded   bool
 	height   int
@@ -177,9 +189,10 @@ func NewModel(repo string, load Loader, act Actions) *Model {
 
 // Run shows the screen for the repo with the given main checkout until the
 // user quits. version is the build's, and stands in the logo's top left.
-func Run(root, version string, load Loader, act Actions) error {
+// switches are as the last screen left them.
+func Run(root, version string, switches Switches, load Loader, act Actions) error {
 	m := NewModel(filepath.Base(root), load, act)
-	m.Version, m.Root = version, root
+	m.Version, m.Root, m.switches = version, root, switches
 	_, err := tea.NewProgram(m).Run()
 	return err
 }

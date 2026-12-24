@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/khueue/armada/internal/fakerex"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/testkit"
+	"github.com/khueue/armada/internal/update"
 	"github.com/khueue/armada/internal/version"
 )
 
@@ -56,68 +58,86 @@ func TestOutsideARepoAndWithoutInit(t *testing.T) {
 }
 
 func TestInit(t *testing.T) {
+	// Git ignores the folder by a file inside it, that file included, and the
+	// repo's own .gitignore is left as it is.
 	dir := testkit.Repo(t)
 	testkit.Write(t, filepath.Join(dir, ".gitignore"), "bin/")
+	testkit.Git(t, dir, "add", ".gitignore")
+	testkit.Git(t, dir, "commit", "-q", "-m", "ignore")
 	for range 2 {
 		must(t, dir, "init")
 	}
-	data := testkit.Read(t, filepath.Join(dir, ".gitignore"))
-	if data != "bin/\n.armada/\n" {
-		t.Errorf(".gitignore: %q", data)
+	ignore := filepath.Join(dir, folder.Name, ".gitignore")
+	if got := testkit.Read(t, ignore); got != "*\n" {
+		t.Errorf(".armada/.gitignore: %q", got)
+	}
+	if got := testkit.Git(t, dir, "status", "--porcelain"); got != "" {
+		t.Errorf("git status after init: %q", got)
 	}
 	fakeclaude.Install(t)
 	says(t, "No voyages.\n", dir, "status")
 
-	// A repo that ignores the folder elsewhere keeps its .gitignore.
-	other := testkit.Repo(t)
-	testkit.Write(t, filepath.Join(other, ".git", "info", "exclude"), ".armada/\n")
-	must(t, other, "init")
-	if testkit.Exists(filepath.Join(other, ".gitignore")) {
-		t.Error("init wrote a .gitignore the repo did not need")
+	// One that the user has changed, to check in the roles, stays, and git
+	// then sees the roles and that file alone.
+	testkit.Write(t, ignore, "/voyages/\n/internal/\n")
+	must(t, dir, "init")
+	if got := testkit.Read(t, ignore); got != "/voyages/\n/internal/\n" {
+		t.Errorf("a changed .armada/.gitignore: %q", got)
 	}
-
-	// --no-ignore leaves .gitignore to the user, and init without it adds
-	// the folder as before.
-	third := testkit.Repo(t)
-	if out, err := armada(t, third, "init", "--no-ignore"); err != nil || !strings.Contains(out, "Roles written to") {
-		t.Errorf("init --no-ignore: %q, %v", out, err)
+	if got := testkit.Git(t, dir, "status", "--porcelain"); got != "?? .armada/" {
+		t.Errorf("git status with the roles shared: %q", got)
 	}
-	if testkit.Exists(filepath.Join(third, ".gitignore")) {
-		t.Error("init --no-ignore wrote a .gitignore")
-	}
-	must(t, third, "init")
-	if data := testkit.Read(t, filepath.Join(third, ".gitignore")); data != ".armada/\n" {
-		t.Errorf(".gitignore after a plain init: %q", data)
+	testkit.Git(t, dir, "add", ".")
+	for file := range strings.SplitSeq(testkit.Git(t, dir, "diff", "--cached", "--name-only"), "\n") {
+		if file != ".armada/.gitignore" && !strings.HasPrefix(file, ".armada/roles/") {
+			t.Errorf("git would check in %s", file)
+		}
 	}
 }
 
-func TestIgnore(t *testing.T) {
-	file := filepath.Join(t.TempDir(), ".gitignore")
-	// A missing file is written; one that has the entry, with or without
-	// its slash, is left as it is.
-	if err := ignore(file, ".armada/"); err != nil {
+// firstLayout turns the repo's folder into one of the first layout, as a
+// build from before internal/ left it.
+func firstLayout(t *testing.T, dir string) {
+	t.Helper()
+	top := filepath.Join(dir, folder.Name)
+	internal := folder.Internal(dir)
+	testkit.Write(t, filepath.Join(top, "armada.json"), strings.Replace(testkit.Read(t, filepath.Join(internal, "armada.json")), `"layout": 2`, `"layout": 1`, 1))
+	if err := os.Rename(update.DefaultsDir(dir), filepath.Join(top, "defaults")); err != nil {
 		t.Fatal(err)
 	}
-	if got := testkit.Read(t, file); got != ".armada/\n" {
-		t.Errorf("a new file: %q", got)
-	}
-	for before, after := range map[string]string{
-		"bin/":              "bin/\n.armada/\n",
-		"bin/\n":            "bin/\n.armada/\n",
-		"bin/\n.armada/\n":  "bin/\n.armada/\n",
-		".armada\nbin/\n":   ".armada\nbin/\n",
-		"# .armada/\nbin\n": "# .armada/\nbin\n.armada/\n",
-	} {
-		testkit.Write(t, file, before)
-		if err := ignore(file, ".armada/"); err != nil {
+	for _, gone := range []string{internal, filepath.Join(top, ".gitignore")} {
+		if err := os.RemoveAll(gone); err != nil {
 			t.Fatal(err)
 		}
-		if got := testkit.Read(t, file); got != after {
-			t.Errorf("%q: got %q, want %q", before, got, after)
+	}
+}
+
+func TestOlderLayout(t *testing.T) {
+	dir, worktree := started(t, "one")
+	firstLayout(t, dir)
+	// Every command but init stops, wherever it is run, and changes nothing.
+	for _, args := range [][]string{{"status"}, {"new", "x"}, {"guide"}, {"role", "ls"}, {"governor"}, {"pause", "one"}, {"inbox"}, {"record"}, {"wait"}} {
+		for _, from := range []string{dir, worktree} {
+			refused(t, "`.armada/` has an older layout. The user must start `armada`, or run `armada init`", from, args...)
 		}
 	}
-	if err := ignore(t.TempDir(), ".armada/"); err == nil {
-		t.Error("want an error for a file that cannot be read")
+	if testkit.Exists(folder.Internal(dir)) {
+		t.Error("a command other than init moved the folder")
+	}
+	// init moves it, says so once, and the voyage is as it was.
+	says(t, "Moved .armada to the new layout.\n.armada is ready in "+dir+"\n", dir, "init")
+	says(t, ".armada is ready in "+dir+"\n", dir, "init")
+	if !strings.Contains(must(t, dir, "status"), "one") {
+		t.Error("the voyage is gone")
+	}
+	// The screen takes the same path, also from a voyage's worktree.
+	firstLayout(t, dir)
+	t.Chdir(worktree)
+	if root, err := migratedRoot(); err != nil || root != dir {
+		t.Errorf("the screen's way in: %q, %v", root, err)
+	}
+	if _, err := repoRoot(); err != nil {
+		t.Errorf("after it: %v", err)
 	}
 }
 
