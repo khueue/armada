@@ -4,9 +4,11 @@
 package fakeclaude
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -35,6 +37,11 @@ const FailEnv = "FAKE_CLAUDE_FAIL"
 // respawn" has been called for the session, and "other build still" also
 // after that.
 const KnockEnv = "FAKE_CLAUDE_KNOCK"
+
+// AwayEnv is how many times "claude agents" lists a session without a process
+// after "claude respawn" was called for it, before it lists it as it was. Unset,
+// it is back at once.
+const AwayEnv = "FAKE_CLAUDE_AWAY"
 
 // EditEnv names a file that every call appends a line to, as a session
 // that edits a role does.
@@ -81,6 +88,12 @@ func run(args []string) int {
 			fmt.Fprintln(os.Stderr, "fake claude:", err)
 			return 3
 		}
+		if away, _ := strconv.Atoi(os.Getenv(AwayEnv)); away > 0 {
+			if data, err = without(data, away); err != nil {
+				fmt.Fprintln(os.Stderr, "fake claude:", err)
+				return 3
+			}
+		}
 		os.Stdout.Write(data)
 	case "--bg":
 		id := os.Getenv(IDEnv)
@@ -104,6 +117,28 @@ func run(args []string) int {
 // short id.
 func respawned(id string) string {
 	return os.Getenv(logEnv) + ".respawned-" + id
+}
+
+// without is the list with no process for the sessions that were respawned and
+// have been listed fewer than away times since. The file that says that one was
+// respawned has a line for each time.
+func without(agents []byte, away int) ([]byte, error) {
+	var list []map[string]any
+	if err := json.Unmarshal(agents, &list); err != nil {
+		return nil, err
+	}
+	for _, session := range list {
+		file := respawned(fmt.Sprint(session["id"]))
+		listed, err := os.ReadFile(file)
+		if err != nil || strings.Count(string(listed), "\n") >= away {
+			continue
+		}
+		if err := fake.Log(file, "listed"); err != nil {
+			return nil, err
+		}
+		delete(session, "status")
+	}
+	return json.Marshal(list)
 }
 
 // knock is "claude --resume <session id> <prompt>" for a session that runs.

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -369,6 +370,70 @@ func TestKnockOnAnOlderBuild(t *testing.T) {
 		t.Errorf("a role: %q", got)
 	}
 	if got := calls(); strings.Contains(got, "respawn") {
+		t.Errorf("calls: %s", got)
+	}
+}
+
+// One that was restarted is knocked on once it is listed as running, and not
+// at all when it never is: the knock would become the session.
+func TestKnockAfterARestart(t *testing.T) {
+	_, worktree := started(t, "one")
+	t.Setenv(fakeclaude.KnockEnv, "other build")
+	t.Cleanup(func() { voyage.Grace = 0 })
+
+	calls := fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+	t.Setenv(fakeclaude.AwayEnv, "1000000")
+	voyage.Grace = 50 * time.Millisecond
+	if got := write(t, worktree, "admiral"); got != "The admiral ran an older Claude Code and was restarted, but could not be told, and the letter waits until it looks in its inbox (its session does not run).\n" {
+		t.Errorf("one that does not come back: %q", got)
+	}
+	if got := strings.ReplaceAll(calls(), "agents --json --all\n", ""); got != knock("aaaaaaaa")+"respawn aaaaaaaa\n" {
+		t.Errorf("calls: %s", got)
+	}
+
+	calls = fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+	t.Setenv(fakeclaude.AwayEnv, "3")
+	voyage.Grace = time.Hour
+	if got := write(t, worktree, "admiral"); got != "The admiral ran an older Claude Code, and is restarted and told.\n" {
+		t.Errorf("one that takes a while: %q", got)
+	}
+	if got := calls(); !strings.HasSuffix(got, "respawn aaaaaaaa\n"+strings.Repeat("agents --json --all\n", 4)+knock("aaaaaaaa")) {
+		t.Errorf("calls: %s", got)
+	}
+}
+
+// Two voyages that write to the governor at once restart it once: the second
+// waits, and finds it on the build that is installed. A second restart would cut
+// off the turn that the first letter started.
+func TestTwoVoyagesTellTheGovernor(t *testing.T) {
+	dir, _ := started(t, "one")
+	must(t, dir, "new", "two", "--base", "main")
+	if err := (governor.Governor{SessionID: "99999999-full"}).Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	calls := fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "99999999 "+done)
+	t.Setenv(fakeclaude.KnockEnv, "other build")
+	said := make(chan string, 2)
+	for _, name := range []string{"one", "two"} {
+		v := find(t, dir, name)
+		if _, err := v.Post("governor", "admiral", []byte("Which ticket?")); err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			did, err := reach(dir, &v, "governor")
+			if err != nil {
+				t.Error(err)
+			}
+			said <- did.said
+		}()
+	}
+	if did := []string{<-said, <-said}; !slices.Contains(did, "ran an older Claude Code, and is restarted and told") || !slices.Contains(did, "is told") {
+		t.Errorf("two at once: %q", did)
+	}
+	if got := calls(); strings.Count(got, "respawn") != 1 {
 		t.Errorf("calls: %s", got)
 	}
 }

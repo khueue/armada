@@ -387,8 +387,8 @@ reader hears of it. What it does follows from the reader's session:
 | Runs, and waits on a permission prompt or another question in the middle of a turn | Does nothing: the letter waits. One that ended its turn with a question is idle, and is knocked on |
 | Is a role that does not run | Continues its session from the transcript, with the same prompt, and opens its pane again |
 | Is a role the voyage has no agent for | Starts it, with the role's model and tools. Its first message names its guide, and says that it has a letter |
-| Is an admiral or a governor that does not run | Does nothing: they are the user's sessions, which no letter stops, continues or starts, with the one exception below. The letter waits, and the tree shows it |
-| Is an idle admiral or governor that runs another build of Claude Code | Restarts it on the build that is installed, and knocks once more, see below |
+| Is an admiral or a governor that does not run | Does nothing: they are the user's sessions, which no letter stops, continues or starts. The letter waits, and the tree shows it |
+| Is an idle admiral or governor that runs another build of Claude Code | Restarts it on the build that is installed, and knocks once more, see below. This is the one exception: no letter restarts a session of the user's otherwise |
 
 A role that is started gets its pane where a tab shows the voyage; continuing
 closes the pane an agent had, so Armada opens it again in the same place. If a
