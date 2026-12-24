@@ -1302,8 +1302,8 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | Hand a running session a prompt | `claude --resume <session id> <prompt>` in a pseudo-terminal, in the session's folder | Prints "Sent your prompt" after about 3 seconds. One that works reads it and goes on, an idle one takes a turn, see A prompt handed over below. | 2026-12-17, 2.1.351 |
 | Stop a session | `claude stop <id>` | Listed only with `--all`, with state `stopped`. A new prompt after `claude rm` continues the conversation. | |
 | Restart a session | `claude rm <id>`, then `claude --bg --resume <session id>`, with no prompt | Listed again as idle, with its conversation and no new turn. | |
-| Move a running session to the installed build | `claude respawn <id>` | Took 1.3 s. Same id, conversation, model and tools, and a terminal attached to it stays open. Text typed there and not sent is lost. A prompt handed over right after it is taken. Tried from a build to the same one, in a bare terminal: not across two builds, not in a Rex pane, and not whether the governor's setting to edit in place survives. | 2026-12-24, 2.1.358 |
-| A session on another build | `claude --resume <session id> <prompt>`, as above | Refuses, with "Your prompt was not sent to it: it runs a different Claude Code build." Armada goes by the words after the colon. Should they change, the knock is one that failed as any other. | 2026-12-24, 2.1.358 to a session on 2.1.357 |
+| Move a running session to the installed build | `claude respawn <id>` | Took 1.3 s. Same id, conversation, model and tools, and a terminal attached to it stays open. Text typed there and not sent is lost. A prompt handed over right after it is taken. A session at work is restarted too, and its turn cut off: only Armada's own rule spares it. The flags it was started with are kept, the governor's setting to edit in place among them, by its record in `state.json`: an edit after it was not tried. Tried from a build to the same one, from a bare terminal and from inside a session: not across two builds, and not in a Rex pane. | 2026-12-24, 2.1.358 |
+| A session on another build | `claude --resume <session id> <prompt>`, as above | Refuses, with "Your prompt was not sent to it: it runs a different Claude Code build." Armada goes by the words after the colon. Should they change, the knock is one that failed as any other. So is one refused with "its background service runs a different Claude Code version", which a client older than the service gets. A new session gets the service's build, whichever `claude` starts it, so one is on another build only when it was left up over an update. | 2026-12-24, 2.1.358 to a session on 2.1.357 |
 | A branch's PR | `gh pr list --head <branch> --state all --json number,state` | An empty list for a branch without one. | |
 | A PR's state and checks | `gh pr view <number> --json state,isDraft,statusCheckRollup` | `state` is `OPEN`, `MERGED` or `CLOSED`, and `isDraft` tells a draft. Each check run has a `status`, `COMPLETED` when done, and then a `conclusion`; a status context has a `state` instead. gh writes hints to standard error, which is no part of the answer. | 2026-12-19, gh 2.107.0 |
 | Edit in a voyage's worktree | The same setting, with `claude --bg` started in the main checkout | The session writes and edits files in a voyage's worktree. | 2026-12-20, 2.1.353 |
@@ -1447,6 +1447,10 @@ tests only:
   clipboard. From a Rex pane on screen a copy with OSC 52 did, but that one was
   not made by `c`.
 - The watch on a real event: a review, a comment, a merge or a close.
+- An admiral or governor left up over a real update: refused, restarted on the
+  new build and told. On 2026-12-24 the refusal and the restart were tried
+  apart, the restart from a build to the same one, and not in a Rex pane.
+- `armada wait --past` with real sessions.
 - A governor on its guide's passage on the changes it makes itself, beyond a
   trial. On 2026-12-24, with the guide of a719617, four fresh sessions, not
   governors that Armada started, each read the guide and got one request, in a
