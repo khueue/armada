@@ -31,7 +31,7 @@ func currentVoyage() (string, voyage.Voyage, error) {
 func stepVoyage(root, name, step string) (voyage.Voyage, error) {
 	v, err := voyage.Find(root, name)
 	if err == nil {
-		err = voyage.CheckStep(v.Name, v.State, step, v.Quick)
+		err = voyage.CheckStep(v.Name, v.State, step)
 	}
 	return v, err
 }

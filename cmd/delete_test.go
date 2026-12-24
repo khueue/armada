@@ -95,6 +95,10 @@ func TestDelete(t *testing.T) {
 	testkit.Git(t, dir, "worktree", "add", "-q", two.WorktreePath(dir), "two")
 	refused(t, "voyage two still has its worktree, in its folder", dir, "delete", "two", "-y")
 	testkit.Git(t, dir, "worktree", "remove", two.WorktreePath(dir))
+	// Git deletes no branch that a checkout is on, so the voyage stays.
+	testkit.Git(t, dir, "switch", "-q", "two")
+	refused(t, "voyage two's branch two is checked out in "+dir+": switch to another branch there first", dir, "delete", "two", "-y")
+	testkit.Git(t, dir, "switch", "-q", "main")
 	testkit.Git(t, dir, "branch", "-q", "-D", "two")
 	testkit.Git(t, dir, "branch", "-q", "-r", "-D", "origin/two")
 	if q, err := deleteQuestion(dir, "two"); err != nil || q != "Delete two for good? Nothing is lost." {

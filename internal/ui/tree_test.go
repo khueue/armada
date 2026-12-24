@@ -131,26 +131,6 @@ func TestPausedVoyage(t *testing.T) {
 	}
 }
 
-// A quick voyage's line says so, and while it waits on its branch says that
-// too. The PRs stand in the column after the longest name, or after a
-// longer line. It has no agent lines: the governor is its agent.
-func TestQuickVoyage(t *testing.T) {
-	views := []voyage.View{
-		{ID: "a", Name: "a", PR: 3, Active: now, Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Idle, SessionID: "a"}}},
-		{ID: "b", Name: "b", PR: 4, Active: now, Quick: true, OnBranch: true},
-		{ID: "c", Name: "c", Active: now, Quick: true},
-		{ID: "d", Name: "d", State: voyage.Archived, Quick: true},
-	}
-	want := "TODAY\n" +
-		"a  PR #3\n└─ admiral       ○ idle\n\n" +
-		"b · quick · on its branch  PR #4\n\n" +
-		"c · quick\n\n" +
-		"ARCHIVED\nd · quick\n"
-	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != want {
-		t.Errorf("got:\n%s\nwant:\n%s", got, want)
-	}
-}
-
 func TestSections(t *testing.T) {
 	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{})
 	m.Update(m.refresh())

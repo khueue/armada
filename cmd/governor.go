@@ -17,7 +17,7 @@ var governorPause, governorEnd bool
 
 var governorCmd = &cobra.Command{
 	Use:   "governor",
-	Short: "Open the governor, who starts, pauses, archives, resumes and forgets voyages, makes the quick ones itself and answers questions",
+	Short: "Open the governor, who starts, pauses, archives, resumes and forgets voyages, makes small changes itself and answers questions",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
@@ -74,7 +74,7 @@ func ensureGovernor(root string) (sessionID, said string, err error) {
 		return "", "", err
 	}
 	// It edits in the folder it runs in, the main checkout, which is no
-	// worktree: there it makes the change of a quick voyage.
+	// worktree: there it makes the changes the user asks it for.
 	o := options(settings)
 	o.InPlace = true
 	unlock, err := governor.Lock(root)

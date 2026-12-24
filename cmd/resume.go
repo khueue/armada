@@ -40,20 +40,14 @@ var resumeCmd = &cobra.Command{
 }
 
 // resumeVoyage brings a voyage back: it makes the worktree again when it is
-// gone, but for a voyage that has none, and the admiral, and every agent that owes a letter, are restarted
-// from their transcripts when they no longer run.
-// They are told nothing: each comes back idle, with its conversation, and
-// waits for the user or the admiral. The others come back with their next
-// letter. An admiral that never started is started, as a new voyage's is. It
-// returns what it did, in a sentence: when some came back and others did
-// not, with a voyage.NotBack.
+// gone, and the admiral, and every agent that owes a letter, are restarted
+// from their transcripts when they no longer run. They are told nothing: each
+// comes back idle, with its conversation, and waits for the user or the
+// admiral. The others come back with their next letter. An admiral that never
+// started is started, as a new voyage's is. It returns what it did, in a
+// sentence: when some came back and others did not, with a voyage.NotBack.
 func resumeVoyage(root, name string) (string, error) {
 	v, err := voyage.Find(root, name)
-	// A quick voyage has no agent to bring back and no worktree to make, so
-	// a resume would only open it again, and it is refused.
-	if err == nil && v.Quick {
-		err = fmt.Errorf("voyage %s is quick, and has nothing to resume: its change is on the branch %s", name, v.Branch)
-	}
 	if err != nil {
 		return "", err
 	}
@@ -62,8 +56,7 @@ func resumeVoyage(root, name string) (string, error) {
 		return "", err
 	}
 	var did []string
-	// A voyage without a worktree gets none.
-	if _, err := os.Stat(v.WorktreePath(root)); err != nil && v.Worktree != "" {
+	if _, err := os.Stat(v.WorktreePath(root)); err != nil {
 		if err := remakeWorktree(root, v); err != nil {
 			return "", err
 		}

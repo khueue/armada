@@ -939,68 +939,6 @@ func TestEnterResumes(t *testing.T) {
 	}
 }
 
-// A quick voyage has no admiral: Enter on it shows the governor, its agent,
-// and resumes nothing, also when the voyage is paused. In Rex Open does
-// that; elsewhere Enter attaches to the governor.
-func TestEnterOnAQuickVoyage(t *testing.T) {
-	views := []voyage.View{
-		{ID: "o", Name: "o", State: voyage.Open, Active: time.Now(), Quick: true},
-		{ID: "p", Name: "p", State: voyage.Paused, Active: time.Now(), Quick: true},
-	}
-	var calls []string
-	act := Actions{
-		Open:     func(name, role string) error { calls = append(calls, "open "+name+" "+role); return nil },
-		Resume:   func(name string) (string, error) { calls = append(calls, "resume "+name); return "resumed", nil },
-		Governor: func() (string, error) { calls = append(calls, "governor"); return "", nil },
-	}
-	enter := func(act Actions) string {
-		t.Helper()
-		calls = nil
-		m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, act)
-		m.Update(m.refresh())
-		press(m, "?")
-		if got := strings.Join(strings.Fields(shown(m)), " "); !strings.Contains(got, "the governor beside the tree: it lands the quick voyage or opens its PR") && !strings.Contains(got, "attach this terminal to the governor: it lands") {
-			t.Errorf("the keys: %s", got)
-		}
-		for range 2 {
-			if cmd := press(m, "enter"); cmd != nil {
-				m.Update(cmd())
-			}
-			press(m, "j")
-		}
-		return strings.Join(calls, ", ")
-	}
-	if got := enter(act); got != "open o , open p " {
-		t.Errorf("in Rex: %s", got)
-	}
-	act.Open = nil
-	if got := enter(act); got != "governor, governor" {
-		t.Errorf("outside Rex: %s", got)
-	}
-}
-
-// A quick voyage's line keeps its marks below the governor and the filter,
-// when the voyages scroll to it and when the filter picks it.
-func TestQuickVoyageUnderTheGovernor(t *testing.T) {
-	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
-	views := append(sample(), voyage.View{ID: "q", Name: "typo", Active: now, Quick: true, OnBranch: true})
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Governor: &governor, Voyages: views}, nil }, Actions{})
-	m.Update(m.refresh())
-	m.Update(tea.WindowSizeMsg{Width: 80, Height: 18})
-	for range 30 {
-		press(m, "j")
-	}
-	got := shown(m)
-	if name, _ := selection(m); name != "typo" || !strings.Contains(got, "\n   governor         ○ idle\n\n / filter\n\n") || !strings.Contains(got, "typo · quick · on its branch") {
-		t.Errorf("scrolled to the quick voyage, %q: %s", name, got)
-	}
-	m.filter = "typo"
-	m.show()
-	if got := shown(m); !strings.Contains(got, "typo · quick · on its branch") || strings.Contains(got, "solo") || !strings.Contains(got, "governor         ○ idle") {
-		t.Errorf("filtered to the quick voyage: %s", got)
-	}
-}
-
 // The governor's line and the filter under it stay where they are while the
 // voyages scroll. A pane too low for that lets the governor scroll too.
 func TestGovernorStaysOnTop(t *testing.T) {

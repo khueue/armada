@@ -38,12 +38,6 @@ type View struct {
 	State  string      `json:"state"`
 	Active time.Time   `json:"active,omitzero"`
 	Agents []AgentView `json:"agents"`
-	// Quick is set on a voyage whose change the governor made itself. It has
-	// no admiral and no worktree, and the governor is its agent.
-	Quick bool `json:"quick,omitzero"`
-	// OnBranch is set on a quick voyage whose branch has commits that its
-	// base lacks: it has not landed. The loader asks git, at each refresh.
-	OnBranch bool `json:"onBranch,omitzero"`
 
 	// NeedsResume says that the voyage is to be resumed before it is shown:
 	// see Voyage.NeedsResume.
@@ -139,11 +133,8 @@ func (v Voyage) InTurn(sessions map[string]claude.Session) []string {
 
 // NeedsResume says whether the voyage is to be resumed before it is shown:
 // it is not open, or its admiral, or an agent that owes a letter, does not
-// run. A quick voyage never is: it has nothing to resume.
+// run.
 func (v Voyage) NeedsResume(sessions map[string]claude.Session) bool {
-	if v.Quick {
-		return false
-	}
 	if v.State != Open {
 		return true
 	}
@@ -167,7 +158,7 @@ func (n NotBack) Unwrap() error { return n.Err }
 
 // View combines the voyage with Claude Code's sessions.
 func (v Voyage) View(sessions map[string]claude.Session) View {
-	view := View{ID: v.ID, Name: v.Name, PR: v.PR, State: v.State, Active: v.Active, Quick: v.Quick, NeedsResume: v.NeedsResume(sessions)}
+	view := View{ID: v.ID, Name: v.Name, PR: v.PR, State: v.State, Active: v.Active, NeedsResume: v.NeedsResume(sessions)}
 	view.Created, _ = CreatedAt(v.ID)
 	for _, name := range v.Roles() {
 		view.Agents = append(view.Agents, v.agentView(name, sessions))

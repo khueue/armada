@@ -126,8 +126,7 @@ func deletable(root, name string) (voyage.Voyage, error) {
 	if _, err := os.Stat(worktree); err == nil && strings.HasPrefix(worktree, v.Folder+string(filepath.Separator)) {
 		return v, fmt.Errorf("voyage %s still has its worktree, in its folder: remove it with `git worktree remove %s` first", name, worktree)
 	}
-	// Git deletes no branch that a checkout is on, as the main checkout is on
-	// a quick voyage's until the user says otherwise.
+	// Git deletes no branch that a checkout is on.
 	at, err := git.CheckedOut(root, v.Branch)
 	if err != nil {
 		return v, err
