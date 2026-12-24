@@ -144,20 +144,11 @@ func TestFirstRun(t *testing.T) {
 	fresh, err := load()
 	want := "This repo has no fleet yet. Enter sets one up:\n\n" +
 		"- Makes the folder .armada/ here.\n" +
-		"- Writes a file for each role to .armada/roles/, yours to edit: admiral, governor, lookout, mutineer, scribe, shipwright, surveyor, swabbie and watch.\n" +
-		"- Adds .armada/ to .gitignore.\n\n" +
-		"Nothing else in the repo changes."
+		"- Writes a file for each role to .armada/roles/, yours to edit: admiral, governor, lookout, mutineer, scribe, shipwright, surveyor, swabbie and watch.\n\n" +
+		"Git ignores the folder, by a .gitignore inside it. Nothing else in the repo changes."
 	if err != nil || !fresh.Fresh || fresh.Stale || fresh.Welcome != want || hasFleet(dir) {
 		t.Errorf("a repo without a fleet: %+v, %v", fresh, err)
 	}
-	// A repo that ignores the folder already keeps its .gitignore, and
-	// the welcome says so.
-	other := testkit.Repo(t)
-	testkit.Write(t, filepath.Join(other, ".git", "info", "exclude"), ".armada/\n")
-	if got := welcome(other); !strings.HasSuffix(got, "swabbie and watch.\n- Leaves .gitignore as it is: git ignores the folder already.\n\nNothing else in the repo changes.") {
-		t.Errorf("welcome in a repo that ignores the folder: %q", got)
-	}
-
 	// Enter sets the fleet up as armada init does, and says what to do
 	// next. The screen then shows the fleet, with the governor not started.
 	fakeclaude.Install(t)
@@ -165,9 +156,8 @@ func TestFirstRun(t *testing.T) {
 	if err != nil || said != "The fleet is ready in .armada/. n starts a voyage, and g opens the governor, who starts them on your word." {
 		t.Errorf("set up: %q, %v", said, err)
 	}
-	data := testkit.Read(t, filepath.Join(dir, ".gitignore"))
-	if data != ".armada/\n" || !hasFleet(dir) {
-		t.Errorf(".gitignore after the set-up: %q", data)
+	if got := testkit.Git(t, dir, "status", "--porcelain"); got != "" || !hasFleet(dir) {
+		t.Errorf("git status after the set-up: %q", got)
 	}
 	if !testkit.Exists(filepath.Join(dir, ".armada", "roles", "governor.md")) {
 		t.Error("the set-up wrote no role files")

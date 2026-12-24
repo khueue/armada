@@ -25,7 +25,7 @@ var rootCmd = &cobra.Command{
 	Short: "armada - a few Claude Code agents per change to a repo",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		root, err := repoRoot()
+		root, _, err := migratedRoot()
 		if err != nil {
 			return err
 		}
@@ -46,7 +46,7 @@ var rootCmd = &cobra.Command{
 func screenLoader(root string, inRex bool, stale func() bool) ui.Loader {
 	return func() (ui.Fleet, error) {
 		if !hasFleet(root) {
-			return ui.Fleet{Fresh: true, Welcome: welcome(root)}, nil
+			return ui.Fleet{Fresh: true, Welcome: welcome()}, nil
 		}
 		f, err := fleet(root)
 		f.Stale = stale()
@@ -119,7 +119,7 @@ func screenActions(root string, inRex bool) ui.Actions {
 		PauseGovernor: func() (string, error) { return pauseGovernor(root) },
 		EndGovernor:   func() (string, error) { return endGovernor(root) },
 		SetUp: func() (string, error) {
-			_, err := setUp(root, true)
+			_, err := setUp(root)
 			return "The fleet is ready in " + folder.Name + "/. n starts a voyage, and g opens the governor, who starts them on your word.", err
 		},
 		News:    func() (string, error) { return news(root) },
@@ -148,18 +148,34 @@ func Execute() error {
 	return rootCmd.Execute()
 }
 
-// repoRoot returns the main checkout of the repo Armada is started in.
+// repoRoot returns the main checkout of the repo Armada is started in. A
+// folder there that has another layout than this build's is refused.
 func repoRoot() (string, error) {
+	root, err := mainCheckout()
+	if err != nil {
+		return "", err
+	}
+	return root, update.Check(root)
+}
+
+// migratedRoot is repoRoot for the two that the user starts themselves, the
+// screen and "armada init": it moves a folder with an older layout to this
+// build's, and says whether it did.
+func migratedRoot() (root string, moved bool, err error) {
+	root, err = mainCheckout()
+	if err != nil {
+		return "", false, err
+	}
+	moved, err = update.Migrate(root)
+	return root, moved, err
+}
+
+func mainCheckout() (string, error) {
 	dir, err := os.Getwd()
 	if err != nil {
 		return "", err
 	}
-	root, err := git.MainCheckout(dir)
-	if err != nil {
-		return "", err
-	}
-	// A folder that a newer build has changed is not for this one.
-	return root, update.Check(root)
+	return git.MainCheckout(dir)
 }
 
 // fleet loads the repo's governor and voyages, and combines them with

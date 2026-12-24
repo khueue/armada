@@ -80,7 +80,7 @@ func TestSetUp(t *testing.T) {
 	if err != nil || !has || rec.Layout != Layout || rec.Version != "v2" || rec.Unread != nil || len(rec.Defaults) != len(names) {
 		t.Errorf("record: %+v, %v", rec, err)
 	}
-	if _, err := os.Stat(filepath.Join(filepath.Join(root, folder.Name), "updates")); err == nil {
+	if _, err := os.Stat(filepath.Join(folder.Internal(root), "updates")); err == nil {
 		t.Error("a set-up kept an update")
 	}
 	// Run again, it finds nothing to do.
@@ -273,7 +273,7 @@ func TestLayoutAndErrors(t *testing.T) {
 	}
 	data, _ := json.Marshal(Record{Layout: Layout + 1, Version: "v9"})
 	testkit.Write(t, recordFile(root), string(data))
-	if err := Check(root); err == nil || !strings.Contains(err.Error(), "newer Armada (v9, layout 2)") {
+	if err := Check(root); err == nil || !strings.Contains(err.Error(), "newer Armada (v9, layout 3)") {
 		t.Errorf("a newer layout: %v", err)
 	}
 	if _, err := Run(root, "v2", false); err == nil || !strings.Contains(err.Error(), "newer Armada") {
@@ -291,7 +291,7 @@ func TestLayoutAndErrors(t *testing.T) {
 		t.Error("reading with a broken record: no error")
 	}
 	// A record without the defaults' list reads as one with none.
-	testkit.Write(t, recordFile(root), `{"layout":1}`)
+	testkit.Write(t, recordFile(root), `{"layout":2}`)
 	if rec, has, err := Load(root); err != nil || !has || rec.Defaults == nil {
 		t.Errorf("a short record: %+v, %v", rec, err)
 	}
@@ -331,7 +331,7 @@ func TestLine(t *testing.T) {
 
 func TestRecordFormat(t *testing.T) {
 	root := t.TempDir()
-	if err := os.Mkdir(filepath.Join(root, folder.Name), 0o755); err != nil {
+	if err := os.MkdirAll(folder.Internal(root), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
@@ -342,11 +342,11 @@ func TestRecordFormat(t *testing.T) {
 		{Record{Defaults: map[string][]string{}, Unread: &Report{}}, "{\n  \"layout\": 0,\n  \"unread\": {}\n}\n"},
 		{
 			Record{
-				Layout: 1, Version: "v<2>", Defaults: map[string][]string{"c": nil, "b": {"2", "3"}, "a": {"1"}},
+				Layout: 2, Version: "v<2>", Defaults: map[string][]string{"c": nil, "b": {"2", "3"}, "a": {"1"}},
 				Unread: &Report{ID: "x", Entries: []Entry{{Role: "a", Action: Written}}, SetUp: true},
 			},
 			`{
-  "layout": 1,
+  "layout": 2,
   "version": "v<2>",
   "defaults": {
     "a": [
@@ -381,12 +381,12 @@ func TestRecordFormat(t *testing.T) {
 
 	// A record from a build before encoding/json/v2, with its nulls
 	// and escapes.
-	testkit.Write(t, recordFile(root), `{"layout": 1, "version": "v\u003c1\u003e\u0026", "defaults": {"a": null}, "unread": {"id": "x", "entries": null}}`)
+	testkit.Write(t, recordFile(root), `{"layout": 2, "version": "v\u003c1\u003e\u0026", "defaults": {"a": null}, "unread": {"id": "x", "entries": null}}`)
 	rec, has, err := Load(root)
 	if err != nil || !has || rec.Version != "v<1>&" || len(rec.Defaults["a"]) != 0 || rec.Unread == nil || rec.Unread.ID != "x" {
 		t.Errorf("an older record: %+v, %v, %v", rec, has, err)
 	}
-	testkit.Write(t, recordFile(root), `{"layout": 1, "defaults": null, "unread": null}`)
+	testkit.Write(t, recordFile(root), `{"layout": 2, "defaults": null, "unread": null}`)
 	if rec, _, err := Load(root); err != nil || rec.Defaults == nil || rec.Unread != nil {
 		t.Errorf("a record of nulls: %+v, %v", rec, err)
 	}

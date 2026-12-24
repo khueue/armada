@@ -25,7 +25,7 @@ import (
 
 // Layout is the layout of .armada that this build reads and writes. It
 // goes up when a build must change what is there before it can use it.
-const Layout = 1
+const Layout = 2
 
 // What an update did to a role file, or found it could not do.
 const (
@@ -46,7 +46,7 @@ type Entry struct {
 
 // Report is what one update did.
 type Report struct {
-	// ID names the folder under .armada/updates that holds the files as
+	// ID names the folder under .armada/internal/updates that holds the files as
 	// they were. It is empty when none changed.
 	ID      string  `json:"id,omitempty"`
 	Entries []Entry `json:"entries,omitempty"`
@@ -69,10 +69,10 @@ type Record struct {
 	Unread *Report `json:"unread,omitzero"`
 }
 
-// DefaultsDir returns where the folder keeps the defaults it has been
-// offered.
+// DefaultsDir returns where the folder keeps the defaults of the role files
+// it has been offered.
 func DefaultsDir(root string) string {
-	return filepath.Join(root, folder.Name, "defaults")
+	return filepath.Join(folder.Internal(root), "defaults", "roles")
 }
 
 // Original returns where the folder keeps the default with the given mark.
@@ -83,17 +83,25 @@ func Original(root, mark string) string {
 // Before returns where the folder keeps the role files that an update
 // changed, as they were.
 func Before(root, id string) string {
-	return filepath.Join(root, folder.Name, "updates", id, "before")
+	return filepath.Join(folder.Internal(root), "updates", id, "before")
 }
 
 func recordFile(root string) string {
-	return filepath.Join(root, folder.Name, "armada.json")
+	return filepath.Join(folder.Internal(root), "armada.json")
 }
 
-// Load reads the folder's record, and says whether it has one.
+// Load reads the folder's record, and says whether it has one. Where the
+// record stands tells the first layout from the later ones, whatever it says
+// itself: see Migrate. A folder without a record has this build's layout.
 func Load(root string) (Record, bool, error) {
 	rec := Record{Layout: Layout, Defaults: map[string][]string{}}
-	data, err := os.ReadFile(recordFile(root))
+	file := recordFile(root)
+	data, err := os.ReadFile(file)
+	first := os.IsNotExist(err)
+	if first {
+		file = firstRecordFile(root)
+		data, err = os.ReadFile(file)
+	}
 	if os.IsNotExist(err) {
 		return rec, false, nil
 	}
@@ -101,7 +109,10 @@ func Load(root string) (Record, bool, error) {
 		return rec, false, err
 	}
 	if err := json.Unmarshal(data, &rec); err != nil {
-		return rec, false, fmt.Errorf("%s: %w", recordFile(root), err)
+		return rec, false, fmt.Errorf("%s: %w", file, err)
+	}
+	if first {
+		rec.Layout = 1
 	}
 	if rec.Defaults == nil {
 		rec.Defaults = map[string][]string{}
@@ -114,7 +125,8 @@ func (rec Record) save(root string) error {
 }
 
 // Check says what keeps this build from using the repo's folder: a newer
-// build has given it a layout this one does not know.
+// build has given it a layout this one does not know, or it still has an
+// older one, which only Migrate changes.
 func Check(root string) error {
 	rec, _, err := Load(root)
 	if err != nil {
@@ -123,6 +135,9 @@ func Check(root string) error {
 	if rec.Layout > Layout {
 		return fmt.Errorf("%s was written by a newer Armada (%s, layout %d) than this one (layout %d): install the newer build",
 			filepath.Join(root, folder.Name), rec.Version, rec.Layout, Layout)
+	}
+	if rec.Layout < Layout {
+		return fmt.Errorf("`%s/` has an older layout. The user must start `armada`, or run `armada init`, to move it. An agent stops here and tells the user", folder.Name)
 	}
 	return nil
 }
@@ -152,7 +167,7 @@ func Run(root, build string, restore bool) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	if rec.Layout > Layout {
+	if rec.Layout != Layout {
 		return Report{}, Check(root)
 	}
 	report := Report{ID: folder.NewID(time.Now(), func(id string) bool {

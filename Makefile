@@ -97,16 +97,16 @@ DEMO_QUICK=readme-typo
 DEMO_GIT=git -C $(DEMO_DIR) -c user.name=demo -c user.email=demo@example.com
 
 demo: build
-	@ rm -rf $(DEMO_VOYAGES)
-	@ mkdir -p $(DEMO_DIR)/.armada
+	@ rm -rf $(DEMO_DIR)/.armada
+	@ mkdir -p $(DEMO_DIR)
 	@ git init -q $(DEMO_DIR)
 	@ tree=$$($(DEMO_GIT) mktree </dev/null) && \
 		first=$$($(DEMO_GIT) commit-tree -m first $$tree) && \
 		$(DEMO_GIT) update-ref refs/heads/main $$first && \
 		$(DEMO_GIT) update-ref refs/heads/$(DEMO_QUICK) $$($(DEMO_GIT) commit-tree -p $$first -m "Fix a typo in the readme" $$tree)
+	@ cd $(DEMO_DIR) && $(CURDIR)/$(BUILD_DIR)/$(BINARY_NAME) init > /dev/null
 	@ cp -R example/voyages $(DEMO_DIR)/.armada/
-	@ cp example/governor.json $(DEMO_DIR)/.armada/
-	@ cd $(DEMO_DIR) && $(CURDIR)/$(BUILD_DIR)/$(BINARY_NAME) init --no-ignore > /dev/null
+	@ cp example/governor.json $(DEMO_DIR)/.armada/internal/
 	@ t=$$(( $$(date +%s) - 720 )); \
 		told=$$(date -u -r $$t +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d @$$t +%Y-%m-%dT%H:%M:%SZ); \
 		sed "s/2026-12-14T22:00:00Z/$$told/" example/voyages/$(DEMO_REVIEW) > $(DEMO_VOYAGES)/$(DEMO_REVIEW)

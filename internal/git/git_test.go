@@ -236,22 +236,6 @@ func TestBranches(t *testing.T) {
 	}
 }
 
-func TestIgnored(t *testing.T) {
-	dir := testkit.Repo(t)
-	if err := os.Mkdir(filepath.Join(dir, ".armada"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if Ignored(dir, ".armada") {
-		t.Error("ignored before anything says so")
-	}
-	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(".armada/\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if !Ignored(dir, ".armada") {
-		t.Error("not ignored with the folder in .gitignore")
-	}
-}
-
 func TestDefaultBaseWithoutABranch(t *testing.T) {
 	// A main checkout that is on no branch starts voyages where it is.
 	dir := testkit.Repo(t)
