@@ -189,7 +189,7 @@ func TestFilter(t *testing.T) {
 	}
 
 	// The bar stands between the repo and the tree, and "/" starts it.
-	if got := shown(); !strings.Contains(got, " repo\n\n / filter\n\n") || !strings.Contains(got, "v verbose · q/esc quit\n voyage:    n new") {
+	if got := shown(); !strings.Contains(got, " repo\n\n / filter\n\n") || !strings.Contains(got, "? keys · v verbose\n            q/esc quit\n voyage:    n new") {
 		t.Errorf("before a filter: %s", got)
 	}
 	press(m, "/")
@@ -230,7 +230,7 @@ func TestFilter(t *testing.T) {
 	if press(m, "enter") != nil {
 		t.Error("enter in the filter attaches")
 	}
-	if got := shown(); !strings.Contains(got, " / ONE  1 of 3\n") || !strings.Contains(got, "/ filter · esc clear · v verbose · q quit\n voyage:    n new") {
+	if got := shown(); !strings.Contains(got, " / ONE  1 of 3\n") || !strings.Contains(got, "/ filter · esc clear · ? keys · v verbose\n            q quit\n voyage:    n new") {
 		t.Errorf("a kept filter: %s", got)
 	}
 	press(m, "l")
@@ -588,12 +588,12 @@ func TestGoneFromAnAgent(t *testing.T) {
 	}
 }
 
-// In Rex, verbose mode says that Enter on an agent's line focuses its pane.
+// In Rex, the list of keys says that Enter on an agent's line focuses its pane.
 func TestEnterOnAnAgentInRex(t *testing.T) {
 	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{Open: func(string, string) error { return nil }})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 200, Height: 80})
-	press(m, "v")
+	press(m, "?")
 	if got := shown(m); !strings.Contains(got, "enter  show the voyage's agents beside the tree. A paused") {
 		t.Errorf("on a voyage's line: %s", got)
 	}

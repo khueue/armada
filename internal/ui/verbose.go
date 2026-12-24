@@ -85,7 +85,7 @@ type (
 
 // details returns what verbose mode shows, or nil when it is off.
 func (m *Model) details() *details {
-	if !m.verbose {
+	if !m.switches.Details {
 		return nil
 	}
 	return &details{work: m.work, prs: m.prs, marks: m.marks}
@@ -138,7 +138,7 @@ func between(a voyage.AgentView) bool {
 // at the first load, when that state started. An answer that is under way
 // is not asked for again. Nothing is asked for while verbose mode is off.
 func (m *Model) fetch() tea.Cmd {
-	if !m.verbose {
+	if !m.switches.Details {
 		return nil
 	}
 	if m.asked == nil {

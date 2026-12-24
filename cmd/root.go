@@ -2,15 +2,18 @@
 package cmd
 
 import (
+	"encoding/json/v2"
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/gh"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/governor"
+	"github.com/khueue/armada/internal/jsonfmt"
 	"github.com/khueue/armada/internal/rex"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/ui"
@@ -30,7 +33,7 @@ var rootCmd = &cobra.Command{
 			return err
 		}
 		inRex := rex.Self() != ""
-		err = ui.Run(root, version.Short(), screenLoader(root, inRex, replaced()), screenActions(root, inRex))
+		err = ui.Run(root, version.Short(), switches(root), screenLoader(root, inRex, replaced()), screenActions(root, inRex))
 		// A repo the user left at the welcome has no panes to close.
 		if !inRex || !hasFleet(root) {
 			return err
@@ -38,6 +41,22 @@ var rootCmd = &cobra.Command{
 		// The panes beside the tree belong to it, and go when it does.
 		return errors.Join(err, closePanes(root))
 	},
+}
+
+// switchesFile is where the screen keeps what the user has turned on in it.
+func switchesFile(root string) string {
+	return filepath.Join(folder.Internal(root), "screen.json")
+}
+
+// switches returns the screen's switches as the last one left them. They are
+// all off when there is no telling: that is worth no error.
+func switches(root string) ui.Switches {
+	var s ui.Switches
+	data, err := os.ReadFile(switchesFile(root))
+	if err != nil || json.Unmarshal(data, &s) != nil {
+		return ui.Switches{}
+	}
+	return s
 }
 
 // screenLoader is what the screen shows: a welcome in a repo without a
@@ -125,6 +144,7 @@ func screenActions(root string, inRex bool) ui.Actions {
 		News:    func() (string, error) { return news(root) },
 		Discuss: func() (*exec.Cmd, error) { return updateSession(root) },
 		Read:    func() error { return update.Read(root) },
+		Keep:    func(s ui.Switches) error { return jsonfmt.Write(switchesFile(root), s) },
 		// What verbose mode shows about the voyages and the agents.
 		Work:      git.WorkIn,
 		PR:        func(number int) (gh.Status, error) { return gh.StatusOf(root, number) },

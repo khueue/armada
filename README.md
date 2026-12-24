@@ -81,8 +81,12 @@ it.
 | `f` | Forgets a paused or archived voyage: it leaves the tree, and nothing is deleted. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. Asks first. |
 | `d` | Deletes an archived voyage: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first. |
 | `p`, `d` on the governor | `p` pauses the governor: its session stops, and Enter brings it back with its conversation. `d` ends a paused governor's session, so the next one starts anew. Each asks first. |
-| `v` | Verbose mode: lists the keys with what each does, and shows more about each voyage: its age, its PR's state and checks, what is not committed or not pushed, and how long each agent has been in its state. `v` again leaves it. |
-| `q` | Quits. The agents keep running. Esc quits too, once there is nothing for it to put away: first the line that says how the last action went, then a filter, then the news. That holds in verbose mode too. |
+| `?` | Lists the keys with what each does. `?` again hides the list. |
+| `v` | Verbose mode: shows more about each voyage: its age, its PR's state and checks, what is not committed or not pushed, and how long each agent has been in its state. `v` again leaves it. |
+| `q` | Quits. The agents keep running. Esc quits too, once there is nothing for it to put away: first the line that says how the last action went, then a filter, then the news. It leaves what `?` and `v` show. |
+
+`?` and `v` do not touch each other, and the next time you start `armada` in
+the repo each is as you left it.
 
 A paused voyage keeps its place among the open ones, as one line that says
 `paused`. An archived one sits at the bottom, under ARCHIVED, and past nine

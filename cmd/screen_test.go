@@ -10,7 +10,9 @@ import (
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakegh"
 	"github.com/khueue/armada/internal/fakerex"
+	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/testkit"
+	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -171,6 +173,46 @@ func TestFirstRun(t *testing.T) {
 	testkit.Write(t, filepath.Join(blocked, ".armada"), "")
 	if _, err := screenActions(blocked, false).SetUp(); err == nil {
 		t.Error("a set-up over a file: no error")
+	}
+}
+
+// The screen's switches are in internal/screen.json, and are off when that
+// does not say.
+func TestSwitchesAreKept(t *testing.T) {
+	dir := testkit.Repo(t)
+	if got := switches(dir); got != (ui.Switches{}) || hasFleet(dir) {
+		t.Errorf("without a fleet: %+v", got)
+	}
+	must(t, dir, "init")
+	if got := switches(dir); got != (ui.Switches{}) {
+		t.Errorf("never pressed: %+v", got)
+	}
+	act := screenActions(dir, false)
+	for _, want := range []ui.Switches{{Keys: true}, {Keys: true, Details: true}, {Details: true}, {}} {
+		if err := act.Keep(want); err != nil {
+			t.Fatal(err)
+		}
+		if got := switches(dir); got != want {
+			t.Errorf("got %+v, want %+v", got, want)
+		}
+	}
+	file := filepath.Join(folder.Internal(dir), "screen.json")
+	if got := testkit.Read(t, file); got != "{\n  \"keys\": false,\n  \"details\": false\n}\n" {
+		t.Errorf("screen.json: %q", got)
+	}
+	// One that does not read counts for nothing, also what it does say.
+	for _, broken := range []string{"", "{", `{"keys": true, "details": 1}`} {
+		testkit.Write(t, file, broken)
+		if got := switches(dir); got != (ui.Switches{}) {
+			t.Errorf("%q: %+v", broken, got)
+		}
+	}
+	// A place that cannot be written is an error, for the screen to say.
+	if err := os.RemoveAll(folder.Internal(dir)); err != nil {
+		t.Fatal(err)
+	}
+	if err := act.Keep(ui.Switches{Keys: true}); err == nil {
+		t.Error("kept without internal/")
 	}
 }
 

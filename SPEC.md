@@ -934,8 +934,8 @@ ends.
 
 **The keys.** Enter, `s` and `c` act as above, `/` filters, `n` starts a
 voyage, `p` pauses the selected one, `a` archives it, `f` forgets it, `d`
-deletes it, `g` opens the governor, `v` turns verbose mode on and off, `q` or
-Esc quits.
+deletes it, `g` opens the governor, `?` lists the keys with what each does, `v`
+turns verbose mode on and off, `q` or Esc quits.
 
 Up and down (or `k` and `j`) move over the governor's line, the voyages' and
 the heading of archived voyages that fold, and pass over the agents' lines as
@@ -954,8 +954,8 @@ voyage.
 Under the tree the keys stand in three groups, a line each, with a label in
 front:
 
-- `nav:` for getting around, `↑↓←→ move` for all four arrows, verbose mode and
-  quitting.
+- `nav:` for getting around, `↑↓←→ move` for all four arrows, `? keys`,
+  `v verbose` and quitting.
 - `governor:` for the governor's keys,
   `g open · s shell · c path · p pause · d end`, when the tree has a governor.
 - `voyage:` for the voyages', in the order of their lives, with deleting last.
@@ -992,11 +992,24 @@ Quitting closes the agents' panes beside the tree, the governor's too, as they
 belong to it, hides the shells there, and stops no session. Panes that
 `armada open` made from a shell stay until the user closes them.
 
-`v` is verbose mode. The lines of keys under the tree become a list, a line
-or a few per key, of what it does, whether it asks first and what is kept.
-Enter, `s`, `c`, `p` and `d` are explained for the selected line, as they do
-other things on the governor, and Enter on the heading of archived voyages. Each
-voyage gets dim lines under its own, before its agents, and each agent says
+With `?` the lines of keys under the tree become a list, a line or a few per
+key, of what it does, whether it asks first and what is kept. Enter, `s`, `c`,
+`p` and `d` are explained for the selected line, as they do other things on the
+governor, and Enter on the heading of archived voyages. `?` again brings the
+short lines back. The tree takes the room first, as it does with those, and the
+list gets what is left: cut where it ends, with a last line `…` that says so,
+or, when that leaves no line of it, the short lines in its place.
+
+`?` and `v` turn on and off one thing each, and neither changes the other. Only
+its own key turns one off: Esc does as it does without them, clearing a filter,
+putting news away or quitting. The screen starts as it was left: each press
+writes both to `internal/screen.json`, for the repo, and the screen reads it once,
+when it starts. A file that is missing or does not read means both are off. When
+it cannot be written the line under the tree says so, and the key has worked all
+the same, until the screen quits. In a repo without `.armada/` the two do nothing.
+
+`v` is verbose mode: the details of the voyages and the agents. Each voyage
+gets dim lines under its own, before its agents, and each agent says
 how long it has been in its state:
 
 ```
@@ -1031,12 +1044,9 @@ its last prompt, or for a role at work from when it was told of its letter. A
 stopped agent shows its time once the screen has seen it stop. Without verbose
 mode only a role at work says for how long. The governor gets its time in its
 state and nothing more. The detail lines cannot be selected, and the filter
-works as without it. Only `v` leaves verbose mode: Esc does as it does without
-it, clearing a filter, putting news away or quitting. The tree takes the room
-first, as it does with the short lines of keys, and the list of keys gets what
-is left: cut where it ends, with a last line `…` that says so, or, when that
-leaves no line of it, the short lines of keys in its place. The screen starts
-without verbose mode, and `armada status` never shows it.
+works as without it. A screen that was left in verbose mode asks for the details
+with its first load, as `v` does. `armada status` never shows them, nor the list
+of keys.
 
 Verbose mode costs the refresh nothing it waits for, and nothing at all
 while it is off. It asks only about the voyages whose lines are shown, not
@@ -1341,6 +1351,7 @@ voyages it runs `armada record` and `armada pr --voyage <name>`.
   internal/           # Armada's own: nothing in it is for the user to edit
     armada.json       # the layout, the defaults offered, and the update not read yet
     governor.json     # the governor's session id and the guide it has read
+    screen.json       # whether the screen lists the keys and shows the details
     locks/            # the governor's lock
     defaults/
       roles/
