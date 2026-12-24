@@ -218,8 +218,6 @@ func TestPlace(t *testing.T) {
 		{"an agent goes below the newest", map[string]string{"admiral": "a", "mutineer": "c"}, "shipwright", "c", "c", "below", 50},
 		{"a pane that went comes back above the next", map[string]string{"admiral": "a", "surveyor": "r"}, "mutineer", "", "r", "above", 50},
 		{"the first agent goes right of the admiral", map[string]string{"admiral": "a"}, "mutineer", "", "a", "right", 50},
-		{"the first agent goes left of a shell alone", map[string]string{"shell": "s"}, "shipwright", "", "s", "left", 70},
-		{"no agent goes beside the shell when there is another pane", map[string]string{"shell": "s", "shipwright": "w"}, "admiral", "w", "w", "left", 50},
 		{"beside whatever pane there is, when it is none of the above", map[string]string{"scout": "s"}, "surveyor", "", "s", "right", 50},
 	} {
 		anchor, direction, ratio := place(c.shown, roles, c.role, c.last, "tree")

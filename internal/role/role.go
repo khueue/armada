@@ -26,10 +26,6 @@ const Admiral = "admiral"
 // one picks from.
 const Governor = "governor"
 
-// Shell is no role: it stands in a role's place in the label of the pane
-// with a voyage's shell, so no role may have the name.
-const Shell = "shell"
-
 //go:embed defaults/*.md
 var defaults embed.FS
 
@@ -66,9 +62,6 @@ const NoteHeading = "## For the admiral"
 func CheckName(name string) error {
 	if !validName.MatchString(name) {
 		return fmt.Errorf("invalid role name %q: use lower-case letters, digits and \"-\"", name)
-	}
-	if name == Shell {
-		return fmt.Errorf("invalid role name %q: it is what the pane with a voyage's shell is called", name)
 	}
 	return nil
 }

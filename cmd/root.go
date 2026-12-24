@@ -156,7 +156,6 @@ func screenActions(root string, inRex bool) ui.Actions {
 			_, err := showVoyage(root, name, role)
 			return err
 		}
-		act.Shell = func(name string) error { return openShell(root, name) }
 	}
 	return act
 }

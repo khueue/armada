@@ -25,9 +25,6 @@ type Actions struct {
 	// Open shows a voyage's panes and focuses the role's. It is nil
 	// outside Rex, where Enter attaches this terminal instead.
 	Open func(name, role string) error
-	// Shell shows the shell of a voyage, or with no name the governor's,
-	// in a pane, and focuses it. It is nil outside Rex.
-	Shell func(name string) error
 	// New starts a voyage and returns what it goes by: its id, until its
 	// admiral names it.
 	New   func() (created, said string, err error)
@@ -120,7 +117,7 @@ func (d doneMsg) back(error) tea.Msg { return asideMsg{d.err} }
 // An action under way goes on.
 type asideMsg struct{ err error }
 
-// openedMsg ends the showing of a voyage, or of a shell, beside the tree.
+// openedMsg ends the showing of a voyage beside the tree.
 type openedMsg struct{ err error }
 
 // askMsg puts a question that only "y" answers with yes.
@@ -141,8 +138,7 @@ type Model struct {
 	// Version is the build's version, shown in the logo's top left. Empty
 	// shows none.
 	Version string
-	// Root is the main checkout, where the keys that go to a folder go from
-	// the governor's line.
+	// Root is the main checkout, whose path c copies on the governor's line.
 	Root string
 
 	load     Loader
@@ -177,7 +173,7 @@ type Model struct {
 	filter string // what the shown voyages must hold
 	want   string // the id of the voyage to select after the next load
 	busy   string // the action under way
-	aside  string // what Enter or s is showing beside the tree, while it does
+	aside  string // what Enter is showing beside the tree, while it does
 	said   string // how the last action went
 	failed bool
 }

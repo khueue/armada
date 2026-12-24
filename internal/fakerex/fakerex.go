@@ -3,11 +3,9 @@
 package fakerex
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,9 +20,6 @@ const LostEnv = "FAKE_REX_LOST"
 // HangEnv, when set, makes the fake never answer "window ls", as a Rex that
 // hangs.
 const HangEnv = "FAKE_REX_HANG"
-
-// StuckEnv, when set, makes the fake move no pane.
-const StuckEnv = "FAKE_REX_STUCK"
 
 const (
 	logEnv     = "FAKE_REX_LOG"     // file that calls are appended to
@@ -70,22 +65,6 @@ func run(args []string) int {
 		os.Stdout.Write(data)
 	case args[0] == "split":
 		fmt.Println(`{"block_ids":["block:` + label(args) + `"]}`)
-	case strings.Contains(line, " session.new_split "):
-		var asked struct {
-			Layout struct {
-				Block struct{ Label string }
-			}
-		}
-		if err := json.Unmarshal([]byte(args[len(args)-1]), &asked); err != nil {
-			fmt.Fprintln(os.Stderr, "fake rex:", err)
-			return 1
-		}
-		fmt.Println(`{"block_ids":["block:` + asked.Layout.Block.Label + `"]}`)
-	case strings.Contains(line, " session.move_block ") && os.Getenv(StuckEnv) != "":
-		fmt.Fprintln(os.Stderr, "Error: stuck")
-		return 1
-	case strings.Contains(line, " session.float_block "):
-		fmt.Println(`{"layer_id":"layer:floated"}`)
 	}
 	return 0
 }
@@ -112,39 +91,20 @@ func Install(t *testing.T) (calls func() string) {
 	return fake.Calls(t, log)
 }
 
-// Tab is a tab for SetTabs, with the given panes, each written as id=label,
-// or as ~id=label for one that is hidden. Each pane has all that follow on its
-// right, and the split around them is named after it: split:b holds b and what
-// comes after it.
+// Tab is a tab for SetTabs, with the given panes, each written as id=label.
 func Tab(id string, panes ...string) string {
-	tiled, ids, layers := []string{}, []string{}, ""
+	blocks := []string{}
 	for _, p := range panes {
-		p, hidden := strings.CutPrefix(p, "~")
 		id, label, _ := strings.Cut(p, "=")
-		block := `{"block_id":"block:` + id + `","label":"` + label + `"}`
-		if hidden {
-			layers += `,{"kind":"floating","state":"minimized","blocks":[` + block + `]}`
-			continue
-		}
-		tiled = append(tiled, block)
-		ids = append(ids, id)
+		blocks = append(blocks, `{"block_id":"block:`+id+`","label":"`+label+`"}`)
 	}
-	layout := "{}"
-	for i, id := range slices.Backward(ids) {
-		pane := `{"block_id":"block:` + id + `"}`
-		if i == len(ids)-1 {
-			layout = pane
-			continue
-		}
-		layout = `{"split":{"split_id":"split:` + id + `","direction":"horizontal","ratio":0.5,"before":` + pane + `,"after":` + layout + `}}`
-	}
-	return `{"window_id":"window:` + id + `","layers":[{"kind":"tiled","layout":` + layout + `,"blocks":[` + strings.Join(tiled, ",") + `]}` + layers + `]}`
+	return `{"window_id":"window:` + id + `","layers":[{"blocks":[` + strings.Join(blocks, ",") + `]}]}`
 }
 
 // SetTabs sets the tabs "rex window ls --json" prints.
 func SetTabs(t *testing.T, tabs ...string) {
 	t.Helper()
-	SetWindows(t, `{"session_id":"session:s1","windows":[`+strings.Join(tabs, ",")+`]}`)
+	SetWindows(t, `{"windows":[`+strings.Join(tabs, ",")+`]}`)
 }
 
 // SetWindows sets what "rex window ls --json" prints. Empty makes it fail.

@@ -343,7 +343,7 @@ func TestShownWithoutAnAgent(t *testing.T) {
 func TestNothingToShowLeavesTheOther(t *testing.T) {
 	dir, _ := started(t, "one")
 	calls := fakerex.Install(t)
-	fakerex.SetTabs(t, beside("l=admiral · two", "s="+shellLabel(dir, "two")))
+	fakerex.SetTabs(t, beside("l=admiral · two"))
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	must(t, dir, "new", "two", "--base", "main")
