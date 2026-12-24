@@ -130,7 +130,8 @@ read, and how many. The letters are plain files, in
 Claude Code tells nothing to a session that was left running over an update of
 it. When a letter comes for an admiral or a governor like that, and it is idle,
 Armada restarts it first. Its pane stays open and its conversation is kept, but
-text you had typed there and not sent is lost.
+text you had typed there and not sent is lost. One that is not idle is left
+alone, and the letter waits until it looks in its inbox.
 
 You can write one too, from a shell in the voyage's worktree, or anywhere in
 the repo with `--voyage <name>`:

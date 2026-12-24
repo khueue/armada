@@ -412,8 +412,10 @@ kept, but text that the user had typed there and not sent is lost. One that is
 not idle is not restarted, so as not to end what it is doing, and an admiral
 whose `armada wait` runs is not idle: that wait tells it of the letter. `armada
 send` then says that it runs an older Claude Code, and that the letter waits
-until it looks in its inbox or is restarted. After any other failed knock, such
-as one that got no answer, neither is restarted.
+until it looks in its inbox or is restarted. The restart is tried once: when it
+fails, or the knock after it does, `armada send` says which and why, and the
+letter waits. After any other failed knock, such as one that got no answer,
+neither is restarted.
 
 Nobody is told twice of the same letter. One session is started or continued by
 one command at a time: the others wait, and then look again. So do the commands
@@ -552,8 +554,8 @@ pane and removes the record: the next governor is a new session that knows only
 its guide. That is how a conversation grown long is left behind. As a voyage is
 paused before it is deleted, a governor whose session runs is paused before it
 is ended: ending one that runs is refused. One command at a time starts the
-session, pauses it, brings it back or ends it: the others wait, and then look
-again.
+session, pauses it, brings it back, ends it or tells it of a letter: the others
+wait, and then look again.
 
 **An old guide.** The governor outlives new builds and edits of its role file,
 and follows the guide it has read. `governor.json` holds a hash of that guide:
