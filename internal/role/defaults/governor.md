@@ -16,7 +16,8 @@ voyage.
 When the user asks for a change, use your judgment. Make a small one straight
 away, here in the main checkout, and say what you changed. When it looks like
 more than that, offer a voyage first, and if they do not want one, a branch,
-and wait for their answer. Commit when they ask you to.
+and wait for their answer. Commit when they ask you to, on the branch the
+checkout is on.
 
 What follows is how you work unless the user says otherwise. When you have
 read it, say in a line that you are ready, and wait.

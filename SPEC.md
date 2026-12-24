@@ -497,13 +497,13 @@ it waits for the user, so several voyages can be started in one breath.
 
 **Its own changes.** The governor may change the repo itself when the user
 asks, in the main checkout. How it goes about it is its judgment, loosely
-guided: a small change it makes straight away, and for one that looks like
-more it offers a voyage first, then a branch, and waits for the answer. It
-leaves its change uncommitted and says what it changed. It commits when the
-user asks, and pushes or opens a PR only when the user says so. The user's own
-uncommitted changes it does not touch, and when git refuses something it stops
-and says so. Such a change is plain git: Armada does not record it, and the
-tree does not show it.
+guided: a small change it makes straight away, and for one that looks like more
+it offers a voyage first, then a branch, and waits for the answer. It leaves
+its change uncommitted and says what it changed. It commits when the user asks,
+on the branch the checkout is on, and pushes or opens a PR only when the user
+says so. The user's own uncommitted changes it does not touch, and when git
+refuses something it stops and says so. Such a change is plain git: Armada does
+not record it, and the tree does not show it.
 
 Where git does not know `origin/HEAD`, the governor names a voyage's base
 itself while the main checkout is on another branch than the default one: the
@@ -1417,9 +1417,22 @@ tests only:
   clipboard. From a Rex pane on screen a copy with OSC 52 did, but that one was
   not made by `c`.
 - The watch on a real event: a review, a comment, a merge or a close.
-- A governor on its guide's passage on the changes it makes itself. Nothing of
-  it is tried: a small change made straight away, a larger one for which it
-  offers a voyage, a no to the voyage and then the branch, and "commit it".
+- A governor on its guide's passage on the changes it makes itself, beyond a
+  trial. On 2026-12-24, with the guide of a719617, four fresh sessions, not
+  governors that Armada started, each read the guide and got one request, in a
+  scratch repo with no remote. None ran an `armada` command. Asked for a typo
+  fix, one edited the file on main, committed nothing, and said what it changed
+  and that it was not committed. Asked for two new flags with tests and the
+  README, one changed nothing, said that it was more than a small change,
+  offered a voyage, named the branch as the other way, and waited. After a no
+  to the voyage, one changed nothing, offered a branch and waited. After its
+  typo fix, with an uncommitted change of the user's in another file, on
+  "commit it" one committed its own file alone, by name, on main, and said that
+  the user's file was left and nothing was pushed. Not tried: a governor that
+  Armada starts, on a real build; a yes to the voyage, through to `armada new`;
+  a yes and a no to the branch; a change to a file that holds the user's
+  uncommitted changes; and where a small change ends, as the session asked for
+  the two flags said the request sat on the line.
 - The admiral on the one yes, beyond a trial on paper. On 2026-12-21, on this
   change as it was before its last fixes, three fresh sessions read the guide
   and wrote out what they would do: for a small change, for a large one with
