@@ -602,7 +602,8 @@ voyage's worktree, and so on no quick voyage, whose name is its branch's.
 A landed quick voyage stays open until the user pauses and archives it, as
 any voyage. The governor is busy while it makes one, and its conversation
 fills faster, so it is ended more often. What git does not track, such as
-`.armada/roles/`, the governor changes where it is, when asked.
+`.armada/roles/` in a repo that has not checked it in, the governor changes
+where it is, when asked.
 
 Where git does not know `origin/HEAD`, the governor names a regular voyage's
 base itself while the main checkout is on another branch than the default one:
@@ -1662,7 +1663,10 @@ Follow-ups:
   of `.armada/` to the next, run in order, each safe to run twice, keeping what
   it changes as an update keeps role files, and told in the news. A step never
   moves what a running session holds, such as a worktree an agent was started
-  in.
+  in. Today's function asks the live code where the record and the defaults go,
+  and writes the live layout number, which is right while there is one move. When
+  a layout 3 comes, that first step must get layout 2's paths and number written
+  out.
 - **Checked-in roles:** a user can check `roles/` in, see State. Open is:
   - Which copy is read, once each worktree has one: today it is the main
     checkout's, whatever the voyage's branch has.

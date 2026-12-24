@@ -12,8 +12,8 @@ import (
 const Name = ".armada"
 
 // Internal returns the folder in it that holds what is Armada's own: the
-// records, the locks, the defaults the repo has been offered, and the role
-// files as they were before an update.
+// records, what the screen remembers, the locks, the defaults the repo has been
+// offered, and the role files as they were before an update.
 func Internal(root string) string {
 	return filepath.Join(root, Name, "internal")
 }

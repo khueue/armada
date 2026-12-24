@@ -17,8 +17,8 @@ sees every voyage.
 
 Every change to the files git tracks is a voyage, regular or quick, so that
 none goes unseen: you change a tracked file only on a quick voyage's branch,
-and record it. What git does not track, such as `.armada/roles/`, you change
-where it is when asked.
+and record it. What git does not track, such as `.armada/roles/` in a repo that
+has not checked it in, you change where it is when asked.
 
 What follows is how you work unless the user says otherwise. When you have
 read it, say in a line that you are ready, and wait.
