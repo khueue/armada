@@ -388,6 +388,7 @@ reader hears of it. What it does follows from the reader's session:
 | Is a role that does not run | Continues its session from the transcript, with the same prompt, and opens its pane again |
 | Is a role the voyage has no agent for | Starts it, with the role's model and tools. Its first message names its guide, and says that it has a letter |
 | Is an admiral or a governor that does not run | Does nothing: they are the user's sessions, which no letter stops, continues or starts. The letter waits, and the tree shows it |
+| Is an idle admiral or governor that runs another build of Claude Code | Restarts it on the build that is installed, and knocks once more, see below. This is the one exception: no letter restarts a session of the user's otherwise |
 
 A role that is started gets its pane where a tab shows the voyage; continuing
 closes the pane an agent had, so Armada opens it again in the same place. If a
@@ -395,11 +396,26 @@ role does not start or continue, the letter stays in the inbox and
 `armada send` says so.
 
 When a knock fails, an idle role is stopped and continued with the prompt. A
-role that works, the admiral and the governor are left alone. The letter is in
-the inbox whatever happens, and every guide says to look there: the roles'
-also between steps and before they end, the admiral's and the governor's also
-before they end a turn. Those two need it most: a letter that comes while one
-of them is on a prompt, or whose knock fails, is not announced again.
+role that works is left alone, and so are the admiral and the governor, but for
+one case. The letter is in the inbox whatever happens, and every guide says to
+look there: the roles' also between steps and before they end, the admiral's
+and the governor's also before they end a turn. Those two need it most: a letter
+that comes while one of them is on a prompt, or whose knock fails, is not
+announced again.
+
+The one case is a session left up over an update of Claude Code, which hands no
+prompt to a session that runs another build. Without more, such an admiral or
+governor would hear of no letter until it is restarted. So when the refusal says
+that this is why, and the session is idle, Armada restarts it with `claude
+respawn` and knocks once more. Its pane stays open and its conversation is
+kept, but text that the user had typed there and not sent is lost. One that is
+not idle is not restarted, so as not to end what it is doing, and an admiral
+whose `armada wait` runs is not idle: that wait tells it of the letter. `armada
+send` then says that it runs an older Claude Code, and that the letter waits
+until it looks in its inbox or is restarted. The restart is tried once: when it
+fails, or the knock after it does, `armada send` says which and why, and the
+letter waits. After any other failed knock, such as one that got no answer,
+neither is restarted.
 
 Nobody is told twice of the same letter. One session is started or continued by
 one command at a time: the others wait, and then look again. So do the commands
@@ -445,13 +461,24 @@ output says which, in the same words each time:
 - "You have unread letters: `armada inbox` prints them and marks them read."
   Then who each is from, where it is, and whether its writer is still at work.
 - "An agent waits for the user in the middle of a turn: tell the user which."
-  Then who, and on what, such as a permission prompt. Letters go before this.
+  Then who, and on what, such as a permission prompt, and the command to wait
+  again with, see below. Letters go before this.
 - "Nobody is at work: write to those that owe a letter, or go on." No other
   agent of the voyage is at work. Then the roles that owe a letter.
 
 It exits with 0 for all three, as Claude Code shows a background command that
 exits with anything else as one that failed. Only an error, such as a caller
 that is no agent of a voyage, exits with another code.
+
+A prompt may stand for long, and a plain `armada wait` ends on it at once each
+time. `armada wait --past <role>...` does not end on the prompt that a named
+role is on when it starts, and counts the role as at work meanwhile, so that it
+does not end on "Nobody is at work" either. Once it has seen the role off the
+prompt, the role is as any other, and its next prompt ends the wait. It looks
+every 3 seconds, so a prompt that follows another faster than that is taken for
+the same one. Nothing is stored: a wait that ends on a prompt prints the command
+for the next one, with the roles it was already waiting past. A name that is no
+other agent of the voyage is refused.
 
 It watches, and tells nobody anything: a role that has not been told of its
 letter owes one, and the admiral writes to it. The admiral runs it as a
@@ -527,8 +554,8 @@ pane and removes the record: the next governor is a new session that knows only
 its guide. That is how a conversation grown long is left behind. As a voyage is
 paused before it is deleted, a governor whose session runs is paused before it
 is ended: ending one that runs is refused. One command at a time starts the
-session, pauses it, brings it back or ends it: the others wait, and then look
-again.
+session, pauses it, brings it back, ends it or tells it of a letter: the others
+wait, and then look again.
 
 **An old guide.** The governor outlives new builds and edits of its role file,
 and follows the guide it has read. `governor.json` holds a hash of that guide:
@@ -1162,7 +1189,7 @@ For the agents. Inside a voyage's worktree the worktree names the voyage:
 | `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the admiral's guide says to change the name and the branch with this command only, and the guides of the roles it directs leave the branch alone. |
 | `armada pr [number]` | Records the voyage's pull request, so the tree shows it. Without a number it looks up the branch's PR with `gh`. |
 | `armada stop <role>...` | Stops the named agents in the middle of their work, for when the user calls something off. The next letter to one continues the same conversation. A name that is no agent of the voyage is refused, and so are the admiral and the governor: none of those named is stopped then. |
-| `armada wait` | Returns when the caller has unread letters, when an agent waits on a permission prompt or another question in the middle of a turn, or when nobody else is at work, see Letters. |
+| `armada wait` | Returns when the caller has unread letters, when an agent waits on a permission prompt or another question in the middle of a turn, or when nobody else is at work, see Letters. `--past <role>...` leaves out the prompt that each named role is on when it starts. |
 
 The governor, in the main checkout, runs `armada guide governor`, `armada
 inbox`, `armada send --voyage <name> admiral -`, and for the user `armada
@@ -1221,10 +1248,11 @@ So a command that changes it locks the voyage for a moment, with the file
 own change. A command that starts or continues an agent, or knocks on it,
 holds a lock of that agent's for as long as it takes, the file
 `locks/agent-<role>`, and the voyage is free meanwhile. The governor's session
-has such a lock too, `.armada/internal/locks/governor`, and so have
-`armada.json`, the layout and the updates of role files,
-`.armada/internal/locks/update`: whoever takes that one reads `armada.json`
-after it has it. A lock goes with the process, so nothing is left locked.
+has such a lock too, `.armada/internal/locks/governor`, one for all voyages, as
+their letters go to the same governor. So have `armada.json`, the layout and the
+updates of role files, `.armada/internal/locks/update`: whoever takes that one
+reads `armada.json` after it has it. A lock goes with the process, so nothing is
+left locked.
 
 `voyage.json` holds the voyage's name, branch, base, worktree, PR number, its
 `state`, which is `open`, `paused` or `archived`, and whether it is forgotten;
@@ -1274,6 +1302,8 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | Hand a running session a prompt | `claude --resume <session id> <prompt>` in a pseudo-terminal, in the session's folder | Prints "Sent your prompt" after about 3 seconds. One that works reads it and goes on, an idle one takes a turn, see A prompt handed over below. | 2026-12-17, 2.1.351 |
 | Stop a session | `claude stop <id>` | Listed only with `--all`, with state `stopped`. A new prompt after `claude rm` continues the conversation. | |
 | Restart a session | `claude rm <id>`, then `claude --bg --resume <session id>`, with no prompt | Listed again as idle, with its conversation and no new turn. | |
+| Move a running session to the installed build | `claude respawn <id>` | Took 1.3 s. Same id, conversation, model and tools, and a terminal attached to it stays open. Text typed there and not sent is lost. A prompt handed over right after it is taken. A session at work is restarted too, and its turn cut off: only Armada's own rule spares it. The flags it was started with are kept, the governor's setting to edit in place among them, by its record in `state.json`: an edit after it was not tried. Tried from a build to the same one, from a bare terminal and from inside a session: not across two builds, and not in a Rex pane. | 2026-12-24, 2.1.358 |
+| A session on another build | `claude --resume <session id> <prompt>`, as above | Refuses, with "Your prompt was not sent to it: it runs a different Claude Code build." Armada goes by the words after the colon. Should they change, the knock is one that failed as any other. So is one refused with "its background service runs a different Claude Code version", which a client older than the service gets. A new session gets the service's build, whichever `claude` starts it, so one is on another build only when it was left up over an update. | 2026-12-24, 2.1.358 to a session on 2.1.357 |
 | A branch's PR | `gh pr list --head <branch> --state all --json number,state` | An empty list for a branch without one. | |
 | A PR's state and checks | `gh pr view <number> --json state,isDraft,statusCheckRollup` | `state` is `OPEN`, `MERGED` or `CLOSED`, and `isDraft` tells a draft. Each check run has a `status`, `COMPLETED` when done, and then a `conclusion`; a status context has a `state` instead. gh writes hints to standard error, which is no part of the answer. | 2026-12-19, gh 2.107.0 |
 | Edit in a voyage's worktree | The same setting, with `claude --bg` started in the main checkout | The session writes and edits files in a voyage's worktree. | 2026-12-20, 2.1.353 |
@@ -1299,13 +1329,13 @@ changes the user asks it for there, so it gets the setting that lifts this, on
 every start and every resume. No voyage's agent gets it.
 
 **A prompt handed over.** Armada takes the words "Sent your prompt" as the
-sign that it worked, and anything else within 20 seconds as a failure. A
-session in the middle of a command reads the prompt when the command is done
-and goes on with its work, or, by one agent's account, has the command moved
-to the background and reads the prompt during it. Hanging up then ends the
-command and leaves the session as it was. Not tried: a session attached in a
-Rex pane, one on a permission prompt, and one whose process Claude Code ended
-by itself.
+sign that it worked, and anything else within 20 seconds as a failure, with
+the refusal for another build told apart. A session in the middle of a command
+reads the prompt when the command is done and goes on with its work, or, by one
+agent's account, has the command moved to the background and reads the prompt
+during it. Hanging up then ends the command and leaves the session as it was.
+Not tried: a session attached in a Rex pane, one on a permission prompt, and one
+whose process Claude Code ended by itself.
 
 **The transcript.** The text of a prompt is a string or stands in blocks of
 type `text`; a tool's result is a user's line too, with blocks of type
@@ -1417,6 +1447,10 @@ tests only:
   clipboard. From a Rex pane on screen a copy with OSC 52 did, but that one was
   not made by `c`.
 - The watch on a real event: a review, a comment, a merge or a close.
+- An admiral or governor left up over a real update: refused, restarted on the
+  new build and told. On 2026-12-24 the refusal and the restart were tried
+  apart, the restart from a build to the same one, and not in a Rex pane.
+- `armada wait --past` with real sessions.
 - A governor on its guide's passage on the changes it makes itself, beyond a
   trial. On 2026-12-24, with the guide of a719617, four fresh sessions, not
   governors that Armada started, each read the guide and got one request, in a

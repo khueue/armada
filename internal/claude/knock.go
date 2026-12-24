@@ -19,6 +19,15 @@ import (
 // prompt.
 const sent = "Sent your prompt"
 
+// otherBuild is what it says when it hands a session no prompt because the
+// session runs another build of Claude Code, as one that was left up over an
+// update does.
+const otherBuild = "it runs a different Claude Code build"
+
+// ErrOtherBuild is Knock's error then. Respawn gets the session onto the
+// build that is installed.
+var ErrOtherBuild = errors.New("the prompt was not sent, as the session runs another build of Claude Code")
+
 var (
 	// KnockWait is how long Knock waits for Claude Code to say it.
 	KnockWait = 20 * time.Second
@@ -35,7 +44,7 @@ var (
 // Claude Code does this only in a terminal, where it shows the session
 // after the prompt is sent. So it gets a terminal of its own, which hangs up
 // as soon as it says that the prompt was sent. An error means that it did not
-// say so.
+// say so, and is ErrOtherBuild when that is why.
 func Knock(dir, sessionID, prompt string) error {
 	cmd := exec.Command("claude", "--resume", sessionID, prompt)
 	cmd.Dir = dir
@@ -88,7 +97,11 @@ func listen(terminal io.Reader, words string) error {
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("the prompt was not sent: %s", strings.Join(strings.Fields(ansi.Strip(shown)), " "))
+			said := strings.Join(strings.Fields(ansi.Strip(shown)), " ")
+			if strings.Contains(letters(shown), letters(otherBuild)) {
+				return fmt.Errorf("%w: %s", ErrOtherBuild, said)
+			}
+			return fmt.Errorf("the prompt was not sent: %s", said)
 		}
 	}
 }

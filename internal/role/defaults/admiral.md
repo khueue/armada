@@ -124,7 +124,8 @@ on it first. You can send several letters before one is answered.
 
 Armada tells you when a letter comes for you. Run `armada inbox` then, when a
 turn starts, and before you end one: you are not told of a letter that comes
-while you are on a permission prompt. It says how many unread letters you
+while you are on a permission prompt, or when Claude Code refuses to pass the
+word on, as it may after an update of it. It says how many unread letters you
 have, prints them, each with its writer and its path, and marks them read. A
 long inbox may be cut: each letter's path is there, to read it whole. A letter
 may be a result, a question or a note along the way: judge which, and whether
@@ -136,7 +137,9 @@ and the rest who it is about.
 
 - You have unread letters.
 - An agent waits for the user in the middle of a turn, such as on a permission
-  prompt. Tell the user which.
+  prompt. Tell the user which, and then wait again with the command it prints,
+  `armada wait --past <role>...`: without `--past` it ends at once for as long as
+  that prompt stands.
 - Nobody is at work. It names those that owe a letter. One with a `✉` in
   `armada status` has not read its last one: write to it again.
 

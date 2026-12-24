@@ -95,7 +95,7 @@ func TestExitCodes(t *testing.T) {
 	if code, out, said := armada(t, worktree, "send", "surveyor", letter); code != 0 || out != "Letter 1: "+filepath.Join(inbox, "surveyor", "001-admiral.md")+"\nThe surveyor is started.\n" {
 		t.Fatalf("send: %d, %q, %q", code, out, said)
 	}
-	if code, out, said := armada(t, worktree, "wait"); code != 0 || out != "An agent waits for the user in the middle of a turn: tell the user which.\nsurveyor: waits on a permission prompt\n" || said != "" {
+	if code, out, said := armada(t, worktree, "wait"); code != 0 || out != "An agent waits for the user in the middle of a turn: tell the user which.\nsurveyor: waits on a permission prompt\nThen wait again, past that prompt: `armada wait --past surveyor`\n" || said != "" {
 		t.Errorf("wait on a prompt: %d, %q, %q", code, out, said)
 	}
 	// An agent that was just told of a letter has a moment to show that it

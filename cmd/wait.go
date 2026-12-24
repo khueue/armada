@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"cmp"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,10 +24,17 @@ const (
 	whyNobody = "Nobody is at work: write to those that owe a letter, or go on."
 )
 
+var waitPast bool
+
 var waitCmd = &cobra.Command{
-	Use:   "wait",
+	Use:   "wait [--past <role>...]",
 	Short: "Return when the caller has a letter, an agent waits for the user, or nobody is at work",
-	Args:  cobra.NoArgs,
+	Args: func(cmd *cobra.Command, args []string) error {
+		if waitPast {
+			return cobra.MinimumNArgs(1)(cmd, args)
+		}
+		return cobra.NoArgs(cmd, args)
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := repoRoot()
 		if err != nil {
@@ -41,6 +50,14 @@ var waitCmd = &cobra.Command{
 		if caller == "" || caller == role.Governor {
 			return fmt.Errorf("only an agent of a voyage can wait for the others")
 		}
+		for _, name := range args {
+			if others := otherRoles(v, caller); !slices.Contains(others, name) {
+				return fmt.Errorf("voyage %s has no agent %q to wait past: it has %s", v.Name, name, cmp.Or(strings.Join(others, ", "), "nobody else"))
+			}
+		}
+		// The roles whose prompt the caller knows of, each until it has been
+		// seen off it. Such a role counts as at work.
+		past := slices.Clone(args)
 		for {
 			if err := v.Reload(); err != nil {
 				return err
@@ -53,14 +70,18 @@ var waitCmd = &cobra.Command{
 				printArrived(cmd.OutOrStdout(), v, caller, unread, sessions)
 				return nil
 			}
+			past = slices.DeleteFunc(past, func(name string) bool {
+				return !sessions[v.Agents[name].SessionID].OnPrompt()
+			})
 			others := otherRoles(v, caller)
 			for _, name := range others {
-				if session := sessions[v.Agents[name].SessionID]; session.OnPrompt() {
-					fmt.Fprintf(cmd.OutOrStdout(), "%s\n%s: waits on a %s\n", whyPrompt, name, session.WaitingFor)
+				if session := sessions[v.Agents[name].SessionID]; session.OnPrompt() && !slices.Contains(past, name) {
+					fmt.Fprintf(cmd.OutOrStdout(), "%s\n%s: waits on a %s\nThen wait again, past that prompt: `armada wait --past %s`\n",
+						whyPrompt, name, session.WaitingFor, strings.Join(append(past, name), " "))
 					return nil
 				}
 			}
-			if !anyAtWork(v, others, sessions) {
+			if len(past) == 0 && !anyAtWork(v, others, sessions) {
 				fmt.Fprintf(cmd.OutOrStdout(), "%s\n%s\n", whyNobody, owing(v, others))
 				return nil
 			}
@@ -121,5 +142,6 @@ func owing(v voyage.Voyage, names []string) string {
 }
 
 func init() {
+	waitCmd.Flags().BoolVar(&waitPast, "past", false, "do not return for the prompt that each of the named roles is on now")
 	rootCmd.AddCommand(waitCmd)
 }

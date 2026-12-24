@@ -55,10 +55,10 @@ func (g Governor) Save(root string) error {
 	return jsonfmt.Write(File(root), g)
 }
 
-// Lock keeps every other command from starting, bringing back or ending the
-// governor's session until unlock is called. A clone of a repo that has its
-// roles checked in has .armada/ without internal/, so that is made first, and
-// only that: a repo without .armada/ gets none from a lock.
+// Lock keeps every other command from starting, bringing back, telling or
+// ending the governor's session until unlock is called. A clone of a repo that
+// has its roles checked in has .armada/ without internal/, so that is made
+// first, and only that: a repo without .armada/ gets none from a lock.
 func Lock(root string) (unlock func(), err error) {
 	if err := os.Mkdir(folder.Internal(root), 0o755); err != nil && !os.IsExist(err) {
 		return nil, err

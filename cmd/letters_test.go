@@ -4,7 +4,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -297,6 +299,145 @@ func TestKnockFails(t *testing.T) {
 	}
 }
 
+// An admiral or a governor left up over an update of Claude Code is not
+// knocked on: an idle one is restarted, and then told.
+func TestKnockOnAnOlderBuild(t *testing.T) {
+	dir, worktree := started(t, "one")
+	if err := (governor.Governor{SessionID: "99999999-full"}).Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	told := func(name string) int { return find(t, dir, "one").Agents[name].Told }
+	t.Setenv(fakeclaude.KnockEnv, "other build")
+	sessions := map[string]string{"admiral": "aaaaaaaa", "governor": "99999999"}
+	for to, id := range sessions {
+		calls := fakeclaude.Install(t)
+
+		// In a turn, or with a command running, it is left alone.
+		fakeclaude.SetSessions(t, id+" "+busy)
+		before := told(to)
+		if got := write(t, worktree, to); got != "The "+to+" runs an older Claude Code and could not be told: the letter waits until it looks in its inbox or is restarted.\n" || told(to) != before {
+			t.Errorf("the %s at work: %q, told of %d", to, got, told(to))
+		}
+		if got := calls(); strings.Contains(got, "respawn") {
+			t.Errorf("calls: %s", got)
+		}
+
+		fakeclaude.SetSessions(t, id+" "+done)
+		if got := write(t, worktree, to); got != "The "+to+" ran an older Claude Code, and is restarted and told.\n" || told(to) != find(t, dir, "one").Newest(to) {
+			t.Errorf("the %s, idle: %q, told of %d", to, got, told(to))
+		}
+		if got := strings.ReplaceAll(calls(), "agents --json --all\n", ""); got != knock(id)+"respawn "+id+"\n"+knock(id) {
+			t.Errorf("calls: %s", got)
+		}
+	}
+
+	// A restart is tried once, and one that does not help is said.
+	calls := fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
+	before := told("admiral")
+	t.Setenv(fakeclaude.KnockEnv, "other build still")
+	if got := write(t, worktree, "admiral"); !strings.HasPrefix(got, "The admiral ran an older Claude Code and was restarted, but could not be told, and the letter waits until it looks in its inbox (claude --resume aaaaaaaa: ") {
+		t.Errorf("one that is refused again: %q", got)
+	}
+	if got := calls(); strings.Count(got, "respawn") != 1 {
+		t.Errorf("calls: %s", got)
+	}
+	t.Setenv(fakeclaude.FailEnv, "respawn")
+	if got := write(t, worktree, "admiral"); !strings.HasPrefix(got, "The admiral runs an older Claude Code and could not be restarted: the letter waits until it looks in its inbox or is restarted (claude respawn aaaaaaaa: ") {
+		t.Errorf("one that is not restarted: %q", got)
+	}
+	t.Setenv(fakeclaude.FailEnv, "")
+	if told("admiral") != before {
+		t.Errorf("told of %d", told("admiral"))
+	}
+
+	// Nothing else that goes wrong with a knock restarts anyone.
+	t.Setenv(fakeclaude.KnockEnv, "silent")
+	was := claude.KnockWait
+	claude.KnockWait = 200 * time.Millisecond
+	t.Cleanup(func() { claude.KnockWait = was })
+	calls()
+	if got := write(t, worktree, "admiral"); !strings.Contains(got, "it did not say that the prompt was sent") {
+		t.Errorf("a silent one: %q", got)
+	}
+	// And a role is stopped and continued, as after any failed knock.
+	t.Setenv(fakeclaude.KnockEnv, "other build")
+	if err := new(find(t, dir, "one")).Change(func(v *voyage.Voyage) { v.Agents["surveyor"] = voyage.Agent{SessionID: "bbbbbbbb-full"} }); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	if got := write(t, worktree, "surveyor"); got != "The surveyor is stopped, continued and told.\n" {
+		t.Errorf("a role: %q", got)
+	}
+	if got := calls(); strings.Contains(got, "respawn") {
+		t.Errorf("calls: %s", got)
+	}
+}
+
+// One that was restarted is knocked on once it is listed as running, and not
+// at all when it never is: the knock would become the session.
+func TestKnockAfterARestart(t *testing.T) {
+	_, worktree := started(t, "one")
+	t.Setenv(fakeclaude.KnockEnv, "other build")
+	t.Cleanup(func() { voyage.Grace = 0 })
+
+	calls := fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+	t.Setenv(fakeclaude.AwayEnv, "1000000")
+	voyage.Grace = 50 * time.Millisecond
+	if got := write(t, worktree, "admiral"); got != "The admiral ran an older Claude Code and was restarted, but could not be told, and the letter waits until it looks in its inbox (its session does not run).\n" {
+		t.Errorf("one that does not come back: %q", got)
+	}
+	if got := strings.ReplaceAll(calls(), "agents --json --all\n", ""); got != knock("aaaaaaaa")+"respawn aaaaaaaa\n" {
+		t.Errorf("calls: %s", got)
+	}
+
+	calls = fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+	t.Setenv(fakeclaude.AwayEnv, "3")
+	voyage.Grace = time.Hour
+	if got := write(t, worktree, "admiral"); got != "The admiral ran an older Claude Code, and is restarted and told.\n" {
+		t.Errorf("one that takes a while: %q", got)
+	}
+	if got := calls(); !strings.HasSuffix(got, "respawn aaaaaaaa\n"+strings.Repeat("agents --json --all\n", 4)+knock("aaaaaaaa")) {
+		t.Errorf("calls: %s", got)
+	}
+}
+
+// Two voyages that write to the governor at once restart it once: the second
+// waits, and finds it on the build that is installed. A second restart would cut
+// off the turn that the first letter started.
+func TestTwoVoyagesTellTheGovernor(t *testing.T) {
+	dir, _ := started(t, "one")
+	must(t, dir, "new", "two", "--base", "main")
+	if err := (governor.Governor{SessionID: "99999999-full"}).Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	calls := fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "99999999 "+done)
+	t.Setenv(fakeclaude.KnockEnv, "other build")
+	said := make(chan string, 2)
+	for _, name := range []string{"one", "two"} {
+		v := find(t, dir, name)
+		if _, err := v.Post("governor", "admiral", []byte("Which ticket?")); err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			did, err := reach(dir, &v, "governor")
+			if err != nil {
+				t.Error(err)
+			}
+			said <- did.said
+		}()
+	}
+	if did := []string{<-said, <-said}; !slices.Contains(did, "ran an older Claude Code, and is restarted and told") || !slices.Contains(did, "is told") {
+		t.Errorf("two at once: %q", did)
+	}
+	if got := calls(); strings.Count(got, "respawn") != 1 {
+		t.Errorf("calls: %s", got)
+	}
+}
+
 // Letters go between a governor and an admiral, and are kept in the voyage
 // they are about.
 func TestGovernorsLetters(t *testing.T) {
@@ -403,7 +544,7 @@ func TestWait(t *testing.T) {
 	// nobody else is at work, and is named when it owes a letter. The one who
 	// waits is busy all the while, and does not count.
 	fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+waiting)
-	returns(whyPrompt, "surveyor: waits on a permission prompt")
+	returns(whyPrompt, "surveyor: waits on a permission prompt\nThen wait again, past that prompt: `armada wait --past surveyor`")
 	calls()
 	for _, state := range []string{done, asking, ended, stopped} {
 		fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+state)
@@ -450,6 +591,65 @@ func TestWait(t *testing.T) {
 			t.Errorf("calls for one that is %s: %s", state, got)
 		}
 	}
+}
+
+// A wait past a prompt goes on while that prompt stands, and ends on
+// whatever else comes.
+func TestWaitPast(t *testing.T) {
+	dir, worktree := started(t, "one")
+	fakeclaude.Install(t)
+	v := find(t, dir, "one")
+	if err := v.Change(func(v *voyage.Voyage) {
+		v.Agents["surveyor"] = voyage.Agent{SessionID: "bbbbbbbb-full"}
+		v.Agents["mutineer"] = voyage.Agent{SessionID: "cccccccc-full"}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	by(t, "aaaaaaaa")
+	const again = "\nThen wait again, past that prompt: `armada wait --past "
+
+	refused(t, "requires at least 1 arg", worktree, "wait", "--past")
+	refused(t, "unknown command", worktree, "wait", "surveyor")
+	for _, name := range []string{"admiral", "nosuch"} {
+		refused(t, `has no agent "`+name+`" to wait past: it has mutineer, surveyor`, worktree, "wait", "--past", name)
+	}
+
+	// ends runs the wait with the surveyor on a prompt, checks that it is
+	// still waiting after many looks, and then has something happen.
+	ends := func(want string, then func()) {
+		t.Helper()
+		fakeclaude.SetSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+waiting, "cccccccc "+done)
+		var happened atomic.Bool
+		go func() {
+			time.Sleep(200 * time.Millisecond)
+			happened.Store(true)
+			then()
+		}()
+		says(t, want+"\n", worktree, "wait", "--past", "surveyor")
+		if !happened.Load() {
+			t.Error("it ended while only the prompt it was to wait past stood")
+		}
+	}
+	// Another agent's prompt, and the next wait goes past both.
+	ends(whyPrompt+"\nmutineer: waits on a permission prompt"+again+"surveyor mutineer`", func() {
+		fakeclaude.ChangeSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+waiting, "cccccccc "+waiting)
+	})
+	// Off the prompt, with nobody at work.
+	ends(whyNobody+"\nNobody owes a letter.", func() {
+		fakeclaude.ChangeSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+done, "cccccccc "+done)
+	})
+	// Off the prompt, and then on the next one.
+	ends(whyPrompt+"\nsurveyor: waits on a permission prompt"+again+"surveyor`", func() {
+		fakeclaude.ChangeSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+busy, "cccccccc "+done)
+		time.Sleep(500 * time.Millisecond)
+		fakeclaude.ChangeSessions(t, "aaaaaaaa "+busy, "bbbbbbbb "+waiting, "cccccccc "+done)
+	})
+	// A letter.
+	ends(whyLetter+"\nmutineer (not at work): "+filepath.Join(v.Inbox("admiral"), "001-mutineer.md"), func() {
+		if _, err := v.Post("admiral", "mutineer", []byte("A question.")); err != nil {
+			t.Error(err)
+		}
+	})
 }
 
 // An agent that was just told of a letter counts as at work, though its

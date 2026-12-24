@@ -4,9 +4,11 @@
 package fakeclaude
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -30,8 +32,16 @@ const FailEnv = "FAKE_CLAUDE_FAIL"
 // KnockEnv says how a prompt handed to a session that runs goes. Unset, it
 // is sent, and the fake then shows the session until its terminal hangs
 // up. "refused" ends the fake without sending it, and "silent" shows the
-// session and never says that it was sent.
+// session and never says that it was sent. "other build" ends the fake as
+// Claude Code does for a session that runs another build of it, until "claude
+// respawn" has been called for the session, and "other build still" also
+// after that.
 const KnockEnv = "FAKE_CLAUDE_KNOCK"
+
+// AwayEnv is how many times "claude agents" lists a session without a process
+// after "claude respawn" was called for it, before it lists it as it was. Unset,
+// it is back at once.
+const AwayEnv = "FAKE_CLAUDE_AWAY"
 
 // EditEnv names a file that every call appends a line to, as a session
 // that edits a role does.
@@ -78,6 +88,12 @@ func run(args []string) int {
 			fmt.Fprintln(os.Stderr, "fake claude:", err)
 			return 3
 		}
+		if away, _ := strconv.Atoi(os.Getenv(AwayEnv)); away > 0 {
+			if data, err = without(data, away); err != nil {
+				fmt.Fprintln(os.Stderr, "fake claude:", err)
+				return 3
+			}
+		}
 		os.Stdout.Write(data)
 	case "--bg":
 		id := os.Getenv(IDEnv)
@@ -87,19 +103,60 @@ func run(args []string) int {
 		}
 		fmt.Printf("backgrounded · %s · a name\n", id)
 	case "--resume":
-		return knock()
+		return knock(args[1])
+	case "respawn":
+		if err := os.WriteFile(respawned(args[1]), nil, 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, "fake claude:", err)
+			return 99
+		}
 	}
 	return 0
 }
 
+// respawned is the file that says that the session has been respawned, by its
+// short id.
+func respawned(id string) string {
+	return os.Getenv(logEnv) + ".respawned-" + id
+}
+
+// without is the list with no process for the sessions that were respawned and
+// have been listed fewer than away times since. The file that says that one was
+// respawned has a line for each time.
+func without(agents []byte, away int) ([]byte, error) {
+	var list []map[string]any
+	if err := json.Unmarshal(agents, &list); err != nil {
+		return nil, err
+	}
+	for _, session := range list {
+		file := respawned(fmt.Sprint(session["id"]))
+		listed, err := os.ReadFile(file)
+		if err != nil || strings.Count(string(listed), "\n") >= away {
+			continue
+		}
+		if err := fake.Log(file, "listed"); err != nil {
+			return nil, err
+		}
+		delete(session, "status")
+	}
+	return json.Marshal(list)
+}
+
 // knock is "claude --resume <session id> <prompt>" for a session that runs.
-func knock() int {
+func knock(sessionID string) int {
 	// Without a terminal Claude Code refuses.
 	if info, err := os.Stdout.Stat(); err != nil || info.Mode()&os.ModeCharDevice == 0 {
 		fmt.Fprintln(os.Stderr, "That session is running in the background")
 		return 1
 	}
-	switch os.Getenv(KnockEnv) {
+	id, _, _ := strings.Cut(sessionID, "-")
+	how := os.Getenv(KnockEnv)
+	if _, err := os.Stat(respawned(id)); err == nil && how == "other build" {
+		how = ""
+	}
+	switch how {
+	case "other build", "other build still":
+		fmt.Printf("Your prompt was not sent to it: it runs a\x1b[1Cdifferent Claude\r\nCode build. Run `claude attach %s` to open it, or `claude stop %s` first to resume it here.\r\n", id, id)
+		return 1
 	case "refused":
 		fmt.Println("No conversation found")
 		return 1
