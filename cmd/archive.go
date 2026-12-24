@@ -103,9 +103,8 @@ func worktreeLosses(worktree string) []string {
 // the voyage still has, as one whose admiral could not be stopped has, and
 // then removes the worktree with whatever is in it, so that no session runs
 // in a folder that is gone. When a session cannot be removed, nothing is.
-// The branch and the folder stay. A voyage whose worktree
-// is gone already is only marked archived. It returns what it did, in a
-// sentence.
+// The branch and the folder stay. A voyage whose worktree is gone already is
+// only marked archived. It returns what it did, in a sentence.
 func archiveVoyage(root, name string) (string, error) {
 	v, err := stepVoyage(root, name, voyage.Archive)
 	if err != nil {

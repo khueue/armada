@@ -41,12 +41,11 @@ var resumeCmd = &cobra.Command{
 
 // resumeVoyage brings a voyage back: it makes the worktree again when it is
 // gone, and the admiral, and every agent that owes a letter, are restarted
-// from their transcripts when they no longer run.
-// They are told nothing: each comes back idle, with its conversation, and
-// waits for the user or the admiral. The others come back with their next
-// letter. An admiral that never started is started, as a new voyage's is. It
-// returns what it did, in a sentence: when some came back and others did
-// not, with a voyage.NotBack.
+// from their transcripts when they no longer run. They are told nothing: each
+// comes back idle, with its conversation, and waits for the user or the
+// admiral. The others come back with their next letter. An admiral that never
+// started is started, as a new voyage's is. It returns what it did, in a
+// sentence: when some came back and others did not, with a voyage.NotBack.
 func resumeVoyage(root, name string) (string, error) {
 	v, err := voyage.Find(root, name)
 	if err != nil {

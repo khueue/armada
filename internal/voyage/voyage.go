@@ -130,7 +130,7 @@ func (v Voyage) Roles() []string {
 	return roles
 }
 
-// Others lists the voyage's roles but the admiral.
+// Others lists the voyage's roles but the admiral, who is the first.
 func (v Voyage) Others() []string {
-	return slices.DeleteFunc(v.Roles(), func(name string) bool { return name == role.Admiral })
+	return v.Roles()[1:]
 }
