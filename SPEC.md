@@ -78,20 +78,14 @@ The name is Armada in prose and `armada` as the command.
    Claude Code background sessions. It has no agent loop of its own, calls no
    model, and renders no conversation.
 3. **The terminal draws the panes.** Armada draws the tree of voyages and
-   agents. Rex opens the panes, each running `claude attach`, or the user's
-   shell in the one that `s` opens, to the right of the tree in the same tab.
-   Armada keeps no Rex ids: a pane is labelled `<role> · <voyage>`, the role
-   first as it tells a voyage's panes apart when the label is cut short, and
-   Armada finds the pane by that label: a pane is Armada's when its label
-   names one of the voyages. The governor's pane is labelled
-   `governor · <repo>`. A voyage's shell is labelled
-   `shell · <voyage> · <hash>`, so no role may be named `shell`, and the
-   governor's `governor · <repo> · shell · <hash>`. The hash is eight
-   characters made of the main checkout's path. Two repos may each have a
-   voyage of one name, in one Rex session, or be in folders of one name: their
-   agents' panes are then taken for each other's, which loses nothing, but
-   what runs in a shell ends with it, so a shell is only touched by its own
-   repo.
+   agents. Rex opens the panes, each running `claude attach`, to the right
+   of the tree in the same tab. Armada keeps no Rex ids: a pane is labelled
+   `<role> · <voyage>`, the role first as it tells a voyage's panes apart
+   when the label is cut short, and Armada finds the pane by that label: a
+   pane is Armada's when its label names one of the voyages. The governor's
+   pane is labelled `governor · <repo>`. Two repos may each have a voyage of
+   one name, in one Rex session, or be in folders of one name: their agents'
+   panes are then taken for each other's, which loses nothing.
 4. **Letters between agents.** Agents write to each other in plain files in
    the voyage's folder. The chain is governor, admiral, roles, both ways.
    The guides keep it: Armada checks nothing about who writes to whom. An
@@ -114,11 +108,11 @@ The name is Armada in prose and `armada` as the command.
    runs when no `armada` command is running, except the agents themselves.
 8. **No course is built in.** Which roles a change gets, and in what order, is
    the user's to say. Armada's code knows by name the admiral, the governor,
-   the files and folders of its own in `.armada/` (see State), and the name
-   `shell` (rule 3). It gives no role but the first two a part to play: the
-   other roles and the files an admiral writes are what the role files say.
-   Armada comes with the admiral, roles for it to hand work to, the governor
-   and a course it suggests, and all of them are files the user edits.
+   and the files and folders of its own in `.armada/` (see State). It gives no
+   role but the first two a part to play: the other roles and the files an
+   admiral writes are what the role files say. Armada comes with the admiral,
+   roles for it to hand work to, the governor and a course it suggests, and all
+   of them are files the user edits.
 9. **The governor acts on voyages as wholes, and commands none.** When the
    user asks, it starts, pauses, archives, resumes and forgets voyages, and it
    answers questions about them. It may write to a voyage's admiral, and the
@@ -259,26 +253,23 @@ replies. It posts them on the user's yes.
 **Pause.** The user pauses a voyage, with `p` in the screen or with `armada
 pause`. The admiral runs `armada pause` only when the user asks it to pause the
 voyage. `armada pause` stops and removes the sessions of the voyage's agents
-and closes the voyage's panes, but for its shell, which is hidden: what runs in
-it goes on. The admiral's session goes last, after everything else is done and
-recorded: when the admiral runs the command, removing its session ends the
-command too. The voyage is marked paused before the first agent is stopped, so
-that no letter starts one again, and it is open again when an agent cannot be
-stopped, but for the admiral: by then the rest is done, so the voyage stays
-paused, and the command says what went wrong. When Claude Code cannot list its
-sessions, the pause does nothing. Nothing is lost: the worktree, the branch and
-the voyage's folder stay as they are. Pausing a paused voyage runs again, and
-takes whatever sessions and panes it has left. An archived voyage has nothing to
-pause, and is refused.
+and closes the voyage's panes. The admiral's session goes last, after
+everything else is done and recorded: when the admiral runs the command,
+removing its session ends the command too. The voyage is marked paused before
+the first agent is stopped, so that no letter starts one again, and it is open
+again when an agent cannot be stopped, but for the admiral: by then the rest is
+done, so the voyage stays paused, and the command says what went wrong. When
+Claude Code cannot list its sessions, the pause does nothing. Nothing is lost:
+the worktree, the branch and the voyage's folder stay as they are. Pausing a
+paused voyage runs again, and takes whatever sessions and panes it has left. An
+archived voyage has nothing to pause, and is refused.
 
 **Archive.** `armada archive`, and `a` in the tree, take a paused voyage's
 worktree, with whatever is in it, and keep its branch and its folder. An open
 voyage is refused: pause it first. Before archiving it names what the branch
 does not bring back: changes that are not committed, and the files that git
 ignores, how many and a few by name, as removing the worktree takes them too.
-It names what runs in the voyage's shell too, when the voyage has one, hidden
-or not: the shell closes, and that ends. With none of these it says in one line
-that nothing is lost:
+With neither it says in one line that nothing is lost:
 
 ```text
 Archive <name>? This goes:
@@ -290,15 +281,13 @@ the worktree again from the branch, with what is committed.
 
 `--yes`, or `-y`, skips the question, and without an answer it archives
 nothing. Archiving first takes whatever sessions and panes the voyage still
-has, as one whose admiral could not be stopped at pause has, so that no
-session runs in a worktree that is gone. When a session cannot be removed, or
-in Rex the panes cannot be closed, it stops, removes nothing and says so.
-Typed in the voyage's own shell it closes that pane last, when all else is
-done, as the command ends with it; so does `armada governor --end` in the
-governor's. When Claude Code cannot list its sessions, it does nothing. On a
-paused voyage whose worktree is gone already, or that has none, as a quick
-one, archiving only marks it archived. No step happens by itself: pausing
-never removes a worktree, and nothing archives a voyage that is done unasked.
+has, as one whose admiral could not be stopped at pause has, so that no session
+runs in a worktree that is gone. When a session cannot be removed, or in Rex
+the panes cannot be closed, it stops, removes nothing and says so. When Claude
+Code cannot list its sessions, it does nothing. On a paused voyage whose
+worktree is gone already, or that has none, as a quick one, archiving only
+marks it archived. No step happens by itself: pausing never removes a worktree,
+and nothing archives a voyage that is done unasked.
 
 **Delete.** `armada delete`, and `d` in the tree, take an archived voyage away
 for good: its local branch and its folder, with the plan, the notes, the
@@ -339,9 +328,7 @@ name lists the forgotten voyages, and `armada forget --undo <name>` brings one
 back to the tree, where its state puts it. A forgotten voyage keeps its name,
 which a new voyage cannot take, and `armada archive` and `armada delete` take
 it by that name, in that order. Resuming one opens it again, and it is no
-longer forgotten. The shell of a paused voyage goes on when the voyage is
-forgotten, and stays hidden if it was: no key reaches it until `--undo` or a
-resume brings the voyage back, and it ends with an archive or with its tab.
+longer forgotten.
 
 Deleting `.armada/` by hand takes the worktrees with it, and whatever in
 them is not committed. The sessions and the branches stay, and git still
@@ -619,16 +606,16 @@ Its session's id is in `.armada/internal/governor.json`. The session starts the
 first time the governor is opened, and is told to run `armada guide governor`.
 One that has no process, as after a restart, shows as stopped, whether Claude
 Code still lists it or not, and opening the governor brings it back from its
-transcript, idle and with its conversation. Pausing it, with `p` on its line
-or `armada governor --pause`, stops the session, closes its pane, hides its
-shell and keeps the record, so that opening it brings the same conversation
-back. Ending it, with `d` on its line or `armada governor --end`, removes the
-session, closes its pane and its shell and removes the record: the next
-governor is a new session that knows only its guide. That is how a
-conversation grown long is left behind. As a voyage is paused before it is
-deleted, a governor whose session runs is paused before it is ended: ending
-one that runs is refused. One command at a time starts the session, pauses it,
-brings it back or ends it: the others wait, and then look again.
+transcript, idle and with its conversation. Pausing it, with `p` on its line or
+`armada governor --pause`, stops the session, closes its pane and keeps the
+record, so that opening it brings the same conversation back. Ending it, with
+`d` on its line or `armada governor --end`, removes the session, closes its
+pane and removes the record: the next governor is a new session that knows only
+its guide. That is how a conversation grown long is left behind. As a voyage is
+paused before it is deleted, a governor whose session runs is paused before it
+is ended: ending one that runs is refused. One command at a time starts the
+session, pauses it, brings it back or ends it: the others wait, and then look
+again.
 
 **An old guide.** The governor outlives new builds and edits of its role file,
 and follows the guide it has read. `governor.json` holds a hash of that guide:
@@ -696,17 +683,16 @@ ARCHIVED
 `make demo` shows this tree, over the voyages in `example/`, with the `▸` once
 Enter has shown that voyage.
 
-**What is shown beside the tree** has a `▸` before its name, in a colour of
-its own, violet: a voyage, or the governor when it is shown in a voyage's
-place. The governor, the voyages and the agents stand two columns in from the
+**What is shown beside the tree** has a `▸` before its name, in a colour of its
+own, violet: a voyage, or the governor when it is shown in a voyage's place.
+The governor, the voyages and the agents stand two columns in from the
 headings, to leave room for it, also when nothing is shown and outside Rex.
 Shown is what Rex says: what has a pane with Armada's label in the tree's own
-tab, whoever opened it. A shell counts as such a pane, and a hidden one does
-not. So a voyage opened there with `armada open` has the `▸`, and one whose
-panes the user closed has not. The screen asks Rex at each refresh and after
-each action. When Rex fails, or does not answer within a second, nothing has
-the `▸`, and the tree is drawn and refreshed all the same. `armada status` has
-neither the `▸` nor the two columns.
+tab, whoever opened it. So a voyage opened there with `armada open` has the
+`▸`, and one whose panes the user closed has not. The screen asks Rex at each
+refresh and after each action. When Rex fails, or does not answer within a
+second, nothing has the `▸`, and the tree is drawn and refreshed all the same.
+`armada status` has neither the `▸` nor the two columns.
 
 The tree has three sections. **TODAY** holds the open and paused voyages that
 changed today, and **OLDER** the other open and paused ones. A voyage changes
@@ -745,19 +731,19 @@ for the one of archived voyages that fold.
 Over the sections stands the governor's line, with its state in the agents'
 column: not started before its first session, and then working, idle, awaiting
 you or stopped. It has no agents to go by, so between turns it is idle, unless
-Claude Code says that its last turn ended with a question: one that Claude
-Code sums up otherwise shows as idle. It reads `governor`, in lower case as
-the roles are, and stands where a voyage's name does, bold as one is. After
-its state it says `old guide` when the governor follows one, see The governor,
-and then shows its unread letters, as an agent's line does. Enter on it shows
-the governor beside the tree, where a voyage would be shown, and starts its
-session or brings it back when it does not run. `g` does the same from
-anywhere in the tree. `p` on it pauses the governor and `d` ends a paused
-one's session, see The governor, each after a question; `p` on a paused
-governor, and `d` on one that runs, ask nothing, and the line under the tree
-says why. `s` and `c` act there on the main checkout, see below, and `a` and
-`f` do nothing. The tree opens with the first voyage selected, and with the
-governor when there is no voyage.
+Claude Code says that its last turn ended with a question: one that Claude Code
+sums up otherwise shows as idle. It reads `governor`, in lower case as the
+roles are, and stands where a voyage's name does, bold as one is. After its
+state it says `old guide` when the governor follows one, see The governor, and
+then shows its unread letters, as an agent's line does. Enter on it shows the
+governor beside the tree, where a voyage would be shown, and starts its session
+or brings it back when it does not run. `g` does the same from anywhere in the
+tree. `p` on it pauses the governor and `d` ends a paused one's session, see
+The governor, each after a question; `p` on a paused governor, and `d` on one
+that runs, ask nothing, and the line under the tree says why. `c` copies the
+path of the main checkout, see below, and `a` and `f` do nothing. The tree
+opens with the first voyage selected, and with the governor when there is no
+voyage.
 
 The filter's line stands under the governor's, over the voyages, as it filters
 them and not the governor. `/` starts the filter, and the tree follows every
@@ -851,8 +837,8 @@ each. On a voyage whose agents run it only shows them:
 ```
 
 The screen keeps a fifth of its pane when the first pane opens, and the border
-is the user's to drag from there. It fits whatever width it has: a line that
-is too long is cut with an ellipsis, and the keys and messages under the tree
+is the user's to drag from there. It fits whatever width it has: a line that is
+too long is cut with an ellipsis, and the keys and messages under the tree
 wrap. A tree taller than its pane scrolls to the selection, and to the lines
 under it that are its own, as a voyage's details in verbose mode: the voyages
 do, under the governor's line and the filter, which stay where they are. In a
@@ -861,82 +847,28 @@ the voyages, under the filter. The admiral has the left of the rest, and the
 other agents share the right, top to bottom. One voyage is shown at a time:
 Enter on another voyage closes the panes of the one shown and opens the new
 one's. The governor takes a voyage's place in the same way, in one pane, and a
-voyage takes the governor's. An agent's pane is a view of a session, so
-closing it stops nothing, and opening it again shows the whole conversation. A
-shell ends with its pane, so it is hidden where the agents' panes close, see
-below. Only panes Armada labelled are closed or hidden: the user's own panes
-in the tab are left alone. So is the pane that Armada itself runs in, whatever
-its label, when others make room or the screen quits: a pause typed in the
-voyage's own shell hides it, and an archive closes it. On a voyage's line
-Enter focuses the admiral, and on an agent's line, which right steps onto,
-that agent.
+voyage takes the governor's. A pane is a view of a session, so closing it stops
+nothing, and opening it again shows the whole conversation. Only panes Armada
+labelled are closed: the user's own panes in the tab are left alone. Armada
+goes by the label alone, so a pane that has one is closed also when Armada
+itself runs in it. On a voyage's line Enter focuses the admiral, and on an
+agent's line, which right steps onto, that agent.
 
-`s` shows the voyage's shell among its panes and focuses it: the user's own
-shell, in the voyage's worktree, right of everything of the voyage, as high as
-all of it and with 30 percent of its width.
+`c` copies the absolute path of the voyage's worktree, or on the governor's
+line of the main checkout, and the line under the tree says `Copied <path>`. It
+asks the terminal to, with OSC 52, in Rex and outside it, and cannot know
+whether the terminal did. On a quick voyage and an archived one, which have no
+worktree, it says so and copies nothing. On the heading of the archived voyages
+it does nothing.
 
-```text
-┌─────────────┬──────────────┬──────────────┬─────────────┐
-│ armada tree │ admiral      │ mutineer     │ shell       │
-│             │              ├──────────────┤             │
-│ ▸ voyage a  │              │ surveyor     │             │
-│   voyage b  │              │              │             │
-└─────────────┴──────────────┴──────────────┴─────────────┘
-```
+While Enter on a voyage opens something, Enter on a voyage does nothing more.
+What `c` has to say while an action runs stands under the line that names the
+action, until the action ends.
 
-Everything of the voyage is the smallest part of the tab's layout that holds all
-of its panes there: one pane, or the split around them. So a pane of the user's
-own beside that part is left out of it, and one that the user opened among the
-voyage's panes is in it.
-
-A voyage has one shell in a Rex session: `s` again goes to it. Armada looks only
-in the Rex session it runs in, so in another one `s` opens a second. With
-nothing of the voyage shown it takes the place of what is beside the tree, as a
-voyage does, and the first agent's pane then opens left of it, with 70 percent.
-Agents that open later open beside or under the voyage's other agents, so left
-of the shell too. Enter and `s` leave a shell that is shown where it is. `s`
-resumes nothing and starts no agent: a paused voyage stays paused, and Enter
-then puts the agents beside the shell. A shell is no agent's pane: Enter focuses
-the admiral, and when a letter starts an agent, a tab that shows only the
-voyage's shell gets no pane.
-
-A shell is hidden, and what runs in it goes on, wherever the voyage's panes
-close: when another voyage or the governor is shown, on `n`, on a pause and on
-quitting the screen. It comes back when the voyage is shown again, or on `s`,
-from whatever tab of the Rex session it was hidden in. Of what Armada does
-only an archive closes it, and ends what runs in it, as its worktree goes
-then. An archive from another Rex session does not see the shell: it says
-nothing of it, and leaves it running without its worktree. `s` on a voyage
-that is being archived waits for the archive, and then says that the voyage is
-archived. A hidden shell is one that is not in its tab's layout but floats
-over it, so one that the user floated is treated the same. It stays in the tab
-it was hidden in, and ends when the user closes that tab. When the last other
-pane of the tab ends, Rex shows it again.
-
-On the governor's line `s` shows a shell in the main checkout, right of the
-governor's pane with 30 percent when that is shown, and starts no governor. It
-is hidden and comes back as a voyage's is. What pausing the governor and
-ending its session do to it is under The governor.
-
-`c` copies the absolute path of the voyage's worktree, or on the governor's line
-of the main checkout, and the line under the tree says `Copied <path>`. It asks
-the terminal to, with OSC 52, in Rex and outside it, and cannot know whether the
-terminal did. On a quick voyage and an archived one, which have no worktree, `s`
-and `c` say so and do nothing, and so does `s` when the worktree's folder is
-gone from the disk. On the heading of the archived voyages they do nothing.
-
-`s` is no action either: like Enter it runs beside one, and while Enter on a
-voyage or `s` opens something, neither does anything more. Opening the
-governor, with `g` or Enter on its line, is an action, so it can run at the
-same time as either: `g` and `s` pressed at the same moment have left the tree
-a sliver, with the shell beside the governor. What `s` or `c` has to say while
-an action runs stands under the line that names the action, until the action
-ends.
-
-**The keys.** Enter, `s` and `c` act as above, `/` filters, `n` starts a
-voyage, `p` pauses the selected one, `a` archives it, `f` forgets it, `d`
-deletes it, `g` opens the governor, `?` lists the keys with what each does, `v`
-turns verbose mode on and off, `q` or Esc quits.
+**The keys.** Enter and `c` act as above, `/` filters, `n` starts a voyage, `p`
+pauses the selected one, `a` archives it, `f` forgets it, `d` deletes it, `g`
+opens the governor, `?` lists the keys with what each does, `v` turns verbose
+mode on and off, `q` or Esc quits.
 
 Up and down (or `k` and `j`) move over the governor's line, the voyages' and
 the heading of archived voyages that fold, and pass over the agents' lines as
@@ -945,12 +877,11 @@ onto its first agent's line, and left (or `h`) on an agent's line steps back
 out onto its voyage's. On other lines they do nothing, as on a voyage's line
 with no agents' lines under it: a paused, archived or quick voyage's. On an
 agent's line up and down move over the agents of its voyage and stay among
-them: up on the first and down on the last do nothing, and only left steps
-out. So right and left change between the voyages and a voyage's agents, and
-up and down never do. Only right steps into a voyage: a refresh keeps the
-selection on an agent's line, but neither a refresh, a filter nor a new voyage
-puts it on one. On an agent's line `s`, `c`, `p`, `a`, `f` and `d` act on its
-voyage.
+them: up on the first and down on the last do nothing, and only left steps out.
+So right and left change between the voyages and a voyage's agents, and up and
+down never do. Only right steps into a voyage: a refresh keeps the selection on
+an agent's line, but neither a refresh, a filter nor a new voyage puts it on
+one. On an agent's line `c`, `p`, `a`, `f` and `d` act on its voyage.
 
 Under the tree the keys stand in three groups, a line each, with a label in
 front:
@@ -958,7 +889,7 @@ front:
 - `nav:` for getting around, `↑↓←→ move` for all four arrows, `? keys`,
   `v verbose` and quitting.
 - `governor:` for the governor's keys,
-  `g open · s shell · c path · p pause · d end`, when the tree has a governor.
+  `g open · c path · p pause · d end`, when the tree has a governor.
 - `voyage:` for the voyages', in the order of their lives, with deleting last.
 
 They start in one column, after the longest label, and a group that is too
@@ -990,12 +921,12 @@ a filter, hides the news or quits, and while the line is there the keys say
 `esc clear` and `q quit`.
 
 Quitting closes the agents' panes beside the tree, the governor's too, as they
-belong to it, hides the shells there, and stops no session. Panes that
-`armada open` made from a shell stay until the user closes them.
+belong to it, and stops no session. Panes that `armada open` made from a shell
+stay until the user closes them.
 
 With `?` the lines of keys under the tree become a list, a line or a few per
-key, of what it does, whether it asks first and what is kept. Enter, `s`, `c`,
-`p` and `d` are explained for the selected line, as they do other things on the
+key, of what it does, whether it asks first and what is kept. Enter, `c`, `p`
+and `d` are explained for the selected line, as they do other things on the
 governor, and Enter on the heading of archived voyages. `?` again brings the
 short lines back. The tree takes the room first, as it does with those, and the
 list gets what is left: cut where it ends, with a last line `…` that says so,
@@ -1085,13 +1016,12 @@ a line over the keys, until it is quit and started again.
 Armada is made for Rex, and Rex is what its users are told to run it in.
 Outside Rex it still starts, as a fallback nobody is promised: there are no
 panes, Enter attaches the terminal to the selected agent, or to the governor,
-with `claude attach`, and leaving the session returns to the tree. `s` opens
-nothing there, and says that a shell pane needs Rex. A voyage that Enter
-resumes there is not attached: Enter again does that. When an agent could not
-be brought back it would not be the next time either, so Enter then attaches
-to the selected agent, or to the admiral when the selected one is the one that
-could not be brought back, if that ran before, and what went wrong is said
-when the session is left.
+with `claude attach`, and leaving the session returns to the tree. A voyage
+that Enter resumes there is not attached: Enter again does that. When an agent
+could not be brought back it would not be the next time either, so Enter then
+attaches to the selected agent, or to the admiral when the selected one is the
+one that could not be brought back, if that ran before, and what went wrong is
+said when the session is left.
 
 ## Roles
 
@@ -1135,8 +1065,7 @@ You review one change against its plan…
 The settings are optional, and a file without the `---` lines is all guide. A
 settings line that starts with `#` is a comment. A line that is not `name:
 value`, or a setting Armada does not know, is an error that names the file and
-the line. A role's name is its file's: lower case letters, digits and `-`, but
-not `shell`, see Rules.
+the line. A role's name is its file's: lower case letters, digits and `-`.
 
 The files are the roles: Armada has no others. A set-up writes nine files: the
 admiral's, those of the seven roles it directs, which are lookout, mutineer,
@@ -1466,12 +1395,8 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | Whether Armada is in Rex, and in which pane | `REX_BLOCK` in the environment | Rex sets it to the pane's id in a terminal it opens, and `rex skill show` says so. | 2026-12-17 |
 | Open an agent's pane | `rex split -b <block> --split=right --ratio <n> --label <label> ... -- claude attach <id>` | Claude Code's own interface in each pane. | |
 | Find panes | `rex window ls --json`, with `-s <session>` for each session of `rex ls --json` | Tabs and panes with their labels. One call takes 0.02 s, so the screen makes one at each refresh. | 2026-12-17 |
-| Find what a voyage's panes take of a tab | `layout` of the tiled layer in `rex window ls --json` | A tree: a part has a `block_id`, or a `split` with its `split_id` and the parts `before` and `after` its border. | 2026-12-23, Rex 1.0.1 |
-| Open a shell | `rex api call -s <session> session.new_split <json>`, with the folder as `cwd` in the block's `options` | The user's shell runs in the pane, in that folder, as with `rex split`, which opens a pane beside a pane only. This opens it beside a split too, and takes the space from that alone: no other pane moves. | 2026-12-23, Rex 1.0.1 |
 | The share a pane gets | `ratio` and `--ratio` | A first guess. The user drags borders, and Rex's app can balance the splits of a tab (`pane.balance`), which the server never does by itself: a tab of the user's stood at half and half between the tree and the admiral, with no border dragged. | 2026-12-23, Rex 1.0.1 |
 | Close panes | `rex block close <block>...` | The sessions keep running. What else runs in the pane ends, also the command itself when it is run there. | 2026-12-22, Rex 1.0.1 |
-| Hide a pane | `rex api call -s <session> session.float_block <json>`, then `session.set_layer_state` with `"state":"minimized"` | The pane leaves the tab's layout for a layer of its own, and what runs in it goes on, see A hidden pane below. | 2026-12-22, Rex 1.0.1 |
-| Put a pane back | `rex api call -s <session> session.move_block <json>` | Puts a pane beside another one of the session, also in another tab, whether it floats or not. `ratio` is the share of the part before the border. A pane with the focus keeps it. It takes no split to put the pane beside. There Armada opens a pane that sleeps for a minute with `session.new_split`, moves the shell next to it and closes it, so that the shell has its place. It is closed also when the move fails. | 2026-12-23, Rex 1.0.1 |
 | Copy a text | OSC 52: `ESC ] 52 ; c ; <base64> BEL`, written by the screen | In a Rex pane the text is on the Mac's clipboard: `pbpaste` printed it. | 2026-12-22, Rex 1.0.1 |
 | Relabel a pane | `rex block rename <block> <label>` | The pane is listed under its new label. | 2026-12-15 |
 | Show a pane | `rex focus <block>` | Switches to the pane's tab and focuses it. | |
@@ -1500,14 +1425,6 @@ governor's file was changed an hour after its last line: so the file's time of
 change says nothing. Armada reads the last 8 MB: a turn that started or ended
 before them has no time. The file is not made for others to read: what is not
 as expected is left out.
-
-**A hidden pane.** Rex's command line has no command to hide one.
-`rex window ls` lists it with its label, in a layer whose `kind` is
-`floating`. That listing names the session, as `session_id`. When the tab's
-last pane that is not hidden ends, Rex takes a hidden one out of its minimized
-state. So it does in a tab that is not the active one, when a pane that had
-the focus after the hidden one closes: Armada closes the agents' panes first
-and hides the shell last. Not seen: how the app draws a minimized layer.
 
 **Trust.** `claude --bg` refuses to start in a folder Claude Code does not
 trust yet, and says to run `claude` there once. Armada passes that message on.
@@ -1605,12 +1522,10 @@ tests only:
 - A session on an update that leaves a file waiting, and one in a repo
   with running agents.
 - A role file from another repo.
-- How Rex's window draws a hidden shell, `c` from the tree in a tab on screen,
-  and a shell beside real Claude Code sessions. On 2026-12-22 and 23 `s`, and
-  what hides, brings back and ends a shell, were tried in a Rex session without
-  a window, with a stand-in for Claude Code. There `c` said `Copied` and nothing
-  reached the clipboard. From a Rex pane on screen a copy with OSC 52 did, but
-  not one by `c`.
+- `c` from the tree in a tab on screen. On 2026-12-22 and 23 it was tried in a
+  Rex session without a window: it said `Copied`, and nothing reached the
+  clipboard. From a Rex pane on screen a copy with OSC 52 did, but that one was
+  not made by `c`.
 - The watch on a real event: a review, a comment, a merge or a close.
 - A governor on its guide of quick voyages, beyond the trial. On 2026-12-21,
   with the build of a9e0df6, a session that had read the guide, in a scratch

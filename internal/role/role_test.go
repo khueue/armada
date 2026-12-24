@@ -104,7 +104,7 @@ func TestCheckName(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	for _, name := range []string{"", "Surveyor", "2fast", "-x", "a_b", "a b", "a/b", "../x", "a.md", Shell} {
+	for _, name := range []string{"", "Surveyor", "2fast", "-x", "a_b", "a b", "a/b", "../x", "a.md"} {
 		if err := CheckName(name); err == nil {
 			t.Errorf("want an error for %q", name)
 		}

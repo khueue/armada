@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -99,8 +98,6 @@ func (m *Model) key(key string) tea.Cmd {
 			created, said, err := m.act.New()
 			return doneMsg{said: said, err: err, want: created}
 		})
-	case "s":
-		return m.shell()
 	case "c":
 		// Through the terminal, which does not say whether it took it.
 		if folder, ok := m.folder(); ok {
@@ -167,25 +164,6 @@ func (m *Model) folder() (path string, ok bool) {
 		return "", false
 	}
 	return v.Worktree, true
-}
-
-// shell shows the shell of the selected line's folder in a pane beside the
-// tree. It runs beside the actions, as Enter does in Rex, and not while
-// another pane opens.
-func (m *Model) shell() tea.Cmd {
-	if _, ok := m.folder(); !ok {
-		return nil
-	}
-	if m.act.Shell == nil {
-		m.fail(errors.New("a shell pane needs Rex: start Armada in a Rex terminal"))
-		return nil
-	}
-	if m.aside != "" {
-		return nil
-	}
-	name := m.current().voyage.Name // none on the governor's line
-	m.aside = "Opening a shell in " + cmp.Or(name, "the main checkout") + "…"
-	return func() tea.Msg { return openedMsg{m.act.Shell(name)} }
 }
 
 // can says whether the selected voyage can take the step. When it cannot,

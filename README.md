@@ -68,16 +68,15 @@ it.
 
 | Key | Does |
 | --- | --- |
-| ↑ ↓, `k` `j` | Move over the governor and the voyages. → or `l` steps into a voyage, onto its agents, and ← or `h` steps back out. On an agent, `s`, `c`, `p`, `a`, `f` and `d` act on its voyage. |
+| ↑ ↓, `k` `j` | Move over the governor and the voyages. → or `l` steps into a voyage, onto its agents, and ← or `h` steps back out. On an agent, `c`, `p`, `a`, `f` and `d` act on its voyage. |
 | `n` | Starts a voyage at once: a branch, a worktree and an admiral. It asks for no name: the admiral names the voyage as soon as it knows the change. In Rex the new voyage opens at once, on the admiral's pane. |
 | Enter | Shows the voyage's agents in panes beside the tree, where it gets a `▸`. A paused or archived voyage, or one whose admiral or an agent with a letter to answer no longer runs, as after a restart, is resumed first: an archived one gets its worktree again, from its branch. An agent that cannot come back, as its role is turned off, is named, and the rest is shown. On an agent's line, focuses that agent's pane. On the governor's line, or on a quick voyage's, shows the governor. |
 | `g` | Opens the governor from anywhere in the tree. |
-| `s` | Opens a shell in the voyage's worktree, in a pane right of all the voyage's, or goes to the one it has. When the voyage's panes close the shell is hidden, and what runs in it goes on: it is back when you show the voyage again. Archiving the voyage ends it. Needs Rex. |
 | `c` | Copies the absolute path of the voyage's worktree. |
-| `s`, `c` on the governor | The same for the main checkout. Ending the governor's session ends its shell. |
+| `c` on the governor | The same for the main checkout. |
 | `/` | Filters the tree as you type: `apr` finds `api/rate-limit`. A pull request's number works too. Enter keeps the filter, Esc clears it. |
-| `p` | Pauses the voyage: its agents stop and their panes close. Its shell is hidden, and goes on. Nothing is lost. Asks first. |
-| `a` | Archives a paused voyage: its worktree goes, and its branch and folder stay. What runs in its shell ends. Says what would be lost, such as changes that are not committed and ignored files, and asks first. |
+| `p` | Pauses the voyage: its agents stop and their panes close. Nothing is lost. Asks first. |
+| `a` | Archives a paused voyage: its worktree goes, and its branch and folder stay. Says what would be lost, such as changes that are not committed and ignored files, and asks first. |
 | `f` | Forgets a paused or archived voyage: it leaves the tree, and nothing is deleted. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. Asks first. |
 | `d` | Deletes an archived voyage: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first. |
 | `p`, `d` on the governor | `p` pauses the governor: its session stops, and Enter brings it back with its conversation. `d` ends a paused governor's session, so the next one starts anew. Each asks first. |
