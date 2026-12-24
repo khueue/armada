@@ -67,7 +67,7 @@ func TestMigrate(t *testing.T) {
 	if err := Check(root); err == nil || !strings.Contains(err.Error(), "older layout") {
 		t.Errorf("the first layout: %v", err)
 	}
-	if _, err := Run(root, "v2", false); err == nil || testkit.Exists(folder.Internal(root)) {
+	if _, err := Run(root, "v2", false); err == nil || testkit.Exists(recordFile(root)) || testkit.Exists(DefaultsDir(root)) {
 		t.Errorf("an update of the first layout: %v", err)
 	}
 	if moved, err := Migrate(root); err != nil || !moved {

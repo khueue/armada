@@ -133,8 +133,8 @@ func TestOlderLayout(t *testing.T) {
 	// The screen takes the same path, also from a voyage's worktree.
 	firstLayout(t, dir)
 	t.Chdir(worktree)
-	if root, moved, err := migratedRoot(); err != nil || !moved || root != dir {
-		t.Errorf("the screen's way in: %q, %v, %v", root, moved, err)
+	if root, err := migratedRoot(); err != nil || root != dir {
+		t.Errorf("the screen's way in: %q, %v", root, err)
 	}
 	if _, err := repoRoot(); err != nil {
 		t.Errorf("after it: %v", err)

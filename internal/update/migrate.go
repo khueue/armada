@@ -22,6 +22,19 @@ func firstRecordFile(root string) string {
 // that was cut short leaves a folder of the first layout, and the next one
 // finishes it. Only what Armada made is moved, by name.
 func Migrate(root string) (moved bool, err error) {
+	if !hasFolder(root) {
+		return false, nil
+	}
+	unlock, err := takeLock(root)
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+	return migrate(root)
+}
+
+// migrate is Migrate for one that has the lock.
+func migrate(root string) (moved bool, err error) {
 	rec, _, err := Load(root)
 	if err != nil {
 		return false, err
@@ -32,14 +45,13 @@ func Migrate(root string) (moved bool, err error) {
 	top, internal := filepath.Join(root, folder.Name), folder.Internal(root)
 	rec.Layout = Layout
 	for _, step := range []func() error{
-		func() error { return os.MkdirAll(internal, 0o755) },
 		func() error { return moveAll(filepath.Join(top, "defaults"), DefaultsDir(root)) },
 		func() error { return moveAll(filepath.Join(top, "updates"), filepath.Join(internal, "updates")) },
 		func() error {
 			return move(filepath.Join(top, "governor.json"), filepath.Join(internal, "governor.json"))
 		},
 		func() error { return os.RemoveAll(filepath.Join(top, "locks")) },
-		func() error { return Ignore(root) },
+		func() error { return ignore(root) },
 		// The record gets its new number where it stands, and then moves:
 		// the folder never has two.
 		func() error { return jsonfmt.Write(firstRecordFile(root), rec) },
@@ -52,9 +64,9 @@ func Migrate(root string) (moved bool, err error) {
 	return true, nil
 }
 
-// Ignore has git ignore the repo's folder, by a .gitignore inside it, unless
+// ignore has git ignore the repo's folder, by a .gitignore inside it, unless
 // it has one: that one is the user's.
-func Ignore(root string) error {
+func ignore(root string) error {
 	file := filepath.Join(root, folder.Name, ".gitignore")
 	if _, err := os.Lstat(file); err == nil {
 		return nil

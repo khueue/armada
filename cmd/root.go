@@ -28,7 +28,7 @@ var rootCmd = &cobra.Command{
 	Short: "armada - a few Claude Code agents per change to a repo",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		root, _, err := migratedRoot()
+		root, err := migratedRoot()
 		if err != nil {
 			return err
 		}
@@ -138,7 +138,7 @@ func screenActions(root string, inRex bool) ui.Actions {
 		PauseGovernor: func() (string, error) { return pauseGovernor(root) },
 		EndGovernor:   func() (string, error) { return endGovernor(root) },
 		SetUp: func() (string, error) {
-			_, err := setUp(root)
+			_, _, err := update.SetUp(root, version.String())
 			return "The fleet is ready in " + folder.Name + "/. n starts a voyage, and g opens the governor, who starts them on your word.", err
 		},
 		News:    func() (string, error) { return news(root) },
@@ -178,16 +178,15 @@ func repoRoot() (string, error) {
 	return root, update.Check(root)
 }
 
-// migratedRoot is repoRoot for the two that the user starts themselves, the
-// screen and "armada init": it moves a folder with an older layout to this
-// build's, and says whether it did.
-func migratedRoot() (root string, moved bool, err error) {
-	root, err = mainCheckout()
+// migratedRoot is repoRoot for the screen: it moves a folder with an older
+// layout to this build's. "armada init" does that as it sets up.
+func migratedRoot() (string, error) {
+	root, err := mainCheckout()
 	if err != nil {
-		return "", false, err
+		return "", err
 	}
-	moved, err = update.Migrate(root)
-	return root, moved, err
+	_, err = update.Migrate(root)
+	return root, err
 }
 
 func mainCheckout() (string, error) {

@@ -2,8 +2,6 @@ package cmd
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/khueue/armada/internal/folder"
@@ -19,15 +17,15 @@ var initCmd = &cobra.Command{
 	Short: "Create .armada/ in the repo with the default roles, or bring it up to this build",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		root, moved, err := migratedRoot()
+		root, err := mainCheckout()
 		if err != nil {
 			return err
 		}
 		out := cmd.OutOrStdout()
+		moved, report, err := update.SetUp(root, version.String())
 		if moved {
 			fmt.Fprintf(out, "Moved %s to the new layout.\n", folder.Name)
 		}
-		report, err := setUp(root)
 		if err != nil {
 			return err
 		}
@@ -51,21 +49,6 @@ var initCmd = &cobra.Command{
 		}
 		return nil
 	},
-}
-
-// setUp gives the repo its fleet: .armada/ with the role files Armada
-// comes with. In a repo that has one it brings the role files up to this
-// build's, and writes again a default the user deleted: they asked. Git
-// ignores the folder, by a .gitignore inside it. It returns what it did to
-// the role files.
-func setUp(root string) (update.Report, error) {
-	if err := os.MkdirAll(filepath.Join(root, folder.Name, "voyages"), 0o755); err != nil {
-		return update.Report{}, err
-	}
-	if err := update.Ignore(root); err != nil {
-		return update.Report{}, err
-	}
-	return update.Run(root, version.String(), true)
 }
 
 // hasFleet says whether the repo has been set up.

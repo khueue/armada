@@ -1258,7 +1258,10 @@ back to an earlier wording does not reach a repo that has had both.
 **When.** The screen updates when it starts, before its first load, and `armada
 init` updates when it is run. No other command does, so no agent changes a role
 file by calling Armada. For the agents that run, an update is as any change to
-a role's file, see Roles.
+a role's file, see Roles. One at a time sets a repo up, moves its folder to a
+new layout, updates it or notes that the news is read: when the screen and
+`armada init` start at the same moment, one waits for the other and goes on from
+what that one wrote.
 
 **What is kept.** An update keeps the files it changes, as they were, in
 `.armada/internal/updates/<id>/before/`. `<id>` is the time, as a voyage's. What
@@ -1354,7 +1357,7 @@ voyages it runs `armada record` and `armada pr --voyage <name>`.
     armada.json       # the layout, the defaults offered, and the update not read yet
     governor.json     # the governor's session id and the guide it has read
     screen.json       # whether the screen lists the keys and shows the details
-    locks/            # the governor's lock
+    locks/            # the governor's lock, and the one for updates
     defaults/
       roles/
         <mark>.md     # every default the repo has been offered, as Armada had it
@@ -1394,8 +1397,10 @@ So a command that changes it locks the voyage for a moment, with the file
 own change. A command that starts or continues an agent, or knocks on it,
 holds a lock of that agent's for as long as it takes, the file
 `locks/agent-<role>`, and the voyage is free meanwhile. The governor's session
-has such a lock too, `.armada/internal/locks/governor`. A lock goes with the
-process, so nothing is left locked.
+has such a lock too, `.armada/internal/locks/governor`, and so have
+`armada.json`, the layout and the updates of role files,
+`.armada/internal/locks/update`: whoever takes that one reads `armada.json`
+after it has it. A lock goes with the process, so nothing is left locked.
 
 `voyage.json` holds the voyage's name, branch, base, worktree, which a quick
 voyage has none of, PR number, whether it is quick, its `state`, which is
