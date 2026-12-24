@@ -129,10 +129,16 @@ func hasFolder(root string) bool {
 
 // takeLock has those that change the record, the layout or the role files take
 // turns: the screen and "armada init" may start at the same moment. Whoever has
-// it loads the record anew, as the one before may have changed it. The lock is
+// it loads the record anew, as the one before may have changed it. A folder that
+// a newer build has changed is refused before the lock is made in it. The lock is
 // in internal/, which a migration leaves in place, and makes that folder. Nobody
 // takes it twice: they would wait for themselves.
 func takeLock(root string) (unlock func(), err error) {
+	if rec, _, err := Load(root); err != nil {
+		return nil, err
+	} else if rec.Layout > Layout {
+		return nil, Check(root)
+	}
 	if err := os.MkdirAll(folder.Internal(root), 0o755); err != nil {
 		return nil, err
 	}

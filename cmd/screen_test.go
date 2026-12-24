@@ -176,6 +176,34 @@ func TestFirstRun(t *testing.T) {
 	}
 }
 
+// A folder of this build's layout that cannot be written is still shown: the
+// screen starts, and says under the tree why the role files were not updated.
+func TestScreenInAReadOnlyFolder(t *testing.T) {
+	dir := testkit.Repo(t)
+	must(t, dir, "init")
+	fakeclaude.Install(t)
+	internal := folder.Internal(dir)
+	if err := os.RemoveAll(filepath.Join(internal, "locks")); err != nil {
+		t.Fatal(err)
+	}
+	for _, closed := range []string{filepath.Join(dir, folder.Name), internal} {
+		if err := os.Chmod(closed, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(closed, 0o755) })
+	}
+	t.Chdir(dir)
+	if root, err := migratedRoot(); err != nil || root != dir {
+		t.Errorf("the screen's way in: %q, %v", root, err)
+	}
+	if _, err := screenActions(dir, false).News(); err == nil {
+		t.Error("an update that cannot be written: no error")
+	}
+	if fleet, err := screenLoader(dir, false, func() bool { return false })(); err != nil || fleet.Fresh || fleet.Governor == nil {
+		t.Errorf("the tree: %+v, %v", fleet, err)
+	}
+}
+
 // The screen's switches are in internal/screen.json, and are off when that
 // does not say.
 func TestSwitchesAreKept(t *testing.T) {

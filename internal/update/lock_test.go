@@ -2,6 +2,7 @@ package update
 
 import (
 	"encoding/json/v2"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -119,6 +120,35 @@ func TestManyAtOnce(t *testing.T) {
 		}
 		if rec, has, err := Load(fresh); err != nil || !has || rec.Unread != nil || len(rec.Defaults) != len(role.Defaults()) {
 			t.Errorf("the record of a first set-up: %+v, %v", rec, err)
+		}
+	}
+}
+
+// A folder that a newer build has changed is refused by all of them before
+// anything is written in it, the lock's file among that. So is a broken record.
+func TestRefusedWithoutATrace(t *testing.T) {
+	for _, record := range []string{`{"layout": 9, "version": "v9", "unread": {"id": "x"}}`, "{"} {
+		root := t.TempDir()
+		testkit.Write(t, recordFile(root), record)
+		for name, do := range map[string]func() error{
+			"migrate": func() error { _, err := Migrate(root); return err },
+			"run":     func() error { _, err := Run(root, "v2", false); return err },
+			"set up":  func() error { _, _, err := SetUp(root, "v2"); return err },
+			"read":    func() error { return Read(root) },
+		} {
+			if err := do(); err == nil {
+				t.Errorf("%s of %s: no error", name, record)
+			}
+			var there []string
+			err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+				if err == nil && !d.IsDir() || path == filepath.Join(folder.Internal(root), "locks") {
+					there = append(there, folder.Rel(root, path))
+				}
+				return err
+			})
+			if err != nil || len(there) != 1 || testkit.Read(t, recordFile(root)) != record {
+				t.Errorf("%s of %s left %v, %v", name, record, there, err)
+			}
 		}
 	}
 }

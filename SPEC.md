@@ -1261,7 +1261,8 @@ file by calling Armada. For the agents that run, an update is as any change to
 a role's file, see Roles. One at a time sets a repo up, moves its folder to a
 new layout, updates it or notes that the news is read: when the screen and
 `armada init` start at the same moment, one waits for the other and goes on from
-what that one wrote.
+what that one wrote. When the update fails, as in a folder that cannot be
+written, the screen shows the tree all the same, with the error under it.
 
 **What is kept.** An update keeps the files it changes, as they were, in
 `.armada/internal/updates/<id>/before/`. `<id>` is the time, as a voyage's. What
@@ -1291,7 +1292,7 @@ time has no news, and the screen offers no session, see A first run.
 **The layout.** `armada.json` also holds the layout of `.armada/`, a
 number that goes up when a build must change what is there. It is 2 now, as
 under State. Every command checks it, and stops in a folder with a higher
-number than it knows, naming the build that wrote it.
+number than it knows, naming the build that wrote it, and writes nothing there.
 
 The first layout had no `internal/`: `armada.json`, `governor.json`, `locks/`,
 `defaults/` and `updates/` stood at the top. A folder is of that layout when

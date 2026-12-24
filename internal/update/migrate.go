@@ -21,9 +21,16 @@ func firstRecordFile(root string) string {
 // Each step can be done twice, and the record moves last. So a migration
 // that was cut short leaves a folder of the first layout, and the next one
 // finishes it. Only what Armada made is moved, by name.
+//
+// It looks before it takes the lock, as the screen calls it at every start: a
+// folder that needs no move is not written to, and may be one that cannot be.
 func Migrate(root string) (moved bool, err error) {
-	if !hasFolder(root) {
-		return false, nil
+	rec, _, err := Load(root)
+	if err != nil {
+		return false, err
+	}
+	if rec.Layout >= Layout {
+		return false, Check(root)
 	}
 	unlock, err := takeLock(root)
 	if err != nil {
