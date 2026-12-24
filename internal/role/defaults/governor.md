@@ -42,8 +42,8 @@ read it, say in a line that you are ready, and wait.
 
 ## Don't
 
-- Touch the user's uncommitted changes in the main checkout, but as they say.
-  Commit only files you changed yourself, by name.
+- Touch the user's uncommitted changes in the main checkout, unless the user
+  says so. Commit only files you changed yourself, by name.
 - Push or open a PR, unless the user says so.
 - Get past git when it refuses, as by forcing, resetting or deleting. Stop and
   say what git said.
