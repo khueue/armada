@@ -214,10 +214,10 @@ A file that Armada wrote also has a line `default: <mark>`, which says
 which of Armada's defaults it started from. With a new build, Armada
 replaces a file you never changed with its new default, and merges the new
 default into one you did change. It keeps the files as they were in
-`.armada/internal/updates/`, and the tree says what it did: `u` goes through it
-with Claude, Esc puts it away. A file where your change and the new
-default clash is left as it is, for you and Claude to merge. Take the
-`default:` line out of a file and updates leave it alone.
+`.armada/internal/updates/`, and the tree says what it did: `u` goes through
+it with Claude, Esc puts it away. A file where your change and the new default
+clash is left as it is, for you and Claude to merge. Take the `default:` line
+out of a file and updates leave it alone.
 
 `armada role ls` lists the roles. `armada role edit` opens Claude to change
 the roles with you, or to write, rename or remove one.
@@ -236,7 +236,8 @@ To check the role files in, so that others who work on the repo get them:
    /internal/
    ```
 
-Then add `.armada/` and commit. Armada never changes that file once it is there.
+Then add `.armada/` and commit. Armada never changes that file once it is
+there.
 
 Some of this does not work well yet:
 

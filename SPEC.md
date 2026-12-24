@@ -616,18 +616,18 @@ that repo's `governor.md`.
 
 Its session's id is in `.armada/internal/governor.json`. The session starts the
 first time the governor is opened, and is told to run `armada guide governor`.
-One that has no process, as after a restart, shows as stopped, whether Claude Code
-still lists it or not, and opening the governor brings it back from its
+One that has no process, as after a restart, shows as stopped, whether Claude
+Code still lists it or not, and opening the governor brings it back from its
 transcript, idle and with its conversation. Pausing it, with `p` on its line
 or `armada governor --pause`, stops the session, closes its pane, hides its
 shell and keeps the record, so that opening it brings the same conversation
 back. Ending it, with `d` on its line or `armada governor --end`, removes the
-session, closes its pane and its shell and removes the record: the next governor
-is a new session that knows only its guide. That is how a conversation grown
-long is left behind. As a voyage is paused before it is deleted, a governor
-whose session runs is paused before it is ended: ending one that runs is
-refused. One command at a time starts the session, pauses it, brings it back or
-ends it: the others wait, and then look again.
+session, closes its pane and its shell and removes the record: the next
+governor is a new session that knows only its guide. That is how a
+conversation grown long is left behind. As a voyage is paused before it is
+deleted, a governor whose session runs is paused before it is ended: ending
+one that runs is refused. One command at a time starts the session, pauses it,
+brings it back or ends it: the others wait, and then look again.
 
 **An old guide.** The governor outlives new builds and edits of its role file,
 and follows the guide it has read. `governor.json` holds a hash of that guide:
@@ -1003,14 +1003,15 @@ or, when that leaves no line of it, the short lines in its place.
 `?` and `v` turn on and off one thing each, and neither changes the other. Only
 its own key turns one off: Esc does as it does without them, clearing a filter,
 putting news away or quitting. The screen starts as it was left: each press
-writes both to `internal/screen.json`, for the repo, and the screen reads it once,
-when it starts. A file that is missing or does not read means both are off. When
-it cannot be written the line under the tree says so, and the key has worked all
-the same, until the screen quits. In a repo without `.armada/` the two do nothing.
+writes both to `internal/screen.json`, for the repo, and the screen reads it
+once, when it starts. A file that is missing or does not read means both are
+off. When it cannot be written the line under the tree says so, and the key
+has worked all the same, until the screen quits. In a repo without `.armada/`
+the two do nothing.
 
 `v` is verbose mode: the details of the voyages and the agents. Each voyage
-gets dim lines under its own, before its agents, and each agent says
-how long it has been in its state:
+gets dim lines under its own, before its agents, and each agent says how long
+it has been in its state:
 
 ```
   step-back        PR #8
@@ -1068,12 +1069,12 @@ between turns with a background command running.
 
 **A first run.** In a repo without `.armada/` the screen shows no tree. It
 lists what setting up does: it makes the folder, writes a file for each role
-that Armada comes with, by name, and has git ignore the folder by a `.gitignore`
-inside it. Nothing else in the repo changes. Enter sets it up as
+that Armada comes with, by name, and has git ignore the folder by a
+`.gitignore` inside it. Nothing else in the repo changes. Enter sets it up as
 `armada init` does, and the tree follows at once, with a line on what to do
-next: `n` starts a voyage and `g` opens the governor. Nothing more is asked and
-no session is started, so a new user is in the tree after one key. `q` or Esc
-quits with nothing written.
+next: `n` starts a voyage and `g` opens the governor. Nothing more is asked
+and no session is started, so a new user is in the tree after one key. `q` or
+Esc quits with nothing written.
 
 **A new build.** The screen keeps running the build it was started from,
 while the agents it starts run whatever `armada` is on their `PATH`. When
@@ -1260,8 +1261,8 @@ a role's file, see Roles.
 
 **What is kept.** An update keeps the files it changes, as they were, in
 `.armada/internal/updates/<id>/before/`. `<id>` is the time, as a voyage's. What
-it did to each file, with the marks of the defaults, is in `armada.json` until the
-user has read the news.
+it did to each file, with the marks of the defaults, is in `armada.json` until
+the user has read the news.
 
 **The news.** `armada.json` holds the last update that changed files until the
 user has read it. While it does, and while a file waits, the screen says in a
@@ -1374,9 +1375,9 @@ voyages it runs `armada record` and `armada pr --voyage <name>`.
 
 Armada writes `.armada/.gitignore` when there is none, and never changes one
 that is there. So a user can share the roles: they have the file hold
-`/voyages/` and `/internal/` in place of `*`, and check in `roles/` and the file.
-That goes as far as git does, and what Armada itself still needs for it is under
-Known issues and follow-ups.
+`/voyages/` and `/internal/` in place of `*`, and check in `roles/` and the
+file. That goes as far as git does, and what Armada itself still needs for it
+is under Known issues and follow-ups.
 
 Armada belongs to one repo and always behaves as if started in its root,
 whatever folder or worktree of the repo it is started in: it finds the main
@@ -1392,8 +1393,8 @@ So a command that changes it locks the voyage for a moment, with the file
 own change. A command that starts or continues an agent, or knocks on it,
 holds a lock of that agent's for as long as it takes, the file
 `locks/agent-<role>`, and the voyage is free meanwhile. The governor's session
-has such a lock too, `.armada/internal/locks/governor`. A lock goes with the process,
-so nothing is left locked.
+has such a lock too, `.armada/internal/locks/governor`. A lock goes with the
+process, so nothing is left locked.
 
 `voyage.json` holds the voyage's name, branch, base, worktree, which a quick
 voyage has none of, PR number, whether it is quick, its `state`, which is
@@ -1539,7 +1540,8 @@ few that belong together, and `internal/`:
 - `internal/update`: bringing a repo's role files up to a build's defaults,
   the move from an older layout, and the folder's record, `armada.json`.
 - `internal/folder`: the name of the folder a repo keeps its fleet in and of
-  Armada's own folder there, the ids of what is in it, and paths as they are from the main checkout.
+  Armada's own folder there, the ids of what is in it, and paths as they are
+  from the main checkout.
 - `internal/atomicfile`: replacing a file in one step.
 - `internal/lock`: the locks that have commands take turns.
 - `internal/jsonfmt`: the format of the JSON that Armada writes, and the
@@ -1658,8 +1660,9 @@ Follow-ups:
 - **An upgrader:** the one change of layout so far is one function, see The
   layout under Updates. The next one makes it numbered steps from each layout
   of `.armada/` to the next, run in order, each safe to run twice, keeping what
-  it changes as an update keeps role files, and told in the news. A step never moves what a running
-  session holds, such as a worktree an agent was started in.
+  it changes as an update keeps role files, and told in the news. A step never
+  moves what a running session holds, such as a worktree an agent was started
+  in.
 - **Checked-in roles:** a user can check `roles/` in, see State. Open is:
   - Which copy is read, once each worktree has one: today it is the main
     checkout's, whatever the voyage's branch has.

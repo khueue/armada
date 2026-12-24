@@ -46,8 +46,8 @@ type Entry struct {
 
 // Report is what one update did.
 type Report struct {
-	// ID names the folder under .armada/internal/updates that holds the files as
-	// they were. It is empty when none changed.
+	// ID names the folder under .armada/internal/updates that holds the files
+	// as they were. It is empty when none changed.
 	ID      string  `json:"id,omitempty"`
 	Entries []Entry `json:"entries,omitempty"`
 	// SetUp is set when the folder had no role files: the entries are

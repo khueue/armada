@@ -27,9 +27,8 @@ func (m *Model) View() tea.View {
 	room := m.height - strings.Count(head, "\n") - 1 // the tree and the footer, under an empty line
 	foot := m.footer(m.switches.Keys)
 	// The tree takes the room first, as it does with the short keys, and the
-	// keys' list gets what is left: cut, with a line
-	// that says so, or the short keys in its place when even that is too
-	// much.
+	// keys' list gets what is left: cut, with a line that says so, or the short
+	// keys in its place when even that is too much.
 	if short := m.footer(false); m.switches.Keys && m.height > 0 && foot != short {
 		tree := strings.Count(m.body(room-lipgloss.Height(short)), "\n")
 		switch left := room - tree; {
