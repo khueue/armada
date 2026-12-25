@@ -22,8 +22,8 @@ var initCmd = &cobra.Command{
 			return err
 		}
 		out := cmd.OutOrStdout()
-		moved, report, err := update.SetUp(root, version.String())
-		if moved {
+		report, err := update.Run(root, version.String(), true)
+		if report.Moved {
 			fmt.Fprintf(out, "Moved %s to the new layout.\n", folder.Name)
 		}
 		if err != nil {

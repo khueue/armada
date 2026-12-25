@@ -60,7 +60,11 @@ func TestSetUp(t *testing.T) {
 	// each default and a record. That is no update: nothing is kept of it,
 	// and nothing waits to be read.
 	root := t.TempDir()
-	report, err := Run(root, "v2", false)
+	// An update that nobody asked for leaves a repo without a folder as it is.
+	if report, err := Run(root, "v2", false); err != nil || len(report.Entries) != 0 || testkit.Exists(filepath.Join(root, folder.Name)) {
+		t.Fatalf("not asked for: %+v, %v", report, err)
+	}
+	report, err := Run(root, "v2", true)
 	names := role.Defaults()
 	if err != nil || !report.SetUp || report.ID != "" || len(report.Entries) != len(names) {
 		t.Fatalf("set-up: %+v, %v", report, err)

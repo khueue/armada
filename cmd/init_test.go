@@ -132,11 +132,39 @@ func TestOlderLayout(t *testing.T) {
 	// The screen takes the same path, also from a voyage's worktree.
 	firstLayout(t, dir)
 	t.Chdir(worktree)
-	if root, err := migratedRoot(); err != nil || root != dir {
-		t.Errorf("the screen's way in: %q, %v", root, err)
+	root, first, err := updatedRoot()
+	if err != nil || root != dir {
+		t.Fatalf("the screen's way in: %q, %v", root, err)
 	}
 	if _, err := repoRoot(); err != nil {
 		t.Errorf("after it: %v", err)
+	}
+	// Its first news is of that update, and the next are asked for anew.
+	asked := 0
+	told := after(first, func() (string, error) { asked++; return "anew", nil })
+	if line, err := told(); err != nil || line != "" || asked != 0 {
+		t.Errorf("the first news: %q, %v, asked for %d times", line, err, asked)
+	}
+	for want := 1; want < 3; want++ {
+		if line, err := told(); err != nil || line != "anew" || asked != want {
+			t.Errorf("the next news: %q, %v, asked for %d times", line, err, asked)
+		}
+	}
+
+	// A move that fails leaves nothing to show: the screen stops with what
+	// went wrong, and not with what an agent would be told.
+	firstLayout(t, dir)
+	inTheWay := filepath.Join(dir, folder.Name, "internal", "governor.json", "x")
+	testkit.Write(t, filepath.Join(dir, folder.Name, "governor.json"), "{}")
+	testkit.Write(t, inTheWay, "")
+	if _, _, err := updatedRoot(); err == nil || !strings.Contains(err.Error(), "moving .armada from layout 1") {
+		t.Errorf("a move that fails: %v", err)
+	}
+	if err := os.RemoveAll(filepath.Dir(inTheWay)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := updatedRoot(); err != nil {
+		t.Errorf("once it can: %v", err)
 	}
 }
 

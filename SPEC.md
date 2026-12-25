@@ -1107,14 +1107,26 @@ than one that has been there. It leaves that role's file alone, so going
 back to an older build undoes nothing. The price is that a default changed
 back to an earlier wording does not reach a repo that has had both.
 
-**When.** The screen updates when it starts, before its first load, and `armada
-init` updates when it is run. No other command does, so no agent changes a role
-file by calling Armada. For the agents that run, an update is as any change to
-a role's file, see Roles. One at a time sets a repo up, moves its folder to a
-new layout, updates it or notes that the news is read: when the screen and
+**One pass.** All that a new build brings to a repo comes in one pass, the
+upgrader. It moves the folder to the build's layout, see The layout below, and
+then sets the repo up or updates its role files. The screen and `armada init`
+both run it, and there is no other way in.
+
+**When.** The screen updates when it starts, before it draws, and again when `u`
+is pressed and when that session ends, see The news. `armada init` updates when
+it is run. No other command does, so no agent changes a role file by calling
+Armada. For the agents that run, an update is as any change to a role's file,
+see Roles. The two differ in what the user has asked for. `armada init`, and
+Enter on the screen's welcome, make the folder in a repo without one, and write
+a default role again that the user deleted. The screen by itself does neither:
+in a repo without a fleet it writes nothing.
+
+One at a time runs the pass or notes that the news is read: when the screen and
 `armada init` start at the same moment, one waits for the other and goes on from
-what that one wrote. When the update fails, as in a folder that cannot be
-written, the screen shows the tree all the same, with the error under it.
+what that one wrote. When the pass fails in a folder that has the build's
+layout, as in one that cannot be written, the screen shows the tree all the
+same, with the error under it. When a move to a new layout fails, the folder
+cannot be read, and the screen stops with the error.
 
 **What is kept.** An update keeps the files it changes, as they were, in
 `.armada/internal/updates/<id>/before/`. `<id>` is the time, as a voyage's. What
@@ -1145,18 +1157,37 @@ time has no news, and the screen offers no session, see A first run.
 number that goes up when a build must change what is there. It is 2 now, as
 under State. Every command checks it, and stops in a folder with a higher
 number than it knows, naming the build that wrote it, and writes nothing there.
+In a folder with a lower number the screen and `armada init` move it to the new
+layout before anything else they do. `armada init` says so, and the screen does
+it without a word. Every other command stops, and says that the user must start
+one of the two: an agent has no part in it.
 
-The first layout had no `internal/`: `armada.json`, `governor.json`, `locks/`,
-`defaults/` and `updates/` stood at the top. A folder is of that layout when
-its record stands there and `internal/` has none. The screen and `armada init`
-move such a folder to the new layout before anything else they do. `armada
-init` says so, and the screen does it without a word. Every other command stops,
-and says that the user must start one of the two: an agent has no part in it.
+The move goes in steps, one from each layout to the next, in a table in
+`internal/update/steps.go`. The build's layout is the one that the last step
+ends on, so the number cannot go up without a step. The pass runs the step for
+the folder's number, reads the number again, and goes on until it is the
+build's. A step that does not raise it by one is an error. The rules for a step:
 
-The move takes what Armada made, by name, and leaves anything else where it is.
-It writes `.armada/.gitignore` when there is none. Each of its steps can be done
-twice, and the record moves last, so one that was cut short is finished by the
-next.
+- It can be done twice, and writes its own next number last. So a move that was
+  cut short is finished by the next pass, from the last step that ended.
+- It takes what Armada made, by name, and leaves anything else where it is. A
+  file of the user's that it overwrites or removes it keeps first, as an update
+  keeps a role file. No step has needed that yet.
+- It leaves `voyages/` and `roles/` alone, and the lock for updates where it is.
+  Agents run in the worktrees and read their letters while it is done.
+- It names the paths and the number of its own two layouts itself, and asks
+  nothing of the code for the newest one. It changes `armada.json` without
+  reading it as that code does, and what it does not know there stays.
+
+For the same reason a build reads only the number, and the name of the build
+that wrote it, until the folder has the build's own layout. Those two are in
+`armada.json` in every layout.
+
+**From layout 1 to 2.** The first layout had no `internal/`: `armada.json`,
+`governor.json`, `locks/`, `defaults/` and `updates/` stood at the top. A folder
+is of that layout when its record stands there and `internal/` has none,
+whatever number it holds. The step moves those into `internal/`, the record
+last, and writes `.armada/.gitignore` when there is none.
 
 ## Commands
 
@@ -1381,8 +1412,9 @@ few that belong together, and `internal/`:
 - `internal/ui`: the screen (Bubble Tea, Lip Gloss).
 - `internal/role`: role files, and the ones Armada comes with, embedded.
 - `internal/version`: the build's version, from Go's build info.
-- `internal/update`: bringing a repo's role files up to a build's defaults,
-  the move from an older layout, and the folder's record, `armada.json`.
+- `internal/update`: the upgrader, which brings a repo's folder up to a build:
+  the steps from an older layout and the role files. The folder's record,
+  `armada.json`.
 - `internal/folder`: the name of the folder a repo keeps its fleet in and of
   Armada's own folder there, the ids of what is in it, and paths as they are
   from the main checkout.
@@ -1507,15 +1539,9 @@ Follow-ups:
   and the admiral checks `armada status` itself. A way to leave a waiting
   watch out of what counts as at work would settle that, and let
   `armada pause --idle` pause the voyage.
-- **An upgrader:** the one change of layout so far is one function, see The
-  layout under Updates. The next one makes it numbered steps from each layout
-  of `.armada/` to the next, run in order, each safe to run twice, keeping what
-  it changes as an update keeps role files, and told in the news. A step never
-  moves what a running session holds, such as a worktree an agent was started
-  in. Today's function asks the live code where the record and the defaults go,
-  and writes the live layout number, which is right while there is one move. When
-  a layout 3 comes, that first step must get layout 2's paths and number written
-  out.
+- **A move to a new layout is not in the news:** `armada init` says that it moved
+  the folder, and the screen says nothing. Each step should say what it moved,
+  see The layout under Updates.
 - **Checked-in roles:** a user can check `roles/` in, see State. Open is:
   - Which copy is read, once each worktree has one: today it is the main
     checkout's, whatever the voyage's branch has.

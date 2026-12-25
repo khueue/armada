@@ -23,10 +23,9 @@ func TestOneAtATime(t *testing.T) {
 		do     func(root string) error
 		unread bool
 	}{
-		"migrate": {func(root string) error { _, err := Migrate(root); return err }, true},
-		"run":     {func(root string) error { _, err := Run(root, "v2", false); return err }, true},
-		"set up":  {func(root string) error { _, _, err := SetUp(root, "v2"); return err }, true},
-		"read":    {Read, false},
+		"run":   {func(root string) error { _, err := Run(root, "v2", false); return err }, true},
+		"asked": {func(root string) error { _, err := Run(root, "v2", true); return err }, true},
+		"read":  {Read, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := first(t)
@@ -42,7 +41,7 @@ func TestOneAtATime(t *testing.T) {
 				t.Fatalf("it did not wait: %v", err)
 			case <-time.After(100 * time.Millisecond):
 			}
-			if _, err := migrate(root); err != nil {
+			if _, err := climb(root, steps); err != nil {
 				t.Fatal(err)
 			}
 			rec, _, err := Load(root)
@@ -85,24 +84,18 @@ func TestManyAtOnce(t *testing.T) {
 		moves, setUps := 0, 0
 		for i := range 8 {
 			all.Go(func() {
-				// Half of them are screens, which move and update apart.
-				var moved bool
-				var err error
-				if i%2 == 0 {
-					moved, _, err = SetUp(root, "v2")
-				} else if moved, err = Migrate(root); err == nil {
-					_, err = Run(root, "v2", false)
-				}
+				// Half of them are screens, which update without being asked.
+				old, err := Run(root, "v2", i%2 == 0)
 				if err != nil {
 					t.Errorf("the first layout: %v", err)
 				}
-				_, report, err := SetUp(fresh, "v2")
+				report, err := Run(fresh, "v2", true)
 				if err != nil {
 					t.Errorf("a first set-up: %v", err)
 				}
 				mu.Lock()
 				defer mu.Unlock()
-				if moved {
+				if old.Moved {
 					moves++
 				}
 				if report.SetUp {
@@ -131,10 +124,9 @@ func TestRefusedWithoutATrace(t *testing.T) {
 		root := t.TempDir()
 		testkit.Write(t, recordFile(root), record)
 		for name, do := range map[string]func() error{
-			"migrate": func() error { _, err := Migrate(root); return err },
-			"run":     func() error { _, err := Run(root, "v2", false); return err },
-			"set up":  func() error { _, _, err := SetUp(root, "v2"); return err },
-			"read":    func() error { return Read(root) },
+			"run":   func() error { _, err := Run(root, "v2", false); return err },
+			"asked": func() error { _, err := Run(root, "v2", true); return err },
+			"read":  func() error { return Read(root) },
 		} {
 			if err := do(); err == nil {
 				t.Errorf("%s of %s: no error", name, record)
@@ -150,5 +142,29 @@ func TestRefusedWithoutATrace(t *testing.T) {
 				t.Errorf("%s of %s left %v, %v", name, record, there, err)
 			}
 		}
+	}
+}
+
+// So is one that a newer build changed while this one waited for the lock.
+func TestRefusedAfterTheWait(t *testing.T) {
+	root := t.TempDir()
+	unlock, err := takeLock(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { _, err := Run(root, "v2", true); done <- err }()
+	select {
+	case err := <-done:
+		t.Fatalf("it did not wait: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	testkit.Write(t, recordFile(root), `{"layout": 9, "version": "v9"}`)
+	unlock()
+	if err := <-done; err == nil || !strings.Contains(err.Error(), "newer Armada (v9, layout 9)") {
+		t.Errorf("a folder that became newer: %v", err)
+	}
+	if testkit.Exists(role.Dir(root)) || testkit.Exists(filepath.Join(root, folder.Name, "voyages")) {
+		t.Error("something was written in it")
 	}
 }

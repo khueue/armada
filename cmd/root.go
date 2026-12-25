@@ -28,12 +28,14 @@ var rootCmd = &cobra.Command{
 	Short: "armada - a few Claude Code agents per change to a repo",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		root, err := migratedRoot()
+		root, first, err := updatedRoot()
 		if err != nil {
 			return err
 		}
 		inRex := rex.Self() != ""
-		err = ui.Run(root, version.Short(), switches(root), screenLoader(root, inRex, replaced()), screenActions(root, inRex))
+		act := screenActions(root, inRex)
+		act.News = after(first, act.News)
+		err = ui.Run(root, version.Short(), switches(root), screenLoader(root, inRex, replaced()), act)
 		// A repo the user left at the welcome has no panes to close.
 		if !inRex || !hasFleet(root) {
 			return err
@@ -138,7 +140,7 @@ func screenActions(root string, inRex bool) ui.Actions {
 		PauseGovernor: func() (string, error) { return pauseGovernor(root) },
 		EndGovernor:   func() (string, error) { return endGovernor(root) },
 		SetUp: func() (string, error) {
-			_, _, err := update.SetUp(root, version.String())
+			_, err := update.Run(root, version.String(), true)
 			return "The fleet is ready in " + folder.Name + "/. n starts a voyage, and g opens the governor, who starts them on your word.", err
 		},
 		News:    func() (string, error) { return news(root) },
@@ -177,15 +179,33 @@ func repoRoot() (string, error) {
 	return root, update.Check(root)
 }
 
-// migratedRoot is repoRoot for the screen: it moves a folder with an older
-// layout to this build's. "armada init" does that as it sets up.
-func migratedRoot() (string, error) {
-	root, err := mainCheckout()
+// updatedRoot is repoRoot for the screen: it updates the folder first, and
+// returns the news of that, for the screen to show. An update that failed is part
+// of that news where the folder can be used all the same. Where it cannot, as
+// after a move to a new layout that failed, there is no tree to show.
+func updatedRoot() (root string, first func() (string, error), err error) {
+	root, err = mainCheckout()
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	_, err = update.Migrate(root)
-	return root, err
+	line, failed := news(root)
+	if err := update.Check(root); err != nil {
+		if failed != nil {
+			err = failed
+		}
+		return "", nil, err
+	}
+	return root, func() (string, error) { return line, failed }, nil
+}
+
+// after returns a function that is first the first time it is called, and then
+// the other one.
+func after(first, then func() (string, error)) func() (string, error) {
+	return func() (string, error) {
+		now := first
+		first = then
+		return now()
+	}
 }
 
 func mainCheckout() (string, error) {

@@ -151,6 +151,11 @@ func TestFirstRun(t *testing.T) {
 	if err != nil || !fresh.Fresh || fresh.Stale || fresh.Welcome != want || hasFleet(dir) {
 		t.Errorf("a repo without a fleet: %+v, %v", fresh, err)
 	}
+	// Until the user says yes, starting the screen writes nothing.
+	t.Chdir(dir)
+	if root, _, err := updatedRoot(); err != nil || root != dir || hasFleet(dir) {
+		t.Errorf("the start without a fleet: %q, %v", root, err)
+	}
 	// Enter sets the fleet up as armada init does, and says what to do
 	// next. The screen then shows the fleet, with the governor not started.
 	fakeclaude.Install(t)
@@ -193,10 +198,11 @@ func TestScreenInAReadOnlyFolder(t *testing.T) {
 		t.Cleanup(func() { os.Chmod(closed, 0o755) })
 	}
 	t.Chdir(dir)
-	if root, err := migratedRoot(); err != nil || root != dir {
-		t.Errorf("the screen's way in: %q, %v", root, err)
+	root, first, err := updatedRoot()
+	if err != nil || root != dir {
+		t.Fatalf("the screen's way in: %q, %v", root, err)
 	}
-	if _, err := screenActions(dir, false).News(); err == nil {
+	if _, err := first(); err == nil {
 		t.Error("an update that cannot be written: no error")
 	}
 	if fleet, err := screenLoader(dir, false, func() bool { return false })(); err != nil || fleet.Fresh || fleet.Governor == nil {

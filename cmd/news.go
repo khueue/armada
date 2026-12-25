@@ -12,14 +12,11 @@ import (
 	"github.com/khueue/armada/internal/version"
 )
 
-// pending brings the repo's role files up to this build's, and returns
-// what the user has not gone through yet: the last update that changed
-// files, and the files that wait for them, which every run finds again. In
-// a repo without a fleet there is nothing to update.
+// pending updates the repo's folder to this build's, and returns what the user
+// has not gone through yet: the last update that changed files, and the files
+// that wait for them, which every run finds again. In a repo without a fleet
+// there is nothing to update.
 func pending(root string) (unread *update.Report, waiting []update.Entry, err error) {
-	if !hasFleet(root) {
-		return nil, nil, nil
-	}
 	report, err := update.Run(root, version.String(), false)
 	if err != nil || report.SetUp {
 		return nil, nil, err
