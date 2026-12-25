@@ -3,6 +3,7 @@ package folder
 
 import (
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -12,10 +13,17 @@ import (
 const Name = ".armada"
 
 // Internal returns the folder in it that holds what is Armada's own: the
-// records, what the screen remembers, the locks, the defaults the repo has been
-// offered, and the role files as they were before an update.
+// records, what the screen remembers, the locks, the defaults that the role files
+// follow, and the role files as they were before an update.
 func Internal(root string) string {
 	return filepath.Join(root, Name, "internal")
+}
+
+var validID = regexp.MustCompile(`^\d{6}-\d{6}([a-z]|-[0-9a-z]+)?$`)
+
+// IsID says whether the name is one that NewID gives.
+func IsID(name string) bool {
+	return validID.MatchString(name)
 }
 
 // Rel returns the path as it is from the main checkout, for a person or an

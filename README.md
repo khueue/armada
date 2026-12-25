@@ -214,10 +214,12 @@ A file that Armada wrote also has a line `default: <mark>`, which says
 which of Armada's defaults it started from. With a new build, Armada
 replaces a file you never changed with its new default, and merges the new
 default into one you did change. It keeps the files as they were in
-`.armada/internal/updates/`, and the tree says what it did: `u` goes through
-it with Claude, Esc puts it away. A file where your change and the new default
-clash is left as it is, for you and Claude to merge. Take the `default:` line
-out of a file and updates leave it alone.
+`.armada/internal/updates/`, for the last ten updates, and the tree says what it
+did: `u` goes through it with Claude, Esc puts it away. A file where your change
+and the new default clash is left as it is, for you and Claude to merge. Take the
+`default:` line out of a file and updates leave it alone. A new build may also
+move Armada's own files within `.armada/`. The tree says that too, and when it is
+all the news there is only Esc.
 
 `armada role ls` lists the roles. `armada role edit` opens Claude to change
 the roles with you, or to write, rename or remove one.
@@ -247,6 +249,8 @@ Some of this does not work well yet:
   the same update twice, and clash over it in git.
 - In a fresh clone a default role that you deleted comes back, and a role file
   that you changed may wait for you to merge a new default by hand.
+- So may a changed role file that you bring back from another branch or a backup:
+  Armada keeps only the defaults that the files here still follow.
 
 ## Develop
 

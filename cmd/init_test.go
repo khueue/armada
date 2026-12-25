@@ -10,7 +10,9 @@ import (
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakerex"
 	"github.com/khueue/armada/internal/folder"
+	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/testkit"
+	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/update"
 	"github.com/khueue/armada/internal/version"
 )
@@ -111,6 +113,9 @@ func firstLayout(t *testing.T, dir string) {
 	}
 }
 
+// moved is what the news says of the move from the first layout.
+const moved = "This build of Armada moved its own files into .armada/internal/."
+
 func TestOlderLayout(t *testing.T) {
 	dir, worktree := started(t, "one")
 	firstLayout(t, dir)
@@ -124,7 +129,7 @@ func TestOlderLayout(t *testing.T) {
 		t.Error("a command other than init moved the folder")
 	}
 	// init moves it, says so once, and the voyage is as it was.
-	says(t, "Moved .armada to the new layout.\n.armada is ready in "+dir+"\n", dir, "init")
+	says(t, ".armada is ready in "+dir+"\n"+moved+"\n", dir, "init")
 	says(t, ".armada is ready in "+dir+"\n", dir, "init")
 	if !strings.Contains(must(t, dir, "status"), "one") {
 		t.Error("the voyage is gone")
@@ -132,11 +137,100 @@ func TestOlderLayout(t *testing.T) {
 	// The screen takes the same path, also from a voyage's worktree.
 	firstLayout(t, dir)
 	t.Chdir(worktree)
-	if root, err := migratedRoot(); err != nil || root != dir {
-		t.Errorf("the screen's way in: %q, %v", root, err)
+	root, first, err := updatedRoot()
+	if err != nil || root != dir {
+		t.Fatalf("the screen's way in: %q, %v", root, err)
 	}
 	if _, err := repoRoot(); err != nil {
 		t.Errorf("after it: %v", err)
+	}
+	// Its first news is of that update, and the next are asked for anew.
+	asked := 0
+	told := after(first, func() (ui.News, error) { asked++; return ui.News{Line: "anew"}, nil })
+	if got, err := told(); err != nil || got != (ui.News{Line: moved}) || asked != 0 {
+		t.Errorf("the first news: %+v, %v, asked for %d times", got, err, asked)
+	}
+	for want := 1; want < 3; want++ {
+		if got, err := told(); err != nil || got.Line != "anew" || asked != want {
+			t.Errorf("the next news: %+v, %v, asked for %d times", got, err, asked)
+		}
+	}
+
+	// A move that fails leaves nothing to show: the screen stops with what
+	// went wrong, and not with what an agent would be told.
+	firstLayout(t, dir)
+	inTheWay := filepath.Join(dir, folder.Name, "internal", "governor.json", "x")
+	testkit.Write(t, filepath.Join(dir, folder.Name, "governor.json"), "{}")
+	testkit.Write(t, inTheWay, "")
+	if _, _, err := updatedRoot(); err == nil || !strings.Contains(err.Error(), "moving .armada from layout 1") {
+		t.Errorf("a move that fails: %v", err)
+	}
+	if err := os.RemoveAll(filepath.Dir(inTheWay)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := updatedRoot(); err != nil {
+		t.Errorf("once it can: %v", err)
+	}
+}
+
+// A move alone is news to hide, and nothing to go through with Claude. With a role
+// file that changed or waits there is, and Claude is told of the move too.
+func TestNewsOfAMove(t *testing.T) {
+	dir := testkit.Repo(t)
+	must(t, dir, "init")
+	firstLayout(t, dir)
+	act := screenActions(dir, false)
+	if got, err := act.News(); err != nil || got != (ui.News{Line: moved}) {
+		t.Fatalf("a move alone: %+v, %v", got, err)
+	}
+	if _, err := act.Discuss(); err == nil || !strings.Contains(err.Error(), "nothing to go through") {
+		t.Errorf("a session on a move alone: %v", err)
+	}
+	// A file that waits, and then one that changed, with the move unread.
+	testkit.Write(t, role.File(dir, "governor"), "---\ndescription: Theirs.\ndefault: 0123456789ab\n---\n\nGovern.\n")
+	if got, err := act.News(); err != nil || !got.Discuss || got.Line != moved+" governor.md is marked with a default this repo has no copy of." {
+		t.Errorf("a file that waits: %+v, %v", got, err)
+	}
+	if session, err := act.Discuss(); err != nil || !strings.Contains(session.Args[1], "\nWhat the build did: "+moved+"\n\nThese files wait for us") {
+		t.Errorf("the session on it: %v", err)
+	}
+	earlier(t, dir, "admiral", nil)
+	did := moved + " This build of Armada replaced admiral.md with its new default."
+	if got, err := act.News(); err != nil || !got.Discuss || !strings.HasPrefix(got.Line, did) {
+		t.Errorf("a file that changed: %+v, %v", got, err)
+	}
+	if session, err := act.Discuss(); err != nil || !strings.Contains(session.Args[1], "\nWhat the build did: "+did+" The files as they were are in ") {
+		t.Errorf("the session on that: %v", err)
+	}
+	// Esc puts all of it away.
+	if err := act.Read(); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := act.News(); err != nil || strings.Contains(got.Line, "moved") {
+		t.Errorf("after reading: %+v, %v", got, err)
+	}
+
+	// init says the same line, and names u and the files kept only when role
+	// files are in it. One that cannot go on after the move says the move.
+	firstLayout(t, dir)
+	file := role.File(dir, "admiral")
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	testkit.Write(t, filepath.Join(file, "x"), "in the way")
+	if out, err := armada(t, dir, "init"); err == nil || out != moved+"\n" {
+		t.Errorf("init that fails after the move: %q, %v", out, err)
+	}
+	if err := os.RemoveAll(file); err != nil {
+		t.Fatal(err)
+	}
+	// A folder without role files is set up, and the move is said there too.
+	firstLayout(t, dir)
+	if err := os.RemoveAll(role.Dir(dir)); err != nil {
+		t.Fatal(err)
+	}
+	if out := must(t, dir, "init"); !strings.HasPrefix(out, ".armada is ready in "+dir+"\n"+moved+"\nRoles written to ") {
+		t.Errorf("init of a moved folder without roles: %q", out)
 	}
 }
 

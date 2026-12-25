@@ -203,7 +203,7 @@ func (m *Model) footer(explain bool) string {
 	}
 	// Esc quits too, when it has nothing to clear or hide first.
 	quit := "q/esc quit"
-	if !m.fresh && (m.said != "" || m.filter != "" || m.news != "") {
+	if !m.fresh && (m.said != "" || m.filter != "" || m.news.Line != "") {
 		quit = "q quit"
 	}
 	// The keys stand in groups, a line each with its label: getting around,
@@ -241,10 +241,14 @@ func (m *Model) footer(explain bool) string {
 	if m.said != "" {
 		lines = slices.Insert(lines, 0, m.outcome(), "")
 	}
-	// What a new build did to the role files stands over that, until the
-	// user has gone through it or put it away.
-	if m.news != "" && !m.fresh {
-		lines = slices.Insert(lines, 0, wide.Render(m.news), dimStyle.Render("u goes through it with Claude · esc hides this"), "")
+	// What a new build did to the folder stands over that, until the user has
+	// gone through it or put it away.
+	if m.news.Line != "" && !m.fresh {
+		hint := "esc hides this"
+		if m.news.Discuss {
+			hint = "u goes through it with Claude · " + hint
+		}
+		lines = slices.Insert(lines, 0, wide.Render(m.news.Line), dimStyle.Render(hint), "")
 	}
 	// The screen keeps running the build it was started from.
 	if m.stale {

@@ -830,8 +830,8 @@ front:
 
 They start in one column, after the longest label, and a group that is too
 long for the pane wraps within itself, under its first key. While the screen
-has news of an update, `u` goes through it with Claude and Esc puts it away,
-see Updates.
+has news of an update, `u` goes through it with Claude, unless it is of a move
+alone, and Esc puts it away, see Updates.
 
 `n` starts a voyage at once, from the default base, without a name and with no
 letter for the admiral: it asks for nothing, as the admiral names the voyage
@@ -1092,10 +1092,12 @@ has the mark as its hash is one nobody changed. A file without the line is
 the user's alone, by writing it themselves or by taking the line out, and
 no update touches it.
 
-**The kept defaults.** Every default a repo has been offered is kept in
-`.armada/internal/defaults/roles/<mark>.md`, as Armada had it. That is what a
-changed file is compared with. `armada.json` lists, per role Armada comes with,
-the marks of the defaults the repo has been offered, oldest first.
+**The kept defaults.** The defaults a repo has been offered are kept in
+`.armada/internal/defaults/roles/<mark>.md`, as Armada had them, for as long as
+something needs them, see Clearing out below. That is what a changed file is
+compared with. `armada.json` lists, per role Armada comes with, the marks of all
+the defaults the repo has been offered, oldest first, also of those that are
+gone: that tells an older build from a newer one.
 
 **What an update does**, to the file of each role the build comes with:
 
@@ -1118,56 +1120,137 @@ than one that has been there. It leaves that role's file alone, so going
 back to an older build undoes nothing. The price is that a default changed
 back to an earlier wording does not reach a repo that has had both.
 
-**When.** The screen updates when it starts, before its first load, and `armada
-init` updates when it is run. No other command does, so no agent changes a role
-file by calling Armada. For the agents that run, an update is as any change to
-a role's file, see Roles. One at a time sets a repo up, moves its folder to a
-new layout, updates it or notes that the news is read: when the screen and
+**One pass.** All that a new build brings to a repo comes in one pass, the
+upgrader. It moves the folder to the build's layout, see The layout below, sets
+the repo up or updates its role files, and last clears out what is no longer
+needed. The screen and `armada init` both run it, and there is no other way in.
+
+**When.** The screen updates when it starts, before it draws, and again when `u`
+is pressed and when that session ends, see The news. `armada init` updates when
+it is run. No other command does, so no agent changes a role file by calling
+Armada. For the agents that run, an update is as any change to a role's file,
+see Roles. The two differ in what the user has asked for. `armada init`, and
+Enter on the screen's welcome, make the folder in a repo without one, and write
+a default role again that the user deleted. The screen by itself does neither:
+in a repo without a fleet it writes nothing.
+
+One at a time runs the pass or notes that the news is read: when the screen and
 `armada init` start at the same moment, one waits for the other and goes on from
-what that one wrote. When the update fails, as in a folder that cannot be
-written, the screen shows the tree all the same, with the error under it.
+what that one wrote. When the pass fails in a folder that has the build's
+layout, as in one that cannot be written, the screen shows the tree all the
+same, with the error under it and with the news. That is what `armada.json`
+holds, and the files that wait as far as the pass got: it takes the roles by
+name, so one that it cannot read hides those after it that wait, and when it
+fails before the role files none is named. When a move to a new layout fails,
+the folder cannot be read, and the screen stops with the error.
 
 **What is kept.** An update keeps the files it changes, as they were, in
 `.armada/internal/updates/<id>/before/`. `<id>` is the time, as a voyage's. What
 it did to each file, with the marks of the defaults, is in `armada.json` until
-the user has read the news.
+the user has read the news, or a later update has changed files. The newest ten
+updates have their files kept. An update that fails at one role stops there, and
+notes and keeps what it did before that in the same way: the next one finds those
+files up to date, and does the rest.
 
-**The news.** `armada.json` holds the last update that changed files until the
-user has read it. While it does, and while a file waits, the screen says in a
-line over its keys what the build did, such as "This build of Armada replaced
-admiral.md with its new default and merged a new default into surveyor.md."
-Of a role new to the repo it says that it wrote the file: "This build of
-Armada wrote lookout.md, scribe.md, swabbie.md and watch.md." `u`
-opens Claude Code in the screen's terminal, in the main checkout, to go through
-it: what is new in each default, whether a merged file still reads well, the
-files that wait, which it merges with the user, which files have a section on
-letters besides the one Armada adds, and whether the governor follows an old
-guide. It changes a role file only with the user's yes. When it ends the news
-is read, and the screen says only what still waits. Esc puts the news away
-without the session, and reads it too. The session is on offer after every
-update that changed a guide, also one that went without a hitch: it is how the
-user learns what changed. From a shell, `armada init` says the same line and
-where the old files are.
+A role file is replaced in one step, so it is whole whatever happens, with the
+old text or the new, and keeps the mode it had. One that is read-only is updated
+like any other: it is a file without a mark that updates leave alone. One that is
+a link stays a link, and the file behind it is replaced. When a file cannot be
+replaced, the copy just made of it is removed again, so an update that keeps
+failing does not push the real ones out of the ten.
+
+**Clearing out.** Every pass ends by removing what earlier builds left and
+nothing needs any more. It says nothing of it, as there is nothing for the user
+to do. Git ignores the folder, so what is removed is gone for good.
+
+- Of `updates/`, the newest ten stay, whatever their age. The one that the
+  unread news names stays too, also as an eleventh.
+- A kept default stays when it is the build's own for a role, when a file in
+  `roles/` is marked with it, also one that waits for the user, when the unread
+  news names it, or when a file in the `before/` of an update that stays is
+  marked with it.
+
+It takes only what Armada made, by name: in `updates/` the folders named as an
+update's id, and in `defaults/roles/` the files named as a mark. Anything else
+stays, and does not count towards the ten. It finds all that is needed before it
+removes anything, and when it cannot read a role file, a file in a `before/` or
+the record, it removes nothing. Nor does it run when a move or the update of the
+role files has failed. When it fails itself, that is an error of the pass, and
+the next one tries again.
+
+One loss comes with it. A changed role file that comes back from outside
+`roles/`, such as from another branch, a clone or a backup, may find that its
+default is gone. It is then left as it is and waits for the user, as a file from
+another repo does.
+
+**The news.** `armada.json` holds one report of what the user has not read: every
+move to a new layout, and the last update that changed role files. While it
+does, and while a file waits, the screen says in a line over its keys what the
+build did, such as "This build of Armada replaced admiral.md with its new
+default and merged a new default into surveyor.md." Of a role new to the repo it
+says that it wrote the file: "This build of Armada wrote lookout.md, scribe.md,
+swabbie.md and watch.md." A move opens the line: "This build of Armada moved its
+own files into .armada/internal/." A later update that changes role files takes
+the place of the one before it in the report, and the moves stay.
+
+`u` opens Claude Code in the screen's terminal, in the main checkout, to go
+through it: what is new in each default, whether a merged file still reads well,
+the files that wait, which it merges with the user, which files have a section
+on letters besides the one Armada adds, and whether the governor follows an old
+guide. It changes a role file only with the user's yes. When it ends the news is
+read, and the screen says only what still waits. Esc puts the news away without
+the session, and reads it too. The session is on offer after every update that
+changed a guide, also one that went without a hitch: it is how the user learns
+what changed. It is about the role files, and is told of a move that is in the
+same news. News of a move alone has nothing to go through: the screen offers Esc
+and not `u`, and `u` does nothing. After a pass that failed, `u` is on as it is
+without the error, for the news that is shown. When the news cannot be noted as
+read after the session, it stays. From a shell, `armada init` says in the same
+line what it did, and where the old files are. When the pass fails it says what
+was done before that, and then the error.
 
 **A first set-up is no update.** A repo that gets its role files for the first
-time has no news, and the screen offers no session, see A first run.
+time has no news of them, and the screen offers no session, see A first run.
 
 **The layout.** `armada.json` also holds the layout of `.armada/`, a
 number that goes up when a build must change what is there. It is 2 now, as
 under State. Every command checks it, and stops in a folder with a higher
 number than it knows, naming the build that wrote it, and writes nothing there.
+In a folder with a lower number the screen and `armada init` move it to the new
+layout before anything else they do, and it is in the news. Every other command
+stops, and says that the user must start one of the two: an agent has no part in
+it.
 
-The first layout had no `internal/`: `armada.json`, `governor.json`, `locks/`,
-`defaults/` and `updates/` stood at the top. A folder is of that layout when
-its record stands there and `internal/` has none. The screen and `armada init`
-move such a folder to the new layout before anything else they do. `armada
-init` says so, and the screen does it without a word. Every other command stops,
-and says that the user must start one of the two: an agent has no part in it.
+The move goes in steps, one from each layout to the next, in a table in
+`internal/update/steps.go`. The build's layout is the one that the last step
+ends on, so the number cannot go up without a step. The pass runs the step for
+the folder's number, reads the number again, and goes on until it is the
+build's. A step that does not raise it by one is an error. The rules for a step:
 
-The move takes what Armada made, by name, and leaves anything else where it is.
-It writes `.armada/.gitignore` when there is none. Each of its steps can be done
-twice, and the record moves last, so one that was cut short is finished by the
-next.
+- It can be done twice, and writes its own next number last. So a move that was
+  cut short is finished by the next pass, from the last step that ended.
+- It has a sentence for the news, which it puts in the report in the same write
+  as its number.
+- It takes what Armada made, by name, and leaves anything else where it is. A
+  file of the user's that it overwrites or removes it keeps first, as an update
+  keeps a role file. No step has needed that yet.
+- It leaves `voyages/` and `roles/` alone, and the lock for updates where it is.
+  Agents run in the worktrees and read their letters while it is done.
+- It names the paths and the number of its own two layouts itself, and asks
+  nothing of the code for the newest one. It changes `armada.json` without
+  reading it as that code does, and what it does not know there stays.
+
+For the same reason a build reads only the number, and the name of the build
+that wrote it, until the folder has the build's own layout. Those two are in
+`armada.json` in every layout.
+
+**From layout 1 to 2.** The first layout had no `internal/`: `armada.json`,
+`governor.json`, `locks/`, `defaults/` and `updates/` stood at the top. A folder
+is of that layout when its record stands there and `internal/` has none,
+whatever number it holds. The step moves those into `internal/`, the record
+last, but for two: what `defaults/` held goes to `internal/defaults/roles/`, and
+`locks/` is removed, as locks are made anew. It writes `.armada/.gitignore` when
+there is none.
 
 ## Commands
 
@@ -1216,16 +1299,16 @@ status`, `new`, `pause`, `archive`, `resume` and `forget`.
   roles/
     <role>.md         # a role: settings on top, its guide below
   internal/           # Armada's own: nothing in it is for the user to edit
-    armada.json       # the layout, the defaults offered, and the update not read yet
+    armada.json       # the layout, the defaults offered, the news not read
     governor.json     # the governor's session id and the guide it has read
     screen.json       # whether the screen lists the keys and shows the details
     locks/            # the governor's lock, and the one for updates
     defaults/
       roles/
-        <mark>.md     # every default the repo has been offered, as Armada had it
+        <mark>.md     # a default that something here follows, as Armada had it
     updates/
       <id>/
-        before/       # the role files an update changed, as they were
+        before/       # the role files it changed, as they were
   voyages/
     <id>/
       voyage.json     # the voyage: name, branch, base, worktree, agents
@@ -1395,12 +1478,13 @@ few that belong together, and `internal/`:
 - `internal/ui`: the screen (Bubble Tea, Lip Gloss).
 - `internal/role`: role files, and the ones Armada comes with, embedded.
 - `internal/version`: the build's version, from Go's build info.
-- `internal/update`: bringing a repo's role files up to a build's defaults,
-  the move from an older layout, and the folder's record, `armada.json`.
+- `internal/update`: the upgrader, which brings a repo's folder up to a build:
+  the steps from an older layout, the role files and the clearing out. The
+  folder's record, `armada.json`.
 - `internal/folder`: the name of the folder a repo keeps its fleet in and of
   Armada's own folder there, the ids of what is in it, and paths as they are
   from the main checkout.
-- `internal/atomicfile`: replacing a file in one step.
+- `internal/atomicfile`: replacing a file in one step, with its mode kept.
 - `internal/lock`: the locks that have commands take turns.
 - `internal/jsonfmt`: the format of the JSON that Armada writes, and the
   lenient reading of what other tools write.
@@ -1426,8 +1510,6 @@ What a change keeps in step with itself, and the checks it passes, is in
 
 - Agents that outlive a voyage, with a memory of their own. The governor is
   long-lived, and knows only its guide and its conversation.
-- Clearing out old updates and defaults: `updates/` and `defaults/` in
-  `.armada/internal/` only grow, by a few small files per build.
 - Beads, or any tracker, in place of the letters.
 - Agents that are not Claude Code sessions.
 - Claude Code's own messages between sessions in place of letters: they go by
@@ -1521,15 +1603,6 @@ Follow-ups:
   and the admiral checks `armada status` itself. A way to leave a waiting
   watch out of what counts as at work would settle that, and let
   `armada pause --idle` pause the voyage.
-- **An upgrader:** the one change of layout so far is one function, see The
-  layout under Updates. The next one makes it numbered steps from each layout
-  of `.armada/` to the next, run in order, each safe to run twice, keeping what
-  it changes as an update keeps role files, and told in the news. A step never
-  moves what a running session holds, such as a worktree an agent was started
-  in. Today's function asks the live code where the record and the defaults go,
-  and writes the live layout number, which is right while there is one move. When
-  a layout 3 comes, that first step must get layout 2's paths and number written
-  out.
 - **Checked-in roles:** a user can check `roles/` in, see State. Open is:
   - Which copy is read, once each worktree has one: today it is the main
     checkout's, whatever the voyage's branch has.
