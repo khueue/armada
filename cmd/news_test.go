@@ -10,6 +10,7 @@ import (
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/testkit"
+	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/update"
 )
 
@@ -49,14 +50,14 @@ func TestUpdate(t *testing.T) {
 	// A repo without a fleet has no news, and a fresh set-up is none.
 	dir := testkit.Repo(t)
 	act := screenActions(dir, false)
-	if line, err := act.News(); err != nil || line != "" || hasFleet(dir) {
-		t.Errorf("news without a fleet: %q, %v", line, err)
+	if got, err := act.News(); err != nil || got != (ui.News{}) || hasFleet(dir) {
+		t.Errorf("news without a fleet: %+v, %v", got, err)
 	}
 	if out, err := armada(t, dir, "init"); err != nil || !strings.HasSuffix(out, "Roles written to .armada/roles: admiral, governor, lookout, mutineer, scribe, shipwright, surveyor, swabbie, watch\n") {
 		t.Fatalf("init: %q, %v", out, err)
 	}
-	if line, err := act.News(); err != nil || line != "" {
-		t.Errorf("news after a set-up: %q, %v", line, err)
+	if got, err := act.News(); err != nil || got != (ui.News{}) {
+		t.Errorf("news after a set-up: %+v, %v", got, err)
 	}
 	if _, err := act.Discuss(); err == nil || !strings.Contains(err.Error(), "nothing to go through") {
 		t.Errorf("a session with nothing to go through: %v", err)
@@ -79,10 +80,10 @@ func TestUpdate(t *testing.T) {
 	}
 	// The screen updates the files when it starts, and says what it did
 	// and what waits, with a session on offer.
-	line, err := act.News()
+	got, err := act.News()
 	want := "This build of Armada replaced admiral.md with its new default. surveyor.md has a new default that does not merge with your changes."
-	if err != nil || line != want {
-		t.Fatalf("news: %q, %v", line, err)
+	if err != nil || got != (ui.News{Line: want, Discuss: true}) {
+		t.Fatalf("news: %+v, %v", got, err)
 	}
 	fresh, _ := role.Default("admiral")
 	if data := testkit.Read(t, role.File(dir, "admiral")); data != role.Mark(fresh) {
@@ -114,9 +115,9 @@ func TestUpdate(t *testing.T) {
 	if err := act.Read(); err != nil {
 		t.Fatal(err)
 	}
-	line, err = act.News()
-	if err != nil || line != "surveyor.md has a new default that does not merge with your changes." {
-		t.Errorf("news after reading: %q, %v", line, err)
+	got, err = act.News()
+	if err != nil || got != (ui.News{Line: "surveyor.md has a new default that does not merge with your changes.", Discuss: true}) {
+		t.Errorf("news after reading: %+v, %v", got, err)
 	}
 	if session, err := act.Discuss(); err != nil || strings.Contains(session.Args[1], "What the build did") || !strings.Contains(session.Args[1], "These files wait for us") {
 		t.Errorf("a session on what waits: %v", err)

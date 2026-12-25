@@ -95,7 +95,7 @@ func TestManyAtOnce(t *testing.T) {
 				}
 				mu.Lock()
 				defer mu.Unlock()
-				if old.Moved {
+				if len(old.Moves) > 0 {
 					moves++
 				}
 				if report.SetUp {
@@ -108,7 +108,7 @@ func TestManyAtOnce(t *testing.T) {
 			t.Errorf("%d moved the folder and %d set one up", moves, setUps)
 		}
 		rec, has, err := Load(root)
-		if err != nil || !has || rec.Unread == nil || !strings.Contains(Line(rec.Unread.Entries), "replaced governor.md") {
+		if err != nil || !has || rec.Unread == nil || !strings.HasPrefix(rec.Unread.Line(), intoInternalSaid+" ") || !strings.Contains(rec.Unread.Line(), "replaced governor.md") {
 			t.Errorf("the record: %+v, %v", rec, err)
 		}
 		if rec, has, err := Load(fresh); err != nil || !has || rec.Unread != nil || len(rec.Defaults) != len(role.Defaults()) {

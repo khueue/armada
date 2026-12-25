@@ -8,37 +8,39 @@ import (
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/role"
+	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/update"
 	"github.com/khueue/armada/internal/version"
 )
 
 // pending updates the repo's folder to this build's, and returns what the user
-// has not gone through yet: the last update that changed files, and the files
-// that wait for them, which every run finds again. In a repo without a fleet
-// there is nothing to update.
-func pending(root string) (unread *update.Report, waiting []update.Entry, err error) {
+// has not gone through yet: the moves to a new layout with the last update that
+// changed files, and the files that wait for them, which every run finds again.
+// In a repo without a fleet there is nothing to update.
+func pending(root string) (unread update.Report, waiting []update.Entry, err error) {
 	report, err := update.Run(root, version.String(), false)
-	if err != nil || report.SetUp {
-		return nil, nil, err
+	if err != nil {
+		return update.Report{}, nil, err
 	}
 	rec, _, err := update.Load(root)
 	if err != nil {
-		return nil, nil, err
+		return update.Report{}, nil, err
 	}
-	return rec.Unread, report.Waiting(), nil
+	if rec.Unread != nil {
+		unread = *rec.Unread
+	}
+	return unread, report.Waiting(), nil
 }
 
-// news is the screen's line on what this build did to the role files and
-// what waits there for the user, or "" for nothing.
-func news(root string) (string, error) {
-	unread, waiting, err := pending(root)
+// news is what the screen tells of what this build did to the folder and of what
+// waits there for the user. Only role files are something to go through.
+func news(root string) (ui.News, error) {
+	report, waiting, err := pending(root)
 	if err != nil {
-		return "", err
+		return ui.News{}, err
 	}
-	if unread != nil {
-		waiting = append(unread.Entries, waiting...)
-	}
-	return update.Line(waiting), nil
+	report.Entries = append(report.Entries, waiting...)
+	return ui.News{Line: report.Line(), Discuss: len(report.Entries) > 0}, nil
 }
 
 // updateSession returns the Claude Code session that goes through an
@@ -49,14 +51,14 @@ func updateSession(root string) (*exec.Cmd, error) {
 	if err != nil {
 		return nil, err
 	}
-	if unread == nil && len(waiting) == 0 {
+	if len(unread.Entries) == 0 && len(waiting) == 0 {
 		return nil, fmt.Errorf("the role files have nothing to go through")
 	}
 	return claude.Interactive(root, updateBrief(root, unread, waiting)), nil
 }
 
 // updateBrief is what the session is told.
-func updateBrief(root string, unread *update.Report, waiting []update.Entry) string {
+func updateBrief(root string, unread update.Report, waiting []update.Entry) string {
 	rel := func(path string) string { return folder.Rel(root, path) }
 	roles := role.Folder
 	var b strings.Builder
@@ -64,12 +66,15 @@ func updateBrief(root string, unread *update.Report, waiting []update.Entry) str
 
 Armada runs a few Claude Code agents per change to a repo. A role is one file in %s: settings on top between two lines of "---", and below them the role's guide, which its agent reads when it starts. Armada comes with a default for some roles. A file that started as a default carries the line "default: <mark>" among its settings: the mark of the default it started from. Every default this repo has had is kept in %s, as <mark>.md. With a new build, a file that nobody changed is replaced by its new default, and one that I changed has the new default's changes merged into it.
 `, roles, rel(update.DefaultsDir(root)))
-	if unread != nil {
-		fmt.Fprintf(&b, "\nWhat the build did: %s", update.Line(unread.Entries))
+	if line := unread.Line(); line != "" {
+		fmt.Fprintf(&b, "\nWhat the build did: %s", line)
 		if unread.ID != "" {
 			fmt.Fprintf(&b, " The files as they were are in %s.", rel(update.Before(root, unread.ID)))
 		}
-		b.WriteString("\n\n")
+		b.WriteString("\n")
+		if len(unread.Entries) > 0 {
+			b.WriteString("\n")
+		}
 		for _, e := range unread.Entries {
 			fmt.Fprintf(&b, "- %s: its default is now %s.", rel(role.File(root, e.Role)), rel(update.Original(root, e.To)))
 			if e.From != "" {

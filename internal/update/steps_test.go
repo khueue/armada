@@ -17,6 +17,9 @@ import (
 	"github.com/khueue/armada/internal/testkit"
 )
 
+// intoInternalSaid is what the step from layout 1 to 2 says in the news.
+const intoInternalSaid = "This build of Armada moved its own files into .armada/internal/."
+
 // first makes a folder of the first layout, with one thing that Armada did
 // not make, and returns the repo's root.
 func first(t *testing.T) string {
@@ -60,7 +63,7 @@ func inInternal(t *testing.T, root string) {
 		}
 	}
 	rec, has, err := Load(root)
-	if err != nil || !has || rec.Layout != Layout || rec.Version != "v1" || len(rec.Defaults["admiral"]) != 1 || rec.Unread == nil || rec.Unread.ID != "x" {
+	if err != nil || !has || rec.Layout != Layout || rec.Version != "v1" || len(rec.Defaults["admiral"]) != 1 || rec.Unread == nil || rec.Unread.ID != "x" || !slices.Equal(rec.Unread.Moves, []string{intoInternalSaid}) {
 		t.Errorf("the record: %+v, %v, %v", rec, has, err)
 	}
 	if err := Check(root); err != nil {
@@ -77,15 +80,15 @@ func TestIntoInternal(t *testing.T) {
 	if _, _, err := Load(root); err == nil || !strings.Contains(err.Error(), "older layout") {
 		t.Errorf("the first layout's record: %v", err)
 	}
-	if moved, err := climb(root, steps); err != nil || !moved {
-		t.Fatalf("climb: %v, %v", moved, err)
+	if moves, err := climb(root, steps); err != nil || !slices.Equal(moves, []string{intoInternalSaid}) {
+		t.Fatalf("climb: %v, %v", moves, err)
 	}
 	inInternal(t, root)
-	if moved, err := climb(root, steps); err != nil || moved {
-		t.Errorf("again: %v, %v", moved, err)
+	if moves, err := climb(root, steps); err != nil || len(moves) > 0 {
+		t.Errorf("again: %v, %v", moves, err)
 	}
 	// The step itself can be done twice too.
-	if err := intoInternal(filepath.Join(root, folder.Name)); err != nil {
+	if err := intoInternal(filepath.Join(root, folder.Name), intoInternalSaid); err != nil {
 		t.Errorf("the step again: %v", err)
 	}
 	inInternal(t, root)
@@ -97,7 +100,7 @@ func TestIntoInternal(t *testing.T) {
 	if _, err := climb(broken, steps); err == nil || !strings.Contains(err.Error(), record) {
 		t.Errorf("a broken record: %v", err)
 	}
-	if err := raise(record, 2); err == nil || testkit.Read(t, record) != "{" {
+	if err := raise(record, 2, "x"); err == nil || testkit.Read(t, record) != "{" {
 		t.Errorf("raising a broken record: %v", err)
 	}
 }
@@ -105,15 +108,15 @@ func TestIntoInternal(t *testing.T) {
 // What the step does not know in the record stays in it, whatever its type.
 func TestAStepLeavesTheRestOfTheRecord(t *testing.T) {
 	root := first(t)
-	testkit.Write(t, filepath.Join(root, folder.Name, "armada.json"), `{"layout": 1, "version": "v1", "defaults": "none", "later": {"b": [1.50, null], "a": "<"}}`)
-	if moved, err := climb(root, steps); err != nil || !moved {
-		t.Fatalf("climb: %v, %v", moved, err)
+	testkit.Write(t, filepath.Join(root, folder.Name, "armada.json"), `{"layout": 1, "version": "v1", "defaults": "none", "later": {"b": [1.50, null], "a": "<"}, "unread": {"id": "x", "entries": 7}}`)
+	if moves, err := climb(root, steps); err != nil || len(moves) == 0 {
+		t.Fatalf("climb: %v, %v", moves, err)
 	}
 	var got map[string]jsontext.Value
 	if err := json.Unmarshal([]byte(testkit.Read(t, recordFile(root))), &got); err != nil {
 		t.Fatal(err)
 	}
-	for key, want := range map[string]string{"layout": "2", "version": `"v1"`, "defaults": `"none"`, "later": `{"b":[1.50,null],"a":"<"}`} {
+	for key, want := range map[string]string{"layout": "2", "version": `"v1"`, "defaults": `"none"`, "later": `{"b":[1.50,null],"a":"<"}`, "unread": `{"entries":7,"id":"x","moves":["` + intoInternalSaid + `"]}`} {
 		value := got[key]
 		if err := value.Compact(); err != nil || string(value) != want {
 			t.Errorf("%s: %s, %v, want %s", key, value, err, want)
@@ -163,7 +166,9 @@ func TestIntoInternalCutShort(t *testing.T) {
 			}
 		},
 		"before the record moved": func(t *testing.T, root string) {
-			testkit.Write(t, top(root, "armada.json"), strings.Replace(testkit.Read(t, top(root, "armada.json")), `"layout": 1`, `"layout": 2`, 1))
+			if err := raise(top(root, "armada.json"), 2, intoInternalSaid); err != nil {
+				t.Fatal(err)
+			}
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -172,8 +177,8 @@ func TestIntoInternalCutShort(t *testing.T) {
 			if err := Check(root); err == nil {
 				t.Error("a folder that is moved in part is not refused")
 			}
-			if moved, err := climb(root, steps); err != nil || !moved {
-				t.Fatalf("climb: %v, %v", moved, err)
+			if moves, err := climb(root, steps); err != nil || len(moves) == 0 {
+				t.Fatalf("climb: %v, %v", moves, err)
 			}
 			inInternal(t, root)
 		})
@@ -186,8 +191,8 @@ func TestIntoInternalCutShort(t *testing.T) {
 		t.Error("a file where internal/ goes: no error")
 	}
 	os.Remove(folder.Internal(root))
-	if moved, err := climb(root, steps); err != nil || !moved {
-		t.Errorf("once it can: %v, %v", moved, err)
+	if moves, err := climb(root, steps); err != nil || len(moves) == 0 {
+		t.Errorf("once it can: %v, %v", moves, err)
 	}
 	inInternal(t, root)
 }
@@ -265,8 +270,8 @@ func TestStepsLeaveRunningSessionsAlone(t *testing.T) {
 	}
 	voyages, roles := tree(t, filepath.Join(top, "voyages")), tree(t, filepath.Join(top, "roles"))
 
-	if moved, err := climb(root, steps); err != nil || !moved {
-		t.Fatalf("climb: %v, %v", moved, err)
+	if moves, err := climb(root, steps); err != nil || len(moves) == 0 {
+		t.Fatalf("climb: %v, %v", moves, err)
 	}
 	if !maps.Equal(tree(t, filepath.Join(top, "voyages")), voyages) || !maps.Equal(tree(t, filepath.Join(top, "roles")), roles) {
 		t.Error("a step changed voyages/ or roles/")
@@ -283,12 +288,12 @@ func TestClimb(t *testing.T) {
 	var taken []int
 	var fails error // what the step from layout 2 ends on
 	raises := func(from int) step {
-		return step{from: from, take: func(top string) error {
+		return step{from: from, said: fmt.Sprintf("Left %d.", from), take: func(top, said string) error {
 			taken = append(taken, from)
 			if from == 2 && fails != nil {
 				return fails
 			}
-			return raise(filepath.Join(top, "internal", "armada.json"), from+1)
+			return raise(filepath.Join(top, "internal", "armada.json"), from+1, said)
 		}}
 	}
 	table := []step{raises(1), raises(2), raises(3)}
@@ -310,39 +315,62 @@ func TestClimb(t *testing.T) {
 	// In order from the first, from the middle, and not at all from the end.
 	for from, want := range map[int][]int{1: {1, 2, 3}, 3: {3}, 4: nil} {
 		root := at(from)
-		if moved, err := climb(root, table); err != nil || moved != (from < 4) {
-			t.Errorf("from %d: %v, %v", from, moved, err)
+		moves, err := climb(root, table)
+		if err != nil || len(moves) != len(want) {
+			t.Errorf("from %d: %v, %v", from, moves, err)
 		}
 		ends(root, 4, want...)
+		// What each said is in the news, in order.
+		var rec struct {
+			Unread struct{ Moves []string }
+		}
+		if err := json.Unmarshal([]byte(testkit.Read(t, recordFile(root))), &rec, json.MatchCaseInsensitiveNames(true)); err != nil || !slices.Equal(rec.Unread.Moves, moves) {
+			t.Errorf("the news from %d: %v, %v, want %v", from, rec.Unread.Moves, err, moves)
+		}
 	}
 
 	// Cut short between two steps, it goes on from the last that finished.
 	root := at(1)
 	fails = errors.New("disk full")
-	if moved, err := climb(root, table); !moved || !errors.Is(err, fails) || !strings.Contains(err.Error(), "from layout 2") {
-		t.Errorf("a step that fails: %v, %v", moved, err)
+	if moves, err := climb(root, table); len(moves) == 0 || !errors.Is(err, fails) || !strings.Contains(err.Error(), "from layout 2") {
+		t.Errorf("a step that fails: %v, %v", moves, err)
 	}
 	ends(root, 2, 1, 2)
 	fails, taken = nil, nil
-	if moved, err := climb(root, table); err != nil || !moved {
-		t.Errorf("after it: %v, %v", moved, err)
+	if moves, err := climb(root, table); err != nil || len(moves) == 0 {
+		t.Errorf("after it: %v, %v", moves, err)
 	}
 	ends(root, 4, 2, 3)
 
 	// A step that does not raise the number, or raises it by more than one, is
 	// an error, and so is a number that no step starts from.
-	for name, take := range map[string]func(top string) error{
-		"stays": func(string) error { return nil },
-		"skips": func(top string) error { return raise(filepath.Join(top, "internal", "armada.json"), 3) },
-		"breaks": func(top string) error {
+	for name, take := range map[string]func(top, said string) error{
+		"stays": func(string, string) error { return nil },
+		"skips": func(top, said string) error { return raise(filepath.Join(top, "internal", "armada.json"), 3, said) },
+		"breaks": func(top, _ string) error {
 			return os.WriteFile(filepath.Join(top, "internal", "armada.json"), []byte("{"), 0o644)
 		},
 	} {
-		if moved, err := climb(at(1), []step{{from: 1, take: take}, raises(2)}); err == nil || moved || len(taken) > 0 {
-			t.Errorf("a step that %s: %v, %v, then %v", name, moved, err, taken)
+		if moves, err := climb(at(1), []step{{from: 1, take: take}, raises(2)}); err == nil || len(moves) > 0 || len(taken) > 0 {
+			t.Errorf("a step that %s: %v, %v, then %v", name, moves, err, taken)
 		}
 	}
 	if _, err := climb(at(0), table); err == nil || !strings.Contains(err.Error(), "layout 0") {
 		t.Errorf("layout 0: %v", err)
+	}
+}
+
+// A record whose news a step cannot add to is said, and left as it is.
+func TestRaiseWithNewsThatDoesNotRead(t *testing.T) {
+	record := filepath.Join(t.TempDir(), "armada.json")
+	for _, text := range []string{`{"layout": 1, "unread": 7}`, `{"layout": 1, "unread": {"moves": 7}}`} {
+		testkit.Write(t, record, text)
+		if err := raise(record, 2, "x"); err == nil || testkit.Read(t, record) != text {
+			t.Errorf("%s: %v", text, err)
+		}
+	}
+	testkit.Write(t, record, `{"layout": 1, "unread": null}`)
+	if err := raise(record, 2, "x"); err != nil || !strings.Contains(testkit.Read(t, record), `"x"`) {
+		t.Errorf("no news: %v", err)
 	}
 }

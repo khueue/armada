@@ -18,9 +18,9 @@ func TestNews(t *testing.T) {
 	var newsErr, discussErr, readErr error
 	var calls []string
 	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{
-		News: func() (string, error) {
+		News: func() (News, error) {
 			calls = append(calls, "news")
-			return line, newsErr
+			return News{Line: line, Discuss: true}, newsErr
 		},
 		Discuss: func() (*exec.Cmd, error) {
 			calls = append(calls, "discuss")
@@ -72,7 +72,7 @@ func TestNews(t *testing.T) {
 	readErr = nil
 
 	// A session that cannot start is said too.
-	m.setNews(newsMsg{line: line})
+	m.setNews(newsMsg{news: News{Line: line, Discuss: true}})
 	discussErr = errors.New("nothing to go through")
 	m.Update(press(m, "u")())
 	if !strings.Contains(shown(m), "Error: nothing to go through") {
@@ -89,13 +89,13 @@ func TestNews(t *testing.T) {
 		t.Errorf("esc with a notice: said %q, filter %q", m.said, m.filter)
 	}
 	press(m, "esc")
-	if m.filter != "" || m.news == "" {
-		t.Errorf("esc with a filter: filter %q, news %q", m.filter, m.news)
+	if m.filter != "" || m.news.Line == "" {
+		t.Errorf("esc with a filter: filter %q, news %+v", m.filter, m.news)
 	}
 	calls = nil
 	hide := press(m, "esc")
-	if m.news != "" || hide == nil || hide() != nil || !slices.Equal(calls, []string{"read"}) || strings.Contains(shown(m), "esc hides this") {
-		t.Errorf("esc with news: %q, calls %v", m.news, calls)
+	if m.news != (News{}) || hide == nil || hide() != nil || !slices.Equal(calls, []string{"read"}) || strings.Contains(shown(m), "esc hides this") {
+		t.Errorf("esc with news: %+v, calls %v", m.news, calls)
 	}
 	if quit := press(m, "esc"); quit == nil {
 		t.Error("esc with nothing to take away does not quit")
@@ -103,11 +103,25 @@ func TestNews(t *testing.T) {
 		t.Error("esc with nothing to take away does not quit")
 	}
 	// A read that fails when the news is put away is said.
-	m.setNews(newsMsg{line: line})
+	m.setNews(newsMsg{news: News{Line: line, Discuss: true}})
 	readErr = errors.New("disk full")
 	m.Update(press(m, "esc")())
 	if !strings.Contains(shown(m), "Error: disk full") {
 		t.Errorf("hiding with a read that failed: %s", shown(m))
+	}
+
+	// News with nothing to go through is only there to hide: u is off.
+	m.said, m.failed = "", false
+	readErr, calls = nil, nil
+	m.setNews(newsMsg{news: News{Line: "This build of Armada moved its own files."}})
+	if got := shown(m); !strings.Contains(got, "\n This build of Armada moved its own files.\n esc hides this\n\n nav:") || strings.Contains(got, "u goes through") {
+		t.Errorf("news to hide: %s", got)
+	}
+	if press(m, "u") != nil {
+		t.Error("u opens a session on news with nothing to go through")
+	}
+	if hide := press(m, "esc"); hide == nil || hide() != nil || m.news != (News{}) || !slices.Equal(calls, []string{"read"}) {
+		t.Errorf("hiding it: %+v, calls %v", m.news, calls)
 	}
 
 	// News that cannot be had is an error, and the tree goes on.

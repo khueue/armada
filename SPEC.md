@@ -819,8 +819,8 @@ front:
 
 They start in one column, after the longest label, and a group that is too
 long for the pane wraps within itself, under its first key. While the screen
-has news of an update, `u` goes through it with Claude and Esc puts it away,
-see Updates.
+has news of an update, `u` goes through it with Claude, unless it is of a move
+alone, and Esc puts it away, see Updates.
 
 `n` starts a voyage at once, from the default base, without a name and with no
 letter for the admiral: it asks for nothing, as the admiral names the voyage
@@ -1131,24 +1131,30 @@ cannot be read, and the screen stops with the error.
 **What is kept.** An update keeps the files it changes, as they were, in
 `.armada/internal/updates/<id>/before/`. `<id>` is the time, as a voyage's. What
 it did to each file, with the marks of the defaults, is in `armada.json` until
-the user has read the news.
+the user has read the news, or a later update has changed files.
 
-**The news.** `armada.json` holds the last update that changed files until the
-user has read it. While it does, and while a file waits, the screen says in a
-line over its keys what the build did, such as "This build of Armada replaced
-admiral.md with its new default and merged a new default into surveyor.md."
-Of a role new to the repo it says that it wrote the file: "This build of
-Armada wrote lookout.md, scribe.md, swabbie.md and watch.md." `u`
-opens Claude Code in the screen's terminal, in the main checkout, to go through
-it: what is new in each default, whether a merged file still reads well, the
-files that wait, which it merges with the user, which files have a section on
-letters besides the one Armada adds, and whether the governor follows an old
-guide. It changes a role file only with the user's yes. When it ends the news
-is read, and the screen says only what still waits. Esc puts the news away
-without the session, and reads it too. The session is on offer after every
-update that changed a guide, also one that went without a hitch: it is how the
-user learns what changed. From a shell, `armada init` says the same line and
-where the old files are.
+**The news.** `armada.json` holds one report of what the user has not read: every
+move to a new layout, and the last update that changed role files. While it
+does, and while a file waits, the screen says in a line over its keys what the
+build did, such as "This build of Armada replaced admiral.md with its new
+default and merged a new default into surveyor.md." Of a role new to the repo it
+says that it wrote the file: "This build of Armada wrote lookout.md, scribe.md,
+swabbie.md and watch.md." A move opens the line: "This build of Armada moved its
+own files into .armada/internal/." A later update that changes role files takes
+the place of the one before it in the report, and the moves stay.
+
+`u` opens Claude Code in the screen's terminal, in the main checkout, to go
+through it: what is new in each default, whether a merged file still reads well,
+the files that wait, which it merges with the user, which files have a section
+on letters besides the one Armada adds, and whether the governor follows an old
+guide. It changes a role file only with the user's yes. When it ends the news is
+read, and the screen says only what still waits. Esc puts the news away without
+the session, and reads it too. The session is on offer after every update that
+changed a guide, also one that went without a hitch: it is how the user learns
+what changed. It is about the role files, and is told of a move that is in the
+same news. News of a move alone has nothing to go through: the screen offers Esc
+and not `u`, and `u` does nothing. From a shell, `armada init` says in the same
+line what it did, and where the old files are.
 
 **A first set-up is no update.** A repo that gets its role files for the first
 time has no news, and the screen offers no session, see A first run.
@@ -1158,9 +1164,9 @@ number that goes up when a build must change what is there. It is 2 now, as
 under State. Every command checks it, and stops in a folder with a higher
 number than it knows, naming the build that wrote it, and writes nothing there.
 In a folder with a lower number the screen and `armada init` move it to the new
-layout before anything else they do. `armada init` says so, and the screen does
-it without a word. Every other command stops, and says that the user must start
-one of the two: an agent has no part in it.
+layout before anything else they do, and it is in the news. Every other command
+stops, and says that the user must start one of the two: an agent has no part in
+it.
 
 The move goes in steps, one from each layout to the next, in a table in
 `internal/update/steps.go`. The build's layout is the one that the last step
@@ -1170,6 +1176,8 @@ build's. A step that does not raise it by one is an error. The rules for a step:
 
 - It can be done twice, and writes its own next number last. So a move that was
   cut short is finished by the next pass, from the last step that ended.
+- It has a sentence for the news, which it puts in the report in the same write
+  as its number.
 - It takes what Armada made, by name, and leaves anything else where it is. A
   file of the user's that it overwrites or removes it keeps first, as an update
   keeps a role file. No step has needed that yet.
@@ -1236,7 +1244,7 @@ status`, `new`, `pause`, `archive`, `resume` and `forget`.
   roles/
     <role>.md         # a role: settings on top, its guide below
   internal/           # Armada's own: nothing in it is for the user to edit
-    armada.json       # the layout, the defaults offered, and the update not read yet
+    armada.json       # the layout, the defaults offered, and the news not read yet
     governor.json     # the governor's session id and the guide it has read
     screen.json       # whether the screen lists the keys and shows the details
     locks/            # the governor's lock, and the one for updates
@@ -1539,9 +1547,6 @@ Follow-ups:
   and the admiral checks `armada status` itself. A way to leave a waiting
   watch out of what counts as at work would settle that, and let
   `armada pause --idle` pause the voyage.
-- **A move to a new layout is not in the news:** `armada init` says that it moved
-  the folder, and the screen says nothing. Each step should say what it moved,
-  see The layout under Updates.
 - **Checked-in roles:** a user can check `roles/` in, see State. Open is:
   - Which copy is read, once each worktree has one: today it is the main
     checkout's, whatever the voyage's branch has.

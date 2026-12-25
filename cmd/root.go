@@ -143,7 +143,7 @@ func screenActions(root string, inRex bool) ui.Actions {
 			_, err := update.Run(root, version.String(), true)
 			return "The fleet is ready in " + folder.Name + "/. n starts a voyage, and g opens the governor, who starts them on your word.", err
 		},
-		News:    func() (string, error) { return news(root) },
+		News:    func() (ui.News, error) { return news(root) },
 		Discuss: func() (*exec.Cmd, error) { return updateSession(root) },
 		Read:    func() error { return update.Read(root) },
 		Keep:    func(s ui.Switches) error { return jsonfmt.Write(switchesFile(root), s) },
@@ -183,25 +183,25 @@ func repoRoot() (string, error) {
 // returns the news of that, for the screen to show. An update that failed is part
 // of that news where the folder can be used all the same. Where it cannot, as
 // after a move to a new layout that failed, there is no tree to show.
-func updatedRoot() (root string, first func() (string, error), err error) {
+func updatedRoot() (root string, first func() (ui.News, error), err error) {
 	root, err = mainCheckout()
 	if err != nil {
 		return "", nil, err
 	}
-	line, failed := news(root)
+	told, failed := news(root)
 	if err := update.Check(root); err != nil {
 		if failed != nil {
 			err = failed
 		}
 		return "", nil, err
 	}
-	return root, func() (string, error) { return line, failed }, nil
+	return root, func() (ui.News, error) { return told, failed }, nil
 }
 
 // after returns a function that is first the first time it is called, and then
 // the other one.
-func after(first, then func() (string, error)) func() (string, error) {
-	return func() (string, error) {
+func after(first, then func() (ui.News, error)) func() (ui.News, error) {
+	return func() (ui.News, error) {
 		now := first
 		first = then
 		return now()

@@ -23,16 +23,21 @@ var initCmd = &cobra.Command{
 		}
 		out := cmd.OutOrStdout()
 		report, err := update.Run(root, version.String(), true)
-		if report.Moved {
-			fmt.Fprintf(out, "Moved %s to the new layout.\n", folder.Name)
-		}
+		moved := update.Report{Moves: report.Moves}.Line()
 		if err != nil {
+			// The move is done all the same, and no later run says so.
+			if moved != "" {
+				fmt.Fprintln(out, moved)
+			}
 			return err
 		}
 		fmt.Fprintf(out, "%s is ready in %s\n", folder.Name, root)
 		// A first set-up says which roles it wrote. An update says what it
 		// did to the files that were there, and where they are kept.
 		if report.SetUp {
+			if moved != "" {
+				fmt.Fprintln(out, moved)
+			}
 			var written []string
 			for _, e := range report.Entries {
 				written = append(written, e.Role)
@@ -40,11 +45,13 @@ var initCmd = &cobra.Command{
 			fmt.Fprintf(out, "Roles written to %s: %s\n", role.Folder, strings.Join(written, ", "))
 			return nil
 		}
-		if line := update.Line(report.Entries); line != "" {
+		if line := report.Line(); line != "" {
 			fmt.Fprintln(out, line)
-			if report.ID != "" {
-				fmt.Fprintf(out, "The files as they were are in %s.\n", folder.Rel(root, update.Before(root, report.ID)))
-			}
+		}
+		if report.ID != "" {
+			fmt.Fprintf(out, "The files as they were are in %s.\n", folder.Rel(root, update.Before(root, report.ID)))
+		}
+		if len(report.Entries) > 0 {
 			fmt.Fprintln(out, "In the screen, u goes through it with Claude.")
 		}
 		return nil

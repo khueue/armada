@@ -230,7 +230,7 @@ func TestANewRoleAndAnOlderBuild(t *testing.T) {
 		t.Fatalf("a new role: %v, %v", actions(report), err)
 	}
 	rec, _, _ = Load(root)
-	if rec.Unread == nil || !strings.Contains(Line(rec.Unread.Entries), "wrote governor.md") {
+	if rec.Unread == nil || !strings.Contains(rec.Unread.Line(), "wrote governor.md") {
 		t.Errorf("unread: %+v", rec.Unread)
 	}
 
@@ -327,8 +327,13 @@ func TestLine(t *testing.T) {
 			"b.md and c.md are marked with defaults this repo has no copy of.",
 		},
 	} {
-		if got := Line(c.entries); got != c.want {
+		if got := (Report{Entries: c.entries}).Line(); got != c.want {
 			t.Errorf("%+v:\n got %s\nwant %s", c.entries, got, c.want)
+		}
+		// The moves open the line, whatever comes after them.
+		moved := Report{Moves: []string{"One moved.", "Two moved."}, Entries: c.entries}
+		if got, want := moved.Line(), strings.TrimSpace("One moved. Two moved. "+c.want); got != want {
+			t.Errorf("with moves:\n got %s\nwant %s", got, want)
 		}
 	}
 }
@@ -347,7 +352,7 @@ func TestRecordFormat(t *testing.T) {
 		{
 			Record{
 				Layout: 2, Version: "v<2>", Defaults: map[string][]string{"c": nil, "b": {"2", "3"}, "a": {"1"}},
-				Unread: &Report{ID: "x", Entries: []Entry{{Role: "a", Action: Written}}, SetUp: true},
+				Unread: &Report{ID: "x", Moves: []string{"Moved."}, Entries: []Entry{{Role: "a", Action: Written}}, SetUp: true},
 			},
 			`{
   "layout": 2,
@@ -364,6 +369,9 @@ func TestRecordFormat(t *testing.T) {
   },
   "unread": {
     "id": "x",
+    "moves": [
+      "Moved."
+    ],
     "entries": [
       {
         "role": "a",
@@ -448,5 +456,41 @@ func TestEnabledLine(t *testing.T) {
 	}
 	if r, err := role.FindEnabled(root, "surveyor"); err != nil || r.Off {
 		t.Errorf("the surveyor in conflict: %+v, %v", r, err)
+	}
+}
+
+// A folder of the first layout with an old role file is moved and updated in one
+// pass, with one report. The move stays in the news when a later update
+// replaces what was said of the role files, until the user has read it.
+func TestOneReport(t *testing.T) {
+	root := first(t)
+	old := older(t, "governor")
+	testkit.Write(t, role.File(root, "governor"), role.Mark(old))
+	report, err := Run(root, "v2", false)
+	if err != nil || !slices.Equal(report.Moves, []string{intoInternalSaid}) || !slices.Contains(actions(report), "governor replaced") {
+		t.Fatalf("the pass: %+v, %v", report, err)
+	}
+	rec, _, err := Load(root)
+	if err != nil || rec.Version != "v2" || rec.Unread == nil || rec.Unread.ID != report.ID || !slices.Equal(rec.Unread.Moves, report.Moves) || !slices.Contains(actions(*rec.Unread), "governor replaced") {
+		t.Fatalf("the record: %+v, %v", rec, err)
+	}
+
+	// The next update names its own files and folder, and the same move.
+	testkit.Write(t, role.File(root, "governor"), role.Mark(old+"\nAnother.\n"))
+	testkit.Write(t, role.File(root, "watch"), "Mine.\n")
+	later, err := Run(root, "v3", false)
+	if err != nil || len(later.Moves) > 0 || !slices.Equal(actions(later), []string{"governor replaced"}) || later.ID == report.ID {
+		t.Fatalf("a later update: %+v, %v", later, err)
+	}
+	rec, _, _ = Load(root)
+	if rec.Unread == nil || rec.Unread.ID != later.ID || !slices.Equal(actions(*rec.Unread), actions(later)) ||
+		rec.Unread.Line() != intoInternalSaid+" This build of Armada replaced governor.md with its new default." {
+		t.Errorf("its news: %+v", rec.Unread)
+	}
+	if err := Read(root); err != nil {
+		t.Fatal(err)
+	}
+	if rec, _, _ := Load(root); rec.Unread != nil {
+		t.Errorf("read, there is still news: %+v", rec.Unread)
 	}
 }

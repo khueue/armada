@@ -45,13 +45,13 @@ type Entry struct {
 type Report struct {
 	// ID names the folder under .armada/internal/updates that holds the files
 	// as they were. It is empty when none changed.
-	ID      string  `json:"id,omitempty"`
-	Entries []Entry `json:"entries,omitempty"`
+	ID string `json:"id,omitempty"`
+	// Moves is what the steps to a new layout said, a sentence each.
+	Moves   []string `json:"moves,omitempty"`
+	Entries []Entry  `json:"entries,omitempty"`
 	// SetUp is set when the folder had no role files: the entries are
 	// then a first set-up, which is no news to anyone.
 	SetUp bool `json:"-"`
-	// Moved is set when the folder had an older layout.
-	Moved bool `json:"-"`
 }
 
 // Record is what Armada notes about a repo's folder, in armada.json.
@@ -63,8 +63,8 @@ type Record struct {
 	// Defaults lists, for each role Armada comes with, the marks of the
 	// defaults this repo has been offered, oldest first.
 	Defaults map[string][]string `json:"defaults,omitempty"`
-	// Unread is the last update that changed role files, until the user
-	// has gone through it or put it away.
+	// Unread is what the user has not gone through or put away: the last
+	// update that changed role files, and every move to a new layout.
 	Unread *Report `json:"unread,omitzero"`
 }
 
@@ -237,7 +237,7 @@ func Run(root, build string, asked bool) (report Report, err error) {
 		return Report{}, err
 	}
 	defer unlock()
-	moved, err := climb(root, steps)
+	moves, err := climb(root, steps)
 	if err == nil {
 		err = Check(root) // a newer build may have had the lock before
 	}
@@ -247,7 +247,7 @@ func Run(root, build string, asked bool) (report Report, err error) {
 	if err == nil {
 		report, err = updateRoles(root, build, asked)
 	}
-	report.Moved = moved
+	report.Moves = moves
 	return report, err
 }
 
@@ -362,8 +362,12 @@ func updateRoles(root, build string, restore bool) (Report, error) {
 	news := !report.SetUp && slices.ContainsFunc(report.Entries, Entry.Changes)
 	if news {
 		// What waits for the user is found again at every run, so only
-		// what was done is held for them to read.
+		// what was done is held for them to read. What was done to the role
+		// files before is replaced, and the moves are not.
 		unread := Report{ID: report.ID}
+		if rec.Unread != nil {
+			unread.Moves = rec.Unread.Moves
+		}
 		for _, e := range report.Entries {
 			if e.Changes() {
 				unread.Entries = append(unread.Entries, e)
@@ -397,11 +401,11 @@ func (r Report) Waiting() []Entry {
 	return waiting
 }
 
-// Line says in a sentence or two what the entries are, for the user to
-// read at a glance. It is "" for none.
-func Line(entries []Entry) string {
+// Line says in a few sentences what the report holds, for the user to read at a
+// glance: the moves, and then the role files. It is "" for nothing.
+func (r Report) Line() string {
 	by := map[string][]string{}
-	for _, e := range entries {
+	for _, e := range r.Entries {
 		by[e.Action] = append(by[e.Action], e.Role+".md")
 	}
 	var did []string
@@ -414,7 +418,7 @@ func Line(entries []Entry) string {
 			did = append(did, fmt.Sprintf(pick(len(files), part.one, part.many), List(files)))
 		}
 	}
-	var said []string
+	said := slices.Clone(r.Moves)
 	if len(did) > 0 {
 		said = append(said, "This build of Armada "+List(did)+".")
 	}

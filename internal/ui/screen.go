@@ -54,9 +54,9 @@ type Actions struct {
 	// SetUp gives a repo without a fleet its fleet, and returns a line
 	// saying what to do next.
 	SetUp func() (string, error)
-	// News brings the repo's role files up to this build's and returns a
-	// line on what the user has not gone through yet, "" for nothing.
-	News func() (string, error)
+	// News updates the repo's folder to this build's and returns what the
+	// user has not gone through yet.
+	News func() (News, error)
 	// Discuss returns the Claude Code session that goes through the news
 	// with the user, to run in this terminal.
 	Discuss func() (*exec.Cmd, error)
@@ -84,6 +84,14 @@ type Switches struct {
 	Keys bool `json:"keys"`
 	// Details is verbose mode, by "v": more about the voyages and agents.
 	Details bool `json:"details"`
+}
+
+// News is what a new build did to the repo's folder, and what waits there for
+// the user. The zero News is none.
+type News struct {
+	Line string
+	// Discuss says that there is something in it to go through with Claude.
+	Discuss bool
 }
 
 type loadedMsg struct {
@@ -147,7 +155,7 @@ type Model struct {
 	fresh    bool              // the repo has no fleet yet
 	welcome  string            // what setting one up writes
 	stale    bool              // a new build is installed over the one running
-	news     string            // what a new build did to the role files, until read
+	news     News              // what a new build did to the folder, until read
 	governor *voyage.AgentView // the governor, when the loader has one
 	all      []voyage.View     // every voyage
 	beside   Beside            // what is shown beside the tree
@@ -197,7 +205,7 @@ func (m *Model) Init() tea.Cmd {
 	return m.first
 }
 
-// first brings the role files up to this build's, and then loads the fleet
+// first has the news of this build's update, and then loads the fleet
 // and starts the refreshes.
 func (m *Model) first() tea.Msg {
 	return firstMsg{news: m.readNews(), loaded: m.refresh().(loadedMsg)}
