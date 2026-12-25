@@ -30,11 +30,12 @@ var logCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		name := ""
+		var v voyage.Voyage
 		if len(args) == 1 {
-			name = args[0]
+			v, err = voyage.Find(root, args[0])
+		} else if _, v, err = currentVoyage(); err != nil {
+			err = fmt.Errorf("%w: name the voyage, as in `armada log <voyage>`", err)
 		}
-		v, err := voyageFor(root, name)
 		if err != nil {
 			return err
 		}

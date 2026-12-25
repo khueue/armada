@@ -56,7 +56,7 @@ func TestLog(t *testing.T) {
 		t.Errorf("a brief log of long lines: %q", out)
 	}
 
-	refused(t, "name the voyage", dir, "log")
+	refused(t, "is not a voyage's worktree: name the voyage, as in `armada log <voyage>`", dir, "log")
 	refused(t, `no voyage "two"`, dir, "log", "two")
 	// A folder in a letter's place cannot be read as one, whoever runs this.
 	if err := errors.Join(os.Remove(first.Path), os.Mkdir(first.Path, 0o755)); err != nil {

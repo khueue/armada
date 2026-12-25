@@ -163,8 +163,9 @@ On `swarm` the whole crew works at once, and its agents write to each other.
 A role still sends its result to the admiral, and one role changes the worktree
 at a time, as the admiral says. Nobody asks the user anything, but for the
 admiral when it has no word on what to do: asking for the swarm was the yes, and
-the admiral writes down what it decided. It ends on a draft PR and a pitch of it to the user. What the guides say not to do, such as
-merging, stays so. The governor is in no voyage, on a course or not.
+the admiral writes down what it decided. It ends on a draft PR and a pitch of it
+to the user. What the guides say not to do, such as merging, stays so. The
+governor is in no voyage, on a course or not.
 
 **From the governor.** A voyage the governor starts is an `armada new` with a
 name and a text: the user's words in quotes, as they said them, and what they
@@ -1328,7 +1329,7 @@ For the user:
 | `armada delete <name>` | Deletes an archived voyage for good, after a question that `--yes`, or `-y`, skips, see A voyage's life. |
 | `armada forget [name]` | Takes a paused or archived voyage off the tree, without a name lists the forgotten ones, and with `--undo <name>` brings one back, see A voyage's life. |
 | `armada log [voyage]` | Prints a voyage's letters in the order they were written, and a tally of who wrote to whom, see Letters. Without a name it is the voyage whose worktree it is run in. `--brief` prints one line per letter, and `--follow` goes on and prints new ones as they come. |
-| `armada status` | Prints the tree, with the governor's line first once the governor has a session or an unread letter, then each worktree of Armada's that no voyage has, in a voyage's folder. `--json` for scripts: the voyages but the forgotten ones, each with its `state`, without the governor and those worktrees. There an agent on a permission prompt, or on another question in the middle of a turn, has `"onPrompt": true`. |
+| `armada status` | Prints the tree, with the governor's line first once the governor has a session or an unread letter, then each worktree of Armada's that no voyage has, in a voyage's folder. `--json` for scripts: the voyages but the forgotten ones, each with its `state`, and its `course` when it is on one, without the governor and those worktrees. There an agent on a permission prompt, or on another question in the middle of a turn, has `"onPrompt": true`. |
 
 For the agents. Inside a voyage's worktree the worktree names the voyage:
 
