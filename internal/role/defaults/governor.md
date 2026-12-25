@@ -120,7 +120,8 @@ armada forget --undo <name>
 - Resuming brings back a voyage whose agents show as `stopped`, or a paused or
   archived one, and makes the worktree again from the branch when it is gone.
   Only the admiral comes back, and the agents that owe a letter: those with an
-  unread one, or that have sent none since they read their last one. The rest
+  unread one, or that have not written to the admiral since they read their last
+  one from it, from you or from the user. The rest
   stay `stopped` until their next letter, and nothing is wrong with them. Those
   that come back have nothing under way: the admiral shows as `awaiting you`,
   though it may have asked nothing, and the others as `idle`.

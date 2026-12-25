@@ -50,8 +50,11 @@ The name is Armada in prose and `armada` as the command.
   voyage's folder.
 - **Knock:** how Armada tells an agent that it has a letter, without
   stopping what the agent does.
-- **Course:** which roles a voyage's change gets, and in what order. The
-  user sets it, or says yes to it with the plan, which ends on it.
+- **Course:** the word has two sizes. Every plan ends on one, a line or two:
+  which roles the voyage's change gets, and in what order. The user sets it, or
+  says yes to it with the plan. A course with a name, such as `melee`, is a text
+  on how the agents work together, and a voyage is put on it, see A voyage's
+  life. Most voyages are on none.
 - **Yes:** the user's consent, to a plan or to anything else that is asked of
   them.
 - **At work**, and **owing a letter:** what an agent is or does, see Letters.
@@ -143,6 +146,9 @@ Claude Code does not trust the folder, the voyage stays: Armada says that
 text on how its agents work together there. `voyage.json` holds the name, and
 Armada ends the guide of the admiral and of each role with the text, see The
 guide under Roles. Without `--course` a voyage has none, and nothing is added.
+One started with `n` in the screen has none either. This is not the course that
+a plan ends on, see The plan and the course: a voyage on a named course has a
+plan too, which still says who does what.
 The user's courses are files, `.armada/courses/<name>.md`, all text and no
 settings. Armada comes with one, `melee`, which is in the binary: a file of that
 name goes before it. Armada writes nothing in `.armada/courses/`, so an update
@@ -156,18 +162,19 @@ under way: its guide says to do it only then, as a course may take away the
 user's yes on the plan. Nothing enforces that. An agent that has started has
 read its guide without the course, so the command names those that are to read
 theirs again, and the admiral writes to them. Another course replaces the one
-before it. None takes a voyage off its course: what the user says goes before it
-in any case.
+before it. No command takes a voyage off its course: what the user says goes
+before it in any case.
 
-On `melee` the whole crew works at once, and its agents write to each other. The
-name is Nelson's word for what others call a swarm: the usual voyage is the line
-of battle, one role after another, and a melee breaks it.
-A role still sends its result to the admiral, and one role changes the worktree
-at a time, as the admiral says. Nobody asks the user anything, but for the
-admiral when it has no word on what to do: asking for the melee was the yes, and
-the admiral writes down what it decided. It ends on a draft PR and a pitch of it
-to the user. What the guides say not to do, such as merging, stays so. The
-governor is in no voyage, on a course or not.
+On `melee` the whole crew works at once, and its agents write to each other. A
+melee is the close fight that follows when the line of battle is broken, each
+ship on its own judgment. The usual voyage is the line, one role after another.
+Others call a melee a swarm. A role still sends its result to the admiral, and
+one role changes the worktree at a time, as the admiral says. Nobody asks the
+user anything, but for the admiral when it has no word on what to do: asking
+for the melee was the yes, and the admiral writes down what it decided. It ends
+on a draft PR, or on a branch that is ready where the repo cannot have one, and
+a pitch of it to the user. What the guides say not to do, such as merging,
+stays so. The governor is in no voyage, on a course or not.
 
 **From the governor.** A voyage the governor starts is an `armada new` with a
 name and a text: the user's words in quotes, as they said them, and what they
@@ -1613,6 +1620,17 @@ tests only:
   new build and told. On 2026-12-24 the refusal and the restart were tried
   apart, the restart from a build to the same one, and not in a Rex pane.
 - `armada wait --past` with real sessions.
+- A voyage on `melee` with real agents. On 2026-12-25 there was a trial on
+  paper, with the text as it was before its last changes: two fresh sessions,
+  one with a role's guide and one with the admiral's, wrote out what they would
+  do, and ran nothing. The role took its result to another role before it sent
+  it to the admiral, and gave no answer to a letter that asked for nothing. The
+  admiral asked the user nothing, started every role at once and gave turns in
+  the worktree. What they had to guess was then reworded, and the new words were
+  not tried. A real one in a scratch repo did not start, as Claude Code did not
+  trust the repo.
+- `armada course` on a real voyage: whether the admiral runs it only when the
+  user asks, and whether the roles that have started read their guide again.
 - A governor on its guide's passage on the changes it makes itself, beyond a
   trial. On 2026-12-24, with the guide of a719617, four fresh sessions, not
   governors that Armada started, each read the guide and got one request, in a
@@ -1647,7 +1665,8 @@ Undecided:
   CPU. Is that still fine over an hour, with the screen open as well?
 - **A course without a remote:** the course goes on to a push and a draft PR.
   Nothing has the admiral look for a remote first, or says where the course
-  ends in a repo without one. Local by default, under follow-ups, would
+  ends in a repo without one, but for the text of `melee`, which ends there on
+  a branch that is ready. Local by default, under follow-ups, would
   settle it.
 - **A guide of a role turned off:** `armada guide <role>` prints the guide of
   a role that is turned off without a word that it is off. Should it say so?
