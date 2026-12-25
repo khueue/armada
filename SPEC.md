@@ -1181,10 +1181,11 @@ changed a guide, also one that went without a hitch: it is how the user learns
 what changed. It is about the role files, and is told of a move that is in the
 same news. News of a move alone has nothing to go through: the screen offers Esc
 and not `u`, and `u` does nothing. From a shell, `armada init` says in the same
-line what it did, and where the old files are.
+line what it did, and where the old files are. When the pass fails it says what
+was done before that, and then the error.
 
 **A first set-up is no update.** A repo that gets its role files for the first
-time has no news, and the screen offers no session, see A first run.
+time has no news of them, and the screen offers no session, see A first run.
 
 **The layout.** `armada.json` also holds the layout of `.armada/`, a
 number that goes up when a build must change what is there. It is 2 now, as
@@ -1222,7 +1223,9 @@ that wrote it, until the folder has the build's own layout. Those two are in
 `governor.json`, `locks/`, `defaults/` and `updates/` stood at the top. A folder
 is of that layout when its record stands there and `internal/` has none,
 whatever number it holds. The step moves those into `internal/`, the record
-last, and writes `.armada/.gitignore` when there is none.
+last, but for two: what `defaults/` held goes to `internal/defaults/roles/`, and
+`locks/` is removed, as locks are made anew. It writes `.armada/.gitignore` when
+there is none.
 
 ## Commands
 

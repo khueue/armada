@@ -217,7 +217,9 @@ default into one you did change. It keeps the files as they were in
 `.armada/internal/updates/`, for the last ten updates, and the tree says what it
 did: `u` goes through it with Claude, Esc puts it away. A file where your change
 and the new default clash is left as it is, for you and Claude to merge. Take the
-`default:` line out of a file and updates leave it alone.
+`default:` line out of a file and updates leave it alone. A new build may also
+move Armada's own files within `.armada/`. The tree says that too, and when it is
+all the news there is only Esc.
 
 `armada role ls` lists the roles. `armada role edit` opens Claude to change
 the roles with you, or to write, rename or remove one.
