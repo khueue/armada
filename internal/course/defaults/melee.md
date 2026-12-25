@@ -48,6 +48,9 @@ plan. Everything else that the guide says not to do stays so.
   Write the plan in `plan.md`, however small the change, with what you decided
   in their place. Say it in your pane too, and go on without waiting.
 - You alone run `armada wait`, and you alone say when the voyage is done.
+- When `armada wait` says that nobody is at work, go through who still waits on
+  whom, also when it says that nobody owes a letter: a role that told you whose
+  answer it waits for owes nothing after that letter.
 - End on a draft PR. Where the repo cannot have one, end on a branch with
   everything committed and the repo's checks passing, pushed if there is a
   remote.
