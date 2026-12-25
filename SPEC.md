@@ -341,6 +341,17 @@ that owes nothing comes back with its next letter. An admiral that never
 started is started, with the first message that `armada new` would have given
 it. Resuming a paused or archived voyage opens it again.
 
+After a restart of the Rex server the panes of the voyage on show, or the
+governor's, may come back as plain shells under Armada's labels. Armada goes by
+the label, so it then opens no new pane and focuses the shell. This was read
+and not seen, on 2026-12-25 with Rex server 1.0.1: Rex's docs say that it
+restores panes with their labels, and puts a shell where a program cannot
+resume, and Rex's own resume rule for `claude` excludes `attach`. The docs say
+nothing of panes made with `rex split -- <command>`. The sessions are Claude
+Code's and not Rex's, so they should be untouched, which was not tried either.
+The way out is to show another voyage or the governor and come back, or to quit
+the tree: both close the labelled panes, and the next open makes new ones.
+
 Whenever a voyage's worktree is missing, as an archived one's is, resume makes
 it again from the branch, at the path `voyage.json` records, so that Claude
 Code finds the sessions' transcripts, which it keeps by the folder a session
@@ -1357,9 +1368,12 @@ rest.
 
 Armada never starts a Rex server: it calls `rex` with `--autostart=false`.
 `armada send` asks Rex about panes whenever there is a `rex` to ask. The
-admiral's session is not in a pane Rex knows, so `rex window ls` fails there
-with "requires one session"; Armada then lists the sessions with `rex ls`
-and looks in each for the tab that shows the voyage.
+admiral's session is not in a pane Rex knows, and `rex window ls` has failed
+there with "requires one session". On 2026-12-25, with Rex server 1.0.1 and one
+session on the server, it succeeded from a Claude Code background session, also
+with `REX_BLOCK` unset. When it fails is not known. Whenever it does, Armada
+lists the sessions with `rex ls` and looks in each for the tab that shows the
+voyage.
 
 What `claude`, `rex` and `gh` print, and Claude Code's `state.json`, is read
 leniently: text that is not valid Unicode and a name given twice are let
