@@ -74,9 +74,10 @@ func settingsSession(root string) (ui.Session, error) {
 	}, nil
 }
 
-// afterSettings finds how a session on the settings left things, for the screen and
-// the command alike. before is the role files as they were, and ended the error
-// that the session ended with, if any: the news then stays unread.
+// afterSettings finds how a session on the settings left things, for the
+// screen and the command alike. before is the role files as they were, and
+// ended the error that the session ended with, if any: the news then stays
+// unread.
 func afterSettings(root string, before map[string]string, ended error) (ui.Settled, error) {
 	var errs []error
 	if ended != nil {

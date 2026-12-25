@@ -23,21 +23,21 @@ type settledMsg struct {
 	err error
 }
 
-// settings opens the session on the settings, in this terminal. It is an action
-// like any other until the session has ended and what it left is known. In Rex it
-// closes the panes beside the tree, so it waits for one that is opening.
+// settings opens the session on the settings, in this terminal. It is an
+// action like any other until the session has ended and what it left is known.
+// In Rex it closes the panes beside the tree, so it does nothing while one is
+// opening.
 func (m *Model) settings() tea.Cmd {
-	if m.busy != "" || m.aside != "" {
+	if m.aside != "" {
 		return nil
 	}
-	m.busy, m.said = "Opening the settings…", ""
-	return func() tea.Msg {
+	return m.start("Opening the settings…", func() tea.Msg {
 		session, err := m.act.Settings()
 		if err != nil {
 			return doneMsg{err: err}
 		}
 		return sessionMsg{session}
-	}
+	})
 }
 
 // settled takes in how the session left things: what is said of it stands under

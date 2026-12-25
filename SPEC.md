@@ -826,8 +826,8 @@ On an agent's line `c`, `p`, `a`, `f` and `d` act on its voyage.
 Under the tree the keys stand in three groups, a line each, with a label in
 front:
 
-- `nav:` for getting around, `↑↓←→ move` for all four arrows, `? keys`,
-  `s settings`, `v verbose` and quitting.
+- `nav:` for getting around, `↑↓←→ move` for all four arrows, `s settings`,
+  `? keys`, `v verbose` and quitting.
 - `governor:` for the governor's keys,
   `g open · c path · p pause · d end`, when the tree has a governor.
 - `voyage:` for the voyages', in the order of their lives, with deleting last.
@@ -1256,8 +1256,8 @@ under the news names both keys, for every kind of news, also a move alone and
 after a pass that failed. The session is on offer after every update that changed
 a guide, also one that went without a hitch: it is how the user learns what
 changed. From a shell, `armada init` says in the same line what it did, where the
-old files are, and that `armada settings` goes through it. When the pass fails it says what
-was done before that, and then the error.
+old files are, and that `armada settings` goes through it. When the pass fails it
+says what was done before that, and then the error.
 
 **A first set-up is no update.** A repo that gets its role files for the first
 time has no news of them, see A first run.
@@ -1588,7 +1588,7 @@ tests only:
 - A governor and an admiral that write to each other. In the trial an admiral
   wrote to a governor that did not run.
 - An agent that was in the middle of a turn when the machine went down.
-- `armada role edit` with a real Claude Code session.
+- `armada settings` with a real Claude Code session.
 - `armada governor` from a shell, outside Rex.
 - A session on an update that leaves a file waiting, and one in a repo
   with running agents.

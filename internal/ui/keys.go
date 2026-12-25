@@ -92,7 +92,7 @@ func (m *Model) key(key string) tea.Cmd {
 	case "n":
 		// A voyage starts at once, without a name: its admiral names it
 		// when it knows what the voyage is for.
-		return m.start("Starting a voyage…", func() doneMsg {
+		return m.start("Starting a voyage…", func() tea.Msg {
 			created, said, err := m.act.New()
 			return doneMsg{said: said, err: err, want: created}
 		})
@@ -218,18 +218,19 @@ func (m *Model) typeFilter(msg tea.KeyPressMsg) {
 	m.show()
 }
 
-// start starts an action, unless one is under way.
-func (m *Model) start(busy string, action func() doneMsg) tea.Cmd {
+// start starts an action, unless one is under way. It is under way until a
+// message of its own ends it, such as doneMsg.
+func (m *Model) start(busy string, action tea.Cmd) tea.Cmd {
 	if m.busy != "" {
 		return nil
 	}
 	m.busy, m.said = busy, ""
-	return func() tea.Msg { return action() }
+	return action
 }
 
 // run starts an action that says what it did, and no more.
 func (m *Model) run(busy string, action func() (string, error)) tea.Cmd {
-	return m.start(busy, func() doneMsg {
+	return m.start(busy, func() tea.Msg {
 		said, err := action()
 		return doneMsg{said: said, err: err}
 	})
@@ -239,7 +240,7 @@ func (m *Model) run(busy string, action func() (string, error)) tea.Cmd {
 // back when it does not run: in Rex as a pane beside the tree, elsewhere in
 // this terminal.
 func (m *Model) openGovernor() tea.Cmd {
-	return m.start("Opening the governor…", func() doneMsg {
+	return m.start("Opening the governor…", func() tea.Msg {
 		sessionID, err := m.act.Governor()
 		if m.act.Open != nil || err != nil {
 			sessionID = "" // Rex shows it in a pane, and one that failed is not attached to
@@ -288,7 +289,7 @@ func (m *Model) attach() tea.Cmd {
 	}
 	if r.voyage.NeedsResume {
 		name := r.voyage.Name
-		return m.start("Resuming "+name+"…", func() doneMsg {
+		return m.start("Resuming "+name+"…", func() tea.Msg {
 			said, err := m.act.Resume(name)
 			return doneMsg{said: said, err: err, attach: without(r.voyage, agent, err)}
 		})
