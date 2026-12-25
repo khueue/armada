@@ -143,6 +143,10 @@ echo "Leave the docs alone." | armada send shipwright -
 A role that works reads it between its steps. `armada stop shipwright`, in the
 worktree, stops it first, and the letter then starts it again.
 
+`armada log <name>` prints a voyage's letters as one conversation, and then who
+wrote how many to whom. `--brief` gives a line per letter, and `--follow` prints
+new ones as they come. Reading them there leaves them unread for the agents.
+
 ## The governor
 
 The governor has the line over the voyages. Open it with `g` and say what you

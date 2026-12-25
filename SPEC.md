@@ -502,6 +502,16 @@ letter owes one, and the admiral writes to it. The admiral runs it as a
 background command, so Claude Code wakes the admiral when it returns. For a
 letter that the admiral is not told of, as above, nothing else does.
 
+**`armada log`** prints a voyage's letters as one conversation, in the order of
+their numbers: each whole, under a line with its number, when it was written,
+who wrote it, whom it is to and where it is. `--brief` gives one line per
+letter, with the letter's own first line. A tally ends it: how many each wrote
+to whom, the most first. The time is that of the letter's file, as a letter is
+never changed. With `--follow` it goes on, looks every 3 seconds and prints new
+letters as they come. It ends, with the tally, when the voyage is no longer
+open, or without it when it is stopped. Anyone may run it, for a voyage in any
+state, and it marks nothing read.
+
 ## The governor
 
 The governor is the one agent outside the voyages: a Claude Code
@@ -1277,6 +1287,7 @@ For the user:
 | `armada archive <name>` | Archives a paused voyage, after a question that `--yes`, or `-y`, skips, see A voyage's life. |
 | `armada delete <name>` | Deletes an archived voyage for good, after a question that `--yes`, or `-y`, skips, see A voyage's life. |
 | `armada forget [name]` | Takes a paused or archived voyage off the tree, without a name lists the forgotten ones, and with `--undo <name>` brings one back, see A voyage's life. |
+| `armada log [voyage]` | Prints a voyage's letters in the order they were written, and a tally of who wrote to whom, see Letters. Without a name it is the voyage whose worktree it is run in. `--brief` prints one line per letter, and `--follow` goes on and prints new ones as they come. |
 | `armada status` | Prints the tree, with the governor's line first once the governor has a session or an unread letter, then each worktree of Armada's that no voyage has, in a voyage's folder. `--json` for scripts: the voyages but the forgotten ones, each with its `state`, without the governor and those worktrees. There an agent on a permission prompt, or on another question in the middle of a turn, has `"onPrompt": true`. |
 
 For the agents. Inside a voyage's worktree the worktree names the voyage:

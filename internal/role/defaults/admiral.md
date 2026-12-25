@@ -148,6 +148,9 @@ With none of the three it failed, and watches nobody.
 An agent that owes nothing is not thereby done: it may have written you a
 note along the way and died. Go by what its last letter says.
 
+`armada log --brief` lists every letter of the voyage, a line each, also those
+that were not to you. It marks nothing read.
+
 `armada stop <role>...` stops agents in the middle of their work.
 
 After a restart your `armada wait` is gone, and what your agents were doing
