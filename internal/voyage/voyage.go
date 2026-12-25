@@ -72,6 +72,8 @@ type Voyage struct {
 	// checkout.
 	Worktree string `json:"worktree"`
 	PR       int    `json:"pr,omitzero"`
+	// Course is the name of the course the voyage was started on, or "".
+	Course string `json:"course,omitempty"`
 	// State is Open, Paused or Archived.
 	State string `json:"state,omitempty"`
 	// Forgotten is set on a paused or archived voyage that the user has

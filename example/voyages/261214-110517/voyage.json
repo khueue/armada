@@ -3,6 +3,7 @@
   "branch": "api/pagination",
   "base": "origin/main",
   "worktree": ".armada/voyages/261214-110517/worktree",
+  "course": "swarm",
   "letters": 4,
   "agents": {
     "admiral": { "sessionId": "22222222-0000-0000-0000-000000000001", "read": 2, "countAtRead": 2, "told": 4, "toldAt": "2026-12-14T12:10:00Z" },

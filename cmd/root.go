@@ -109,7 +109,7 @@ func changed(path string) func() bool {
 func screenActions(root string, inRex bool) ui.Actions {
 	act := ui.Actions{
 		New: func() (string, string, error) {
-			v, err := createVoyage(root, "", "", "", "")
+			v, err := createVoyage(root, "", "", "", "", "")
 			if err == nil && inRex {
 				err = openVoyage(root, v.Name, role.Admiral)
 			}

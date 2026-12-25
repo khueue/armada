@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/course"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
@@ -17,6 +18,7 @@ import (
 var (
 	newBase   string
 	newBranch string
+	newCourse string
 )
 
 var newCmd = &cobra.Command{
@@ -31,12 +33,16 @@ var newCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		v, err := createVoyage(root, given, newBase, newBranch, letter)
+		v, err := createVoyage(root, given, newBase, newBranch, newCourse, letter)
 		if err != nil {
 			return err
 		}
 		name := v.Name
-		fmt.Fprintf(cmd.OutOrStdout(), "Voyage %s: branch %s, worktree %s\n", name, v.Branch, v.Worktree)
+		on := ""
+		if v.Course != "" {
+			on = ", course " + v.Course
+		}
+		fmt.Fprintf(cmd.OutOrStdout(), "Voyage %s: branch %s, worktree %s%s\n", name, v.Branch, v.Worktree, on)
 		return nil
 	},
 }
@@ -59,9 +65,10 @@ func nameAndLetter(args []string, dash int) (name, letter string, err error) {
 }
 
 // createVoyage makes a voyage: its worktree, its folder and its admiral.
-// letter, if any, is the voyage's first, to the admiral: from the governor
-// when its session runs this, and otherwise from the user.
-func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error) {
+// courseName is the course it is on, or "". letter, if any, is the voyage's
+// first, to the admiral: from the governor when its session runs this, and
+// otherwise from the user.
+func createVoyage(root, name, base, branch, courseName, letter string) (voyage.Voyage, error) {
 	if err := nameFree(root, name); err != nil {
 		return voyage.Voyage{}, err
 	}
@@ -76,6 +83,7 @@ func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error
 		Base:     base,
 		Worktree: voyage.WorktreeOf(id),
 		State:    voyage.Open,
+		Course:   courseName,
 		Agents:   map[string]voyage.Agent{},
 		Folder:   voyage.FolderOf(root, id),
 	}
@@ -90,9 +98,14 @@ func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error
 		v.Branch = voyage.PlaceholderBranch(id)
 	}
 
-	// Nothing is made when there is no role to start.
+	// Nothing is made when there is no role to start, or no such course.
 	if _, err := role.Find(root, role.Admiral); err != nil {
 		return v, err
+	}
+	if courseName != "" {
+		if _, err := course.Find(root, courseName); err != nil {
+			return v, err
+		}
 	}
 	if err := git.Fetch(root, v.Base); err != nil {
 		return v, err
@@ -185,5 +198,6 @@ func options(r role.Role) claude.Options {
 func init() {
 	newCmd.Flags().StringVar(&newBase, "base", "", "what the voyage's branch starts from (default: the remote's default branch)")
 	newCmd.Flags().StringVar(&newBranch, "branch", "", "the voyage's branch (default: the voyage's name, or armada/<id> without one)")
+	newCmd.Flags().StringVar(&newCourse, "course", "", "the course its agents work by: one Armada comes with, or a file in .armada/courses/ without its \".md\" (default: none)")
 	rootCmd.AddCommand(newCmd)
 }

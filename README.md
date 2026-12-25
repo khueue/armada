@@ -147,6 +147,26 @@ worktree, stops it first, and the letter then starts it again.
 wrote how many to whom. `--brief` gives a line per letter, and `--follow` prints
 new ones as they come. Reading them there leaves them unread for the agents.
 
+## Courses
+
+By default the roles write only to the admiral, and the admiral asks you for a
+yes on the plan. A course changes how the agents of one voyage work together:
+
+```sh
+armada new --course swarm faster-start -- "Make the start twice as fast."
+```
+
+On `swarm`, the one Armada comes with, the whole crew works at once and writes
+to each other. It asks you nothing: starting it is your yes. It decides, writes
+down what it decided, and ends on a draft PR and a pitch of it to you. It does
+not merge. More agents work at the same time, so it uses more of your Claude
+usage than a voyage without a course. Follow the talk with
+`armada log <name> --follow`. You can also ask the governor for a swarm.
+
+A course is a text that goes with the guide of each agent in the voyage. Write
+your own in `.armada/courses/<name>.md`. A file `swarm.md` there replaces the
+one Armada comes with.
+
 ## The governor
 
 The governor has the line over the voyages. Open it with `g` and say what you

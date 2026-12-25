@@ -75,6 +75,12 @@ branch than the default one and the repo has no `origin/HEAD`, add
 `--base <branch>`, before the `--`, or the voyage builds on that branch. The
 admiral's line in the tree has a `◆` when it waits for the user.
 
+A voyage can be started on a course, a text on how its agents work together:
+`--course <name>`, before the `--`. On `swarm` the whole crew works at once,
+writes to each other, asks the user nothing and ends on a draft PR. Add it only
+when the user asks for it, by its name or in words such as "have the whole crew
+swarm on it". The user's own courses are in `.armada/courses/`.
+
 **Letters.** You can write to a voyage's admiral, and an admiral to you:
 
 ```
