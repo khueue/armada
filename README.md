@@ -153,20 +153,24 @@ By default the roles write only to the admiral, and the admiral asks you for a
 yes on the plan. A course changes how the agents of one voyage work together:
 
 ```sh
-armada new --course swarm faster-start -- "Make the start twice as fast."
+armada new --course melee faster-start -- "Make the start twice as fast."
 ```
 
-On `swarm`, the one Armada comes with, the whole crew works at once and writes
+On `melee`, the one Armada comes with, the whole crew works at once and writes
 to each other. It asks you nothing, unless you did not say what to do: asking
 for it is your yes. It decides, writes down what it decided, and ends on a draft PR and a pitch of it to you. It does
 not merge. More agents work at the same time, so it uses more of your Claude
 usage than a voyage without a course. Follow the talk with
-`armada log <name> --follow`. You can also ask the governor for a swarm, or the
-admiral of a voyage that is under way: it runs `armada course swarm`.
+`armada log <name> --follow`. You can also ask the governor for a melee, or the
+admiral of a voyage that is under way: it runs `armada course melee`.
 
 A course is a text that goes with the guide of each agent in the voyage. Write
-your own in `.armada/courses/<name>.md`. A file `swarm.md` there replaces the
+your own in `.armada/courses/<name>.md`. A file `melee.md` there replaces the
 one Armada comes with.
+
+The name is Nelson's word. The usual voyage is the line of battle, one role after
+another, and a melee breaks the line, so that each fights on their own judgment.
+Others call it a swarm.
 
 ## The governor
 

@@ -17,35 +17,35 @@ func TestFind(t *testing.T) {
 			t.Errorf("%q: %q, %v, want an error with %q", name, text, err, want)
 		}
 	}
-	comesWith, err := Find(root, "swarm")
+	comesWith, err := Find(root, "melee")
 	if err != nil || comesWith == "" {
 		t.Fatalf("the course Armada comes with: %q, %v", comesWith, err)
 	}
-	fails(`no course "duel": .armada/courses/duel.md does not exist, and the courses are swarm`, "duel")
-	fails("invalid course name", "../swarm")
+	fails(`no course "duel": .armada/courses/duel.md does not exist, and the courses are melee`, "duel")
+	fails("invalid course name", "../melee")
 	fails("invalid course name", "")
 
 	// The user's files add courses, and go before Armada's.
 	testkit.Write(t, file(root, "duel"), "\nTwo roles build it.\n\n")
-	testkit.Write(t, file(root, "swarm"), "Mine.\n")
-	for name, want := range map[string]string{"duel": "Two roles build it.\n", "swarm": "Mine.\n"} {
+	testkit.Write(t, file(root, "melee"), "Mine.\n")
+	for name, want := range map[string]string{"duel": "Two roles build it.\n", "melee": "Mine.\n"} {
 		if got, err := Find(root, name); err != nil || got != want {
 			t.Errorf("%s: %q, %v, want %q", name, got, err, want)
 		}
 	}
 	testkit.Write(t, file(root, "My Course"), "Not named as a course.\n")
-	fails("the courses are duel, swarm", "solo")
+	fails("the courses are duel, melee", "solo")
 
 	// One that is there and no good does not turn into Armada's.
-	testkit.Write(t, file(root, "swarm"), " \n")
-	fails(".armada/courses/swarm.md is empty", "swarm")
-	if err := os.Remove(file(root, "swarm")); err != nil {
+	testkit.Write(t, file(root, "melee"), " \n")
+	fails(".armada/courses/melee.md is empty", "melee")
+	if err := os.Remove(file(root, "melee")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(file(root, "swarm"), 0o755); err != nil {
+	if err := os.Mkdir(file(root, "melee"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	fails(filepath.Join(Folder, "swarm.md"), "swarm")
+	fails(filepath.Join(Folder, "melee.md"), "melee")
 }
 
 // The guide prints a course under a heading of its own, so its own headings

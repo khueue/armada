@@ -111,7 +111,7 @@ The name is Armada in prose and `armada` as the command.
    role but the first two a part to play: the other roles and the files an
    admiral writes are what the role files say. Armada comes with the admiral,
    roles for it to hand work to, the governor and a course it suggests, and all
-   of them are files the user edits. It also comes with the course `swarm`, which
+   of them are files the user edits. It also comes with the course `melee`, which
    a file of the user's replaces.
 9. **The governor acts on voyages as wholes, and commands none.** When the
    user asks, it starts, pauses, archives, resumes and forgets voyages, and it
@@ -144,7 +144,7 @@ text on how its agents work together there. `voyage.json` holds the name, and
 Armada ends the guide of the admiral and of each role with the text, see The
 guide under Roles. Without `--course` a voyage has none, and nothing is added.
 The user's courses are files, `.armada/courses/<name>.md`, all text and no
-settings. Armada comes with one, `swarm`, which is in the binary: a file of that
+settings. Armada comes with one, `melee`, which is in the binary: a file of that
 name goes before it. Armada writes nothing in `.armada/courses/`, so an update
 has nothing to change there. A name is as a role's. One that is no course is
 refused with the names there are, and so is an empty file, before anything is
@@ -159,10 +159,12 @@ theirs again, and the admiral writes to them. Another course replaces the one
 before it. None takes a voyage off its course: what the user says goes before it
 in any case.
 
-On `swarm` the whole crew works at once, and its agents write to each other.
+On `melee` the whole crew works at once, and its agents write to each other. The
+name is Nelson's word for what others call a swarm: the usual voyage is the line
+of battle, one role after another, and a melee breaks it.
 A role still sends its result to the admiral, and one role changes the worktree
 at a time, as the admiral says. Nobody asks the user anything, but for the
-admiral when it has no word on what to do: asking for the swarm was the yes, and
+admiral when it has no word on what to do: asking for the melee was the yes, and
 the admiral writes down what it decided. It ends on a draft PR and a pitch of it
 to the user. What the guides say not to do, such as merging, stays so. The
 governor is in no voyage, on a course or not.

@@ -76,7 +76,7 @@ branch than the default one and the repo has no `origin/HEAD`, add
 admiral's line in the tree has a `◆` when it waits for the user.
 
 A voyage can be started on a course, a text on how its agents work together:
-`--course <name>`, before the `--`. On `swarm` the whole crew works at once,
+`--course <name>`, before the `--`. On `melee` the whole crew works at once,
 writes to each other, asks the user nothing and ends on a draft PR. Add it only
 when the user asks for it, by its name or in words such as "have the whole crew
 swarm on it". The user's own courses are in `.armada/courses/`. For a voyage

@@ -165,7 +165,7 @@ changes either: a branch renamed or switched with git is one Armada no
 longer finds.
 
 **A course by name** is a text on how the agents of the voyage work together,
-and ends each one's guide. On `swarm` the whole crew works at once and writes to
+and ends each one's guide. On `melee` the whole crew works at once and writes to
 each other. Run `armada course <name>` only when the user asks for it, by its
 name or in words such as "have the whole crew swarm on it": it may take away
 their yes on the plan. Then read your guide again, and write to the roles it
