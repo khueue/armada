@@ -36,6 +36,7 @@ type View struct {
 	Name   string      `json:"name"`
 	PR     int         `json:"pr,omitzero"`
 	State  string      `json:"state"`
+	Course string      `json:"course,omitempty"`
 	Active time.Time   `json:"active,omitzero"`
 	Agents []AgentView `json:"agents"`
 
@@ -158,7 +159,7 @@ func (n NotBack) Unwrap() error { return n.Err }
 
 // View combines the voyage with Claude Code's sessions.
 func (v Voyage) View(sessions map[string]claude.Session) View {
-	view := View{ID: v.ID, Name: v.Name, PR: v.PR, State: v.State, Active: v.Active, NeedsResume: v.NeedsResume(sessions)}
+	view := View{ID: v.ID, Name: v.Name, PR: v.PR, State: v.State, Course: v.Course, Active: v.Active, NeedsResume: v.NeedsResume(sessions)}
 	view.Created, _ = CreatedAt(v.ID)
 	for _, name := range v.Roles() {
 		view.Agents = append(view.Agents, v.agentView(name, sessions))

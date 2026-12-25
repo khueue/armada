@@ -143,6 +143,37 @@ echo "Leave the docs alone." | armada send shipwright -
 A role that works reads it between its steps. `armada stop shipwright`, in the
 worktree, stops it first, and the letter then starts it again.
 
+`armada log <name>` prints a voyage's letters as one conversation, and then who
+wrote how many to whom. `--brief` gives a line per letter, and `--follow` prints
+new ones as they come. Reading them there leaves them unread for the agents.
+
+## Courses
+
+By default the roles write only to the admiral, and the admiral asks you for a
+yes on the plan. Beside the course that each plan ends on, there are courses with
+a name. Such a one changes how the agents of one voyage work together:
+
+```sh
+armada new --course melee faster-start -- "Make the start twice as fast."
+```
+
+On `melee`, the one Armada comes with, the whole crew works at once and writes
+to each other. It asks you nothing, unless you did not say what to do: asking
+for it is your yes. It decides, writes down what it decided, and ends on a draft
+PR and a pitch of it to you. It does not merge. More agents work at the same
+time, so it uses more of your Claude usage than a voyage without a course. Follow
+the talk with `armada log <name> --follow`. You can also ask the governor for a
+melee, or the admiral of a voyage that is under way: it runs
+`armada course melee`.
+
+A course is a text that goes with the guide of each agent in the voyage. Write
+your own in `.armada/courses/<name>.md`. A file `melee.md` there replaces the
+one Armada comes with.
+
+A melee is the close fight that follows when the line of battle is broken, each
+ship on its own judgment. The usual voyage is the line, one role after another.
+Others call a melee a swarm.
+
 ## The governor
 
 The governor has the line over the voyages. Open it with `g` and say what you

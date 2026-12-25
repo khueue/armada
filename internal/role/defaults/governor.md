@@ -75,6 +75,13 @@ branch than the default one and the repo has no `origin/HEAD`, add
 `--base <branch>`, before the `--`, or the voyage builds on that branch. The
 admiral's line in the tree has a `◆` when it waits for the user.
 
+A voyage can be started on a course, a text on how its agents work together:
+`--course <name>`, before the `--`. On `melee` the whole crew works at once,
+writes to each other, asks the user nothing and ends on a draft PR. Add it only
+when the user asks for it, by its name or in words such as "have the whole crew
+swarm on it". The user's own courses are in `.armada/courses/`. For a voyage
+that is open, send its admiral the user's words: the admiral sets the course.
+
 **Letters.** You can write to a voyage's admiral, and an admiral to you:
 
 ```
@@ -113,7 +120,8 @@ armada forget --undo <name>
 - Resuming brings back a voyage whose agents show as `stopped`, or a paused or
   archived one, and makes the worktree again from the branch when it is gone.
   Only the admiral comes back, and the agents that owe a letter: those with an
-  unread one, or that have sent none since they read their last one. The rest
+  unread one, or that have not written to the admiral since they read their last
+  one from it, from you or from the user. The rest
   stay `stopped` until their next letter, and nothing is wrong with them. Those
   that come back have nothing under way: the admiral shows as `awaiting you`,
   though it may have asked nothing, and the others as `idle`.

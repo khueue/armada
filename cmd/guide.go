@@ -1,12 +1,14 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
 	"strings"
 
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/course"
 	"github.com/khueue/armada/internal/governor"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/voyage"
@@ -31,10 +33,16 @@ var guideCmd = &cobra.Command{
 			return err
 		}
 		fmt.Fprint(cmd.OutOrStdout(), text)
-		if name == role.Governor {
-			if err := noteGuide(root, text); err != nil {
-				fmt.Fprintf(cmd.ErrOrStderr(), "This is the guide, but Armada could not note that the governor read it: %v\n", err)
+		if name != role.Governor {
+			onCourse, err := courseText()
+			if err != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "This is the guide, but Armada could not tell whether this voyage is on a course: %v\n", err)
 			}
+			fmt.Fprint(cmd.OutOrStdout(), onCourse)
+			return nil
+		}
+		if err := noteGuide(root, text); err != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "This is the guide, but Armada could not note that the governor read it: %v\n", err)
 		}
 		return nil
 	},
@@ -92,6 +100,27 @@ func guideText(root, name string) (string, error) {
 		return list, nil
 	}
 	return text.String(), nil
+}
+
+// courseText is what ends the guide of an agent whose voyage is on a course:
+// the course, under a heading. It is "" elsewhere. A course that cannot be
+// read is said in its place, as an agent is better off with its guide alone
+// than with nothing. It is no part of guideText, by which Armada knows whether
+// the governor has read its guide as it is now.
+func courseText() (string, error) {
+	root, v, err := currentVoyage()
+	if errors.Is(err, voyage.ErrNoVoyage) {
+		return "", nil
+	}
+	if err != nil || v.Course == "" {
+		return "", err
+	}
+	head := "\n## This voyage's course: " + v.Course + "\n\n"
+	text, err := course.Find(root, v.Course)
+	if err != nil {
+		return head + "Armada could not read it: " + err.Error() + ". Say so to the admiral, or if that is you to the user, and go by the guide above.\n", nil
+	}
+	return head + "This goes before the guide above where the two differ. What the user says goes before both.\n\n" + text, nil
 }
 
 // indent puts a note under its role's line in the list: every line that

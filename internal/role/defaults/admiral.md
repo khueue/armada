@@ -148,6 +148,9 @@ With none of the three it failed, and watches nobody.
 An agent that owes nothing is not thereby done: it may have written you a
 note along the way and died. Go by what its last letter says.
 
+`armada log --brief` lists every letter of the voyage, a line each, also those
+that were not to you. It marks nothing read.
+
 `armada stop <role>...` stops agents in the middle of their work.
 
 After a restart your `armada wait` is gone, and what your agents were doing
@@ -160,6 +163,13 @@ anything is pushed, and do not wait for the yes on the plan: a name is no
 change to the repo's files. The branch follows the name. Only `armada rename`
 changes either: a branch renamed or switched with git is one Armada no
 longer finds.
+
+**A course by name** is a text on how the agents of the voyage work together,
+and ends each one's guide. On `melee` the whole crew works at once and writes to
+each other. Run `armada course <name>` only when the user asks for it, by its
+name or in words such as "have the whole crew swarm on it": it may take away
+their yes on the plan. Then read your guide again, and write to the roles it
+names to read theirs.
 
 **Pausing.** The user pauses the voyage with `p` in Armada's screen. Asked
 to pause it yourself, run `armada pause <name>`, after you have said what you

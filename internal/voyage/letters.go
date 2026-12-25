@@ -25,6 +25,9 @@ type Letter struct {
 	Path   string
 }
 
+// User is who a letter is from when no agent wrote it.
+const User = "user"
+
 // letterName is the name of a letter's file: its number and who wrote it.
 var letterName = regexp.MustCompile(`^([0-9]+)-([a-z][a-z0-9-]*)\.md$`)
 
@@ -105,16 +108,30 @@ func (v Voyage) Untold(name string) bool {
 }
 
 // Owes says whether the named agent owes a letter: it has unread letters, or
-// has sent none since it read its newest. One that never got a letter owes
-// nothing.
+// has sent none that settles it since it read the newest that asks for one.
+// One that never got such a letter owes nothing.
 func (v Voyage) Owes(name string) bool {
 	if len(v.Unread(name)) > 0 {
 		return true
 	}
 	a := v.Agents[name]
-	return a.Read > 0 && !slices.ContainsFunc(v.Letters, func(l Letter) bool {
-		return l.From == name && l.Number > a.CountAtRead
+	return a.CountAtRead > 0 && !slices.ContainsFunc(v.Letters, func(l Letter) bool {
+		return l.From == name && l.Number > a.CountAtRead && l.settles()
 	})
+}
+
+// asks says whether the one the letter is to owes a letter once it has read
+// it. What one role writes to another asks for none, or a closing note would
+// leave its reader owing for ever.
+func (l Letter) asks() bool {
+	return !Directs(l.To) || !Directs(l.From) || l.From == User
+}
+
+// settles says whether the one who wrote the letter owes none after it. A
+// role settles with the admiral: one that has only written to another role
+// has not said what came of its work.
+func (l Letter) settles() bool {
+	return !Directs(l.From) || l.To == role.Admiral
 }
 
 // MarkRead records that the named agent has read its letters up to the one
@@ -123,7 +140,10 @@ func (v *Voyage) MarkRead(name string, number int) error {
 	return v.Change(func(v *Voyage) {
 		a := v.Agents[name]
 		if number > a.Read {
-			a.Read, a.CountAtRead = number, v.Count
+			if slices.ContainsFunc(v.Unread(name), func(l Letter) bool { return l.Number <= number && l.asks() }) {
+				a.CountAtRead = v.Count
+			}
+			a.Read = number
 			v.Agents[name] = a
 		}
 	})

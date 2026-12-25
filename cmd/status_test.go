@@ -80,7 +80,7 @@ func TestStatusJSONFormat(t *testing.T) {
 	must(t, dir, "init")
 	fakeclaude.Install(t)
 	file := filepath.Join(dir, ".armada", "voyages", "261215-104230", "voyage.json")
-	testkit.Write(t, file, `{"name": "a<b", "agents": null}`)
+	testkit.Write(t, file, `{"name": "a<b", "course": "duel", "agents": null}`)
 	changed := time.Date(2026, 12, 15, 10, 42, 30, 0, time.Local)
 	if err := os.Chtimes(file, changed, changed); err != nil {
 		t.Fatal(err)
@@ -90,6 +90,7 @@ func TestStatusJSONFormat(t *testing.T) {
     "id": "261215-104230",
     "name": "a<b",
     "state": "open",
+    "course": "duel",
     "active": "`+changed.Format(time.RFC3339)+`",
     "agents": [
       {

@@ -51,19 +51,24 @@ func readInbox(out io.Writer, v *voyage.Voyage, name string) error {
 		fmt.Fprintln(out, "No unread letters.")
 		return nil
 	}
-	if err := printLetters(out, countLetters(len(unread)), "", unread); err != nil {
+	if err := printLetters(out, countUnread(len(unread)), "", unread); err != nil {
 		return err
 	}
 	return v.MarkRead(name, unread[len(unread)-1].Number)
 }
 
-// countLetters is what an inbox opens with, so that a reader whose output is
+// countUnread is what an inbox opens with, so that a reader whose output is
 // cut knows that there is more.
-func countLetters(n int) string {
+func countUnread(n int) string {
+	return count(n, "unread letter") + ":\n\n"
+}
+
+// count says how many of a thing there are.
+func count(n int, thing string) string {
 	if n == 1 {
-		return "1 unread letter:\n\n"
+		return "1 " + thing
 	}
-	return fmt.Sprintf("%d unread letters:\n\n", n)
+	return fmt.Sprintf("%d %ss", n, thing)
 }
 
 // printLetters prints the opening, and each letter whole under a line with
@@ -97,7 +102,7 @@ func governorInbox(out io.Writer, root string, mark bool) error {
 	for _, v := range voyages {
 		total += len(v.Unread(role.Governor))
 	}
-	opening := countLetters(total)
+	opening := countUnread(total)
 	for _, v := range voyages {
 		unread := v.Unread(role.Governor)
 		if len(unread) == 0 {
