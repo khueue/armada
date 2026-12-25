@@ -67,6 +67,7 @@ func settingsSession(root string) (ui.Session, error) {
 		return ui.Session{}, failed // which says why, and is there whenever Check fails
 	}
 	_, broken := role.Load(root)
+	broken = unsaid(broken, failed)
 	before := roleFiles(root)
 	return ui.Session{
 		Run:   claude.Interactive(root, settingsBrief(root, unread, waiting, failed, broken)),
@@ -86,8 +87,7 @@ func afterSettings(root string, before map[string]string, ended error) (ui.Settl
 	changed := !maps.Equal(before, roleFiles(root))
 	var said []string
 	// A file that does not read well is said now, not at the next start.
-	roles, err := role.Load(root)
-	errs = append(errs, err)
+	roles, broken := role.Load(root)
 	// The description is the role's line in the list the admiral gets.
 	for _, r := range roles {
 		if r.Name != role.Admiral && r.Name != role.Governor && r.Description == "" {
@@ -103,8 +103,17 @@ func afterSettings(root string, before map[string]string, ended error) (ui.Settl
 		errs = append(errs, update.Read(root))
 	}
 	still, err := news(root)
-	errs = append(errs, err)
+	errs = append(errs, unsaid(broken, err), err)
 	return ui.Settled{Said: strings.Join(said, "\n"), News: still, Switches: switches(root)}, errors.Join(errs...)
+}
+
+// unsaid returns the error, or nil when the other one tells of it already: a role
+// file that cannot be opened stops the update and the reading of the roles alike.
+func unsaid(err, said error) error {
+	if err != nil && said != nil && strings.Contains(said.Error(), err.Error()) {
+		return nil
+	}
+	return err
 }
 
 // roleFiles returns the text of every role file, by its path.
@@ -183,16 +192,17 @@ To share them:
 1. If the repo's own .gitignore has a line for %[3]s/, take that line out: git does not look inside a folder that is ignored there.
 2. Have %[3]s/.gitignore hold these two lines in place of the "*": "/voyages/" and "/internal/".
 3. Check with "git check-ignore -v %[2]s/admiral.md", which prints nothing when git sees the file, and otherwise the rule that hides it. The same for "%[3]s/internal/armada.json" and "%[3]s/voyages/x" must print a rule.
-4. What is left is to add %[3]s/ and commit.
+4. What is left is to add %[3]s/ and commit, these files alone, by name.
 
 To stop sharing them:
 
 1. Have %[3]s/.gitignore hold the one line "*" again.
-2. Run "git rm -r --cached --quiet %[3]s", which takes the files out of git and leaves them here.
+2. Run "git rm -r --cached --quiet %[3]s", which takes the files out of git and leaves them here for now.
 3. Check with "git check-ignore -v %[2]s/admiral.md", which now prints the rule, and "git ls-files %[3]s", which prints nothing.
-4. What is left is to commit. Tell me first that whoever pulls that commit loses the role files from their checkout.
+4. Tell me, before there is a commit, that every checkout that goes from a commit with the files to one without them loses them, mine too. Whoever pulls the commit loses theirs. If it is made on a branch, and I switch back to one where the files are still tracked and merge, the switch replaces a role file I have edited without a word, and the merge deletes %[2]s/ and %[3]s/.gitignore. So tell me to copy those two to a place outside the repo first, and to put them back after the merge.
+5. What is left is to commit, without naming any path: "git commit" with paths takes the files from the folder, where they still are, and adds them back. So first see with "git diff --cached --name-only" that nothing outside %[3]s/ is staged. After the commit "git ls-files %[3]s" must still print nothing.
 
-I commit, unless I ask you to. Then commit these files alone, by name.
+I commit, unless I ask you to. When I do it, tell me how, as it stands here.
 
 # The tree's switches
 

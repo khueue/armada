@@ -62,7 +62,22 @@ func TestSettings(t *testing.T) {
 	if got := calls(); !strings.Contains(got, "A role file does not read") || !strings.Contains(got, "planner.md:2: want \"name: value\"") || !strings.Contains(got, "Begin with what went wrong") {
 		t.Errorf("a session with a broken role file: %s", got)
 	}
+	// One that cannot be opened also stops the update, and is said once.
+	if err := os.Chmod(planner, 0); err != nil {
+		t.Fatal(err)
+	}
+	const shut = "planner.md: permission denied"
+	if got := brief(t, dir); strings.Count(got, shut) != 1 {
+		t.Errorf("the brief on a file that cannot be opened: %s", got)
+	}
+	if _, err := armada(t, dir, "settings"); err == nil || strings.Count(err.Error(), shut) != 1 {
+		t.Errorf("after a session with a file that cannot be opened: %v", err)
+	}
 	os.Remove(planner)
+	// Who looks for the command that did this before is told of this one.
+	if out := must(t, dir, "role", "edit"); !strings.Contains(out, "`armada settings` changes") {
+		t.Errorf("role edit: %q", out)
+	}
 
 	// It updates the folder first, as the screen does. News is read when the
 	// session went well, and what waits is said after it.
@@ -117,7 +132,7 @@ func TestSettingsBrief(t *testing.T) {
 	for _, part := range []string{
 		"To rename a role", "To remove a role", "take a file out of the updates", "bring back a default that I deleted", "delete again those I did not ask for",
 		`"## For the admiral" in the guide is not the agent's`, "governor.md is a file of another kind",
-		"To share them:", `"/voyages/" and "/internal/"`, "To stop sharing them:", "git rm -r --cached --quiet .armada", "git check-ignore -v .armada/roles/admiral.md",
+		"To share them:", `"/voyages/" and "/internal/"`, "To stop sharing them:", "git rm -r --cached --quiet .armada", "git check-ignore -v .armada/roles/admiral.md", "copy those two to a place outside the repo first", "commit, without naming any path", `"git diff --cached --name-only"`,
 		".armada/internal/screen.json holds what I turned on", "What is not Armada's to set", `"/effort" in Claude Code`, ".claude/settings.local.json for me alone", "permission mode", "MCP tools",
 		"Show me each change to admiral.md", "Change a role file only with my yes. Write nothing but the files in .armada/roles, .armada/.gitignore, .armada/internal/screen.json and the line for .armada/ in the repo's own .gitignore",
 	} {

@@ -1379,11 +1379,16 @@ that is there. So a user can share the roles: they have the file hold
 `/voyages/` and `/internal/` in place of `*`, and check in `roles/` and the
 file. A line for `.armada/` in the repo's own `.gitignore` has to go, as git
 does not look inside a folder ignored there. To stop, the `*` comes back and
-`git rm -r --cached .armada` takes the files out of git: they stay here, and go
-from the checkout of whoever pulls that commit. The session on the settings
-does either with the user, see Settings under Roles. That goes as far as git
-does, and what Armada itself still needs for it is under Known issues and
-follow-ups.
+`git rm -r --cached .armada` takes the files out of git. The commit names no
+path, as git would take the files from the folder and add them back. The files
+stay in the checkout where that is done, until it goes to a commit that has them
+and from there to one that does not: that deletes them, as it does for whoever
+pulls the commit. So a user who stops on a branch, switches back to `main` and
+merges loses `roles/` and `.armada/.gitignore`, and what they had edited
+already at the switch, unless they copied both aside first. The session on the
+settings does either with the user and warns of this, see Settings under Roles.
+That goes as far as git does, and what Armada itself still needs for it is under
+Known issues and follow-ups.
 
 Armada belongs to one repo and always behaves as if started in its root,
 whatever folder or worktree of the repo it is started in: it finds the main

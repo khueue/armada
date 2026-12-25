@@ -11,7 +11,7 @@ import (
 
 var roleCmd = &cobra.Command{
 	Use:   "role",
-	Short: "The repo's roles",
+	Short: "The repo's roles, which `armada settings` changes",
 }
 
 var roleLsCmd = &cobra.Command{

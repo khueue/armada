@@ -260,9 +260,21 @@ Then add `.armada/` and commit. Armada itself never changes that file once it is
 there. `git check-ignore -v .armada/roles/admiral.md` prints the rule that still
 hides the files, if one does, and otherwise nothing.
 
-To stop sharing them, put the `*` back in place of the two lines, run
-`git rm -r --cached .armada`, and commit. Your files stay, but whoever pulls that
-commit loses theirs.
+To stop sharing them:
+
+1. Put the `*` back in place of the two lines.
+2. Copy `.armada/roles/` and `.armada/.gitignore` to a place outside the repo. A
+   checkout that goes from a commit with the files to one without them loses
+   them, yours too. When you stop on a branch, switch back to `main` and merge,
+   the switch replaces a role file you have edited without a word, and the merge
+   deletes both.
+3. Run `git rm -r --cached .armada`, and see with `git diff --cached --name-only`
+   that nothing else is staged.
+4. Run `git commit` without naming a path: with one, git adds the files back.
+   `git ls-files .armada` then prints nothing.
+5. After the merge, put the copies back.
+
+Whoever pulls that commit loses their role files in the same way.
 
 Some of this does not work well yet:
 
