@@ -23,6 +23,9 @@ type settledMsg struct {
 	err error
 }
 
+// openingSettings is the action under way from s until the session has ended.
+const openingSettings = "Opening the settings…"
+
 // settings opens the session on the settings, in this terminal. It is an
 // action like any other until the session has ended and what it left is known.
 // In Rex it closes the panes beside the tree, so it does nothing while one is
@@ -31,7 +34,7 @@ func (m *Model) settings() tea.Cmd {
 	if m.aside != "" {
 		return nil
 	}
-	return m.start("Opening the settings…", func() tea.Msg {
+	return m.start(openingSettings, func() tea.Msg {
 		session, err := m.act.Settings()
 		if err != nil {
 			return doneMsg{err: err}

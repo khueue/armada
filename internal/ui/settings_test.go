@@ -88,6 +88,24 @@ func TestSettings(t *testing.T) {
 		t.Error("s while a pane opens")
 	}
 	m.aside = ""
+	// Nor does a pane open while the settings do: not a voyage's or an
+	// agent's, by Enter, nor the governor's or a new voyage's. Beside another
+	// action Enter shows a voyage as before.
+	openErr = nil
+	open := press(m, "s")
+	for _, key := range []string{"enter", "right", "enter", "left", "g", "n"} {
+		if press(m, key) != nil || m.aside != "" {
+			t.Errorf("%s while the settings open: %q", key, m.aside)
+		}
+	}
+	msg := open().(sessionMsg)
+	_, after := m.Update(endedMsg{msg.session, nil})
+	m.Update(after())
+	m.busy = "Pausing one…"
+	if press(m, "enter") == nil || m.aside == "" {
+		t.Error("enter beside another action, after the settings")
+	}
+	m.busy, m.aside = "", ""
 	press(m, "?")
 	if got := shown(m); !strings.Contains(got, "The panes beside the tree close first") {
 		t.Errorf("s in Rex: %s", got)

@@ -272,6 +272,11 @@ func (m *Model) attach() tea.Cmd {
 	case voyageRow:
 		agent = r.voyage.Agents[0]
 	}
+	// The settings take this terminal, and in Rex close the panes beside the
+	// tree first: nothing is shown until they are done.
+	if m.busy == openingSettings {
+		return nil
+	}
 	// In Rex, Open resumes a voyage that needs it, and shows the selected
 	// agent. It runs beside the actions, so that one voyage can be looked at
 	// while another is paused, and says what it does meanwhile, as a resume

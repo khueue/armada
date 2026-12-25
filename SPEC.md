@@ -843,7 +843,9 @@ with news and without. In Rex the session runs in the tree's own pane, which is
 a fifth of the width when others stand beside it. So `s` first closes the panes
 beside the tree, as quitting does. The agents keep running, and Enter shows them
 again. When the panes cannot be closed, the session does not open and the line
-under the tree says why.
+under the tree says why. Nor does anything open beside the tree while the
+settings do: until the session has ended, Enter on a voyage or an agent does
+nothing, and neither do the keys that start an action.
 
 `n` starts a voyage at once, from the default base, without a name and with no
 letter for the admiral: it asks for nothing, as the admiral names the voyage
