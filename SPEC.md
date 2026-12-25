@@ -1141,6 +1141,13 @@ updates have their files kept. An update that fails at one role stops there, and
 notes and keeps what it did before that in the same way: the next one finds those
 files up to date, and does the rest.
 
+A role file is replaced in one step, so it is whole whatever happens, with the
+old text or the new, and keeps the mode it had. One that is read-only is updated
+like any other: it is a file without a mark that updates leave alone. One that is
+a link stays a link, and the file behind it is replaced. When a file cannot be
+replaced, the copy just made of it is removed again, so an update that keeps
+failing does not push the real ones out of the ten.
+
 **Clearing out.** Every pass ends by removing what earlier builds left and
 nothing needs any more. It says nothing of it, as there is nothing for the user
 to do. Git ignores the folder, so what is removed is gone for good.
@@ -1463,7 +1470,7 @@ few that belong together, and `internal/`:
 - `internal/folder`: the name of the folder a repo keeps its fleet in and of
   Armada's own folder there, the ids of what is in it, and paths as they are
   from the main checkout.
-- `internal/atomicfile`: replacing a file in one step.
+- `internal/atomicfile`: replacing a file in one step, with its mode kept.
 - `internal/lock`: the locks that have commands take turns.
 - `internal/jsonfmt`: the format of the JSON that Armada writes, and the
   lenient reading of what other tools write.

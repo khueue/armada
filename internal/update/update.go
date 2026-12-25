@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/khueue/armada/internal/atomicfile"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/jsonfmt"
@@ -350,7 +351,9 @@ func updateRoles(root, build string, restore bool) (Report, error) {
 // updateRole brings one role's file up to the build's default, and keeps the
 // default. offered is the marks of those that the repo has had for it. It returns
 // what it did or found, with no action for nothing, and whether it kept the file
-// as it was, under the update's id.
+// as it was, under the update's id. One that fails leaves the file as it was, and
+// no copy: each later try would make another, and take the place of a real update
+// among those that cleanUp leaves.
 func updateRole(root, name, id string, offered []string, restore bool) (entry Entry, kept bool, err error) {
 	fresh, _ := role.Default(name)
 	to := role.Hash(fresh)
@@ -405,14 +408,23 @@ func updateRole(root, name, id string, offered []string, restore bool) (entry En
 	if text == "" {
 		return entry, false, nil
 	}
+	before := Before(root, id)
+	was := filepath.Join(before, name+".md")
+	err = nil
 	if data != nil {
-		before := Before(root, id)
-		if err := errors.Join(os.MkdirAll(before, 0o755), os.WriteFile(filepath.Join(before, name+".md"), data, 0o644)); err != nil {
-			return Entry{}, false, err
-		}
-		kept = true
+		err = errors.Join(os.MkdirAll(before, 0o755), os.WriteFile(was, data, 0o644))
 	}
-	return entry, kept, os.WriteFile(file, []byte(text), 0o644)
+	if err == nil {
+		err = atomicfile.Write(file, []byte(text))
+	}
+	if err != nil {
+		// The folders go when nothing else is in them.
+		for _, made := range []string{was, before, filepath.Dir(before)} {
+			os.Remove(made)
+		}
+		return Entry{}, false, err
+	}
+	return entry, data != nil, nil
 }
 
 // Changes says whether the entry is something the update did, and not

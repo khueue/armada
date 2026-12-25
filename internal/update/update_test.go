@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -590,4 +591,91 @@ func TestAnUpdateThatFailsPartway(t *testing.T) {
 			t.Errorf("a record of nothing: %v", err)
 		}
 	})
+}
+
+// An update that fails again and again to write a role file leaves no copies of
+// it, which would take the places of the real updates in the cleanup.
+func TestFailedWritesLeaveNoUpdates(t *testing.T) {
+	root := had(t)
+	var ids []string
+	for i := range keptUpdates {
+		ids = append(ids, fmt.Sprintf("2601%02d-120000", i+1))
+		testkit.Write(t, filepath.Join(Before(root, ids[i]), "x.md"), "")
+	}
+	there := func() []string {
+		t.Helper()
+		entries, err := os.ReadDir(updatesDir(root))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		return names
+	}
+	// The files can be read, and nothing can be written beside them.
+	if err := os.Chmod(role.Dir(root), 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(role.Dir(root), 0o755) })
+	roles := tree(t, role.Dir(root))
+	for range keptUpdates + 1 {
+		if report, err := Run(root, "v2", false); err == nil || len(report.Entries) > 0 || report.ID != "" {
+			t.Fatalf("the update: %+v, %v", report, err)
+		}
+	}
+	if got := there(); !slices.Equal(got, ids) || !maps.Equal(tree(t, role.Dir(root)), roles) {
+		t.Errorf("after the failures: %v", got)
+	}
+	// The one that works is the newest of ten, and the nine before it stay.
+	if err := os.Chmod(role.Dir(root), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Run(root, "v2", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := there(), append(slices.Clone(ids[1:]), report.ID); !slices.Equal(got, want) {
+		t.Errorf("after one that works: %v, want %v", got, want)
+	}
+}
+
+// A copy that was made before the failure, of another role, stays.
+func TestAFailedWriteKeepsTheOtherCopies(t *testing.T) {
+	root := had(t)
+	// A folder in the way of the new file fails the governor's write alone.
+	testkit.Write(t, filepath.Join(role.File(root, "governor")+".tmp", "x"), "")
+	report, err := Run(root, "v2", false)
+	if err == nil || !slices.Equal(actions(report), []string{"admiral replaced"}) {
+		t.Fatalf("the update: %v, %v", actions(report), err)
+	}
+	if files, err := os.ReadDir(Before(root, report.ID)); err != nil || len(files) != 1 || files[0].Name() != "admiral.md" {
+		t.Errorf("before/: %v, %v", files, err)
+	}
+	if got := testkit.Read(t, role.File(root, "governor")); got != role.Mark(older(t, "governor")) {
+		t.Errorf("the governor's file changed: %.80s", got)
+	}
+}
+
+// A role file keeps the mode it had, also one that is read-only, which is updated
+// as any other: what keeps an update off a file is taking its mark out.
+func TestAnUpdateKeepsTheMode(t *testing.T) {
+	root := had(t)
+	modes := map[string]os.FileMode{"admiral": 0o444, "governor": 0o600}
+	for name, mode := range modes {
+		if err := os.Chmod(role.File(root, name), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	report, err := Run(root, "v2", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, mode := range modes {
+		info, err := os.Stat(role.File(root, name))
+		if err != nil || info.Mode().Perm() != mode || !slices.Contains(actions(report), name+" replaced") {
+			t.Errorf("%s: mode %v, %v, %v", name, info.Mode(), err, actions(report))
+		}
+	}
 }
