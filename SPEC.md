@@ -541,7 +541,10 @@ its change uncommitted and says what it changed. It commits when the user asks,
 on the branch the checkout is on, and pushes or opens a PR only when the user
 says so. The user's own uncommitted changes it does not touch, and when git
 refuses something it stops and says so. Such a change is plain git: Armada does
-not record it, and the tree does not show it.
+not record it, and the tree does not show it. For work on the roles and settings
+its guide points the user to `s`, see Settings under Roles. A small change there
+that it is asked for, such as turning a role on, it still makes, and checks with
+`armada role ls`.
 
 Where git does not know `origin/HEAD`, the governor names a voyage's base
 itself while the main checkout is on another branch than the default one: the
@@ -803,8 +806,9 @@ action, until the action ends.
 
 **The keys.** Enter and `c` act as above, `/` filters, `n` starts a voyage, `p`
 pauses the selected one, `a` archives it, `f` forgets it, `d` deletes it, `g`
-opens the governor, `?` lists the keys with what each does, `v` turns verbose
-mode on and off, `q` or Esc quits.
+opens the governor, `s` changes the roles and settings with Claude, `?` lists
+the keys with what each does, `v` turns verbose mode on and off, `q` or Esc
+quits.
 
 Up and down (or `k` and `j`) move over the governor's line, the voyages' and
 the heading of archived voyages that fold, and pass over the agents' lines as
@@ -823,15 +827,23 @@ Under the tree the keys stand in three groups, a line each, with a label in
 front:
 
 - `nav:` for getting around, `↑↓←→ move` for all four arrows, `? keys`,
-  `v verbose` and quitting.
+  `s settings`, `v verbose` and quitting.
 - `governor:` for the governor's keys,
   `g open · c path · p pause · d end`, when the tree has a governor.
 - `voyage:` for the voyages', in the order of their lives, with deleting last.
 
-They start in one column, after the longest label, and a group that is too
-long for the pane wraps within itself, under its first key. While the screen
-has news of an update, `u` goes through it with Claude, unless it is of a move
-alone, and Esc puts it away, see Updates.
+They start in one column, after the longest label, and a group that is too long
+for the pane wraps within itself, under its first key. While the screen has
+news of an update, `s` goes through it with Claude, and Esc puts it away, see
+Updates.
+
+`s` opens the session on the settings in the screen's terminal, see Settings
+under Roles. It works whenever no action is under way and no pane is opening,
+with news and without. In Rex the session runs in the tree's own pane, which is
+a fifth of the width when others stand beside it. So `s` first closes the panes
+beside the tree, as quitting does. The agents keep running, and Enter shows them
+again. When the panes cannot be closed, the session does not open and the line
+under the tree says why.
 
 `n` starts a voyage at once, from the default base, without a name and with no
 letter for the admiral: it asks for nothing, as the admiral names the voyage
@@ -871,11 +883,13 @@ or, when that leaves no line of it, the short lines in its place.
 `?` and `v` turn on and off one thing each, and neither changes the other. Only
 its own key turns one off: Esc does as it does without them, clearing a filter,
 putting news away or quitting. The screen starts as it was left: each press
-writes both to `internal/screen.json`, for the repo, and the screen reads it
-once, when it starts. A file that is missing or does not read means both are
-off. When it cannot be written the line under the tree says so, and the key
-has worked all the same, until the screen quits. In a repo without `.armada/`
-the two do nothing.
+writes both to `internal/screen.json`, for the repo. The screen reads it when
+it starts, and again after a session that `s` opened, which may have changed
+it. A screen left open while `armada settings` runs in a shell keeps its
+switches, and its next `?` or `v` writes over what the session set. A file that
+is missing or does not read means both are off. When it cannot be written the
+line under the tree says so, and the key has worked all the same, until the
+screen quits. In a repo without `.armada/` the two do nothing.
 
 `v` is verbose mode: the details of the voyages and the agents. Each voyage
 gets dim lines under its own, before its agents, and each agent says how long
@@ -938,9 +952,10 @@ lists what setting up does: it makes the folder, writes a file for each role
 that Armada comes with, by name, and has git ignore the folder by a
 `.gitignore` inside it. Nothing else in the repo changes. Enter sets it up as
 `armada init` does, and the tree follows at once, with a line on what to do
-next: `n` starts a voyage and `g` opens the governor. Nothing more is asked
-and no session is started, so a new user is in the tree after one key. `q` or
-Esc quits with nothing written.
+next: `n` starts a voyage, `g` opens the governor and `s` changes the roles and
+settings. `armada init` ends on the same, naming `armada settings` for `s`.
+Nothing more is asked and no session is started, so a new user is in the tree
+after one key. `q` or Esc quits with nothing written.
 
 **A new build.** The screen keeps running the build it was started from,
 while the agents it starts run whatever `armada` is on their `PATH`. When
@@ -999,7 +1014,10 @@ You review one change against its plan…
 The settings are optional, and a file without the `---` lines is all guide. A
 settings line that starts with `#` is a comment. A line that is not `name:
 value`, or a setting Armada does not know, is an error that names the file and
-the line. A role's name is its file's: lower case letters, digits and `-`.
+the line, and for the second the settings there are. They are one list in the
+code, `Settings` in `internal/role`, each with what it does: the reading of a
+file, that error and the session on the settings all go by it. A role's name is
+its file's: lower case letters, digits and `-`.
 
 The files are the roles: Armada has no others. A set-up writes nine files: the
 admiral's, those of the seven roles it directs, which are lookout, mutineer,
@@ -1061,12 +1079,43 @@ Armada's commands, which the admiral's and the governor's guides explain at
 the end. Those two also keep track of open questions, and try to get them all
 answered.
 
-**Working on the roles.** `armada role edit` starts a session that reads the
-role files, asks what the user wants, and edits them. Before it finishes it
-settles with the user how the role fits: where in the work it comes, and the
-rest of what its `## For the admiral` section says, and that no guide names
-another role. Where two roles overlap, their guides and descriptions say which
-does what.
+**Settings.** One session changes, with the user, everything that Armada lets
+them choose, so that nothing needs an edit by hand. `s` in the screen and
+`armada settings` open it: Claude Code in the terminal, in the main checkout. Its
+brief, in `cmd/settings.go`, holds all there is to change and how:
+
+- The role files: each setting, the guide and its `## For the admiral` section;
+  a role that is new, renamed or removed; a changed role put back to its default,
+  or a deleted default brought back, from the default that this build keeps; and
+  a file taken out of the updates, by its `default:` line.
+- Whether the roles are shared, on and off, see State.
+- The screen's switches, in `internal/screen.json`.
+- What a new build changed or left waiting, see The news under Updates.
+- What is not Armada's to set, and where Claude Code has it: the model of a role
+  without a `model` line, how hard an agent thinks, permissions and MCP tools.
+
+A session begins with the news, when there is any, and then asks what the user
+wants to change. It changes a role file only with the user's yes. It may write
+the files in `roles/`, `.armada/.gitignore`, `internal/screen.json` and the line
+for `.armada/` in the repo's own `.gitignore`, and nothing else: that is what it
+is told, and no fence holds it. The user commits, unless they ask it to.
+
+For a role that is new, renamed, removed or has another purpose, it settles with
+the user how the rest follows before it finishes: where in the work the role
+comes, and the rest of what its `## For the admiral` section says, and that no
+guide names another role. Where two roles overlap, their guides and descriptions
+say which does what. It shows each change to `admiral.md` first.
+
+The folder is updated before the session opens, see One pass. An update that
+fails, or a role file that does not read, does not keep it from opening: the
+brief tells of it. Only a folder that this build cannot use does.
+
+When it ends, Armada reads every role file. It says what is wrong with one, names
+a role without a description, and, when a file changed while a voyage is open,
+says that the agents under way keep the guide they have read. The news is read
+when the session ended without an error, and what still waits is shown. All this
+is the same from the screen and from the command. The command also lists the
+roles, and says so when the governor follows an old guide: the tree shows both.
 
 **Permissions.** Every agent starts in the user's default permission mode,
 with its role's tool list as the fence: the lookout, mutineer, surveyor and
@@ -1123,16 +1172,18 @@ back to an earlier wording does not reach a repo that has had both.
 **One pass.** All that a new build brings to a repo comes in one pass, the
 upgrader. It moves the folder to the build's layout, see The layout below, sets
 the repo up or updates its role files, and last clears out what is no longer
-needed. The screen and `armada init` both run it, and there is no other way in.
+needed. The screen, `armada settings` and `armada init` run it, and there is no
+other way in.
 
-**When.** The screen updates when it starts, before it draws, and again when `u`
-is pressed and when that session ends, see The news. `armada init` updates when
-it is run. No other command does, so no agent changes a role file by calling
-Armada. For the agents that run, an update is as any change to a role's file,
-see Roles. The two differ in what the user has asked for. `armada init`, and
-Enter on the screen's welcome, make the folder in a repo without one, and write
-a default role again that the user deleted. The screen by itself does neither:
-in a repo without a fleet it writes nothing.
+**When.** The screen updates when it starts, before it draws. A session on the
+settings updates before it opens and again when it ends, from the screen and
+from `armada settings` alike, see Settings under Roles. `armada init` updates
+when it is run. No other command does, so no agent changes a role file by
+calling Armada. For the agents that run, an update is as any change to a role's
+file, see Roles. The two differ in what the user has asked for. `armada init`,
+and Enter on the screen's welcome, make the folder in a repo without one, and
+write a default role again that the user deleted. The screen by itself and
+`armada settings` do neither: in a repo without a fleet they write nothing.
 
 One at a time runs the pass or notes that the news is read: when the screen and
 `armada init` start at the same moment, one waits for the other and goes on from
@@ -1193,33 +1244,32 @@ swabbie.md and watch.md." A move opens the line: "This build of Armada moved its
 own files into .armada/internal/." A later update that changes role files takes
 the place of the one before it in the report, and the moves stay.
 
-`u` opens Claude Code in the screen's terminal, in the main checkout, to go
-through it: what is new in each default, whether a merged file still reads well,
-the files that wait, which it merges with the user, which files have a section
-on letters besides the one Armada adds, and whether the governor follows an old
-guide. It changes a role file only with the user's yes. When it ends the news is
-read, and the screen says only what still waits. Esc puts the news away without
-the session, and reads it too. The session is on offer after every update that
-changed a guide, also one that went without a hitch: it is how the user learns
-what changed. It is about the role files, and is told of a move that is in the
-same news. News of a move alone has nothing to go through: the screen offers Esc
-and not `u`, and `u` does nothing. After a pass that failed, `u` is on as it is
-without the error, for the news that is shown. When the news cannot be noted as
-read after the session, it stays. From a shell, `armada init` says in the same
-line what it did, and where the old files are. When the pass fails it says what
+The session on the settings, which `s` opens, begins with the news: what is new
+in each default, whether a merged file still reads well, the files that wait,
+which it merges with the user, and whether the governor follows an old guide. A
+file waits also when the two clash over a setting, such as `enabled`, `model` or
+`tools`, as the settings are part of a default like the rest of it. When the
+session ends without an error the news is read, and the screen says only what
+still waits. When it ends with one, or the news cannot be noted as read, the news
+stays. Esc puts the news away without the session, and reads it too. The line
+under the news names both keys, for every kind of news, also a move alone and
+after a pass that failed. The session is on offer after every update that changed
+a guide, also one that went without a hitch: it is how the user learns what
+changed. From a shell, `armada init` says in the same line what it did, where the
+old files are, and that `armada settings` goes through it. When the pass fails it says what
 was done before that, and then the error.
 
 **A first set-up is no update.** A repo that gets its role files for the first
-time has no news of them, and the screen offers no session, see A first run.
+time has no news of them, see A first run.
 
 **The layout.** `armada.json` also holds the layout of `.armada/`, a
 number that goes up when a build must change what is there. It is 2 now, as
 under State. Every command checks it, and stops in a folder with a higher
 number than it knows, naming the build that wrote it, and writes nothing there.
-In a folder with a lower number the screen and `armada init` move it to the new
-layout before anything else they do, and it is in the news. Every other command
-stops, and says that the user must start one of the two: an agent has no part in
-it.
+In a folder with a lower number the screen, `armada settings` and `armada init`
+move it to the new layout before anything else they do, and it is in the news.
+Every other command stops, and says that the user must start the screen or run
+`armada init`: an agent has no part in it.
 
 The move goes in steps, one from each layout to the next, in a table in
 `internal/update/steps.go`. The build's layout is the one that the last step
@@ -1262,7 +1312,7 @@ For the user:
 | `armada version` | Prints which build this is, as Go stamped it: the tag, for a build from a tagged commit, and otherwise the commit's time and hash, with `+dirty` when the checkout had changes that were not committed. `armada --version` says the same. |
 | `armada init` | Creates `.armada/` with the roles Armada comes with, and a `.gitignore` in it that has git ignore the folder. The repo's own `.gitignore` is left as it is. Run again it updates the role files, and moves a folder with an older layout to the new one, see Updates. It says what it did. |
 | `armada role ls` | Lists the roles with their model, tools and description, a role that is turned off as such, and for a file that follows a default whether it is unchanged or changed. |
-| `armada role edit` | Opens Claude Code in the terminal, in the main checkout, to change, create, rename or remove a role with the user, see Roles. When the session ends Armada reads every role file. It names what is wrong with one, and a role without a description. When a file changed while a voyage is open it says that the agents under way keep the guide they have read, and when the governor's guide changed it says how the governor gets the new one. |
+| `armada settings` | Opens Claude Code in the terminal, in the main checkout, to change the roles and settings with the user, and to go through the news, as `s` does in the screen, see Settings under Roles. When the session ends it lists the roles, says what is wrong with a role file and what still waits, and when the governor follows an old guide how it gets the new one. In a repo without `.armada/` it fails, and says to run `armada init`. |
 | `armada new [name]` | Creates the voyage: worktree, folder, and the admiral. `--base` and `--branch` name another base and branch than those under State. Text after `--` is the voyage's first letter, to the admiral. More than one word before the `--`, and a `--` with no text after it, are refused. |
 | `armada governor` | Makes sure the governor's session runs, see The governor. In Rex it then shows the governor to the right of the pane it is run in, in place of a voyage shown there, and focuses it; elsewhere it says how to attach. `--pause` pauses it, and `--end` ends a paused one's session. |
 | `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter on its line does in the screen, see there: it too resumes first a voyage that needs it. It says what the resume did, and fails after showing the voyage when an agent could not be brought back. Outside Rex it fails, and says that panes need Rex. |
@@ -1325,8 +1375,13 @@ status`, `new`, `pause`, `archive`, `resume` and `forget`.
 Armada writes `.armada/.gitignore` when there is none, and never changes one
 that is there. So a user can share the roles: they have the file hold
 `/voyages/` and `/internal/` in place of `*`, and check in `roles/` and the
-file. That goes as far as git does, and what Armada itself still needs for it
-is under Known issues and follow-ups.
+file. A line for `.armada/` in the repo's own `.gitignore` has to go, as git
+does not look inside a folder ignored there. To stop, the `*` comes back and
+`git rm -r --cached .armada` takes the files out of git: they stay here, and go
+from the checkout of whoever pulls that commit. The session on the settings
+does either with the user, see Settings under Roles. That goes as far as git
+does, and what Armada itself still needs for it is under Known issues and
+follow-ups.
 
 Armada belongs to one repo and always behaves as if started in its root,
 whatever folder or worktree of the repo it is started in: it finds the main

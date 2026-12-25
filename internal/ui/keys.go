@@ -50,18 +50,16 @@ func (m *Model) key(key string) tea.Cmd {
 		case m.filter != "":
 			m.filter = ""
 			m.show()
-		case m.news.Line != "":
-			m.news = News{}
+		case m.news != "":
+			m.news = ""
 			return m.putAway
 		default:
 			return tea.Quit
 		}
-	case "u":
-		// The news of a new build, gone through with Claude in this
-		// terminal, when there is something in it to go through.
-		if m.news.Discuss && m.busy == "" {
-			return m.discuss
-		}
+	case "s":
+		// Everything the user can choose, and the news of a new build,
+		// gone through with Claude in this terminal.
+		return m.settings()
 	case "v":
 		// Verbose mode: more about each voyage and agent, asked for only
 		// while it is on.
