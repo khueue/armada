@@ -252,6 +252,71 @@ func read(file string) (Role, error) {
 	return r, nil
 }
 
+// Setting is one of the settings on top of a role file.
+type Setting struct {
+	Name     string
+	Explains string // what it does and what it takes, for whoever changes it
+
+	set func(r *Role, value string, line int) error
+}
+
+// Settings are all that a role file can set. Parse knows no other, and what
+// tells of the settings, to the user or to Claude, tells of these.
+var Settings = []Setting{
+	{
+		"description", "one line saying what the role is for. The admiral and the user choose a role by it, so every role the admiral can pick needs one",
+		func(r *Role, value string, _ int) error {
+			r.Description = value
+			return nil
+		},
+	},
+	{
+		"model", "a Claude Code model name or alias. Without it the agent runs on the user's default. Armada's default files have the line commented out with a \"#\": take that out to use it",
+		func(r *Role, value string, _ int) error {
+			r.Model = value
+			return nil
+		},
+	},
+	{
+		"tools", "the built-in Claude Code tools the agent gets, with commas between them. Without it, all of them",
+		func(r *Role, value string, _ int) error {
+			for tool := range strings.SplitSeq(value, ",") {
+				if tool = strings.TrimSpace(tool); tool != "" {
+					r.Tools = append(r.Tools, tool)
+				}
+			}
+			return nil
+		},
+	},
+	{
+		"enabled", "true or false. With false the role is turned off: Armada treats it as if its file were missing, and the admiral cannot write to it. Without the line it is on. admiral.md and governor.md cannot be turned off, and take no such line",
+		func(r *Role, value string, line int) error {
+			if value != "true" && value != "false" {
+				return fmt.Errorf("\"enabled\" is true or false, not %q", value)
+			}
+			r.Off, r.enabledLine = value == "false", line
+			return nil
+		},
+	},
+	{
+		markKey, "Armada's own line, in a file that started as one of its defaults: the mark of that default, by which a new build updates the file. A file without it is left alone by updates",
+		func(r *Role, value string, _ int) error {
+			r.Default = value // see Mark
+			return nil
+		},
+	},
+}
+
+// settingNames lists the settings as a sentence does.
+func settingNames() string {
+	names := make([]string, len(Settings))
+	for i, s := range Settings {
+		names[i] = s.Name
+	}
+	last := len(names) - 1
+	return strings.Join(names[:last], ", ") + " and " + names[last]
+}
+
 // Parse reads a role file's text. The settings are optional: lines of
 // "name: value" between two lines of "---" at the top. Its errors start
 // with the line's number.
@@ -277,27 +342,13 @@ func Parse(text string) (Role, error) {
 			return r, fmt.Errorf("%d: want \"name: value\", got %q", n, line)
 		}
 		value = strings.TrimSpace(value)
-		switch strings.TrimSpace(key) {
-		case "description":
-			r.Description = value
-		case "model":
-			r.Model = value
-		case "tools":
-			for tool := range strings.SplitSeq(value, ",") {
-				if tool = strings.TrimSpace(tool); tool != "" {
-					r.Tools = append(r.Tools, tool)
-				}
-			}
-		case "enabled":
-			if value != "true" && value != "false" {
-				return r, fmt.Errorf("%d: \"enabled\" is true or false, not %q", n, value)
-			}
-			r.Off, r.enabledLine = value == "false", n
-		case markKey:
-			// Armada's own line: see Mark.
-			r.Default = value
-		default:
-			return r, fmt.Errorf("%d: unknown setting %q: the settings are description, model, tools and enabled", n, strings.TrimSpace(key))
+		key = strings.TrimSpace(key)
+		at := slices.IndexFunc(Settings, func(s Setting) bool { return s.Name == key })
+		if at < 0 {
+			return r, fmt.Errorf("%d: unknown setting %q: the settings are %s", n, key, settingNames())
+		}
+		if err := Settings[at].set(&r, value, n); err != nil {
+			return r, fmt.Errorf("%d: %w", n, err)
 		}
 	}
 	return r, fmt.Errorf("1: the settings start with \"---\" and have no closing \"---\"")

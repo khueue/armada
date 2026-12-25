@@ -61,7 +61,7 @@ func TestParse(t *testing.T) {
 
 	// What is wrong is said with the number of its line.
 	for text, want := range map[string]string{
-		"---\nmodel: x\n\ncolour: red\n---\n": `4: unknown setting "colour": the settings are description, model, tools and enabled`,
+		"---\nmodel: x\n\ncolour: red\n---\n": `4: unknown setting "colour": the settings are description, model, tools, enabled and default`,
 		"---\nenabled: yes\n---\n":            `2: "enabled" is true or false, not "yes"`,
 		"---\nenabled:\n---\n":                `2: "enabled" is true or false, not ""`,
 		"---\nstage: review\n---\n":           `2: unknown setting "stage"`,
@@ -243,6 +243,7 @@ func TestDefaults(t *testing.T) {
 		"Make a small one straight away, here in the main checkout, and say what you changed.",
 		"offer a voyage first, and if they do not want one, a branch, and wait for their answer. Commit when they ask you to, on the branch the checkout is on.",
 		"Touch the user's uncommitted changes in the main checkout, unless the user says so. Commit only files you changed yourself, by name.",
+		"For work on Armada's roles and settings, point the user to `s` in the tree", "such as turning a role on, you may still make. Run `armada role ls` after it",
 		"Push or open a PR, unless the user says so.", "Get past git when it refuses",
 	} {
 		if !strings.Contains(flat, text) {

@@ -42,16 +42,18 @@ var initCmd = &cobra.Command{
 				written = append(written, e.Role)
 			}
 			fmt.Fprintf(out, "Roles written to %s: %s\n", role.Folder, strings.Join(written, ", "))
+			fmt.Fprintln(out, "Next: `armada` opens the tree, where n starts a voyage and g opens the governor, who starts them on your word. `armada settings` changes the roles and settings with Claude.")
 			return nil
 		}
-		if line := report.Line(); line != "" {
+		line := report.Line()
+		if line != "" {
 			fmt.Fprintln(out, line)
 		}
 		if report.ID != "" {
 			fmt.Fprintf(out, "The files as they were are in %s.\n", folder.Rel(root, update.Before(root, report.ID)))
 		}
-		if len(report.Entries) > 0 {
-			fmt.Fprintln(out, "In the screen, u goes through it with Claude.")
+		if line != "" {
+			fmt.Fprintln(out, "`armada settings`, or s in the tree, goes through it with Claude.")
 		}
 		return nil
 	},

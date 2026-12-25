@@ -314,12 +314,12 @@ func TestGovernorGuide(t *testing.T) {
 	// A session on the roles says it when it is the governor's file that
 	// it changed, and not when it is another's.
 	t.Setenv(fakeclaude.EditEnv, filepath.Join(dir, ".armada", "roles", "surveyor.md"))
-	if out, err := armada(t, dir, "role", "edit"); err != nil || strings.Contains(out, note) {
-		t.Errorf("role edit of another role: %q, %v", out, err)
+	if out, err := armada(t, dir, "settings"); err != nil || strings.Contains(out, note) {
+		t.Errorf("settings on another role: %q, %v", out, err)
 	}
 	t.Setenv(fakeclaude.EditEnv, file)
-	if out, err := armada(t, dir, "role", "edit"); err != nil || !strings.HasSuffix(out, note) {
-		t.Errorf("role edit of the governor's role: %q, %v", out, err)
+	if out, err := armada(t, dir, "settings"); err != nil || !strings.HasSuffix(out, note) {
+		t.Errorf("settings on the governor's role: %q, %v", out, err)
 	}
 	t.Setenv(fakeclaude.EditEnv, "")
 	t.Setenv(claude.SessionEnv, "bbbbbbbb-full")

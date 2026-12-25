@@ -58,8 +58,8 @@ armada
 The first time, it says what it will set up and waits for Enter: a folder
 `.armada/` with a file per role. Git ignores the folder, by a `.gitignore`
 inside it, and nothing else in the repo changes. Then you are in the tree.
-`armada init` does the same from a shell. To check the roles in, see
-[Share the roles](#share-the-roles).
+`armada init` does the same from a shell. To change the roles or anything else
+you can choose, press `s`.
 
 No agent starts in a repo that Claude Code does not trust yet: run `claude`
 there once first, and say yes to its question. When that kept a voyage's
@@ -80,6 +80,7 @@ it.
 | `f` | Forgets a paused or archived voyage: it leaves the tree, and nothing is deleted. `armada forget` lists the forgotten ones, and `armada forget --undo <name>` brings one back. Asks first. |
 | `d` | Deletes an archived voyage: its local branch, and its folder with the plan, notes and letters. The remote branch and the PR stay. Says what would be lost and asks first. |
 | `p`, `d` on the governor | `p` pauses the governor: its session stops, and Enter brings it back with its conversation. `d` ends a paused governor's session, so the next one starts anew. Each asks first. |
+| `s` | Opens Claude to change the roles and settings with you, in this terminal, and to go through what a new build changed. In Rex the panes beside the tree close first; the agents keep running. See [Settings](#settings). |
 | `?` | Lists the keys with what each does. `?` again hides the list. |
 | `v` | Verbose mode: shows more about each voyage: its age, its PR's state and checks, what is not committed or not pushed, and how long each agent has been in its state. `v` again leaves it. |
 | `q` | Quits. The agents keep running. Esc quits too, once there is nothing for it to put away: first the line that says how the last action went, then a filter, then the news. It leaves what `?` and `v` show. |
@@ -115,8 +116,8 @@ prompt, or between turns with no agent at work and no letter that came just
 now.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first letter>]`,
-`armada status`, `armada open|pause|archive|resume|forget|delete <name>`. A
-name you give there stays.
+`armada status`, `armada open|pause|archive|resume|forget|delete <name>`,
+`armada settings`. A name you give to `new` stays.
 
 ## Letters
 
@@ -170,6 +171,24 @@ What it should know of your repo, such as how you name voyages, goes in
 conversation has grown long. From a shell: `armada governor`, with `--pause`
 to pause it or `--end` to end a paused one's session.
 
+## Settings
+
+Press `s` in the tree, or run `armada settings`, and tell Claude what you want
+changed. It knows everything you can choose, so you need not edit a file
+yourself:
+
+- The roles: what each is for, its model, its tools, its guide, and whether it
+  is on. It writes, renames and removes roles, and puts one back to its default.
+- Whether the roles are [shared](#share-the-roles).
+- What `?` and `v` show in the tree.
+- What a new build changed in your role files, or left for you to merge.
+
+It changes a role file only with your yes. What is Claude Code's own, such as
+your default model, permissions and MCP tools, it points you to.
+
+When `armada settings` runs in a shell, a tree that is open keeps its own `?` and
+`v`, and the next press of either writes over what the session set.
+
 ## Roles
 
 `armada init` writes one file per role to `.armada/roles/`, and one for
@@ -188,7 +207,7 @@ the governor. The roles it comes with:
 
 While a watch waits for its PR, the admiral shows idle rather than `◆`.
 
-Edit the files, add your own, or remove one:
+Change them with `s`, or edit the files, add your own, or remove one:
 
 ```markdown
 ---
@@ -215,18 +234,17 @@ which of Armada's defaults it started from. With a new build, Armada
 replaces a file you never changed with its new default, and merges the new
 default into one you did change. It keeps the files as they were in
 `.armada/internal/updates/`, for the last ten updates, and the tree says what it
-did: `u` goes through it with Claude, Esc puts it away. A file where your change
+did: `s` goes through it with Claude, Esc puts it away. A file where your change
 and the new default clash is left as it is, for you and Claude to merge. Take the
 `default:` line out of a file and updates leave it alone. A new build may also
-move Armada's own files within `.armada/`. The tree says that too, and when it is
-all the news there is only Esc.
+move Armada's own files within `.armada/`, and the tree says that too.
 
-`armada role ls` lists the roles. `armada role edit` opens Claude to change
-the roles with you, or to write, rename or remove one.
+`armada role ls` lists the roles.
 
 ### Share the roles
 
-To check the role files in, so that others who work on the repo get them:
+To check the role files in, so that others who work on the repo get them, ask
+for it in the session that `s` opens, or do it yourself:
 
 1. If the repo's own `.gitignore` has a line for `.armada/`, as a repo set up
    by an earlier build has, take it out. Git does not look inside a folder that
@@ -238,8 +256,25 @@ To check the role files in, so that others who work on the repo get them:
    /internal/
    ```
 
-Then add `.armada/` and commit. Armada never changes that file once it is
-there.
+Then add `.armada/` and commit. Armada itself never changes that file once it is
+there. `git check-ignore -v .armada/roles/admiral.md` prints the rule that still
+hides the files, if one does, and otherwise nothing.
+
+To stop sharing them:
+
+1. Put the `*` back in place of the two lines.
+2. Copy `.armada/roles/` and `.armada/.gitignore` to a place outside the repo. A
+   checkout that goes from a commit with the files to one without them loses
+   them, yours too. When you stop on a branch, switch back to `main` and merge,
+   the switch replaces a role file you have edited without a word, and the merge
+   deletes both.
+3. Run `git rm -r --cached .armada`, and see with `git diff --cached --name-only`
+   that nothing else is staged.
+4. Run `git commit` without naming a path: with one, git adds the files back.
+   `git ls-files .armada` then prints nothing.
+5. After the merge, put the copies back.
+
+Whoever pulls that commit loses their role files in the same way.
 
 Some of this does not work well yet:
 
