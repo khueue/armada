@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -17,42 +18,44 @@ import (
 // has not gone through yet: the moves to a new layout with the last update that
 // changed files, and the files that wait for them, which every run finds again.
 // In a repo without a fleet there is nothing to update.
+//
+// An update that failed hides none of it: the error comes with what the record
+// holds, and with the files that wait as far as the update got.
 func pending(root string) (unread update.Report, waiting []update.Entry, err error) {
-	report, err := update.Run(root, version.String(), false)
-	if err != nil {
-		return update.Report{}, nil, err
-	}
+	report, failed := update.Run(root, version.String(), false)
 	rec, _, err := update.Load(root)
 	if err != nil {
+		if failed != nil {
+			err = failed // what kept the record from being this build's
+		}
 		return update.Report{}, nil, err
 	}
 	if rec.Unread != nil {
 		unread = *rec.Unread
 	}
-	return unread, report.Waiting(), nil
+	return unread, report.Waiting(), failed
 }
 
 // news is what the screen tells of what this build did to the folder and of what
-// waits there for the user. Only role files are something to go through.
+// waits there for the user. Only role files are something to go through. An error
+// comes with the news there is all the same.
 func news(root string) (ui.News, error) {
 	report, waiting, err := pending(root)
-	if err != nil {
-		return ui.News{}, err
-	}
 	report.Entries = append(report.Entries, waiting...)
-	return ui.News{Line: report.Line(), Discuss: len(report.Entries) > 0}, nil
+	return ui.News{Line: report.Line(), Discuss: len(report.Entries) > 0}, err
 }
 
 // updateSession returns the Claude Code session that goes through an
 // update with the user, in the main checkout: what is new in the defaults,
-// whether a merged file still reads well, and the files that wait.
+// whether a merged file still reads well, and the files that wait. An update
+// that fails keeps it from starting only when that leaves nothing to go through.
 func updateSession(root string) (*exec.Cmd, error) {
 	unread, waiting, err := pending(root)
-	if err != nil {
-		return nil, err
-	}
 	if len(unread.Entries) == 0 && len(waiting) == 0 {
-		return nil, fmt.Errorf("the role files have nothing to go through")
+		if err == nil {
+			err = errors.New("the role files have nothing to go through")
+		}
+		return nil, err
 	}
 	return claude.Interactive(root, updateBrief(root, unread, waiting)), nil
 }

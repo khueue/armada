@@ -66,7 +66,7 @@ func TestNews(t *testing.T) {
 		t.Errorf("a session that failed: %s", shown(m))
 	}
 	m.Update(after())
-	if got := shown(m); !strings.Contains(got, "Error: disk full") || strings.Contains(got, "u goes through") {
+	if got := shown(m); !strings.Contains(got, "Error: disk full") || !strings.Contains(got, "\n u goes through") {
 		t.Errorf("a read that failed: %s", got)
 	}
 	readErr = nil
@@ -124,9 +124,20 @@ func TestNews(t *testing.T) {
 		t.Errorf("hiding it: %+v, calls %v", m.news, calls)
 	}
 
-	// News that cannot be had is an error, and the tree goes on.
+	// An update that failed is an error, and the news there is stands with it, u
+	// too.
 	m.said = ""
-	newsErr = errors.New("no record")
+	newsErr = errors.New("no such role")
+	m.Update(m.first())
+	if got := shown(m); !strings.Contains(got, "Error: no such role") || !strings.Contains(got, "\n "+line+"\n u goes through it with Claude · esc hides this\n") || !strings.Contains(got, "solo") {
+		t.Errorf("news beside an error: %s", got)
+	}
+	if press(m, "u") == nil {
+		t.Error("u is off beside an error")
+	}
+	// Without news the error stands alone, and the tree goes on.
+	m.said = ""
+	newsErr, m.act.News = nil, func() (News, error) { return News{}, errors.New("no record") }
 	m.Update(m.first())
 	if got := shown(m); !strings.Contains(got, "Error: no record") || strings.Contains(got, "esc hides this") || !strings.Contains(got, "solo") {
 		t.Errorf("news that cannot be had: %s", got)

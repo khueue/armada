@@ -55,7 +55,7 @@ type Actions struct {
 	// saying what to do next.
 	SetUp func() (string, error)
 	// News updates the repo's folder to this build's and returns what the
-	// user has not gone through yet.
+	// user has not gone through yet, also beside an error.
 	News func() (News, error)
 	// Discuss returns the Claude Code session that goes through the news
 	// with the user, to run in this terminal.

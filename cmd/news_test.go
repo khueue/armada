@@ -172,3 +172,97 @@ func TestUpdate(t *testing.T) {
 		t.Error("news with a broken record: no error")
 	}
 }
+
+// An update that fails is an error beside the news, and hides none of what the
+// record holds. u goes by the same.
+func TestNewsWhenTheUpdateFails(t *testing.T) {
+	const (
+		replaced = "This build of Armada replaced lookout.md with its new default."
+		waits    = " has a new default that does not merge with your changes."
+	)
+	// setUp is a repo with an update of the lookout that is not read, and with
+	// an admiral's and a surveyor's file that wait.
+	setUp := func(t *testing.T) string {
+		dir := testkit.Repo(t)
+		must(t, dir, "init")
+		earlier(t, dir, "lookout", nil)
+		if got, err := news(dir); err != nil || got.Line != replaced {
+			t.Fatalf("news: %+v, %v", got, err)
+		}
+		for _, name := range []string{"admiral", "surveyor"} {
+			earlier(t, dir, name, func(text string) string {
+				return strings.Replace(text, "description: An earlier wording. ", "description: Mine. ", 1)
+			})
+		}
+		return dir
+	}
+	closed := func(t *testing.T, path string, mode os.FileMode) {
+		t.Helper()
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(path, info.Mode()) })
+	}
+	for name, c := range map[string]struct {
+		breaks func(t *testing.T, dir string)
+		want   string
+	}{
+		// The clearing out comes after the role files: all that waits is known.
+		"in the clearing out": {func(t *testing.T, dir string) {
+			testkit.Write(t, role.File(dir, "mine"), "Mine.\n")
+			closed(t, role.File(dir, "mine"), 0)
+		}, replaced + " admiral.md and surveyor.md have new defaults that do not merge with your changes."},
+		// The role files go by name, up to the one that cannot be read.
+		"at a role file": {func(t *testing.T, dir string) {
+			closed(t, role.File(dir, "governor"), 0)
+		}, replaced + " admiral.md" + waits},
+		// Before the role files there is the record alone.
+		"at the lock": {func(t *testing.T, dir string) {
+			locks := filepath.Join(folder.Internal(dir), "locks")
+			if err := os.RemoveAll(locks); err != nil {
+				t.Fatal(err)
+			}
+			closed(t, folder.Internal(dir), 0o555)
+		}, replaced},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := setUp(t)
+			c.breaks(t, dir)
+			// The start of the screen has both, and so has each time after it.
+			t.Chdir(dir)
+			_, first, err := updatedRoot()
+			if err != nil {
+				t.Fatal(err)
+			}
+			act := screenActions(dir, false)
+			for _, ask := range []func() (ui.News, error){first, act.News} {
+				if got, err := ask(); err == nil || got != (ui.News{Line: c.want, Discuss: true}) {
+					t.Errorf("news: %+v, %v, want %s", got, err, c.want)
+				}
+			}
+			session, err := act.Discuss()
+			if err != nil || !strings.Contains(session.Args[1], "\nWhat the build did: "+replaced) ||
+				strings.Contains(session.Args[1], "- .armada/roles/admiral.md has changes of mine") != strings.Contains(c.want, "admiral.md") {
+				t.Errorf("the session: %v", err)
+			}
+		})
+	}
+
+	// With nothing to go through, a session is refused with what went wrong.
+	dir := testkit.Repo(t)
+	must(t, dir, "init")
+	firstLayout(t, dir)
+	testkit.Write(t, role.File(dir, "mine"), "Mine.\n")
+	closed(t, role.File(dir, "mine"), 0)
+	act := screenActions(dir, false)
+	if got, err := act.News(); err == nil || got != (ui.News{Line: moved}) {
+		t.Errorf("a move and an error: %+v, %v", got, err)
+	}
+	if _, err := act.Discuss(); err == nil || !strings.Contains(err.Error(), "mine.md") {
+		t.Errorf("a session on a move and an error: %v", err)
+	}
+}

@@ -1127,8 +1127,11 @@ One at a time runs the pass or notes that the news is read: when the screen and
 `armada init` start at the same moment, one waits for the other and goes on from
 what that one wrote. When the pass fails in a folder that has the build's
 layout, as in one that cannot be written, the screen shows the tree all the
-same, with the error under it. When a move to a new layout fails, the folder
-cannot be read, and the screen stops with the error.
+same, with the error under it and with the news. That is what `armada.json`
+holds, and the files that wait as far as the pass got: it takes the roles by
+name, so one that it cannot read hides those after it that wait, and when it
+fails before the role files none is named. When a move to a new layout fails,
+the folder cannot be read, and the screen stops with the error.
 
 **What is kept.** An update keeps the files it changes, as they were, in
 `.armada/internal/updates/<id>/before/`. `<id>` is the time, as a voyage's. What
@@ -1180,7 +1183,9 @@ the session, and reads it too. The session is on offer after every update that
 changed a guide, also one that went without a hitch: it is how the user learns
 what changed. It is about the role files, and is told of a move that is in the
 same news. News of a move alone has nothing to go through: the screen offers Esc
-and not `u`, and `u` does nothing. From a shell, `armada init` says in the same
+and not `u`, and `u` does nothing. After a pass that failed, `u` is on as it is
+without the error, for the news that is shown. When the news cannot be noted as
+read after the session, it stays. From a shell, `armada init` says in the same
 line what it did, and where the old files are. When the pass fails it says what
 was done before that, and then the error.
 
