@@ -51,7 +51,8 @@ func Find(root, name string) (string, error) {
 	return text + "\n", nil
 }
 
-// names lists the courses there are, the user's and Armada's, by name.
+// names lists the courses there are, the user's and Armada's, by name. A file
+// that is not named as a course is none.
 func names(root string) []string {
 	files, _ := filepath.Glob(file(root, "*")) // fails only for a bad pattern
 	builtIn, _ := defaults.ReadDir("defaults")
@@ -60,7 +61,9 @@ func names(root string) []string {
 	}
 	var names []string
 	for _, f := range files {
-		names = append(names, strings.TrimSuffix(filepath.Base(f), ".md"))
+		if name := strings.TrimSuffix(filepath.Base(f), ".md"); validName.MatchString(name) {
+			names = append(names, name)
+		}
 	}
 	slices.Sort(names)
 	return slices.Compact(names)

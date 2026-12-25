@@ -33,6 +33,7 @@ func TestFind(t *testing.T) {
 			t.Errorf("%s: %q, %v, want %q", name, got, err, want)
 		}
 	}
+	testkit.Write(t, file(root, "My Course"), "Not named as a course.\n")
 	fails("the courses are duel, swarm", "solo")
 
 	// One that is there and no good does not turn into Armada's.
