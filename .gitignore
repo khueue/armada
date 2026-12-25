@@ -52,7 +52,4 @@ temp/
 # OS files
 Thumbs.db
 
-# armada state
-.armada/
-
 .claude/
