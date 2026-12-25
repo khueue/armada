@@ -66,8 +66,8 @@ var logCmd = &cobra.Command{
 
 // logLetter prints one letter: whole under a line that says when it was
 // written, by whom and to whom, or with brief all on one line, with the
-// start of the letter's first line. A letter is never changed, so it was written when
-// its file was.
+// start of the letter's first line. A letter is never changed, so it was
+// written when its file was.
 func logLetter(out io.Writer, l voyage.Letter, brief bool) error {
 	info, err := os.Stat(l.Path)
 	if err != nil {
@@ -102,11 +102,7 @@ func tally(letters []voyage.Letter) string {
 		return cmp.Or(counts[b]-counts[a], strings.Compare(a, b))
 	})
 	var text strings.Builder
-	noun := "letters"
-	if len(letters) == 1 {
-		noun = "letter"
-	}
-	fmt.Fprintf(&text, "%d %s:\n", len(letters), noun)
+	text.WriteString(count(len(letters), "letter") + ":\n")
 	for _, pair := range pairs {
 		fmt.Fprintf(&text, "%3d  %s\n", counts[pair], pair)
 	}

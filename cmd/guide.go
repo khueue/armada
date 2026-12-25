@@ -105,7 +105,8 @@ func guideText(root, name string) (string, error) {
 // courseText is what ends the guide of an agent whose voyage is on a course:
 // the course, under a heading. It is "" elsewhere. A course that cannot be
 // read is said in its place, as an agent is better off with its guide alone
-// than with nothing.
+// than with nothing. It is no part of guideText, by which Armada knows whether
+// the governor has read its guide as it is now.
 func courseText() (string, error) {
 	root, v, err := currentVoyage()
 	if errors.Is(err, voyage.ErrNoVoyage) {

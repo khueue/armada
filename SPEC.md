@@ -527,12 +527,12 @@ letter that the admiral is not told of, as above, nothing else does.
 **`armada log`** prints a voyage's letters as one conversation, in the order of
 their numbers: each whole, under a line with its number, when it was written,
 who wrote it, whom it is to and where it is. `--brief` gives one line per
-letter, with the start of the letter's first line, up to 80 columns. A tally ends it: how many each wrote
-to whom, the most first. The time is that of the letter's file, as a letter is
-never changed. With `--follow` it goes on, looks every 3 seconds and prints new
-letters as they come. It ends, with the tally, when the voyage is no longer
-open, or without it when it is stopped. Anyone may run it, for a voyage in any
-state, and it marks nothing read.
+letter, with the start of the letter's first line, up to 80 columns. A tally
+ends it: how many each wrote to whom, the most first. The time is that of the
+letter's file, as a letter is never changed. With `--follow` it goes on, looks
+every 3 seconds and prints new letters as they come. It ends, with the tally,
+when the voyage is no longer open, or without it when it is stopped. Anyone may
+run it, for a voyage in any state, and it marks nothing read.
 
 ## The governor
 
@@ -1400,9 +1400,10 @@ left locked.
 
 `voyage.json` holds the voyage's name, branch, base, worktree, PR number, the
 name of its course when it has one, its `state`, which is `open`, `paused` or
-`archived`, and whether it is forgotten; the number of its newest letter; and per agent the session id, the newest
-letter it has read, the voyage's newest letter at that time, the newest letter
-it was told of, and when it was told. The governor has such an entry too once
+`archived`, and whether it is forgotten; the number of its newest letter; and
+per agent the session id, the newest letter it has read, the voyage's newest
+letter when it last read one that asks for a letter back, the newest letter it
+was told of, and when it was told. The governor has such an entry too once
 it gets a letter, without a session id. What a letter says, who it is from and
 who it is to is in its file alone.
 
