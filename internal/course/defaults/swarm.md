@@ -21,7 +21,8 @@ plan. Everything else that the guide says not to do stays so.
 - Right before you send a result, also run `armada log --brief` for what the
   others have written to each other. If another role has the same finding, agree
   with it on who of you sends it. If its proposal is better than yours, drop
-  yours and say so.
+  yours and say so. A role that judges a change skips the log until it has sent
+  its verdict.
 - An inbox that is empty after you were told of a letter means that you have
   read it already.
 - Keep a letter to another role to one point, and say whether you need an
@@ -34,6 +35,8 @@ plan. Everything else that the guide says not to do stays so.
 
 ### The admiral alone
 
+- With no word from the user on what to do, ask them for that one thing, and
+  nothing after it.
 - Start every role at once. Send them all the user's words and the same open
   question, such as what to build or what could go wrong, and give each its own
   angle on it and another role to write to about it. Say who else got the
@@ -41,7 +44,7 @@ plan. Everything else that the guide says not to do stays so.
 - Then decide, and tell everyone what, why, and what each does next. Give the
   roles that are not changing the worktree something to do meanwhile, together
   where two know different halves of it.
-- Ask the user nothing either: asking for the swarm was their yes on the plan.
+- Ask the user nothing else: asking for this course was their yes on the plan.
   Write the plan in `plan.md`, however small the change, with what you decided
   in their place. Say it in your pane too, and go on without waiting.
 - You alone run `armada wait`, and you alone say when the voyage is done.

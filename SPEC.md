@@ -161,9 +161,9 @@ in any case.
 
 On `swarm` the whole crew works at once, and its agents write to each other.
 A role still sends its result to the admiral, and one role changes the worktree
-at a time, as the admiral says. Nobody asks the user anything: asking for the
-swarm was the yes, and the admiral writes down what it decided. It ends on a
-draft PR and a pitch of it to the user. What the guides say not to do, such as
+at a time, as the admiral says. Nobody asks the user anything, but for the
+admiral when it has no word on what to do: asking for the swarm was the yes, and
+the admiral writes down what it decided. It ends on a draft PR and a pitch of it to the user. What the guides say not to do, such as
 merging, stays so. The governor is in no voyage, on a course or not.
 
 **From the governor.** A voyage the governor starts is an `armada new` with a

@@ -157,8 +157,8 @@ armada new --course swarm faster-start -- "Make the start twice as fast."
 ```
 
 On `swarm`, the one Armada comes with, the whole crew works at once and writes
-to each other. It asks you nothing: asking for it is your yes. It decides, writes
-down what it decided, and ends on a draft PR and a pitch of it to you. It does
+to each other. It asks you nothing, unless you did not say what to do: asking
+for it is your yes. It decides, writes down what it decided, and ends on a draft PR and a pitch of it to you. It does
 not merge. More agents work at the same time, so it uses more of your Claude
 usage than a voyage without a course. Follow the talk with
 `armada log <name> --follow`. You can also ask the governor for a swarm, or the
