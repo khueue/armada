@@ -106,6 +106,13 @@ func Hash(text string) string {
 	return hex.EncodeToString(sum[:])[:12]
 }
 
+var validMark = regexp.MustCompile(`^[0-9a-f]{12}$`)
+
+// IsMark says whether the text is one that Hash gives.
+func IsMark(text string) bool {
+	return validMark.MatchString(text)
+}
+
 // Mark returns the default's text with its mark as the last of its
 // settings: a line "default: <hash>". The mark says which default a file
 // started from, wherever the file goes, and Unmark gives the text back as

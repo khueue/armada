@@ -2,7 +2,7 @@
 // build expects: the role files Armada comes with, and the folder's layout.
 //
 // A role file that Armada wrote carries a mark, the hash of the default it
-// started from, and the folder keeps every default it has been offered. So
+// started from, and the folder keeps the defaults that its files follow. So
 // a new default replaces a file the user never changed, is merged into one
 // they did change, and leaves alone one that has no mark, which is theirs.
 package update
@@ -68,8 +68,8 @@ type Record struct {
 	Unread *Report `json:"unread,omitzero"`
 }
 
-// DefaultsDir returns where the folder keeps the defaults of the role files
-// it has been offered.
+// DefaultsDir returns where the folder keeps the defaults it has been offered,
+// those that something in it still names.
 func DefaultsDir(root string) string {
 	return filepath.Join(folder.Internal(root), "defaults", "roles")
 }
@@ -80,9 +80,13 @@ func Original(root, mark string) string {
 }
 
 // Before returns where the folder keeps the role files that an update
-// changed, as they were.
+// changed, as they were. The newest updates have theirs: see cleanUp.
 func Before(root, id string) string {
-	return filepath.Join(folder.Internal(root), "updates", id, "before")
+	return filepath.Join(updatesDir(root), id, "before")
+}
+
+func updatesDir(root string) string {
+	return filepath.Join(folder.Internal(root), "updates")
 }
 
 func recordFile(root string) string {
@@ -218,9 +222,10 @@ func Read(root string) error {
 }
 
 // Run is the upgrader: the one way in for all that a build brings to a repo's
-// folder. It takes the steps from the folder's layout to this build's, and then
-// brings the role files up to the build's defaults, all of it under one lock, and
-// returns what it did. build is the build's version, for the record.
+// folder. It takes the steps from the folder's layout to this build's, brings the
+// role files up to the build's defaults, and then removes what nothing needs any
+// more, all of it under one lock. It returns what it did, but for the last, which
+// is no news. build is the build's version, for the record.
 //
 // asked is set when the user has asked for it, with "armada init" or with Enter
 // on the screen's welcome. It then makes the folder in a repo without one, and
@@ -246,6 +251,11 @@ func Run(root, build string, asked bool) (report Report, err error) {
 	}
 	if err == nil {
 		report, err = updateRoles(root, build, asked)
+	}
+	if err == nil {
+		if err = cleanUp(root); err != nil {
+			err = fmt.Errorf("clearing out old updates and defaults: %w", err)
+		}
 	}
 	report.Moves = moves
 	return report, err

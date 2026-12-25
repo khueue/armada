@@ -1081,10 +1081,12 @@ has the mark as its hash is one nobody changed. A file without the line is
 the user's alone, by writing it themselves or by taking the line out, and
 no update touches it.
 
-**The kept defaults.** Every default a repo has been offered is kept in
-`.armada/internal/defaults/roles/<mark>.md`, as Armada had it. That is what a
-changed file is compared with. `armada.json` lists, per role Armada comes with,
-the marks of the defaults the repo has been offered, oldest first.
+**The kept defaults.** The defaults a repo has been offered are kept in
+`.armada/internal/defaults/roles/<mark>.md`, as Armada had them, for as long as
+something needs them, see Clearing out below. That is what a changed file is
+compared with. `armada.json` lists, per role Armada comes with, the marks of all
+the defaults the repo has been offered, oldest first, also of those that are
+gone: that tells an older build from a newer one.
 
 **What an update does**, to the file of each role the build comes with:
 
@@ -1108,9 +1110,9 @@ back to an older build undoes nothing. The price is that a default changed
 back to an earlier wording does not reach a repo that has had both.
 
 **One pass.** All that a new build brings to a repo comes in one pass, the
-upgrader. It moves the folder to the build's layout, see The layout below, and
-then sets the repo up or updates its role files. The screen and `armada init`
-both run it, and there is no other way in.
+upgrader. It moves the folder to the build's layout, see The layout below, sets
+the repo up or updates its role files, and last clears out what is no longer
+needed. The screen and `armada init` both run it, and there is no other way in.
 
 **When.** The screen updates when it starts, before it draws, and again when `u`
 is pressed and when that session ends, see The news. `armada init` updates when
@@ -1131,7 +1133,32 @@ cannot be read, and the screen stops with the error.
 **What is kept.** An update keeps the files it changes, as they were, in
 `.armada/internal/updates/<id>/before/`. `<id>` is the time, as a voyage's. What
 it did to each file, with the marks of the defaults, is in `armada.json` until
-the user has read the news, or a later update has changed files.
+the user has read the news, or a later update has changed files. The newest ten
+updates have their files kept.
+
+**Clearing out.** Every pass ends by removing what earlier builds left and
+nothing needs any more. It says nothing of it, as there is nothing for the user
+to do. Git ignores the folder, so what is removed is gone for good.
+
+- Of `updates/`, the newest ten stay, whatever their age. The one that the
+  unread news names stays too, also as an eleventh.
+- A kept default stays when it is the build's own for a role, when a file in
+  `roles/` is marked with it, also one that waits for the user, when the unread
+  news names it, or when a file in the `before/` of an update that stays is
+  marked with it.
+
+It takes only what Armada made, by name: in `updates/` the folders named as an
+update's id, and in `defaults/roles/` the files named as a mark. Anything else
+stays, and does not count towards the ten. It finds all that is needed before it
+removes anything, and when it cannot read a role file, a file in a `before/` or
+the record, it removes nothing. Nor does it run when a move or the update of the
+role files has failed. When it fails itself, that is an error of the pass, and
+the next one tries again.
+
+One loss comes with it. A changed role file that comes back from outside
+`roles/`, such as from another branch, a clone or a backup, may find that its
+default is gone. It is then left as it is and waits for the user, as a file from
+another repo does.
 
 **The news.** `armada.json` holds one report of what the user has not read: every
 move to a new layout, and the last update that changed role files. While it
@@ -1244,16 +1271,16 @@ status`, `new`, `pause`, `archive`, `resume` and `forget`.
   roles/
     <role>.md         # a role: settings on top, its guide below
   internal/           # Armada's own: nothing in it is for the user to edit
-    armada.json       # the layout, the defaults offered, and the news not read yet
+    armada.json       # the layout, the defaults offered, the news not read
     governor.json     # the governor's session id and the guide it has read
     screen.json       # whether the screen lists the keys and shows the details
     locks/            # the governor's lock, and the one for updates
     defaults/
       roles/
-        <mark>.md     # every default the repo has been offered, as Armada had it
+        <mark>.md     # a default that something here follows, as Armada had it
     updates/
       <id>/
-        before/       # the role files an update changed, as they were
+        before/       # the role files it changed, as they were
   voyages/
     <id>/
       voyage.json     # the voyage: name, branch, base, worktree, agents
@@ -1421,8 +1448,8 @@ few that belong together, and `internal/`:
 - `internal/role`: role files, and the ones Armada comes with, embedded.
 - `internal/version`: the build's version, from Go's build info.
 - `internal/update`: the upgrader, which brings a repo's folder up to a build:
-  the steps from an older layout and the role files. The folder's record,
-  `armada.json`.
+  the steps from an older layout, the role files and the clearing out. The
+  folder's record, `armada.json`.
 - `internal/folder`: the name of the folder a repo keeps its fleet in and of
   Armada's own folder there, the ids of what is in it, and paths as they are
   from the main checkout.
@@ -1452,8 +1479,6 @@ What a change keeps in step with itself, and the checks it passes, is in
 
 - Agents that outlive a voyage, with a memory of their own. The governor is
   long-lived, and knows only its guide and its conversation.
-- Clearing out old updates and defaults: `updates/` and `defaults/` in
-  `.armada/internal/` only grow, by a few small files per build.
 - Beads, or any tracker, in place of the letters.
 - Agents that are not Claude Code sessions.
 - Claude Code's own messages between sessions in place of letters: they go by

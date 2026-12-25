@@ -325,6 +325,17 @@ func TestMark(t *testing.T) {
 	}
 }
 
+func TestIsMark(t *testing.T) {
+	if !IsMark(Hash("a default")) {
+		t.Errorf("%s is no mark", Hash("a default"))
+	}
+	for _, other := range []string{"", "aaa", "0123456789ag", "0123456789AB", "0123456789abc", "0123456789ab\n"} {
+		if IsMark(other) {
+			t.Errorf("%q is a mark", other)
+		}
+	}
+}
+
 func TestLoadAndFind(t *testing.T) {
 	root := t.TempDir()
 	if roles, err := Load(root); err != nil || len(roles) != 0 {

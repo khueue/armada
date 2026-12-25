@@ -23,11 +23,10 @@ var initCmd = &cobra.Command{
 		}
 		out := cmd.OutOrStdout()
 		report, err := update.Run(root, version.String(), true)
-		moved := update.Report{Moves: report.Moves}.Line()
 		if err != nil {
-			// The move is done all the same, and no later run says so.
-			if moved != "" {
-				fmt.Fprintln(out, moved)
+			// What came before it is done all the same, and no later run says so.
+			if line := report.Line(); line != "" {
+				fmt.Fprintln(out, line)
 			}
 			return err
 		}
@@ -35,7 +34,7 @@ var initCmd = &cobra.Command{
 		// A first set-up says which roles it wrote. An update says what it
 		// did to the files that were there, and where they are kept.
 		if report.SetUp {
-			if moved != "" {
+			if moved := (update.Report{Moves: report.Moves}).Line(); moved != "" {
 				fmt.Fprintln(out, moved)
 			}
 			var written []string
