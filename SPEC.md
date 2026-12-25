@@ -1595,10 +1595,11 @@ tests only:
 - A governor and an admiral that write to each other. In the trial an admiral
   wrote to a governor that did not run.
 - An agent that was in the middle of a turn when the machine went down.
-- `armada settings` with a real Claude Code session.
 - `armada governor` from a shell, outside Rex.
-- A session on an update that leaves a file waiting, and one in a repo
-  with running agents.
+- A session on the settings in a repo with running agents, or with a governor
+  that follows an old guide.
+- `s` in Rex with panes beside the tree: that they close first, and that nothing
+  opens there while the settings open.
 - A role file from another repo.
 - `c` from the tree in a tab on screen. On 2026-12-22 and 23 it was tried in a
   Rex session without a window: it said `Copied`, and nothing reached the
