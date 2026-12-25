@@ -208,11 +208,11 @@ A file that is missing means both are off. The tree reads it when it starts, and
 These are Claude Code's own. When I ask for one, say so, and say where it is set. Do not set it yourself.
 
 - The model of a role without a "model" line: "/model" in Claude Code, or "model" in its settings.
-- How hard the agents think: "/effort", or "effortLevel" in its settings.
+- How hard the agents think: "/effort" in Claude Code, which keeps the level per model.
 - What the agents may do without asking: the permission mode and rules, under "permissions" in its settings.
 - MCP tools and connectors: "claude mcp", .mcp.json in the repo, or claude.ai. An agent has mine, whatever its "tools" line says.
 
-Its settings are ~/.claude/settings.json for me everywhere, and .claude/settings.json for this repo.
+Its settings are ~/.claude/settings.json for me everywhere, .claude/settings.json for this repo, and .claude/settings.local.json for me alone in this repo.
 
 `, role.NoteHeading, role.Folder, folder.Name, rel(switchesFile(root)))
 	b.WriteString("# Now\n\n")

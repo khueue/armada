@@ -118,7 +118,7 @@ func TestSettingsBrief(t *testing.T) {
 		"To rename a role", "To remove a role", "take a file out of the updates", "bring back a default that I deleted", "delete again those I did not ask for",
 		`"## For the admiral" in the guide is not the agent's`, "governor.md is a file of another kind",
 		"To share them:", `"/voyages/" and "/internal/"`, "To stop sharing them:", "git rm -r --cached --quiet .armada", "git check-ignore -v .armada/roles/admiral.md",
-		".armada/internal/screen.json holds what I turned on", "What is not Armada's to set", "permission mode", "MCP tools",
+		".armada/internal/screen.json holds what I turned on", "What is not Armada's to set", `"/effort" in Claude Code`, ".claude/settings.local.json for me alone", "permission mode", "MCP tools",
 		"Show me each change to admiral.md", "Change a role file only with my yes. Write nothing but the files in .armada/roles, .armada/.gitignore, .armada/internal/screen.json and the line for .armada/ in the repo's own .gitignore",
 	} {
 		if !strings.Contains(got, part) {
