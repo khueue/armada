@@ -83,12 +83,13 @@ armada send --voyage <name> admiral - <<'LETTER'
 LETTER
 ```
 
-Armada tells you when a letter comes. Run `armada inbox` here then, and before
-you end a turn: you are not told of a letter that comes while you are on a
-permission prompt, or when Claude Code refuses to pass the word on, as it may
-after an update of it. It says how many unread letters you have, prints them,
-each with its voyage, its writer and its path, and marks them read. A long
-inbox may be cut: each letter's path is there, to read it whole.
+Armada tells you when a letter comes. Run `armada inbox` here then, when a
+turn starts, and before you end one: you are not told of a letter that comes
+while your session does not run, while you are on a permission prompt, or when
+Claude Code refuses to pass the word on, as it may after an update of it. It
+says how many unread letters you have, prints them, each with its voyage, its
+writer and its path, and marks them read. A long inbox may be cut: each
+letter's path is there, to read it whole.
 
 **Pausing, archiving, resuming, forgetting.**
 

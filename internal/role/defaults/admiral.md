@@ -124,12 +124,12 @@ on it first. You can send several letters before one is answered.
 
 Armada tells you when a letter comes for you. Run `armada inbox` then, when a
 turn starts, and before you end one: you are not told of a letter that comes
-while you are on a permission prompt, or when Claude Code refuses to pass the
-word on, as it may after an update of it. It says how many unread letters you
-have, prints them, each with its writer and its path, and marks them read. A
-long inbox may be cut: each letter's path is there, to read it whole. A letter
-may be a result, a question or a note along the way: judge which, and whether
-its writer is done.
+while your session does not run, while you are on a permission prompt, or when
+Claude Code refuses to pass the word on, as it may after an update of it. It
+says how many unread letters you have, prints them, each with its writer and
+its path, and marks them read. A long inbox may be cut: each letter's path is
+there, to read it whole. A letter may be a result, a question or a note along
+the way: judge which, and whether its writer is done.
 
 Run `armada wait` in the background while agents work, to hear of trouble.
 You are woken when it ends. Read its output then: a line says why it ended,

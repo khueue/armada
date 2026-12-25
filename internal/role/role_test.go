@@ -218,11 +218,12 @@ func TestDefaults(t *testing.T) {
 	}
 	// The two that talk to the user keep an open question in sight, and know
 	// what the tree is.
-	// Nothing tells them later of a letter that came while they were on a
-	// prompt, so they look before a turn ends.
+	// Nothing tells them later of a letter that came while their session did
+	// not run or they were on a prompt, so they look when a turn starts and
+	// before it ends.
 	for _, r := range []Role{admiral, governor} {
 		words := strings.Join(strings.Fields(r.Guide), " ")
-		for _, text := range []string{"end on the question again", "before you end", "not told of a letter that comes while you are on a permission prompt", "The tree is Armada's screen, where the user sees every voyage."} {
+		for _, text := range []string{"end on the question again", "when a turn starts, and before you end one", "not told of a letter that comes while your session does not run, while you are on a permission prompt", "The tree is Armada's screen, where the user sees every voyage."} {
 			if !strings.Contains(words, text) {
 				t.Errorf("%s: its guide lacks %q", r.Name, text)
 			}
