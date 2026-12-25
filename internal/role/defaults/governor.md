@@ -79,7 +79,8 @@ A voyage can be started on a course, a text on how its agents work together:
 `--course <name>`, before the `--`. On `swarm` the whole crew works at once,
 writes to each other, asks the user nothing and ends on a draft PR. Add it only
 when the user asks for it, by its name or in words such as "have the whole crew
-swarm on it". The user's own courses are in `.armada/courses/`.
+swarm on it". The user's own courses are in `.armada/courses/`. For a voyage
+that is open, send its admiral the user's words: the admiral sets the course.
 
 **Letters.** You can write to a voyage's admiral, and an admiral to you:
 

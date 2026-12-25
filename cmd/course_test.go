@@ -59,3 +59,38 @@ func TestNewOnACourse(t *testing.T) {
 		t.Errorf("guide with a broken voyage: %q, %q", out, stderr)
 	}
 }
+
+// An open voyage can be put on a course, and on another one after it. Those
+// that have read their guide are named, as it now ends with the course.
+func TestCourse(t *testing.T) {
+	dir, worktree := started(t, "one")
+	const said = "Every guide ends with it from now on. The admiral is to run `armada guide` again.\n"
+	testkit.Write(t, filepath.Join(dir, course.Folder, "duel.md"), "Two roles build it.\n")
+	testkit.Write(t, filepath.Join(dir, course.Folder, "solo.md"), "One role builds it.\n")
+
+	says(t, "Voyage one: course duel\n"+said, worktree, "course", "duel")
+	if out := must(t, worktree, "guide", "surveyor"); !strings.HasSuffix(out, "\n\nTwo roles build it.\n") {
+		t.Errorf("guide after the course is set: %q", out)
+	}
+
+	// The surveyor has started, and the scribe has only a letter.
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	write(t, worktree, "surveyor")
+	v := find(t, dir, "one")
+	if _, err := v.Post("scribe", "admiral", []byte("Go.")); err != nil {
+		t.Fatal(err)
+	}
+	says(t, "Voyage one: course solo\n"+said+"These have started, and are to run `armada guide <role>` again, so write to them: surveyor\n", worktree, "course", "solo")
+
+	// What is refused leaves the course as it was.
+	refused(t, `no course "trio"`, worktree, "course", "trio")
+	refused(t, "is not a voyage's worktree", dir, "course", "duel")
+	if err := v.Change(func(v *voyage.Voyage) { v.State = voyage.Paused }); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, "`armada resume one` opens it again", worktree, "course", "duel")
+	if got := find(t, dir, "one").Course; got != "solo" {
+		t.Errorf("the course is %q after what was refused", got)
+	}
+}

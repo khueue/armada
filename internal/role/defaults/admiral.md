@@ -164,6 +164,13 @@ change to the repo's files. The branch follows the name. Only `armada rename`
 changes either: a branch renamed or switched with git is one Armada no
 longer finds.
 
+**A course by name** is a text on how the agents of the voyage work together,
+and ends each one's guide. On `swarm` the whole crew works at once and writes to
+each other. Run `armada course <name>` only when the user asks for it, by its
+name or in words such as "have the whole crew swarm on it": it may take away
+their yes on the plan. Then read your guide again, and write to the roles it
+names to read theirs.
+
 **Pausing.** The user pauses the voyage with `p` in Armada's screen. Asked
 to pause it yourself, run `armada pause <name>`, after you have said what you
 have to say: it ends your session too. It stops the agents and closes their
