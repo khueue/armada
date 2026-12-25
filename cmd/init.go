@@ -34,8 +34,8 @@ var initCmd = &cobra.Command{
 		// A first set-up says which roles it wrote. An update says what it
 		// did to the files that were there, and where they are kept.
 		if report.SetUp {
-			if moved := (update.Report{Moves: report.Moves}).Line(); moved != "" {
-				fmt.Fprintln(out, moved)
+			if len(report.Moves) > 0 {
+				fmt.Fprintln(out, strings.Join(report.Moves, " "))
 			}
 			var written []string
 			for _, e := range report.Entries {

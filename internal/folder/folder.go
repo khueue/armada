@@ -19,11 +19,11 @@ func Internal(root string) string {
 	return filepath.Join(root, Name, "internal")
 }
 
-var id = regexp.MustCompile(`^\d{6}-\d{6}([a-z]|-[0-9a-z]+)?$`)
+var validID = regexp.MustCompile(`^\d{6}-\d{6}([a-z]|-[0-9a-z]+)?$`)
 
 // IsID says whether the name is one that NewID gives.
 func IsID(name string) bool {
-	return id.MatchString(name)
+	return validID.MatchString(name)
 }
 
 // Rel returns the path as it is from the main checkout, for a person or an

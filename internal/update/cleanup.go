@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/khueue/armada/internal/folder"
@@ -36,8 +35,15 @@ func cleanUp(root string) error {
 	}
 	// An id is a time, so the newest are the last by name. The update that the
 	// user has not read stays, whatever its age.
-	old := ids[:max(len(ids)-keptUpdates, 0)]
-	old = slices.DeleteFunc(slices.Clone(old), func(id string) bool { return id == unread.ID })
+	var old []string
+	followers := []string{role.Dir(root)} // the folders of files that follow a default
+	for i, id := range ids {
+		if i < len(ids)-keptUpdates && id != unread.ID {
+			old = append(old, id)
+		} else {
+			followers = append(followers, Before(root, id))
+		}
+	}
 
 	// A default is needed when it is this build's, when a role file follows it,
 	// also one that waits for the user, when the news names it, and when a file
@@ -49,12 +55,6 @@ func cleanUp(root string) error {
 	}
 	for _, e := range unread.Entries {
 		needed[e.From], needed[e.To] = true, true
-	}
-	followers := []string{role.Dir(root)}
-	for _, id := range ids {
-		if !slices.Contains(old, id) {
-			followers = append(followers, Before(root, id))
-		}
 	}
 	for _, dir := range followers {
 		if err := addMarks(needed, dir); err != nil {

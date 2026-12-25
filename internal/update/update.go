@@ -1,5 +1,6 @@
 // Package update brings a repo's .armada folder up to what the running
-// build expects: the role files Armada comes with, and the folder's layout.
+// build expects: the folder's layout, and the role files Armada comes with. It
+// then clears out what nothing in the folder needs any more.
 //
 // A role file that Armada wrote carries a mark, the hash of the default it
 // started from, and the folder keeps the defaults that its files follow. So
