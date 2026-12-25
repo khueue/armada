@@ -136,6 +136,48 @@ func TestReadToldAndOwes(t *testing.T) {
 	is("with one that came meanwhile", 1, true, true)
 }
 
+// Between roles no letter makes a debt and none settles one: a role owes the
+// admiral, whoever else it writes to.
+func TestOwesTheAdmiral(t *testing.T) {
+	type step struct{ to, from string } // a letter, or without "to" the surveyor reads its inbox
+	read := step{}
+	for _, c := range []struct {
+		when  string
+		steps []step
+		owes  bool
+	}{
+		{"it answers only another role", []step{{"surveyor", "admiral"}, read, {"mutineer", "surveyor"}}, true},
+		{"it then writes to the admiral too", []step{{"surveyor", "admiral"}, read, {"mutineer", "surveyor"}, {"admiral", "surveyor"}}, false},
+		{"it reads a role's note after its result", []step{{"surveyor", "admiral"}, read, {"admiral", "surveyor"}, {"surveyor", "mutineer"}, read}, false},
+		{"it reads a role's note before its result", []step{{"surveyor", "admiral"}, read, {"surveyor", "mutineer"}, read}, true},
+		{"it reads the task and a role's note in one go", []step{{"surveyor", "admiral"}, {"surveyor", "mutineer"}, read}, true},
+		{"it has a role's note unread", []step{{"surveyor", "mutineer"}}, true},
+		{"it has only read a role's note", []step{{"surveyor", "mutineer"}, read}, false},
+		{"it has read the user's letter", []step{{"surveyor", User}, read}, true},
+		{"it has read the governor's letter", []step{{"surveyor", "governor"}, read}, true},
+		{"it has answered the governor alone", []step{{"surveyor", "governor"}, read, {"governor", "surveyor"}}, true},
+	} {
+		v := Voyage{Name: "one", Folder: FolderOf(t.TempDir(), "1"), Agents: map[string]Agent{}}
+		if err := v.Save(); err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range c.steps {
+			var err error
+			if s == read {
+				err = v.MarkRead("surveyor", v.Newest("surveyor"))
+			} else {
+				_, err = v.Post(s.to, s.from, []byte("x"))
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := v.Owes("surveyor"); got != c.owes {
+			t.Errorf("%s: owes %v, want %v", c.when, got, c.owes)
+		}
+	}
+}
+
 // While one command sees to an agent another waits, and then sees what the
 // first one recorded.
 func TestLockAgent(t *testing.T) {

@@ -19,9 +19,6 @@ var (
 	newBranch string
 )
 
-// user is who a letter is from when no agent wrote it.
-const user = "user"
-
 var newCmd = &cobra.Command{
 	Use:   "new [name] [-- <first letter to the admiral>]",
 	Short: "Create a voyage: its worktree, its folder and its admiral",
@@ -109,7 +106,7 @@ func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error
 	}
 
 	if letter != "" {
-		from := user
+		from := voyage.User
 		if isGovernor(root) {
 			from = role.Governor
 		}

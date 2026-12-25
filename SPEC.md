@@ -459,10 +459,15 @@ told before. An admiral that has read the letter, or does not run, is not about
 to start either, to the tree and to `armada pause --idle`. An older letter
 starts no turn by itself, as after a knock that failed.
 
-**Owing a letter.** An agent owes a letter when it has unread letters, or has
-sent none since it read its newest one. One that owes nothing is not thereby
-done: any letter it sends counts, so it may have written a note along the way
-and died. The admiral tells by what the letter says, and its next letter
+**Owing a letter.** A role owes a letter when it has unread letters, whoever
+they are from, or has not written to the admiral since it read the newest one
+from the admiral, the governor or the user. What roles write to each other
+neither makes a debt nor settles one: a role that has only answered another
+role still owes the admiral, and one that has sent its result owes nothing for
+reading a note from another role. So a role's question that another role reads
+and never answers is reported to nobody. One that owes nothing is not thereby
+done: any letter to the admiral counts, so it may have written a note along the
+way and died. The admiral tells by what the letter says, and its next letter
 brings the agent back.
 
 **`armada wait`** is how the admiral hears of trouble, and a second way to
