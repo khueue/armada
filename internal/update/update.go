@@ -278,6 +278,9 @@ func setUp(root string) error {
 // A folder with no role files gets them all, and that is a set-up, not an
 // update: it is no news. Otherwise the files that change are kept as they
 // were, and the record holds what was done until the user has read it.
+//
+// It stops at a role it cannot update, and then saves what it did before that:
+// the next update finds those files up to date, and would not tell of them.
 func updateRoles(root, build string, restore bool) (Report, error) {
 	rec, had, err := Load(root)
 	if err != nil {
@@ -296,75 +299,26 @@ func updateRoles(root, build string, restore bool) (Report, error) {
 	}
 
 	changed, kept := false, false // the record, and a file as it was
+	var failed error
 	for _, name := range role.Defaults() {
 		fresh, _ := role.Default(name)
 		to := role.Hash(fresh)
-		if err := keep(Original(root, to), fresh); err != nil {
-			return report, err
-		}
 		offered := rec.Defaults[name]
-		// A build whose default this repo has had and left behind is the
-		// older one: a newer build has been here, and its file stays.
-		if slices.Contains(offered, to) && offered[len(offered)-1] != to {
-			continue
+		entry, was, err := updateRole(root, name, report.ID, offered, restore)
+		kept = kept || was
+		if err != nil {
+			failed = err
+			break
 		}
+		// Only now has the repo been offered it: a file that could not be
+		// written is not one that the user deleted.
 		if !slices.Contains(offered, to) {
 			rec.Defaults[name] = append(offered, to)
 			changed = true
 		}
-
-		file := role.File(root, name)
-		data, err := os.ReadFile(file)
-		entry := Entry{Role: name, To: to}
-		text := "" // what the file becomes, when it changes
-		switch {
-		case os.IsNotExist(err):
-			// A default the repo was offered and no longer has is one the
-			// user deleted.
-			if len(offered) > 0 && !restore {
-				continue
-			}
-			entry.Action, text = Written, role.Mark(fresh)
-		case err != nil:
-			return report, err
-		default:
-			rest, mark := role.Unmark(string(data))
-			entry.From = mark
-			switch {
-			case mark == "" || mark == to:
-				continue // the user's own, or up to date
-			case role.Unchanged(string(data)):
-				entry.Action, text = Replaced, role.Mark(fresh)
-			default:
-				original, err := os.ReadFile(Original(root, mark))
-				if err != nil {
-					entry.Action = Unknown
-					break
-				}
-				merged, clean, err := git.MergeFile(rest, string(original), fresh)
-				switch {
-				case err != nil:
-					return report, err
-				case !clean:
-					entry.Action = Conflict
-				default:
-					entry.Action, text = Merged, role.MarkAs(merged, to)
-				}
-			}
+		if entry.Action != "" {
+			report.Entries = append(report.Entries, entry)
 		}
-		if text != "" {
-			if data != nil {
-				before := Before(root, report.ID)
-				if err := errors.Join(os.MkdirAll(before, 0o755), os.WriteFile(filepath.Join(before, name+".md"), data, 0o644)); err != nil {
-					return report, err
-				}
-				kept = true
-			}
-			if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
-				return report, err
-			}
-		}
-		report.Entries = append(report.Entries, entry)
 	}
 
 	if !kept {
@@ -386,13 +340,79 @@ func updateRoles(root, build string, restore bool) (Report, error) {
 		}
 		rec.Unread = &unread
 	}
-	if !had || changed || news {
+	if !had && failed == nil || changed || news {
 		rec.Version = build
-		if err := rec.save(root); err != nil {
-			return report, err
+		failed = errors.Join(failed, rec.save(root))
+	}
+	return report, failed
+}
+
+// updateRole brings one role's file up to the build's default, and keeps the
+// default. offered is the marks of those that the repo has had for it. It returns
+// what it did or found, with no action for nothing, and whether it kept the file
+// as it was, under the update's id.
+func updateRole(root, name, id string, offered []string, restore bool) (entry Entry, kept bool, err error) {
+	fresh, _ := role.Default(name)
+	to := role.Hash(fresh)
+	if err := keep(Original(root, to), fresh); err != nil {
+		return Entry{}, false, err
+	}
+	// A build whose default this repo has had and left behind is the older one:
+	// a newer build has been here, and its file stays.
+	if slices.Contains(offered, to) && offered[len(offered)-1] != to {
+		return Entry{}, false, nil
+	}
+
+	file := role.File(root, name)
+	data, err := os.ReadFile(file)
+	entry = Entry{Role: name, To: to}
+	text := "" // what the file becomes, when it changes
+	switch {
+	case os.IsNotExist(err):
+		// A default the repo was offered and no longer has is one the user
+		// deleted.
+		if len(offered) > 0 && !restore {
+			return Entry{}, false, nil
+		}
+		entry.Action, text = Written, role.Mark(fresh)
+	case err != nil:
+		return Entry{}, false, err
+	default:
+		rest, mark := role.Unmark(string(data))
+		entry.From = mark
+		switch {
+		case mark == "" || mark == to:
+			return Entry{}, false, nil // the user's own, or up to date
+		case role.Unchanged(string(data)):
+			entry.Action, text = Replaced, role.Mark(fresh)
+		default:
+			original, err := os.ReadFile(Original(root, mark))
+			if err != nil {
+				entry.Action = Unknown
+				break
+			}
+			merged, clean, err := git.MergeFile(rest, string(original), fresh)
+			switch {
+			case err != nil:
+				return Entry{}, false, err
+			case !clean:
+				entry.Action = Conflict
+			default:
+				entry.Action, text = Merged, role.MarkAs(merged, to)
+			}
 		}
 	}
-	return report, nil
+	if text == "" {
+		return entry, false, nil
+	}
+	if data != nil {
+		before := Before(root, id)
+		if err := errors.Join(os.MkdirAll(before, 0o755), os.WriteFile(filepath.Join(before, name+".md"), data, 0o644)); err != nil {
+			return Entry{}, false, err
+		}
+		kept = true
+	}
+	return entry, kept, os.WriteFile(file, []byte(text), 0o644)
 }
 
 // Changes says whether the entry is something the update did, and not

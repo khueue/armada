@@ -1137,7 +1137,9 @@ the folder cannot be read, and the screen stops with the error.
 `.armada/internal/updates/<id>/before/`. `<id>` is the time, as a voyage's. What
 it did to each file, with the marks of the defaults, is in `armada.json` until
 the user has read the news, or a later update has changed files. The newest ten
-updates have their files kept.
+updates have their files kept. An update that fails at one role stops there, and
+notes and keeps what it did before that in the same way: the next one finds those
+files up to date, and does the rest.
 
 **Clearing out.** Every pass ends by removing what earlier builds left and
 nothing needs any more. It says nothing of it, as there is nothing for the user

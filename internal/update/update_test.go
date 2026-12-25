@@ -2,6 +2,8 @@ package update
 
 import (
 	"encoding/json/v2"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -493,4 +495,99 @@ func TestOneReport(t *testing.T) {
 	if rec, _, _ := Load(root); rec.Unread != nil {
 		t.Errorf("read, there is still news: %+v", rec.Unread)
 	}
+}
+
+// An update that fails at one role saves what it did before that, for the news,
+// and leaves the rest to the next.
+func TestAnUpdateThatFailsPartway(t *testing.T) {
+	// The admiral's file is replaced. The governor's cannot be written, in a way
+	// of the test's. The lookout's and those after it have a new default too.
+	partway := func(t *testing.T, root string, blocked string) Record {
+		t.Helper()
+		// More than ten updates and a default that nothing follows, which stay.
+		for i := range 12 {
+			testkit.Write(t, filepath.Join(Before(root, fmt.Sprintf("2601%02d-120000", i+1)), "x.md"), "")
+		}
+		testkit.Write(t, Original(root, "0123456789ab"), "unused")
+		report, err := Run(root, "v2", false)
+		if err == nil || !strings.Contains(err.Error(), blocked) || !slices.Equal(actions(report), []string{"admiral replaced"}) {
+			t.Fatalf("the update: %v, %v", actions(report), err)
+		}
+		rec, _, err := Load(root)
+		if err != nil || rec.Version != "v2" || rec.Unread == nil || rec.Unread.ID == "" || rec.Unread.ID != report.ID || !slices.Equal(actions(*rec.Unread), actions(report)) {
+			t.Fatalf("the record: %+v, %v", rec, err)
+		}
+		if got := testkit.Read(t, filepath.Join(Before(root, report.ID), "admiral.md")); got != role.Mark(older(t, "admiral")) {
+			t.Errorf("the admiral's file as it was: %.80s", got)
+		}
+		if ids, _ := os.ReadDir(updatesDir(root)); len(ids) != 13 || !testkit.Exists(Original(root, "0123456789ab")) {
+			t.Errorf("the cleanup ran: %d updates", len(ids))
+		}
+		// Only what was done is on record as offered.
+		fresh := func(name string) string { text, _ := role.Default(name); return role.Hash(text) }
+		if !slices.Contains(rec.Defaults["admiral"], fresh("admiral")) || slices.Contains(rec.Defaults["governor"], fresh("governor")) || slices.Contains(rec.Defaults["lookout"], fresh("lookout")) {
+			t.Errorf("offered: %v", rec.Defaults)
+		}
+		return rec
+	}
+
+	t.Run("at a file that cannot be read", func(t *testing.T) {
+		root := had(t)
+		file := role.File(root, "governor")
+		if err := os.Chmod(file, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(file, 0o644) })
+		rec := partway(t, root, file)
+		// While the cause stays, the news does.
+		if report, err := Run(root, "v2", false); err == nil || len(report.Entries) > 0 {
+			t.Errorf("again: %v, %v", actions(report), err)
+		}
+		if again, _, err := Load(root); err != nil || again.Unread == nil || again.Unread.ID != rec.Unread.ID {
+			t.Errorf("the news after it: %+v, %v", again.Unread, err)
+		}
+		// Without it the next does the rest.
+		if err := os.Chmod(file, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		report, err := Run(root, "v2", false)
+		if got := actions(report); err != nil || slices.Contains(got, "admiral replaced") || !slices.Contains(got, "governor replaced") || !slices.Contains(got, "watch replaced") {
+			t.Errorf("the next: %v, %v", got, err)
+		}
+	})
+
+	// A role new to the repo that could not be written is not taken for one that
+	// the user deleted.
+	t.Run("at a new role", func(t *testing.T) {
+		root := had(t)
+		rec, _, err := Load(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		delete(rec.Defaults, "governor")
+		if err := rec.save(root); err != nil {
+			t.Fatal(err)
+		}
+		// A link to nowhere reads as no file, and cannot be written through.
+		file := role.File(root, "governor")
+		if err := errors.Join(os.Remove(file), os.Symlink(filepath.Join(root, "none", "x"), file)); err != nil {
+			t.Fatal(err)
+		}
+		partway(t, root, file)
+		if err := os.Remove(file); err != nil {
+			t.Fatal(err)
+		}
+		if report, err := Run(root, "v2", false); err != nil || !slices.Contains(actions(report), "governor written") {
+			t.Errorf("the next: %v, %v", actions(report), err)
+		}
+	})
+
+	// One that fails before it did anything leaves no record.
+	t.Run("at the first", func(t *testing.T) {
+		root := t.TempDir()
+		testkit.Write(t, filepath.Join(role.File(root, "admiral"), "x"), "in the way")
+		if _, err := Run(root, "v2", false); err == nil || testkit.Exists(recordFile(root)) {
+			t.Errorf("a record of nothing: %v", err)
+		}
+	})
 }
