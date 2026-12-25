@@ -10,11 +10,16 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
 )
 
 var logBrief, logFollow bool
+
+// briefWidth is how much of a letter a brief log shows, in columns: a letter
+// may open with a long paragraph on one line.
+const briefWidth = 80
 
 var logCmd = &cobra.Command{
 	Use:   "log [voyage]",
@@ -61,7 +66,7 @@ var logCmd = &cobra.Command{
 
 // logLetter prints one letter: whole under a line that says when it was
 // written, by whom and to whom, or with brief all on one line, with the
-// letter's own first line. A letter is never changed, so it was written when
+// start of the letter's first line. A letter is never changed, so it was written when
 // its file was.
 func logLetter(out io.Writer, l voyage.Letter, brief bool) error {
 	info, err := os.Stat(l.Path)
@@ -76,7 +81,7 @@ func logLetter(out io.Writer, l voyage.Letter, brief bool) error {
 	when := info.ModTime().Format("2006-01-02 15:04")
 	if brief {
 		first, _, _ := strings.Cut(text, "\n")
-		_, err = fmt.Fprintf(out, "%3d  %s  %s → %s: %s\n", l.Number, when, l.From, l.To, strings.TrimSpace(first))
+		_, err = fmt.Fprintf(out, "%3d  %s  %s → %s: %s\n", l.Number, when, l.From, l.To, ansi.Truncate(strings.TrimSpace(first), briefWidth, "…"))
 		return err
 	}
 	_, err = fmt.Fprintf(out, "--- Letter %d, %s, from %s to %s: %s\n\n%s\n\n", l.Number, when, l.From, l.To, l.Path, text)
@@ -109,7 +114,7 @@ func tally(letters []voyage.Letter) string {
 }
 
 func init() {
-	logCmd.Flags().BoolVar(&logBrief, "brief", false, "print one line per letter, with the letter's first line")
+	logCmd.Flags().BoolVar(&logBrief, "brief", false, "print one line per letter, with the start of its first line")
 	logCmd.Flags().BoolVar(&logFollow, "follow", false, "go on, and print new letters as they come, for as long as the voyage is open")
 	rootCmd.AddCommand(logCmd)
 }

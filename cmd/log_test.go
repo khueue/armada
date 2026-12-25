@@ -50,6 +50,12 @@ func TestLog(t *testing.T) {
 		t.Errorf("the surveyor has %d unread letters after the log, want 2", got)
 	}
 
+	post("admiral", "scribe", strings.Repeat("a", 80)+"\nMore.")
+	post("admiral", "scribe", strings.Repeat("b", 81))
+	if out := must(t, worktree, "log", "--brief"); !strings.Contains(out, "scribe → admiral: "+strings.Repeat("a", 80)+"\n") || !strings.Contains(out, "scribe → admiral: "+strings.Repeat("b", 79)+"…\n") {
+		t.Errorf("a brief log of long lines: %q", out)
+	}
+
 	refused(t, "name the voyage", dir, "log")
 	refused(t, `no voyage "two"`, dir, "log", "two")
 	// A folder in a letter's place cannot be read as one, whoever runs this.

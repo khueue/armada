@@ -527,7 +527,7 @@ letter that the admiral is not told of, as above, nothing else does.
 **`armada log`** prints a voyage's letters as one conversation, in the order of
 their numbers: each whole, under a line with its number, when it was written,
 who wrote it, whom it is to and where it is. `--brief` gives one line per
-letter, with the letter's own first line. A tally ends it: how many each wrote
+letter, with the start of the letter's first line, up to 80 columns. A tally ends it: how many each wrote
 to whom, the most first. The time is that of the letter's file, as a letter is
 never changed. With `--follow` it goes on, looks every 3 seconds and prints new
 letters as they come. It ends, with the tally, when the voyage is no longer
