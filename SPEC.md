@@ -410,9 +410,10 @@ When a knock fails, an idle role is stopped and continued with the prompt. A
 role that works is left alone, and so are the admiral and the governor, but for
 one case. The letter is in the inbox whatever happens, and every guide says to
 look there: the roles' also between steps and before they end, the admiral's
-and the governor's also before they end a turn. Those two need it most: a letter
-that comes while one of them is on a prompt, or whose knock fails, is not
-announced again.
+and the governor's also when a turn starts and before they end one. Those two
+need it most: a letter that comes while one of them does not run or is on a
+prompt, or whose knock fails, is not announced again. One that the user wakes
+with a message thus reads its letters before it acts on the message.
 
 The one case is a session left up over an update of Claude Code, which hands no
 prompt to a session that runs another build. Without more, such an admiral or
