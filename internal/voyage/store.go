@@ -2,7 +2,6 @@ package voyage
 
 import (
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -142,11 +141,7 @@ func Find(root, name string) (Voyage, error) {
 	return Voyage{}, fmt.Errorf("no voyage %q", name)
 }
 
-// ErrNoVoyage says that a folder is no voyage's worktree.
-var ErrNoVoyage = errors.New("not a voyage's worktree")
-
-// ForWorktree loads the voyage whose worktree is the given folder, or fails
-// with ErrNoVoyage when there is none.
+// ForWorktree loads the voyage whose worktree is the given folder.
 func ForWorktree(root, worktree string) (Voyage, error) {
 	voyages, err := Load(root)
 	if err != nil {
@@ -158,7 +153,7 @@ func ForWorktree(root, worktree string) (Voyage, error) {
 			return v, nil
 		}
 	}
-	return Voyage{}, fmt.Errorf("%s is %w", worktree, ErrNoVoyage)
+	return Voyage{}, fmt.Errorf("%s is not a voyage's worktree", worktree)
 }
 
 func resolve(path string) string {
