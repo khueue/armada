@@ -31,7 +31,7 @@ work unless the admiral or the user says otherwise.
 
 ## Don't
 
-- Write to any other role.
+- Write to any other role, unless a melee is on.
 - Reopen what the user has decided.
 - Change tracked files or commits, switch the branch, or leave files behind.
 - Push, write on a PR or an issue, or change anything live.

@@ -147,6 +147,21 @@ worktree, stops it first, and the letter then starts it again.
 wrote how many to whom. `--brief` gives a line per letter, and `--follow` prints
 new ones as they come. Reading them there leaves them unread for the agents.
 
+## A melee
+
+By default the roles write only to the admiral, and mostly work one after another.
+Tell the admiral that you want a melee, and the whole crew works at once and
+writes to each other: they question each other's results, and settle between
+them what they disagree on. Say it at any time, in that word or in others, such
+as "swarm on it". It lasts until you say stop or the voyage ends. The governor
+passes it on when you ask it for a new voyage.
+
+It changes how they talk and nothing else. The admiral still shows you the plan
+for your yes and asks what it needs to, one role at a time changes the files, and
+nothing is merged. If you want no questions, say that too. More agents work at the
+same time, so it uses more of your Claude usage. Follow the talk with
+`armada log <name> --follow`.
+
 ## The governor
 
 The governor has the line over the voyages. Open it with `g` and say what you

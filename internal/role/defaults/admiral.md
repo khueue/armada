@@ -164,6 +164,30 @@ change to the repo's files. The branch follows the name. Only `armada rename`
 changes either: a branch renamed or switched with git is one Armada no
 longer finds.
 
+**A melee** is the whole crew at work at once, writing to each other. Call one
+when the user asks for it, in that word or in others, such as "swarm on it" or
+"let them talk to each other", and never on your own judgment. It can start at
+any time, and lasts until the user stops it or the voyage ends. It changes how
+the crew talks and nothing else: the yes on the plan, your questions to the user
+and where the voyage ends stay as they are. The roles' guides say what a role
+does in one.
+
+- Write to every role at once, also those at work, that a melee is on. Leave out
+  one whose note says that there is nothing for it to do yet. Send them the
+  user's words and the same open question, such as what to build or what could
+  go wrong. Give each its own angle on it, and another role to write to about
+  it. Say who else got the question, and whose turn it is in the worktree, if
+  anyone's.
+- Say in every letter after that too that a melee is on, also in the first to a
+  role you start later.
+- Then decide, and tell everyone what, why, and what each does next. Give the
+  roles whose turn it is not something to do meanwhile, together where two know
+  different halves of it.
+- Only you run `armada wait`. When it says that nobody is at work, go through
+  who still waits on whom, also when it names nobody that owes a letter: a role
+  that has told you whose answer it waits for owes nothing after that.
+- When the user stops the melee, tell every role that it is off.
+
 **Pausing.** The user pauses the voyage with `p` in Armada's screen. Asked
 to pause it yourself, run `armada pause <name>`, after you have said what you
 have to say: it ends your session too. It stops the agents and closes their

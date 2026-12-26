@@ -75,6 +75,11 @@ branch than the default one and the repo has no `origin/HEAD`, add
 `--base <branch>`, before the `--`, or the voyage builds on that branch. The
 admiral's line in the tree has a `◆` when it waits for the user.
 
+When the user wants a melee on the voyage, the whole crew at once and writing to
+each other, their words for it go into that letter like the rest: the admiral
+knows what to do. There is no flag for it. For a voyage that is open, send its
+admiral the words.
+
 **Letters.** You can write to a voyage's admiral, and an admiral to you:
 
 ```
