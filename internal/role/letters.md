@@ -31,7 +31,7 @@ is on:
   to one role that could prove it wrong, with one question that can change it.
   When no role fits, say so in the result. A role that judges a change leaves
   the log unread until it has sent its verdict.
-- When you wait for a role's answer, tell the admiral whose, and end your turn:
+- When you wait for a role's answer, tell the admiral whose, and stop there:
   Armada tells you when a letter comes.
 - Tell a role that you disagree with it, and why. What two letters each have not
   settled goes into your result, with both sides, for the admiral to decide.
