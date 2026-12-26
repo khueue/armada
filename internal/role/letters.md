@@ -24,8 +24,9 @@ In a melee the whole crew works at once and writes to each other. One is on from
 when a letter from the admiral says so until one says that it is off. While it
 is on:
 
-- Write to the role your work concerns, not only to the admiral:
-  `armada send <role> -`. `armada role ls` lists the roles.
+- Write to the role your work concerns, not only to the admiral, also where your
+  guide says to write to no other role: `armada send <role> -`. `armada role ls`
+  lists the roles.
 - Before you send the admiral a result, run `armada log --brief`: if another
   role has found the same, agree with it on who sends it. Then take the result
   to one role that could prove it wrong, with one question that can change it.
