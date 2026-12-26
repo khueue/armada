@@ -31,7 +31,8 @@ var defaults embed.FS
 
 // Letters is what every role that an admiral directs is told of letters:
 // how it reads and writes them, and whom it writes to in a melee. It ends the
-// guide of each, also of a role the user wrote. The admiral's and the governor's guides have their own.
+// guide of each, also of a role the user wrote. The admiral's and the
+// governor's guides have their own.
 //
 //go:embed letters.md
 var Letters string

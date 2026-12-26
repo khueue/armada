@@ -182,8 +182,9 @@ does in one.
   role you start later.
 - Then decide, and tell everyone what, and what each does next, and why to all
   but a role that will judge the change. Give the roles whose turn it is not
-  something to do meanwhile, together where two know different halves of it. The roles may put their case for a change to the one
-  that judges it. You still do not.
+  something to do meanwhile, together where two know different halves of it. The
+  roles may put their case for a change to the one that judges it. You still do
+  not.
 - Only you run `armada wait`. When it says that nobody is at work, go through
   who still waits on whom, also when it names nobody that owes a letter: a role
   that has told you whose answer it waits for owes nothing after that.
