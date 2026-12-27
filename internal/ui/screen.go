@@ -8,39 +8,21 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/gh"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/voyage"
 )
 
-const refreshEvery = 3 * time.Second
-
-// Loader returns the fleet as the screen shows it.
-type Loader func() (Fleet, error)
-
-// Actions is what the screen can do to voyages and to the governor. Each of
-// New, Pause, Archive, Resume, Delete, Forget, PauseGovernor and
-// EndGovernor returns a line saying what happened.
+// Actions is what the screen can do: what every front end can do to voyages, and
+// what needs a terminal or is the screen's alone. PauseGovernor and EndGovernor
+// return a line saying what happened.
 type Actions struct {
+	fleet.Actions
+
 	// Open shows a voyage's panes and focuses the role's. It is nil
 	// outside Rex, where Enter attaches this terminal instead.
 	Open func(name, role string) error
-	// New starts a voyage and returns what it goes by: its id, until its
-	// admiral names it.
-	New   func() (created, said string, err error)
-	Pause func(name string) (string, error)
-	// AskArchive returns the question to put before Archive, which removes
-	// a paused voyage's worktree, naming what is lost.
-	AskArchive func(name string) (string, error)
-	Archive    func(name string) (string, error)
-	Resume     func(name string) (string, error)
-	// AskDelete returns the question to put before Delete, which deletes an
-	// archived voyage, naming what is lost.
-	AskDelete func(name string) (string, error)
-	Delete    func(name string) (string, error)
-	// Forget takes a paused or archived voyage off the tree, and keeps
-	// everything of it.
-	Forget func(name string) (string, error)
 	// Governor makes sure the governor's session runs and returns its id.
 	// In Rex it shows the governor's pane too; elsewhere the screen
 	// attaches this terminal to the session.
@@ -105,7 +87,7 @@ type Settled struct {
 }
 
 type loadedMsg struct {
-	fleet Fleet
+	fleet fleet.Fleet
 	err   error
 	again bool // schedule the next refresh
 }
@@ -159,7 +141,7 @@ type Model struct {
 	// Root is the main checkout, whose path c copies on the governor's line.
 	Root string
 
-	load     Loader
+	load     fleet.Loader
 	act      Actions
 	repo     string
 	fresh    bool              // the repo has no fleet yet
@@ -168,7 +150,7 @@ type Model struct {
 	news     string            // what a new build did to the folder, until read
 	governor *voyage.AgentView // the governor, when the loader has one
 	all      []voyage.View     // every voyage
-	beside   Beside            // what is shown beside the tree
+	beside   fleet.Beside      // what is shown beside the tree
 	shown    int               // how many of them the filter lets through
 	rows     []row
 	selected int  // index into rows
@@ -197,14 +179,14 @@ type Model struct {
 }
 
 // NewModel returns the screen for the repo with the given name.
-func NewModel(repo string, load Loader, act Actions) *Model {
+func NewModel(repo string, load fleet.Loader, act Actions) *Model {
 	return &Model{load: load, act: act, repo: repo}
 }
 
 // Run shows the screen for the repo with the given main checkout until the
 // user quits. version is the build's, and stands in the logo's top left.
 // switches are as the last screen left them.
-func Run(root, version string, switches Switches, load Loader, act Actions) error {
+func Run(root, version string, switches Switches, load fleet.Loader, act Actions) error {
 	m := NewModel(filepath.Base(root), load, act)
 	m.Version, m.Root, m.switches = version, root, switches
 	_, err := tea.NewProgram(m).Run()
@@ -229,7 +211,7 @@ func (m *Model) take(msg loadedMsg) tea.Cmd {
 	m.setFleet(msg.fleet, msg.err)
 	var next tea.Cmd
 	if msg.again {
-		next = tea.Tick(refreshEvery, func(time.Time) tea.Msg { return tickMsg{} })
+		next = tea.Tick(fleet.RefreshEvery, func(time.Time) tea.Msg { return tickMsg{} })
 	}
 	return tea.Batch(next, m.fetch())
 }

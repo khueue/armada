@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -109,7 +110,7 @@ func (m *Model) key(key string) tea.Cmd {
 		}
 		if name != "" && m.busy == "" && m.can(voyage.Pause) {
 			m.mode = modeConfirm
-			m.ask = askMsg{"Pause " + name + "? Its agents stop.", "Pausing " + name + "…", func() (string, error) { return m.act.Pause(name) }}
+			m.ask = askMsg{fleet.AskPause(name), "Pausing " + name + "…", func() (string, error) { return m.act.Pause(name) }}
 		}
 	case "a":
 		if name != "" && m.busy == "" && m.can(voyage.Archive) {
@@ -122,11 +123,9 @@ func (m *Model) key(key string) tea.Cmd {
 			}
 		}
 	case "f":
-		// Forgetting loses nothing, but the voyage leaves the tree: it asks
-		// first, as a slip of the key would be hard to see.
 		if name != "" && m.busy == "" && m.can(voyage.Forget) {
 			m.mode = modeConfirm
-			m.ask = askMsg{"Forget " + name + "? It leaves the tree, and nothing is deleted: armada forget --undo brings it back.", "Forgetting " + name + "…", func() (string, error) { return m.act.Forget(name) }}
+			m.ask = askMsg{fleet.AskForget(name), "Forgetting " + name + "…", func() (string, error) { return m.act.Forget(name) }}
 		}
 	case "d":
 		if m.on(governorRow) && m.busy == "" && m.governorCan(voyage.Delete) {

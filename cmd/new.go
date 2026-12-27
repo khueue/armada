@@ -101,9 +101,13 @@ func createVoyage(root, name, base, branch, letter string) (voyage.Voyage, error
 	if err := git.AddWorktree(root, worktree, v.Branch, v.Base); err != nil {
 		return v, err
 	}
-	if err := v.Save(); err != nil {
+	// Held until the admiral has started, or a resume meanwhile would start
+	// another.
+	release, err := v.Create()
+	if err != nil {
 		return v, err
 	}
+	defer release()
 
 	if letter != "" {
 		from := voyage.User

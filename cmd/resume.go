@@ -47,10 +47,11 @@ var resumeCmd = &cobra.Command{
 // started is started, as a new voyage's is. It returns what it did, in a
 // sentence: when some came back and others did not, with a voyage.NotBack.
 func resumeVoyage(root, name string) (string, error) {
-	v, err := voyage.Find(root, name)
+	v, release, err := voyage.Hold(root, name)
 	if err != nil {
 		return "", err
 	}
+	defer release()
 	// Nothing is done when Claude Code cannot say what runs.
 	if _, err := claude.Sessions(); err != nil {
 		return "", err

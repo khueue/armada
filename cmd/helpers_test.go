@@ -2,7 +2,9 @@ package cmd
 
 import (
 	"bytes"
+	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +30,14 @@ func TestMain(m *testing.M) {
 	os.Unsetenv(claude.SessionEnv)
 	waitEvery, voyage.Grace, askerWait = time.Millisecond, 0, 0
 	besideWithin = time.Minute // a slow machine is no Rex that hangs
+	// A test that needs a second process runs itself as armada.
+	if filepath.Base(os.Args[0]) == "armada" {
+		if err := Execute(); err != nil {
+			fmt.Fprintln(os.Stderr, "Error:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	remove := fake.Shadow("claude", "rex", "gh")
 	code := m.Run()
 	remove()

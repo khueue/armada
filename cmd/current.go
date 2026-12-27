@@ -35,3 +35,17 @@ func stepVoyage(root, name, step string) (voyage.Voyage, error) {
 	}
 	return v, err
 }
+
+// holdStep is stepVoyage for taking the step: no other command takes one with
+// the voyage until release is called.
+func holdStep(root, name, step string) (v voyage.Voyage, release func(), err error) {
+	v, release, err = voyage.Hold(root, name)
+	if err != nil {
+		return v, nil, err
+	}
+	if err := voyage.CheckStep(v.Name, v.State, step); err != nil {
+		release()
+		return v, nil, err
+	}
+	return v, release, nil
+}

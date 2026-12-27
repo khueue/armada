@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/rex"
 	"github.com/khueue/armada/internal/role"
-	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -269,14 +269,14 @@ var besideWithin = time.Second
 // besideTree says what has panes in the tab Armada runs in, whoever opened
 // them. When Rex does not answer in time that is nothing: the tree is still
 // worth drawing.
-func besideTree(root string, views []voyage.View) ui.Beside {
+func besideTree(root string, views []voyage.View) fleet.Beside {
 	ctx, cancel := context.WithTimeout(context.Background(), besideWithin)
 	defer cancel()
 	tab, err := tabWith(ctx, rex.Self())
 	if err != nil {
-		return ui.Beside{}
+		return fleet.Beside{}
 	}
-	var beside ui.Beside
+	var beside fleet.Beside
 	names := map[string]bool{}
 	for _, p := range tab.Panes {
 		if p.Label == governorPane(root) {

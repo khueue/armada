@@ -2,7 +2,7 @@
   <img src="assets/img/logo.smaller.png" alt="Armada" width="440">
 </p>
 
-<p align="center">Tiny Rex-native TUI for Claude orchestration.</p>
+<p align="center">Tiny Rex-native TUI for Claude orchestration, with a web page for the browser.</p>
 
 <p align="center">
   <img src="assets/demo/full-view.png" alt="Armada in Rex: the tree of voyages on the left, and beside it the open voyage's admiral, mutineer, shipwright, surveyor, lookout, watch, swabbie and scribe, each in a pane">
@@ -120,6 +120,36 @@ From a shell: `armada new [name] [--branch <branch>] [-- <first letter>]`,
 `armada settings`. A name you give to `new` stays. `open` shows the voyage
 beside the shell, so it needs a Rex pane, and does not work from inside Claude
 Code. `resume` works there, but shows nothing.
+
+## In the browser
+
+```sh
+armada web
+```
+
+It prints an address: open it to see the tree as a web page, in a serif font,
+light or dark as your system is. The tree, its states and the filter are the
+same as in the terminal, and it follows what happens by itself. Ctrl-C ends it;
+the agents keep running.
+
+`n` starts a voyage, and on one `p`, `a`, `f`, `d` and `c` work as in the
+terminal, with the same questions first. `r` resumes it. What the voyage can do
+now has a button too.
+
+Enter does something else than in the terminal: it shows the letters of the
+voyage, or of the agent you are on, as formatted text beside the tree. Reading
+them there leaves them unread for the agents. The arrows scroll the letters
+while you read, and Esc closes them.
+
+To talk to an agent you still need the terminal: where one waits for you, the
+page has the `claude attach` command to copy. The governor's line is there to
+look at: open, pause or end the governor with `armada governor`, `--pause` or
+`--end`. Verbose mode and the settings are not on the page either: use the tree
+in the terminal, or `armada settings`.
+
+The page can be reached from this machine only, and its address holds a secret
+that is new each time. Do not share the address: whoever has it, on this
+machine, can use the page.
 
 ## Letters
 
@@ -315,6 +345,7 @@ make check   # fix, format, vet
 make test
 make cover   # test, and fail under 93% of statements covered
 make demo    # the tree over example voyages, no real sessions
+make demo args=web   # the same, as a web page
 make upgrade # dependencies and tools
 ```
 

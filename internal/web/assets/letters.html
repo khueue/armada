@@ -1,0 +1,6 @@
+{{- range .}}
+<article class="letter" data-number="{{.Number}}">
+<header><b>{{.From}}</b> to <b>{{.To}}</b> <span class="quiet">letter {{.Number}}{{with .When}}, {{.}}{{end}}</span></header>
+{{if .Err}}<p class="problem">Error: {{.Err}}</p>{{else}}{{.Body}}{{end}}
+</article>
+{{- end}}

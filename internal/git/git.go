@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/khueue/armada/internal/proc"
 )
 
 // MainCheckout returns the root of the repo's main checkout, whatever folder
@@ -116,7 +118,7 @@ func run(dir string, args ...string) (string, error) {
 
 // runIn is run, given up when the context ends.
 func runIn(ctx context.Context, dir string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := proc.Prepare(exec.CommandContext(ctx, "git", args...))
 	cmd.Dir = dir
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

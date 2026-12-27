@@ -7,15 +7,16 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/voyage"
 )
 
 // folders is a fleet with a line of each kind that c meets: the
 // governor's, an open and a paused voyage's, and that of an archived one,
 // which has no worktree.
-func folders() (Fleet, error) {
+func folders() (fleet.Fleet, error) {
 	agents := []voyage.AgentView{{Role: "admiral", State: voyage.Idle, SessionID: "a"}}
-	return Fleet{
+	return fleet.Fleet{
 		Governor: &voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"},
 		Voyages: []voyage.View{
 			{ID: "o", Name: "o", State: voyage.Open, Active: time.Now(), Agents: agents, Worktree: "/repo/o"},
@@ -80,7 +81,7 @@ func TestCopyKey(t *testing.T) {
 // of keys says whose path it is.
 func TestCopyKeyElsewhere(t *testing.T) {
 	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Governor: &governor, Voyages: closedViews(10)}, nil }, Actions{})
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Governor: &governor, Voyages: closedViews(10)}, nil }, Actions{})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 300, Height: 60})
 	press(m, "?")

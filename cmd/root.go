@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/gh"
 	"github.com/khueue/armada/internal/git"
@@ -63,12 +64,12 @@ func switches(root string) ui.Switches {
 // screenLoader is what the screen shows: a welcome in a repo without a
 // fleet, and otherwise the fleet, with a word on whether the build that
 // draws it is still the one installed and, in Rex, on what is shown beside it.
-func screenLoader(root string, inRex bool, stale func() bool) ui.Loader {
-	return func() (ui.Fleet, error) {
+func screenLoader(root string, inRex bool, stale func() bool) fleet.Loader {
+	return func() (fleet.Fleet, error) {
 		if !hasFleet(root) {
-			return ui.Fleet{Fresh: true, Welcome: welcome()}, nil
+			return fleet.Fleet{Fresh: true, Welcome: welcome()}, nil
 		}
-		f, err := fleet(root)
+		f, err := loadFleet(root)
 		f.Stale = stale()
 		if err == nil && inRex {
 			f.Beside = besideTree(root, f.Voyages)
@@ -222,20 +223,20 @@ func mainCheckout() (string, error) {
 	return git.MainCheckout(dir)
 }
 
-// fleet loads the repo's governor and voyages, and combines them with
+// loadFleet loads the repo's governor and voyages, and combines them with
 // Claude Code's sessions.
-func fleet(root string) (ui.Fleet, error) {
+func loadFleet(root string) (fleet.Fleet, error) {
 	voyages, err := voyage.Load(root)
 	if err != nil {
-		return ui.Fleet{}, err
+		return fleet.Fleet{}, err
 	}
 	g, err := governor.Load(root)
 	if err != nil {
-		return ui.Fleet{}, err
+		return fleet.Fleet{}, err
 	}
 	sessions, err := claude.Sessions()
 	if err != nil {
-		return ui.Fleet{}, err
+		return fleet.Fleet{}, err
 	}
 	view := g.View(sessions, governorGuide(root))
 	// The governor's letters are in the voyages they are about, also in one
@@ -243,7 +244,7 @@ func fleet(root string) (ui.Fleet, error) {
 	for _, v := range voyages {
 		view.Unread += len(v.Unread(role.Governor))
 	}
-	return ui.Fleet{Governor: &view, Voyages: viewsOf(root, voyages, sessions)}, nil
+	return fleet.Fleet{Governor: &view, Voyages: viewsOf(root, voyages, sessions)}, nil
 }
 
 // viewsOf combines voyages, which are sorted by name, with Claude Code's

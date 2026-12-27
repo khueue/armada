@@ -44,7 +44,10 @@ var deleteCmd = &cobra.Command{
 // lost, and what stays: the remote branch and the PR, when there are. Only
 // an archived voyage can be deleted.
 func deleteQuestion(root, name string) (string, error) {
-	v, err := deletable(root, name)
+	v, err := stepVoyage(root, name, voyage.Delete)
+	if err == nil {
+		err = deletable(root, v)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -112,43 +115,48 @@ func losses(root string, v voyage.Voyage) []string {
 	return lost
 }
 
-// deletable finds the voyage to delete, which must be archived. One whose
-// worktree is in its folder, and still there, is refused: deleting the
-// folder would take the worktree with it, and whatever in it is not
-// committed. Archiving removes the worktree, so it is there only when it
-// was made again by hand. One whose branch a checkout is on is refused too.
-func deletable(root, name string) (voyage.Voyage, error) {
-	v, err := stepVoyage(root, name, voyage.Delete)
-	if err != nil {
-		return v, err
-	}
+// deletable says why an archived voyage cannot be deleted, or nil when it can.
+// One whose worktree is in its folder, and still there, is refused: deleting
+// the folder would take the worktree with it, and whatever in it is not
+// committed. Archiving removes the worktree, so it is there only when it was
+// made again by hand. One whose branch a checkout is on is refused too.
+func deletable(root string, v voyage.Voyage) error {
 	worktree := v.WorktreePath(root)
 	if _, err := os.Stat(worktree); err == nil && strings.HasPrefix(worktree, v.Folder+string(filepath.Separator)) {
-		return v, fmt.Errorf("voyage %s still has its worktree, in its folder: remove it with `git worktree remove %s` first", name, worktree)
+		return fmt.Errorf("voyage %s still has its worktree, in its folder: remove it with `git worktree remove %s` first", v.Name, worktree)
 	}
 	// Git deletes no branch that a checkout is on.
 	at, err := git.CheckedOut(root, v.Branch)
 	if err != nil {
-		return v, err
+		return err
 	}
 	if at != "" {
-		return v, fmt.Errorf("voyage %s's branch %s is checked out in %s: switch to another branch there first", name, v.Branch, at)
+		return fmt.Errorf("voyage %s's branch %s is checked out in %s: switch to another branch there first", v.Name, v.Branch, at)
 	}
-	return v, nil
+	return nil
 }
 
 // deleteVoyage deletes an archived voyage: its local branch and its folder.
 // The remote branch and the PR are left alone. It returns what it did, in a
 // sentence.
 func deleteVoyage(root, name string) (string, error) {
-	v, err := deletable(root, name)
+	v, release, err := holdStep(root, name, voyage.Delete)
 	if err != nil {
+		return "", err
+	}
+	defer release()
+	if err := deletable(root, v); err != nil {
 		return "", err
 	}
 	if git.HasBranch(root, v.Branch) {
 		if err := git.DeleteBranch(root, v.Branch); err != nil {
 			return "", err
 		}
+	}
+	// The record goes first: with the lock's file gone another command could
+	// take the lock anew, and must then find no voyage.
+	if err := os.Remove(filepath.Join(v.Folder, "voyage.json")); err != nil {
+		return "", err
 	}
 	if err := os.RemoveAll(v.Folder); err != nil {
 		return "", err

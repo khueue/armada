@@ -2,14 +2,14 @@ package ui
 
 import (
 	"slices"
-	"strings"
 	"time"
 
+	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/voyage"
 )
 
 // setFleet takes a fresh load.
-func (m *Model) setFleet(fleet Fleet, err error) {
+func (m *Model) setFleet(fleet fleet.Fleet, err error) {
 	m.err = err
 	m.loaded = true
 	if err != nil {
@@ -37,7 +37,7 @@ func (m *Model) show() {
 	for _, v := range m.all {
 		if m.want != "" && v.ID == m.want {
 			at, m.want = spot{kind: voyageRow, id: v.ID}, ""
-			if !matches(v, m.filter) {
+			if !fleet.Matches(v, m.filter) {
 				m.filter = "" // a voyage just started is not hidden
 			}
 		}
@@ -45,7 +45,7 @@ func (m *Model) show() {
 	var views []voyage.View
 	archived := false // the selected voyage is, and passes the filter
 	for _, v := range m.all {
-		if matches(v, m.filter) {
+		if fleet.Matches(v, m.filter) {
 			views = append(views, v)
 			archived = archived || v.State == voyage.Archived && v.ID == at.id
 		}
@@ -158,30 +158,4 @@ func (m *Model) out() {
 	if i := m.find(spot{kind: voyageRow, id: at.id}); i >= 0 {
 		m.selected = i
 	}
-}
-
-// matches says whether a voyage passes the filter. Each of the filter's
-// words must be found, in either case: its letters in the voyage's name, in
-// their order though not side by side, or the word as it stands in the pull
-// request, which is too short to be guessed at.
-func matches(v voyage.View, filter string) bool {
-	name := strings.ToLower(v.Name)
-	pr := strings.ToLower(prText(v.PR))
-	for word := range strings.FieldsSeq(strings.ToLower(filter)) {
-		if !spelled(name, word) && !strings.Contains(pr, word) {
-			return false
-		}
-	}
-	return true
-}
-
-// spelled says whether the text holds the word's letters in their order.
-func spelled(text, word string) bool {
-	letters := []rune(word)
-	for _, r := range text {
-		if len(letters) > 0 && r == letters[0] {
-			letters = letters[1:]
-		}
-	}
-	return len(letters) == 0
 }

@@ -41,13 +41,11 @@ var pauseCmd = &cobra.Command{
 // again: whatever sessions and panes it has left go. It returns what it did,
 // in a sentence.
 func pauseVoyage(root, name string, idle bool) (string, error) {
-	v, err := voyage.Find(root, name)
+	v, release, err := holdStep(root, name, voyage.Pause)
 	if err != nil {
 		return "", err
 	}
-	if err := voyage.CheckStep(v.Name, v.State, voyage.Pause); err != nil {
-		return "", err
-	}
+	defer release()
 	// Nothing is done when Claude Code cannot say what runs.
 	sessions, err := claude.Sessions()
 	if err != nil {
@@ -57,9 +55,6 @@ func pauseVoyage(root, name string, idle bool) (string, error) {
 	// been stopped. One that is being started now is waited for.
 	wasOpen := v.State == voyage.Open
 	err = v.TryChange(func(v *voyage.Voyage) error {
-		if err := voyage.CheckStep(v.Name, v.State, voyage.Pause); err != nil {
-			return err
-		}
 		if at := v.InTurn(sessions); idle && len(at) > 0 {
 			stays := "stays open"
 			if v.State == voyage.Paused {

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/gh"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/voyage"
@@ -75,7 +76,7 @@ func TestVerbose(t *testing.T) {
 	for _, v := range []*voyage.View{&open, &paused, &archived} {
 		v.Created, _ = voyage.CreatedAt(v.ID)
 	}
-	fleet := Fleet{Governor: &governor, Voyages: []voyage.View{open, paused, archived}}
+	all := fleet.Fleet{Governor: &governor, Voyages: []voyage.View{open, paused, archived}}
 	c := &calls{work: map[string]int{}, pr: map[string]int{}, wrote: map[string]int{}}
 	act := Actions{
 		Work: func(path string) (git.Work, error) {
@@ -86,7 +87,7 @@ func TestVerbose(t *testing.T) {
 			return git.Work{Pushed: true}, nil
 		},
 		PR: func(number int) (gh.Status, error) {
-			c.add(c.pr, prText(number))
+			c.add(c.pr, fleet.PRText(number))
 			if number == 8 {
 				return gh.Status{State: "merged", Checks: "pass"}, nil
 			}
@@ -97,7 +98,7 @@ func TestVerbose(t *testing.T) {
 			return now.Add(-2 * time.Hour), session == "a1"
 		},
 	}
-	m := NewModel("infra", func() (Fleet, error) { return fleet, nil }, act)
+	m := NewModel("infra", func() (fleet.Fleet, error) { return all, nil }, act)
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 60})
 	load(m)
 
@@ -156,7 +157,7 @@ func TestVerbose(t *testing.T) {
 	}
 
 	// An agent's time in its state starts when the screen sees it change.
-	fleet.Voyages[0].Agents[1].State = voyage.Idle
+	all.Voyages[0].Agents[1].State = voyage.Idle
 	governor.State = voyage.Working
 	load(m)
 	if got := shown(m); !strings.Contains(got, "└─ shipwright    ○ idle  0s") || !strings.Contains(got, "governor         ● working  0s") {
@@ -184,7 +185,7 @@ func TestSwitches(t *testing.T) {
 		Keep: func(s Switches) error { kept = append(kept, s); return fail },
 	}
 	start := func(left Switches) *Model {
-		m := NewModel("infra", func() (Fleet, error) { return Fleet{Voyages: []voyage.View{v}}, nil }, act)
+		m := NewModel("infra", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: []voyage.View{v}}, nil }, act)
 		m.switches = left
 		m.Update(tea.WindowSizeMsg{Width: 120, Height: 60})
 		load(m)
@@ -244,7 +245,7 @@ func TestSwitches(t *testing.T) {
 
 	// Neither key does anything before the repo has a fleet.
 	kept = nil
-	m = NewModel("infra", func() (Fleet, error) { return Fleet{Fresh: true}, nil }, act)
+	m = NewModel("infra", func() (fleet.Fleet, error) { return fleet.Fleet{Fresh: true}, nil }, act)
 	load(m)
 	press(m, "?")
 	press(m, "v")
@@ -256,7 +257,7 @@ func TestSwitches(t *testing.T) {
 // Without the means to ask, verbose mode shows what it knows without them.
 func TestVerboseWithoutActions(t *testing.T) {
 	v := voyage.View{ID: "x", Name: "x", PR: 4, Active: time.Now(), Worktree: "/wt/x"}
-	m := NewModel("infra", func() (Fleet, error) { return Fleet{Voyages: []voyage.View{v}}, nil }, Actions{})
+	m := NewModel("infra", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: []voyage.View{v}}, nil }, Actions{})
 	load(m)
 	answer(m, press(m, "v"))
 	if got := shown(m); !strings.Contains(got, "\n   x  PR #4\n      x\n\n") {
@@ -316,7 +317,7 @@ func TestVerboseTimeAtStart(t *testing.T) {
 			return now.Add(-ago), true
 		}
 	}
-	m := NewModel("infra", func() (Fleet, error) { return Fleet{Voyages: []voyage.View{v}}, nil },
+	m := NewModel("infra", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: []voyage.View{v}}, nil },
 		Actions{TurnStart: look("turn", 35*time.Second), TurnEnd: look("ended", 5*time.Minute)})
 	load(m)
 	if got := shown(m); strings.Contains(got, "35s") || len(asked) > 0 {
@@ -345,7 +346,7 @@ func TestVerboseInALowPane(t *testing.T) {
 	}}
 	v.Created, _ = voyage.CreatedAt(v.ID)
 	views := append([]voyage.View{v}, closedViews(10)[1:]...)
-	m := NewModel("infra", func() (Fleet, error) { return Fleet{Governor: &governor, Voyages: views}, nil },
+	m := NewModel("infra", func() (fleet.Fleet, error) { return fleet.Fleet{Governor: &governor, Voyages: views}, nil },
 		Actions{Work: func(string) (git.Work, error) { return git.Work{Pushed: true}, nil }})
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 28})
 	load(m)
@@ -368,7 +369,7 @@ func TestVerboseScrollsToTheDetails(t *testing.T) {
 		v.Created, _ = voyage.CreatedAt(v.ID)
 		views = append(views, v)
 	}
-	m := NewModel("infra", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{})
+	m := NewModel("infra", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil }, Actions{})
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
 	load(m)
 	answer(m, press(m, "v"))
@@ -400,9 +401,9 @@ func TestVerboseAsksForShownVoyages(t *testing.T) {
 		defer mu.Unlock()
 		asked[what]++
 	}
-	m := NewModel("infra", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{
+	m := NewModel("infra", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil }, Actions{
 		Work: func(path string) (git.Work, error) { add(path); return git.Work{}, nil },
-		PR:   func(n int) (gh.Status, error) { add(prText(n)); return gh.Status{State: "open"}, nil },
+		PR:   func(n int) (gh.Status, error) { add(fleet.PRText(n)); return gh.Status{State: "open"}, nil },
 	})
 	m.filter = "open"
 	load(m)

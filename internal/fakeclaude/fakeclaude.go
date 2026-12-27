@@ -47,6 +47,49 @@ const AwayEnv = "FAKE_CLAUDE_AWAY"
 // that edits a role does.
 const EditEnv = "FAKE_CLAUDE_EDIT"
 
+// holdEnv names a subcommand whose first call waits, see Hold.
+const holdEnv = "FAKE_CLAUDE_HOLD"
+
+// Hold has the first call of the subcommand, such as "rm", wait in the middle
+// of what the command that calls it does. held returns when it has come to
+// that, and release lets it go on.
+func Hold(t *testing.T, subcommand string) (held, release func()) {
+	t.Helper()
+	t.Setenv(holdEnv, subcommand)
+	at := os.Getenv(logEnv) + ".held"
+	return func() {
+			t.Helper()
+			for range 1000 {
+				if _, err := os.Stat(at); err == nil {
+					return
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			t.Fatalf("claude %s was not called", subcommand)
+		}, func() {
+			t.Helper()
+			if err := os.WriteFile(at+".go", nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+}
+
+// hold waits until release, in the first call only.
+func hold() {
+	at := os.Getenv(logEnv) + ".held"
+	file, err := os.OpenFile(at, os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return
+	}
+	file.Close()
+	for range 1000 {
+		if _, err := os.Stat(at + ".go"); err == nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 // RunIfInvoked turns the process into the fake claude when it was started
 // under that name. Call it first thing in TestMain.
 func RunIfInvoked() {
@@ -76,6 +119,9 @@ func run(args []string) int {
 	}
 	if len(args) == 0 {
 		return 0
+	}
+	if args[0] == os.Getenv(holdEnv) {
+		hold()
 	}
 	if args[0] == os.Getenv(FailEnv) {
 		fmt.Fprintln(os.Stderr, "fake claude:", args[0], "failed")

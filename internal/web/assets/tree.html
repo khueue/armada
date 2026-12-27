@@ -1,0 +1,42 @@
+{{- if .Err}}<p class="problem" role="alert">Error: {{.Err}}</p>
+{{- else if .Fresh}}<p class="problem" role="alert">This repo has no fleet any more. Run <code>armada init</code> to set one up.</p>
+{{- else}}
+{{- if .Stale}}<p class="problem">A new build of Armada is installed. End this server with Ctrl-C and start it again.</p>{{end}}
+{{- with .Governor}}<div class="governor" data-path="{{$.Root}}">{{template "agent" .}}</div>{{end}}
+{{- if .Filter}}<p class="quiet count">{{.Shown}} of {{.All}}</p>{{end}}
+{{- range .Sections}}
+<section>
+<h2>{{.Title}}</h2>
+{{range .Voyages}}{{template "voyage" .}}{{end}}
+</section>
+{{- end}}
+{{- if .Archived}}
+<section class="archived">
+{{- if .Fold}}
+<details id="fold">
+<summary class="line" data-kind="fold"><h2>Archived ({{len .Archived}})</h2></summary>
+{{range .Archived}}{{template "voyage" .}}{{end}}
+</details>
+{{- else}}
+<h2>Archived</h2>
+{{range .Archived}}{{template "voyage" .}}{{end}}
+{{- end}}
+</section>
+{{- end}}
+{{- if not .All}}<p class="quiet">No voyages.</p>{{else if not .Shown}}<p class="quiet">No voyages match.</p>{{end}}
+{{- end}}
+
+{{- define "voyage"}}
+<article>
+<div class="line voyage" data-kind="voyage" data-id="{{.ID}}" data-path="{{.Worktree}}" data-steps="{{range .Steps}}{{.}} {{end}}"><span class="name">{{.Name}}</span>{{with .More}} <span class="more">{{.}}</span>{{end}}</div>
+{{- $id := .ID}}
+{{- range .Agents}}
+<div class="agent" data-id="{{$id}}">{{template "agent" .}}</div>
+{{- end}}
+</article>
+{{end}}
+
+{{- define "agent"}}
+<div class="line" data-kind="agent" data-role="{{.Role}}"><span class="role">{{.Role}}</span> <span class="state {{.Class}}">{{.Mark}} {{.State}}</span>{{with .Age}} <span class="age">{{.}}</span>{{end}}{{with .Note}} <span class="note">{{.}}</span>{{end}}{{with .Unread}} <span class="unread" title="unread letters">✉ {{.}}</span>{{end}}</div>
+{{- with .Attach}}<p class="attach">Answer it in a terminal: <code>{{.}}</code> <button type="button" data-copy="{{.}}">Copy</button></p>{{end}}
+{{- end}}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/khueue/armada/internal/fleet"
 )
 
 // s opens the session on the settings, with news and without, and takes in what
@@ -15,7 +16,7 @@ func TestSettings(t *testing.T) {
 	var opened int
 	var openErr, endedWith, leftErr error
 	var left Settled
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, Actions{
 		Settings: func() (Session, error) {
 			opened++
 			return Session{Run: exec.Command("true"), After: func(ended error) (Settled, error) {

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{.Repo}} · Armada</title>
+<link rel="stylesheet" href="style.css">
+<script src="page.js" defer></script>
+</head>
+<body>
+<div id="fleet">
+<header>
+<h1>{{.Repo}}</h1>
+<p>Armada{{with .Version}} <span class="version">{{.}}</span>{{end}}</p>
+</header>
+<p id="gone" class="problem" role="alert" hidden>The server does not answer any more, so this page is no longer up to date. Start <code>armada web</code> again and open the address it prints.</p>
+<main>
+<noscript><p class="problem">This page needs JavaScript.</p></noscript>
+<label class="filter">Filter <input id="filter" type="search" autocomplete="off" spellcheck="false" placeholder="a name or a pull request"></label>
+<div id="tree"><p class="quiet">Loading…</p></div>
+</main>
+<footer>
+<p><kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>→</kbd> <kbd>←</kbd> into a voyage and out, <kbd>/</kbd> filter, <kbd>Esc</kbd> clears, <kbd>Enter</kbd> shows the letters, or folds the archived voyages. In the letters <kbd>↑</kbd> <kbd>↓</kbd> scroll. A button's letter is its key.</p>
+<p>In a terminal, <code>armada governor</code> opens the governor and <code>armada settings</code> the settings.</p>
+</footer>
+<div id="bar">
+<p id="said" role="status" hidden></p>
+<div id="ask" role="alertdialog" aria-labelledby="question" hidden>
+<p id="question"></p>
+<button type="button" id="yes">Yes <kbd>y</kbd></button>
+<button type="button" id="no">No <kbd>Esc</kbd></button>
+</div>
+<div id="steps">
+<span id="of"></span>
+<button type="button" data-step="letters">Letters <kbd>Enter</kbd></button>
+<button type="button" data-step="copy">Copy path <kbd>c</kbd></button>
+<button type="button" data-step="resume">Resume <kbd>r</kbd></button>
+<button type="button" data-step="pause">Pause <kbd>p</kbd></button>
+<button type="button" data-step="archive">Archive <kbd>a</kbd></button>
+<button type="button" data-step="forget">Forget <kbd>f</kbd></button>
+<button type="button" data-step="delete">Delete <kbd>d</kbd></button>
+<button type="button" data-step="new">New voyage <kbd>n</kbd></button>
+</div>
+</div>
+</div>
+<aside id="letters" tabindex="-1" aria-labelledby="whose" hidden>
+<div class="top"><h2 id="whose"></h2><button type="button" id="close">Close <kbd>Esc</kbd></button></div>
+<div id="post"></div>
+<p id="none" class="quiet">No letters yet.</p>
+</aside>
+</body>
+</html>
