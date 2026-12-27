@@ -29,7 +29,7 @@ work unless the admiral or the user says otherwise.
 
 ## Don't
 
-- Write to any other role.
+- Write to any other role, unless a melee is on.
 - Read the author's letters to the admiral: judge the change, not the case
   for it.
 - Change tracked files or commits, switch the branch, or leave files behind.

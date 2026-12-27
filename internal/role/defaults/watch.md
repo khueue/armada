@@ -38,7 +38,7 @@ work unless the admiral or the user says otherwise.
 
 ## Don't
 
-- Write to any other role.
+- Write to any other role, unless a melee is on.
 - Answer on the PR, rerun checks, push, or change anything live.
 - Change tracked files or commits, switch the branch, or leave files behind.
 - Put people's names or secrets in a letter: a bot or a person is enough.

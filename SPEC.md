@@ -52,6 +52,8 @@ The name is Armada in prose and `armada` as the command.
   stopping what the agent does.
 - **Course:** which roles a voyage's change gets, and in what order. The
   user sets it, or says yes to it with the plan, which ends on it.
+- **Melee:** the whole crew of a voyage at work at once, its roles writing to
+  each other, see A voyage's life.
 - **Yes:** the user's consent, to a plan or to anything else that is asked of
   them.
 - **At work**, and **owing a letter:** what an agent is or does, see Letters.
@@ -68,8 +70,9 @@ The name is Armada in prose and `armada` as the command.
 
 1. **The user talks to the admiral,** and to the governor about the fleet. A
    voyage's other agents get their work from the admiral, and write to it and
-   to nobody else. Their panes are for watching. Nothing enforces this: a pane
-   is a real session and accepts input.
+   to nobody else, except in a melee, when they also write to each other. Their
+   panes are for watching. Nothing enforces this: a pane is a real session and
+   accepts input.
 2. **Claude Code runs the agents.** Armada starts, lists, resumes and removes
    Claude Code background sessions. It has no agent loop of its own, calls no
    model, and renders no conversation.
@@ -84,9 +87,10 @@ The name is Armada in prose and `armada` as the command.
    panes are then taken for each other's, which loses nothing.
 4. **Letters between agents.** Agents write to each other in plain files in
    the voyage's folder. The chain is governor, admiral, roles, both ways.
-   The guides keep it: Armada checks nothing about who writes to whom. An
-   agent needs to know nothing about another agent's session, and letters,
-   inboxes and numbers know nothing of Claude Code.
+   In a melee the roles also write to each other. The guides keep all this:
+   Armada checks nothing about who writes to whom. An agent needs to know nothing
+   about another agent's session, and letters, inboxes and numbers know nothing
+   of Claude Code.
 5. **One worktree per voyage.** Every agent of a voyage works in the same
    git worktree, which Armada creates and removes. One role changes it at a
    time: the roles whose notes say they change it take turns, as the
@@ -108,7 +112,9 @@ The name is Armada in prose and `armada` as the command.
    role but the first two a part to play: the other roles and the files an
    admiral writes are what the role files say. Armada comes with the admiral,
    roles for it to hand work to, the governor and a course it suggests, and all
-   of them are files the user edits.
+   of them are files the user edits. Beside that course Armada knows one way of
+   working, the melee. It is words in the guides, and the code knows nothing of
+   it.
 9. **The governor acts on voyages as wholes, and commands none.** When the
    user asks, it starts, pauses, archives, resumes and forgets voyages, and it
    answers questions about them. It may write to a voyage's admiral, and the
@@ -168,6 +174,23 @@ the roles it sends later read it, says what changed and why, and goes on. It
 stops for a new yes when the change touches what the plan lists as decided by
 the user, and not for what the user only said yes to. It edits the repo's
 files itself only when the user tells it to.
+
+**A melee.** The usual voyage is a line: the admiral hands out the work, and the
+roles answer it alone. In a melee the whole crew works at once and writes to each
+other. A role takes its result to another role before the admiral, and they
+settle between them what they disagree on; what they cannot settle goes to the
+admiral with both sides. The user asks for one, in that word or in others, such
+as "swarm on it", at the start or at any time later. The admiral never calls one
+on its own judgment. It lasts until the user stops it or the voyage ends.
+
+It is talk and nothing else. The yes on the plan, the admiral's questions and
+where the voyage ends are as in any voyage, unless the user says otherwise, and
+one role changes the worktree at a time. There is no command and no state for it:
+the admiral says in its letters that a melee is on, and that it is off. What to
+do then is in the guides from the start, the admiral's own and the section on
+letters that ends every role's, so nobody reads a guide again when one is called,
+and a role the user wrote knows it too. A session started before the guides said
+this does not.
 
 **The name.** A voyage without a name gets one from the admiral as soon as
 it knows what the voyage is for, with `armada rename`, and before anything
@@ -459,10 +482,15 @@ told before. An admiral that has read the letter, or does not run, is not about
 to start either, to the tree and to `armada pause --idle`. An older letter
 starts no turn by itself, as after a knock that failed.
 
-**Owing a letter.** An agent owes a letter when it has unread letters, or has
-sent none since it read its newest one. One that owes nothing is not thereby
-done: any letter it sends counts, so it may have written a note along the way
-and died. The admiral tells by what the letter says, and its next letter
+**Owing a letter.** A role owes a letter when it has unread letters, whoever
+they are from, or has not written to the admiral since it read the newest one
+from the admiral, the governor or the user. What roles write to each other
+neither makes a debt nor settles one: a role that has only answered another
+role still owes the admiral, and one that has sent its result owes nothing for
+reading a note from another role. So a role's question that another role reads
+and never answers is reported to nobody. One that owes nothing is not thereby
+done: any letter to the admiral counts, so it may have written a note along the
+way and died. The admiral tells by what the letter says, and its next letter
 brings the agent back.
 
 **`armada wait`** is how the admiral hears of trouble, and a second way to
@@ -496,6 +524,16 @@ It watches, and tells nobody anything: a role that has not been told of its
 letter owes one, and the admiral writes to it. The admiral runs it as a
 background command, so Claude Code wakes the admiral when it returns. For a
 letter that the admiral is not told of, as above, nothing else does.
+
+**`armada log`** prints a voyage's letters as one conversation, in the order of
+their numbers: each whole, under a line with its number, when it was written,
+who wrote it, whom it is to and where it is. `--brief` gives one line per
+letter, with the start of the letter's first line, up to 80 columns. A tally
+ends it: how many each wrote to whom, the most first. The time is that of the
+letter's file, as a letter is never changed. With `--follow` it goes on, looks
+every 3 seconds and prints new letters as they come. It ends, with the tally,
+when the voyage is no longer open, or without it when it is stopped. Anyone may
+run it, for a voyage in any state, and it marks nothing read.
 
 ## The governor
 
@@ -1046,8 +1084,8 @@ its head, and only that line follows. Where a description and a section do not
 settle whether a role fits the work, or what it will not do, the admiral reads
 the role's guide with `armada guide <role>` before it writes to it. Every
 guide but the admiral's and the governor's, which have their own, ends with
-how letters are read and written, which Armada adds too: so a role the user
-writes knows it. The guides Armada comes with are in
+how letters are read and written, and what a role does in a melee, which Armada
+adds too: so a role the user writes knows it. The guides Armada comes with are in
 `internal/role/defaults/`, and that section in `internal/role/letters.md`.
 
 They share one shape: who the agent is, then what it does and what it does
@@ -1272,6 +1310,7 @@ For the user:
 | `armada archive <name>` | Archives a paused voyage, after a question that `--yes`, or `-y`, skips, see A voyage's life. |
 | `armada delete <name>` | Deletes an archived voyage for good, after a question that `--yes`, or `-y`, skips, see A voyage's life. |
 | `armada forget [name]` | Takes a paused or archived voyage off the tree, without a name lists the forgotten ones, and with `--undo <name>` brings one back, see A voyage's life. |
+| `armada log [voyage]` | Prints a voyage's letters in the order they were written, and a tally of who wrote to whom, see Letters. Without a name it is the voyage whose worktree it is run in. `--brief` prints one line per letter, and `--follow` goes on and prints new ones as they come. |
 | `armada status` | Prints the tree, with the governor's line first once the governor has a session or an unread letter, then each worktree of Armada's that no voyage has, in a voyage's folder. `--json` for scripts: the voyages but the forgotten ones, each with its `state`, without the governor and those worktrees. There an agent on a permission prompt, or on another question in the middle of a turn, has `"onPrompt": true`. |
 
 For the agents. Inside a voyage's worktree the worktree names the voyage:
@@ -1281,6 +1320,7 @@ For the agents. Inside a voyage's worktree the worktree names the voyage:
 | `armada guide [role]` | Prints a role's guide from its file, and without a role the admiral's, each with what Armada adds, see The guide under Roles. When the governor's own session asks for its guide, Armada notes that it read it, see The governor. |
 | `armada send <to> <file>` | Files a letter to a role, the admiral or the governor, and tells it so, see Letters. `-` reads the letter from stdin. `--voyage <name>` names the voyage from outside its worktree. It prints the letter's number, where it is and what was done with its reader. |
 | `armada inbox` | Prints the caller's unread letters and marks them read, see Letters. With none it says so. |
+| `armada log` | Prints the voyage's letters and marks none read, see Letters and the commands for the user. `--brief` prints one line per letter. |
 | `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the admiral's guide says to change the name and the branch with this command only, and the guides of the roles it directs leave the branch alone. |
 | `armada pr [number]` | Records the voyage's pull request, so the tree shows it. Without a number it looks up the branch's PR with `gh`. |
 | `armada stop <role>...` | Stops the named agents in the middle of their work, for when the user calls something off. The next letter to one continues the same conversation. A name that is no agent of the voyage is refused, and so are the admiral and the governor: none of those named is stopped then. |
@@ -1352,10 +1392,10 @@ left locked.
 `voyage.json` holds the voyage's name, branch, base, worktree, PR number, its
 `state`, which is `open`, `paused` or `archived`, and whether it is forgotten;
 the number of its newest letter; and per agent the session id, the newest
-letter it has read, the voyage's newest letter at that time, the newest letter
-it was told of, and when it was told. The governor has such an entry too once
-it gets a letter, without a session id. What a letter says, who it is from and
-who it is to is in its file alone.
+letter it has read, the voyage's newest letter when it last read one that asks
+for a letter back, the newest letter it was told of, and when it was told. The
+governor has such an entry too once it gets a letter, without a session id. What
+a letter says, who it is from and who it is to is in its file alone.
 
 The worktree is `.armada/voyages/<id>/worktree/`, on the voyage's branch, and
 `voyage.json` records the path. That is where Armada looks for it, wherever it
@@ -1548,6 +1588,12 @@ tests only:
   new build and told. On 2026-12-24 the refusal and the restart were tried
   apart, the restart from a build to the same one, and not in a Rex pane.
 - `armada wait --past` with real sessions.
+- A melee with real agents, on the words of the guides. On 2026-12-25 the crew of
+  one voyage worked this way from the admiral's letters alone, before any guide
+  said it. A longer text, from which these words are cut, was tried on paper that
+  day by two fresh sessions, which wrote out what they would do. Not tried: a
+  melee called while a role changes the worktree and another has not started, and
+  one that the user stops.
 - A governor on its guide's passage on the changes it makes itself, beyond a
   trial. On 2026-12-24, with the guide of a719617, four fresh sessions, not
   governors that Armada started, each read the guide and got one request, in a

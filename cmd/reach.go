@@ -11,8 +11,8 @@ import (
 	"github.com/khueue/armada/internal/voyage"
 )
 
-// waitEvery is how often Armada looks at the sessions when it waits for
-// something.
+// waitEvery is how often Armada looks again when it waits for something: at
+// the sessions, or for new letters.
 var waitEvery = 3 * time.Second
 
 // knockPrompt is what a session is told when it has a letter.

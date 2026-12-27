@@ -57,7 +57,7 @@ var errNoAsker = errors.New("cannot tell who asks: only an agent of a voyage, or
 // command. Where no Claude Code session does, that is the user.
 func writer(root string, v voyage.Voyage) (string, error) {
 	if os.Getenv(claude.SessionEnv) == "" {
-		return user, nil
+		return voyage.User, nil
 	}
 	name, of, err := asker(root)
 	if err != nil {
