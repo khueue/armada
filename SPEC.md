@@ -63,8 +63,9 @@ The name is Armada in prose and `armada` as the command.
 - **Main checkout:** the folder the repo was cloned to, as against its
   worktrees. `.armada/` is in it, and the governor works there.
 - **Tree:** the governor, the voyages and their agents, a line each. The
-  **screen**, which `armada` opens, draws it, with the logo, the filter and
-  the keys around it, and `armada status` prints it.
+  **screen**, which `armada` opens, draws it, with the logo, the filter and the
+  keys around it, the **web page**, which `armada web` serves, shows it in a
+  browser, and `armada status` prints it.
 
 ## Rules
 
@@ -132,6 +133,11 @@ The name is Armada in prose and `armada` as the command.
 10. **A new build changes only what Armada wrote.** A role file is the user's
     to change in any way, and an update loses nothing of theirs. It says what
     it did, and offers to go through it. See Updates.
+11. **The web page is the user's alone.** The server listens on 127.0.0.1 only
+    and its address holds a secret, new at each start. It answers only requests
+    for its own host, and acts only on a POST from its own page. The page
+    cannot be framed, and runs and loads nothing but what the binary holds. See
+    The web page.
 
 ## A voyage's life
 
@@ -1018,6 +1024,51 @@ attaches to the selected agent, or to the admiral when the selected one is the
 one that could not be brought back, if that ran before, and what went wrong is
 said when the session is left.
 
+## The web page
+
+`armada web` serves the tree as a page for the browser, made to be easy on the
+eyes. It is a second view of the same fleet: the sections, their order, the
+states with their signs, the filter and the keys that move are the screen's,
+see The screen. This section says what differs.
+
+**The server** runs in the foreground, for as long as the command does, and
+Ctrl-C ends it. It takes a free port, prints the page's whole address and opens
+no browser, as other users of the machine can see what a program is started
+with. What this build did to the folder it says there too, once, and not on the
+page. In a repo without `.armada/` it fails, and says to run `armada init`. It
+works out all that the page shows; the page only draws it, and keeps the cursor
+and what is folded.
+
+**The look.** Names and running text are in a serif font that the system has:
+the binary holds no font and the page fetches none, so it looks a little
+different from one system to the next. Only code, ids and paths are in a
+monospaced font. The page is light or dark as the system is.
+
+**Refreshing.** The page asks for the tree about every 3 seconds. All tabs
+share one load of the fleet, and nothing is loaded while no page asks. A tab
+that is hidden asks nothing. When a load fails, the page shows why in place of
+the tree. When the server is gone it says so and stops asking for good: another
+program may have the port by then.
+
+**An agent that waits for the user** has the command `claude attach <id>` on
+the page, to copy. The page shows no conversation and cannot talk to an agent.
+
+**Not on the page:** verbose mode, the list of keys that `?` opens, the mark of
+what stands beside the tree, the settings and opening the governor. The
+governor's line and its state are shown, and the page names `armada settings`
+and `armada governor` for the rest. It neither reads nor writes `screen.json`.
+
+**Protection.** Any website open in the browser can send requests to a server
+on the same machine, and so can the machine's other users. Beside what rule 11
+says:
+
+- No GET changes anything, as another site can cause one with an image.
+- Names and errors are escaped, as agents and branches choose them.
+- The page sends no referrer, which would give the secret away, and the browser
+  is told to store no copy of it.
+
+A program that runs as the user is not kept out: it can run `armada` itself.
+
 ## Roles
 
 A role is a file, `.armada/roles/<role>.md`, made to be read and edited by
@@ -1355,6 +1406,7 @@ For the user:
 | Command | Does |
 | --- | --- |
 | `armada` | Opens the screen. In a repo without `.armada/` the screen first offers to set it up, see The screen. |
+| `armada web` | Serves the tree as a web page on this machine, see The web page, and prints its address. It runs until Ctrl-C. |
 | `armada version` | Prints which build this is, as Go stamped it: the tag, for a build from a tagged commit, and otherwise the commit's time and hash, with `+dirty` when the checkout had changes that were not committed. `armada --version` says the same. |
 | `armada init` | Creates `.armada/` with the roles Armada comes with, and a `.gitignore` in it that has git ignore the folder. The repo's own `.gitignore` is left as it is. Run again it updates the role files, and moves a folder with an older layout to the new one, see Updates. It says what it did. |
 | `armada role ls` | Lists the roles with their model, tools and description, a role that is turned off as such, and for a file that follows a default whether it is unchanged or changed. |
@@ -1612,6 +1664,8 @@ few that belong together, and `internal/`:
   the tree's sections and their order, the filter, the questions before a step
   and the words for states, ages and pull requests.
 - `internal/ui`: the screen (Bubble Tea, Lip Gloss).
+- `internal/web`: the web page: its server, templates, style and script,
+  embedded.
 - `internal/role`: role files, and the ones Armada comes with, embedded.
 - `internal/version`: the build's version, from Go's build info.
 - `internal/update`: the upgrader, which brings a repo's folder up to a build:
@@ -1660,6 +1714,7 @@ What a change keeps in step with itself, and the checks it passes, is in
 - A tree pane sized to its content. It gets a fixed share.
 - Other terminals than Rex, as something Armada supports.
 - Rendering a conversation inside Armada.
+- The web page from another machine, or with several repos on it.
 
 ## Open questions
 
@@ -1670,6 +1725,7 @@ tests only:
   wrote to a governor that did not run.
 - An agent that was in the middle of a turn when the machine went down.
 - `armada governor` from a shell, outside Rex.
+- `armada web` over a real fleet, and in more than one browser.
 - Closing panes that are in two Rex sessions at once, as a pause does when the
   voyage has panes in both.
 - Enter in the tree, and `armada open` from a shell, since Armada names the Rex
@@ -1726,6 +1782,7 @@ Undecided:
   and as what? Resume restarts only what does not run.
 - **Polling:** `armada wait` looks every 3 s, and three looks cost 0.25 s of
   CPU. Is that still fine over an hour, with the screen open as well?
+  An open web page adds one load about every 3 s, however many tabs it is in.
 - **A course without a remote:** the course goes on to a push and a draft PR.
   Nothing has the admiral look for a remote first, or says where the course
   ends in a repo without one. Local by default, under follow-ups, would

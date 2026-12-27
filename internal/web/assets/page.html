@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{.Repo}} · Armada</title>
+<link rel="stylesheet" href="style.css">
+<script src="page.js" defer></script>
+</head>
+<body>
+<header>
+<h1>{{.Repo}}</h1>
+<p>Armada{{with .Version}} <span class="version">{{.}}</span>{{end}}</p>
+</header>
+<p id="gone" class="problem" role="alert" hidden>The server does not answer any more, so this page is no longer up to date. Start <code>armada web</code> again and open the address it prints.</p>
+<main>
+<noscript><p class="problem">This page needs JavaScript.</p></noscript>
+<label class="filter">Filter <input id="filter" type="search" autocomplete="off" spellcheck="false" placeholder="a name or a pull request"></label>
+<div id="tree"><p class="quiet">Loading…</p></div>
+</main>
+<footer>
+<p><kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>→</kbd> <kbd>←</kbd> into a voyage and out, <kbd>/</kbd> filter, <kbd>Esc</kbd> clears it, <kbd>Enter</kbd> on the archived voyages folds them.</p>
+<p>In a terminal, <code>armada governor</code> opens the governor and <code>armada settings</code> the settings.</p>
+</footer>
+</body>
+</html>
