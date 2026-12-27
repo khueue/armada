@@ -907,7 +907,6 @@ func TestWhenClaudeFails(t *testing.T) {
 		args []string
 	}{
 		{dir, []string{"status"}},
-		{dir, []string{"open", "one"}},
 		{dir, []string{"pause", "one"}},
 		{dir, []string{"resume", "one"}},
 		{worktree, []string{"stop", "surveyor"}},
@@ -917,6 +916,9 @@ func TestWhenClaudeFails(t *testing.T) {
 		stdin = "More."
 		refused(t, "claude agents", c.dir, c.args...)
 	}
+	by(t, "") // an agent opens nothing
+	refused(t, "claude agents", dir, "open", "one")
+	by(t, "aaaaaaaa")
 	if v := one(); v.State != voyage.Open || len(v.Letters) != 2 || v.Agents["surveyor"].Told != 1 {
 		t.Errorf("voyage: %+v", v)
 	}

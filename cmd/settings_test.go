@@ -182,7 +182,7 @@ func TestSettingsFromTheScreen(t *testing.T) {
 	if _, err := act.Settings(); err != nil {
 		t.Fatal(err)
 	}
-	if got := calls(); got != "window ls --json\nblock close block:l\n" {
+	if got := calls(); got != ownTab+closed("block:l") {
 		t.Errorf("settings in Rex: %s", got)
 	}
 	fakerex.SetWindows(t, "")

@@ -88,35 +88,35 @@ func TestGovernor(t *testing.T) {
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+done)
 	fakerex.SetTabs(t, beside("a=admiral · one", "u=notes"))
 	must(t, dir, "governor")
-	if got := rexCalls(); !strings.Contains(got, "block close block:a\n") || strings.Contains(got, "block:u") ||
-		!strings.Contains(got, "split -b block:test --split=right --ratio 80 --label "+pane+" --focus=false -c "+dir+" --json -- claude attach bbbbbbbb\n") ||
-		!strings.HasSuffix(got, "focus block:"+pane+"\n") {
+	if got := rexCalls(); !strings.Contains(got, closed("block:a")) || strings.Contains(got, "block:u") ||
+		!strings.Contains(got, "split -s block:test -b block:test --split=right --ratio 80 --label "+pane+" --focus=false -c "+dir+" --json -- claude attach bbbbbbbb\n") ||
+		!strings.HasSuffix(got, focused("block:"+pane)) {
 		t.Errorf("governor in Rex: %s", got)
 	}
 	// One that is shown already is focused, not opened twice. The screen's
 	// Enter does the same.
 	fakerex.SetTabs(t, beside("g="+pane))
 	must(t, dir, "governor")
-	if got := rexCalls(); strings.Contains(got, "split") || !strings.HasSuffix(got, "focus block:g\n") {
+	if got := rexCalls(); strings.Contains(got, "split") || !strings.HasSuffix(got, focused("block:g")) {
 		t.Errorf("governor shown already: %s", got)
 	}
 	act := screenActions(dir, true)
 	if id, err := act.Governor(); err != nil || id != "bbbbbbbb-full" {
 		t.Errorf("the screen's governor: %q, %v", id, err)
 	}
-	if got := rexCalls(); !strings.HasSuffix(got, "focus block:g\n") {
+	if got := rexCalls(); !strings.HasSuffix(got, focused("block:g")) {
 		t.Errorf("the screen's governor: %s", got)
 	}
 	// A voyage opened there takes its place, and quitting the tree closes
 	// its pane with the others.
 	must(t, dir, "open", "one")
-	if got := rexCalls(); !strings.Contains(got, "block close block:g\n") {
+	if got := rexCalls(); !strings.Contains(got, closed("block:g")) {
 		t.Errorf("a voyage opened beside the governor: %s", got)
 	}
 	if err := closePanes(dir); err != nil {
 		t.Errorf("closing the panes: %v", err)
 	}
-	if got := rexCalls(); !strings.Contains(got, "block close block:g\n") {
+	if got := rexCalls(); !strings.Contains(got, closed("block:g")) {
 		t.Errorf("quitting the tree: %s", got)
 	}
 	// Where Rex has no tab with Armada's pane, or does not answer, that is
@@ -144,7 +144,7 @@ func TestGovernor(t *testing.T) {
 	if got := claudeCalls(); !strings.Contains(got, "rm bbbbbbbb\n") {
 		t.Errorf("pausing the governor: %s", got)
 	}
-	if got := rexCalls(); !strings.Contains(got, "block close block:g\n") || strings.Contains(got, "block:a") {
+	if got := rexCalls(); !strings.Contains(got, closed("block:g")) || strings.Contains(got, "block:a") {
 		t.Errorf("pausing the governor: %s", got)
 	}
 	if got := record(); got == "" {
@@ -169,7 +169,7 @@ func TestGovernor(t *testing.T) {
 	if got := claudeCalls(); !strings.Contains(got, "rm bbbbbbbb\n") {
 		t.Errorf("ending the governor: %s", got)
 	}
-	if got := rexCalls(); !strings.Contains(got, "block close block:g\n") || strings.Contains(got, "block:a") {
+	if got := rexCalls(); !strings.Contains(got, closed("block:g")) || strings.Contains(got, "block:a") {
 		t.Errorf("ending the governor: %s", got)
 	}
 	if got := record(); got != "" {

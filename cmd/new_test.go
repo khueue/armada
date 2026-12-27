@@ -57,7 +57,7 @@ func TestUnnamedAndRename(t *testing.T) {
 	}
 	rexCalls()
 	says(t, "Voyage cloud/tidy: branch cloud/tidy\n", worktree, "rename", "cloud/tidy")
-	if got := rexCalls(); !strings.Contains(got, "block rename block:a admiral · cloud/tidy\n") || strings.Contains(got, "block:o") {
+	if got := rexCalls(); !strings.Contains(got, "block rename -s block:a block:a admiral · cloud/tidy\n") || strings.Contains(got, "block:o") {
 		t.Errorf("rex calls: %s", got)
 	}
 	named, err := voyage.Find(dir, "cloud/tidy")

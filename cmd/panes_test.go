@@ -30,8 +30,8 @@ func TestPanes(t *testing.T) {
 
 	calls := fakerex.Install(t)
 	split := func(anchor, direction string, ratio int, role, id string) string {
-		return fmt.Sprintf("split -b %s --split=%s --ratio %d --label %s · one --focus=false -c %s --json -- claude attach %s\n",
-			anchor, direction, ratio, role, worktree, id)
+		return fmt.Sprintf("split -s %s -b %s --split=%s --ratio %d --label %s · one --focus=false -c %s --json -- claude attach %s\n",
+			anchor, anchor, direction, ratio, role, worktree, id)
 	}
 	// The voyage "two" is shown in another tab, which is left alone.
 	show := func(panes ...string) {
@@ -44,7 +44,7 @@ func TestPanes(t *testing.T) {
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy, "cccccccc "+busy)
 	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
 	write(t, worktree, "shipwright")
-	if got := calls(); got != "window ls --json\n" {
+	if got := calls(); got != everySession {
 		t.Errorf("start with the voyage not shown: %s", got)
 	}
 	if _, err := armada(t, dir, "open", "missing"); err == nil {
@@ -54,10 +54,10 @@ func TestPanes(t *testing.T) {
 
 	// Open: the admiral to the right of this pane, the others to its right.
 	must(t, dir, "open", "one")
-	want := "window ls --json\n" +
+	want := ownTab +
 		split("block:test", "right", 80, "admiral", "aaaaaaaa") +
 		split("block:admiral · one", "right", 50, "shipwright", "bbbbbbbb") +
-		"focus block:admiral · one\n"
+		focused("block:admiral · one")
 	if got := calls(); got != want {
 		t.Errorf("open:\n%s\nwant:\n%s", got, want)
 	}
@@ -66,7 +66,7 @@ func TestPanes(t *testing.T) {
 	show("l=admiral · one", "i=shipwright · one")
 	t.Setenv(fakeclaude.IDEnv, "cccccccc")
 	write(t, worktree, "surveyor")
-	want = "window ls --json\n" + split("block:i", "below", 50, "surveyor", "cccccccc")
+	want = everySession + split("block:i", "below", 50, "surveyor", "cccccccc")
 	if got := calls(); got != want {
 		t.Errorf("start with the voyage shown:\n%s\nwant:\n%s", got, want)
 	}
@@ -82,7 +82,7 @@ func TestPanes(t *testing.T) {
 	if err := openVoyage(dir, "one", "surveyor"); err != nil {
 		t.Fatal(err)
 	}
-	want = "window ls --json\nblock close block:o1 block:o2\n" + split("block:i", "left", 50, "admiral", "aaaaaaaa") + "focus block:r\n"
+	want = ownTab + closed("block:o1", "block:o2") + split("block:i", "left", 50, "admiral", "aaaaaaaa") + focused("block:r")
 	if got := calls(); got != want {
 		t.Errorf("open again:\n%s\nwant:\n%s", got, want)
 	}
@@ -92,24 +92,13 @@ func TestPanes(t *testing.T) {
 	if err := openVoyage(dir, "one", "shipwright"); err != nil {
 		t.Fatal(err)
 	}
-	want = "window ls --json\n" + split("block:r", "above", 50, "shipwright", "bbbbbbbb") + "focus block:shipwright · one\n"
+	want = ownTab + split("block:r", "above", 50, "shipwright", "bbbbbbbb") + focused("block:shipwright · one")
 	if got := calls(); got != want {
 		t.Errorf("open with a pane gone:\n%s\nwant:\n%s", got, want)
 	}
 
-	// A session that Rex cannot place, as the admiral's is, looks in every
-	// Rex session for the tab that shows the voyage.
-	t.Setenv(fakerex.LostEnv, "1")
-	show("l=admiral · one", "i=shipwright · one")
-	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy, "cccccccc "+ended)
-	write(t, worktree, "surveyor")
-	want = "window ls --json\nls --json\nwindow ls -s session:s1 --json\n" + split("block:i", "below", 50, "surveyor", "cccccccc")
-	if got := calls(); got != want {
-		t.Errorf("start from a lost session:\n%s\nwant:\n%s", got, want)
-	}
-	t.Setenv(fakerex.LostEnv, "")
-
 	// One that runs keeps the pane it has or lacks: a knock opens none.
+	calls()
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy, "cccccccc "+busy)
 	write(t, worktree, "surveyor")
 	if got := calls(); got != "" {
@@ -122,14 +111,14 @@ func TestPanes(t *testing.T) {
 	if err := closePanes(dir); err != nil {
 		t.Fatal(err)
 	}
-	if got := calls(); got != "window ls --json\nblock close block:l block:o\n" {
+	if got := calls(); got != ownTab+closed("block:l", "block:o") {
 		t.Errorf("close panes: %s", got)
 	}
 	show()
 	if err := closePanes(dir); err != nil {
 		t.Fatal(err)
 	}
-	if got := calls(); got != "window ls --json\n" {
+	if got := calls(); got != ownTab {
 		t.Errorf("close no panes: %s", got)
 	}
 
@@ -159,28 +148,15 @@ func TestPauseClosesThePanes(t *testing.T) {
 	// The voyage's panes close in whatever tab they are, and no others.
 	fakerex.SetTabs(t, fakerex.Tab("a", "l=admiral · one", "u=one", "n=my notes"), fakerex.Tab("b", "r=surveyor · one", "o=admiral · onefold"))
 	must(t, dir, "pause", "one")
-	if got := calls(); got != "window ls --json\nblock close block:l block:r\n" {
+	if got := calls(); got != everySession+closed("block:l", "block:r") {
 		t.Errorf("pause: %s", got)
 	}
 
 	// Resume in Rex shows the voyage, as open does.
 	fakerex.SetTabs(t, beside())
 	says(t, "Voyage one: nothing to restart\n", dir, "resume", "one")
-	if got := calls(); !strings.Contains(got, " --label admiral · one ") || !strings.HasSuffix(got, "focus block:admiral · one\n") {
+	if got := calls(); !strings.Contains(got, " --label admiral · one ") || !strings.HasSuffix(got, focused("block:admiral · one")) {
 		t.Errorf("resume: %s", got)
-	}
-
-	// The governor is shown nothing: the voyage would take its place beside
-	// the tree.
-	if err := (governor.Governor{SessionID: "99999999-full"}).Save(dir); err != nil {
-		t.Fatal(err)
-	}
-	by(t, "99999999")
-	fakerex.SetTabs(t, beside())
-	says(t, "Voyage one: nothing to restart\n", dir, "resume", "one")
-	by(t, "")
-	if got := calls(); got != "" {
-		t.Errorf("resume by the governor: %s", got)
 	}
 
 	// Leaving the screen from a pane that is in no tab closes nothing.
@@ -188,7 +164,7 @@ func TestPauseClosesThePanes(t *testing.T) {
 	if err := closePanes(dir); err != nil {
 		t.Errorf("close panes: %v", err)
 	}
-	if got := calls(); got != "window ls --json\n" {
+	if got := calls(); got != ownTab {
 		t.Errorf("close panes: %s", got)
 	}
 
@@ -201,6 +177,73 @@ func TestPauseClosesThePanes(t *testing.T) {
 	t.Setenv("REX_BLOCK", "")
 	if _, err := armada(t, dir, "pause", "one"); err != nil || !paused() {
 		t.Errorf("pause outside Rex with Rex failing: %v, paused %v", err, paused())
+	}
+}
+
+// Every background session of Claude Code has the REX_BLOCK of the pane its
+// service was started from, which may be in another Rex session than the
+// voyage's tab. An agent there finds the voyage's panes all the same, and
+// those in two sessions close.
+func TestPanesInAnotherRexSession(t *testing.T) {
+	dir, worktree := started(t, "one")
+	fakegh.Install(t, "[]")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy)
+	t.Setenv(fakeclaude.IDEnv, "bbbbbbbb")
+	calls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside("n=my notes"))
+	fakerex.SetOtherTabs(t, fakerex.Tab("o", "s=shell"), fakerex.Tab("v", "l=admiral · one"))
+	stderr := errOutput(t)
+
+	if got := write(t, worktree, "surveyor"); got != "The surveyor is started.\n" {
+		t.Errorf("send: %q", got)
+	}
+	want := everySession + "split -s block:l -b block:l --split=right --ratio 50 --label surveyor · one --focus=false -c " +
+		worktree + " --json -- claude attach bbbbbbbb\n"
+	if got := calls(); got != want {
+		t.Errorf("send:\n%s\nwant:\n%s", got, want)
+	}
+
+	by(t, "aaaaaaaa")
+	must(t, worktree, "rename", "two")
+	if got := calls(); got != everySession+"block rename -s block:l block:l admiral · two\n" {
+		t.Errorf("rename: %s", got)
+	}
+
+	// From a shell in a pane it is the same.
+	by(t, "")
+	fakerex.SetTabs(t, beside("r=surveyor · two"))
+	fakerex.SetOtherTabs(t, fakerex.Tab("v", "s=shell", "l=admiral · two"))
+	must(t, dir, "pause", "two")
+	if got := calls(); got != everySession+closed("block:r", "block:l") {
+		t.Errorf("pause: %s", got)
+	}
+	if got := stderr.String(); got != "" {
+		t.Errorf("said: %q", got)
+	}
+}
+
+// A Claude Code session has no pane of its own to show anything beside,
+// whatever REX_BLOCK says, also where that pane is alive.
+func TestNothingIsShownFromAClaudeSession(t *testing.T) {
+	dir, _ := started(t, "one")
+	fakegh.Install(t, "[]")
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "99999999 "+done)
+	if err := (governor.Governor{SessionID: "99999999-full"}).Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	calls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside())
+	// The governor, an agent, and a session of the user's own.
+	for _, id := range []string{"99999999", "aaaaaaaa", "eeeeeeee"} {
+		by(t, id)
+		says(t, "Voyage one: nothing to restart\n", dir, "resume", "one")
+		refused(t, "not from a Claude Code session", dir, "open", "one")
+		if out := must(t, dir, "governor"); !strings.HasPrefix(out, "The governor runs: claude attach 99999999\n") {
+			t.Errorf("governor by %s: %q", id, out)
+		}
+		if got := calls(); got != "" {
+			t.Errorf("rex calls by %s: %s", id, got)
+		}
 	}
 }
 
@@ -269,7 +312,7 @@ func TestBesideTheTree(t *testing.T) {
 	// One question to Rex a load, and none outside Rex.
 	calls()
 	load(true)
-	if got := calls(); got != "window ls --json\n" {
+	if got := calls(); got != ownTab {
 		t.Errorf("calls: %s", got)
 	}
 	if got := load(false); !reflect.DeepEqual(got, ui.Beside{}) || calls() != "" {

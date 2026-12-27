@@ -57,7 +57,7 @@ func paneOf(label string, voyages []voyage.Voyage) (name, agent string, ok bool)
 // With beside set, the tab is the one holding that pane: the voyage's panes
 // open to its right, and the panes of any other voyage there close, and the
 // governor's. Without it, the tab is the one that shows the voyage already,
-// and when none does nothing happens.
+// in any Rex session, and when none does nothing happens.
 func panes(root string, v voyage.Voyage, sessions map[string]claude.Session, beside string) (map[string]string, error) {
 	shown, err := panesNow(root, v, beside)
 	if shown == nil || err != nil {
@@ -141,19 +141,15 @@ var errNoTab = errors.New("no tab holds the pane Armada runs in")
 
 // tabWith returns the tab that holds the pane.
 func tabWith(ctx context.Context, pane string) (rex.Tab, error) {
-	tabs, err := rex.Tabs(ctx)
-	if err != nil {
-		return rex.Tab{}, err
+	tab, err := rex.TabWith(ctx, pane)
+	if errors.Is(err, rex.ErrGone) {
+		return rex.Tab{}, errNoTab
 	}
-	for _, tab := range tabs {
-		if tab.Has(pane) {
-			return tab, nil
-		}
-	}
-	return rex.Tab{}, errNoTab
+	return tab, err
 }
 
-// labelled returns the panes whose label matches, in whatever tab they are.
+// labelled returns the panes whose label matches, in whatever tab and Rex
+// session they are.
 func labelled(match func(label string) bool) ([]rex.Pane, error) {
 	tabs, err := rex.Tabs(context.Background())
 	if err != nil {
@@ -184,12 +180,13 @@ func closeLabelled(match func(label string) bool) error {
 }
 
 // withRex does something to the panes when there is a rex to ask. Outside
-// Rex there may be no panes, and what goes wrong then is nobody's concern.
+// Rex there may be no panes, and what goes wrong then is nobody's concern. An
+// agent is told what goes wrong too: it is under Rex, whatever its pane is.
 func withRex(do func() error) error {
 	if _, err := exec.LookPath("rex"); err != nil {
 		return nil
 	}
-	if err := do(); err != nil && rex.Self() != "" {
+	if err := do(); err != nil && rex.Around() {
 		return err
 	}
 	return nil
@@ -236,8 +233,8 @@ func anyPane(shown map[string]string) string {
 	return ""
 }
 
-// errNeedRex says that panes are for Rex alone.
-var errNeedRex = errors.New("panes need Rex: start Armada in a Rex terminal")
+// errNeedRex says that panes open beside a pane of the user's alone.
+var errNeedRex = errors.New("panes need Rex: they open from a Rex terminal, in the tree or a shell, and not from a Claude Code session")
 
 // openVoyage shows the voyage to the right of the pane Armada runs in, in
 // place of any other voyage there, and focuses the role's pane, or the

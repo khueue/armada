@@ -99,14 +99,14 @@ func TestScreenActions(t *testing.T) {
 	if err := act.Open("one", "surveyor"); err != nil {
 		t.Errorf("open: %v", err)
 	}
-	if got := calls(); !strings.Contains(got, " --label admiral · one ") || !strings.HasSuffix(got, "focus block:admiral · one\n") {
+	if got := calls(); !strings.Contains(got, " --label admiral · one ") || !strings.HasSuffix(got, focused("block:admiral · one")) {
 		t.Errorf("open: %s", got)
 	}
 	// A resumed voyage is shown at once.
 	if said, err := act.Resume("one"); err != nil || said != "Voyage one: nothing to restart" {
 		t.Errorf("resume in Rex: %q, %v", said, err)
 	}
-	if got := calls(); !strings.HasSuffix(got, "focus block:admiral · one\n") {
+	if got := calls(); !strings.HasSuffix(got, focused("block:admiral · one")) {
 		t.Errorf("resume in Rex: %s", got)
 	}
 	// So is a new one: its admiral's pane opens and gets the focus.
@@ -114,7 +114,7 @@ func TestScreenActions(t *testing.T) {
 	if err != nil || created == "" || said != "Voyage "+created+" started on branch armada/"+created {
 		t.Errorf("new in Rex: %q, %q, %v", created, said, err)
 	}
-	if got := calls(); !strings.Contains(got, " --label admiral · "+created+" ") || !strings.HasSuffix(got, "focus block:admiral · "+created+"\n") {
+	if got := calls(); !strings.Contains(got, " --label admiral · "+created+" ") || !strings.HasSuffix(got, focused("block:admiral · "+created)) {
 		t.Errorf("new in Rex: %s", got)
 	}
 	// When it cannot be shown, the line still says what was restarted.

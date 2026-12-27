@@ -30,9 +30,9 @@ var resumeCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		// The governor's pane is beside the tree, where the voyage would be
-		// shown: the user is talking to it, and it keeps its place.
-		if rex.Self() != "" && !isGovernor(root) {
+		// An agent that resumes a voyage, as the governor does, shows
+		// nothing: it has no pane of its own to show it beside.
+		if rex.Self() != "" {
 			return openVoyage(root, args[0], role.Admiral)
 		}
 		return nil
