@@ -9,10 +9,10 @@ import (
 
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakerex"
-	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/testkit"
+	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/update"
 )
 
@@ -116,7 +116,7 @@ func TestSettingsBrief(t *testing.T) {
 			t.Errorf("the brief lacks the setting %s", s.Name)
 		}
 	}
-	switches := reflect.TypeFor[fleet.Switches]()
+	switches := reflect.TypeFor[ui.Switches]()
 	for field := range switches.Fields() {
 		if name := field.Tag.Get("json"); name == "" || !strings.Contains(got, "\n- \""+name+"\": ") {
 			t.Errorf("the brief lacks the switch %q", name)
@@ -171,7 +171,7 @@ func TestSettingsFromTheScreen(t *testing.T) {
 	}
 	testkit.Write(t, role.File(dir, "planner"), "Just a guide.\n")
 	testkit.Write(t, switchesFile(dir), `{"keys": true, "details": false}`)
-	want := fleet.Settled{Said: "planner has no description: the admiral has nothing to choose it by.\n" + strings.TrimSuffix(keepNote, "\n"), Switches: fleet.Switches{Keys: true}}
+	want := ui.Settled{Said: "planner has no description: the admiral has nothing to choose it by.\n" + strings.TrimSuffix(keepNote, "\n"), Switches: ui.Switches{Keys: true}}
 	if got, err := session.After(session.Run.Run()); err != nil || got != want {
 		t.Errorf("after the session: %+v, %v", got, err)
 	}

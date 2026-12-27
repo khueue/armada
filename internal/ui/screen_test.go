@@ -64,7 +64,7 @@ func TestModel(t *testing.T) {
 			fresh[i].Agents = append([]voyage.AgentView(nil), v.Agents...)
 		}
 		return fleet.Fleet{Voyages: fresh}, nil
-	}, fleet.Actions{})
+	}, Actions{})
 	if got := m.View().Content; !strings.Contains(got, "Loading") {
 		t.Errorf("before the first load: %q", got)
 	}
@@ -144,7 +144,7 @@ func TestModel(t *testing.T) {
 }
 
 func TestModelErrorAndEmpty(t *testing.T) {
-	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{}, errors.New("boom") }, fleet.Actions{})
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{}, errors.New("boom") }, Actions{})
 	m.Update(m.refresh())
 	if got := m.View().Content; !strings.Contains(got, "boom") {
 		t.Errorf("error: %q", got)
@@ -153,7 +153,7 @@ func TestModelErrorAndEmpty(t *testing.T) {
 		t.Error("enter with nothing selected does nothing")
 	}
 
-	m = NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{}, nil }, fleet.Actions{})
+	m = NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{}, nil }, Actions{})
 	m.Update(m.refresh())
 	if got := m.View().Content; !strings.Contains(got, "No voyages.") {
 		t.Errorf("empty: %q", got)
@@ -163,7 +163,7 @@ func TestModelErrorAndEmpty(t *testing.T) {
 func TestModelInRex(t *testing.T) {
 	var opened []string
 	fail := false
-	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, fleet.Actions{Open: func(name, role string) error {
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, Actions{Open: func(name, role string) error {
 		opened = append(opened, name+" "+role)
 		if fail {
 			return errors.New("no rex")
@@ -198,7 +198,7 @@ func TestModelActions(t *testing.T) {
 		}
 	}
 	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil },
-		fleet.Actions{
+		Actions{
 			New: func() (string, string, error) {
 				said, err := act("new")("")
 				return "261215-104230", said, err
@@ -287,7 +287,7 @@ func TestNarrowPane(t *testing.T) {
 	}
 
 	// A narrow screen wraps the keys. The margin takes one column of it.
-	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, fleet.Actions{})
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, Actions{})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 33, Height: 40})
 	got := ansi.Strip(m.View().Content)
@@ -309,7 +309,7 @@ func TestRefreshKeepsGoing(t *testing.T) {
 	m := NewModel("repo", func() (fleet.Fleet, error) {
 		loads++
 		return fleet.Fleet{Voyages: sample()}, nil
-	}, fleet.Actions{})
+	}, Actions{})
 
 	// The first load asks for a tick, and the tick loads again, and so on.
 	_, tick := m.Update(m.Init()())
@@ -358,7 +358,7 @@ func TestGovernor(t *testing.T) {
 
 	var calls []string
 	var fail error
-	inRex := fleet.Actions{
+	inRex := Actions{
 		Open: func(name, role string) error { return nil },
 		Governor: func() (string, error) {
 			calls = append(calls, "open")
@@ -504,14 +504,14 @@ func TestGovernor(t *testing.T) {
 	}
 
 	// Outside Rex the terminal attaches to the governor's session.
-	m = NewModel("repo", func() (fleet.Fleet, error) { return all, nil }, fleet.Actions{Governor: inRex.Governor})
+	m = NewModel("repo", func() (fleet.Fleet, error) { return all, nil }, Actions{Governor: inRex.Governor})
 	m.Update(m.refresh())
 	if _, attach := m.Update(press(m, "enter")()); attach == nil {
 		t.Error("outside Rex, Enter attaches nothing")
 	}
 
 	// Without a governor the tree has no line and no key for one.
-	m = NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, fleet.Actions{})
+	m = NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, Actions{})
 	m.Update(m.refresh())
 	if got := m.View().Content; strings.Contains(got, "governor") || press(m, "g") != nil {
 		t.Errorf("without a governor: %s", got)
@@ -539,7 +539,7 @@ func TestWelcome(t *testing.T) {
 			return fleet.Fleet{Fresh: true, Welcome: "This repo has no fleet yet. Enter sets one up:\n\n- Makes the folder.\n- Writes a file for each role, yours to edit: admiral, mutineer and surveyor.\n\nNothing else changes."}, nil
 		}
 		return fleet.Fleet{Governor: &governor}, nil
-	}, fleet.Actions{SetUp: func() (string, error) {
+	}, Actions{SetUp: func() (string, error) {
 		set = fail == nil
 		return "The fleet is ready.", fail
 	}})
@@ -608,7 +608,7 @@ func TestWelcome(t *testing.T) {
 // second one starts.
 func TestPaneDuringAnAction(t *testing.T) {
 	var fail error
-	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, fleet.Actions{
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, Actions{
 		Open:  func(name, role string) error { return fail },
 		Pause: func(name string) (string, error) { return "closed", nil },
 	})
@@ -656,7 +656,7 @@ func TestPaneDuringAnAction(t *testing.T) {
 func TestExplainedKeys(t *testing.T) {
 	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
 	load := func() (fleet.Fleet, error) { return fleet.Fleet{Governor: &governor, Voyages: closedViews(10)}, nil }
-	m := NewModel("infra", load, fleet.Actions{Open: func(string, string) error { return nil }})
+	m := NewModel("infra", load, Actions{Open: func(string, string) error { return nil }})
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 60})
 	m.Update(m.refresh())
 	if got := shown(m); !strings.Contains(got, "? keys") || !strings.Contains(got, "q/esc quit") || strings.Contains(got, "for good") {
@@ -715,7 +715,7 @@ func TestExplainedKeys(t *testing.T) {
 	}
 
 	// Outside Rex Enter attaches, and a filter is cleared with Esc.
-	m = NewModel("infra", load, fleet.Actions{})
+	m = NewModel("infra", load, Actions{})
 	m.Update(m.refresh())
 	m.filter = "open"
 	m.show()
@@ -741,7 +741,7 @@ func TestAttachToAGoneSession(t *testing.T) {
 			{Role: "admiral", State: voyage.Idle, SessionID: "a"}, agent,
 		}}}}, nil
 	}
-	m := NewModel("infra", load, fleet.Actions{})
+	m := NewModel("infra", load, Actions{})
 	m.Update(m.refresh())
 	press(m, "right")
 	press(m, "down")
@@ -781,7 +781,7 @@ func TestAttachWithoutAnAgent(t *testing.T) {
 		{"", errors.New("no branch"), ""},
 		{"", nil, ""},
 	} {
-		m := NewModel("infra", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: []voyage.View{v}}, nil }, fleet.Actions{
+		m := NewModel("infra", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: []voyage.View{v}}, nil }, Actions{
 			Resume: func(string) (string, error) { return "resumed", c.err },
 		})
 		m.Update(m.refresh())
@@ -809,7 +809,7 @@ func TestNoAttachToAGovernorThatFailed(t *testing.T) {
 	fail := errors.New("not saved")
 	m := NewModel("infra", func() (fleet.Fleet, error) {
 		return fleet.Fleet{Governor: &voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}}, nil
-	}, fleet.Actions{
+	}, Actions{
 		Governor: func() (string, error) { return "g", fail },
 	})
 	m.Update(m.refresh())
@@ -831,7 +831,7 @@ func TestPauseKey(t *testing.T) {
 		{ID: "a", Name: "a", State: voyage.Archived},
 	}
 	var paused []string
-	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil }, fleet.Actions{
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil }, Actions{
 		Pause: func(name string) (string, error) { paused = append(paused, name); return "paused", nil },
 	})
 	m.Update(m.refresh())
@@ -859,7 +859,7 @@ func TestArchiveKey(t *testing.T) {
 	}
 	var archived []string
 	var askFail error
-	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil }, fleet.Actions{
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil }, Actions{
 		AskArchive: func(name string) (string, error) {
 			return "Archive " + name + "? This goes:\n  - changes that are not committed", askFail
 		},
@@ -911,11 +911,11 @@ func TestEnterResumes(t *testing.T) {
 		{ID: "p", Name: "p", State: voyage.Paused, NeedsResume: true, Active: time.Now(), Agents: running},
 	}
 	var calls []string
-	act := fleet.Actions{
+	act := Actions{
 		Open:   func(name, role string) error { calls = append(calls, "open "+name+" "+role); return nil },
 		Resume: func(name string) (string, error) { calls = append(calls, "resume "+name); return "resumed", nil },
 	}
-	enter := func(act fleet.Actions) string {
+	enter := func(act Actions) string {
 		t.Helper()
 		calls = nil
 		m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil }, act)
@@ -944,7 +944,7 @@ func TestEnterResumes(t *testing.T) {
 // voyages scroll. A pane too low for that lets the governor scroll too.
 func TestGovernorStaysOnTop(t *testing.T) {
 	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
-	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Governor: &governor, Voyages: sample()}, nil }, fleet.Actions{})
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Governor: &governor, Voyages: sample()}, nil }, Actions{})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 18})
 	for range 20 {

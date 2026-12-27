@@ -31,7 +31,7 @@ var webCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		server, err := web.New(root, screenLoader(root, false, replaced()), screenActions(root, false))
+		server, err := web.New(root, screenLoader(root, false, replaced()), screenActions(root, false).Actions)
 		if err != nil {
 			return err
 		}

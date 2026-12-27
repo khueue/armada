@@ -10,9 +10,9 @@ import (
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakegh"
 	"github.com/khueue/armada/internal/fakerex"
-	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/testkit"
+	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -214,15 +214,15 @@ func TestScreenInAReadOnlyFolder(t *testing.T) {
 // does not say.
 func TestSwitchesAreKept(t *testing.T) {
 	dir := testkit.Repo(t)
-	if got := switches(dir); got != (fleet.Switches{}) || hasFleet(dir) {
+	if got := switches(dir); got != (ui.Switches{}) || hasFleet(dir) {
 		t.Errorf("without a fleet: %+v", got)
 	}
 	must(t, dir, "init")
-	if got := switches(dir); got != (fleet.Switches{}) {
+	if got := switches(dir); got != (ui.Switches{}) {
 		t.Errorf("never pressed: %+v", got)
 	}
 	act := screenActions(dir, false)
-	for _, want := range []fleet.Switches{{Keys: true}, {Keys: true, Details: true}, {Details: true}, {}} {
+	for _, want := range []ui.Switches{{Keys: true}, {Keys: true, Details: true}, {Details: true}, {}} {
 		if err := act.Keep(want); err != nil {
 			t.Fatal(err)
 		}
@@ -237,7 +237,7 @@ func TestSwitchesAreKept(t *testing.T) {
 	// One that does not read counts for nothing, also what it does say.
 	for _, broken := range []string{"", "{", `{"keys": true, "details": 1}`} {
 		testkit.Write(t, file, broken)
-		if got := switches(dir); got != (fleet.Switches{}) {
+		if got := switches(dir); got != (ui.Switches{}) {
 			t.Errorf("%q: %+v", broken, got)
 		}
 	}
@@ -245,7 +245,7 @@ func TestSwitchesAreKept(t *testing.T) {
 	if err := os.RemoveAll(folder.Internal(dir)); err != nil {
 		t.Fatal(err)
 	}
-	if err := act.Keep(fleet.Switches{Keys: true}); err == nil {
+	if err := act.Keep(ui.Switches{Keys: true}); err == nil {
 		t.Error("kept without internal/")
 	}
 }

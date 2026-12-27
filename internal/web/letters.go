@@ -113,7 +113,7 @@ func (s *Server) letters(w http.ResponseWriter, r *http.Request) {
 	}
 	i := slices.IndexFunc(voyages, func(v voyage.Voyage) bool { return v.ID == id && !v.Forgotten })
 	if i < 0 {
-		http.Error(w, "the voyage is not in the tree any more", http.StatusGone)
+		http.Error(w, errNoVoyage.Error(), http.StatusGone)
 		return
 	}
 	var shown []letterData

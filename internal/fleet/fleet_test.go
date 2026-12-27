@@ -66,30 +66,6 @@ func TestMatches(t *testing.T) {
 	}
 }
 
-func TestGovernorCan(t *testing.T) {
-	for _, c := range []struct {
-		state, step string
-		can         bool
-		why         string
-	}{
-		{voyage.NotStarted, voyage.Pause, false, ""},
-		{voyage.NotStarted, voyage.Delete, false, ""},
-		{voyage.Idle, voyage.Pause, true, ""},
-		{voyage.Idle, voyage.Delete, false, "the governor runs: pause it first"},
-		{voyage.Stopped, voyage.Pause, false, "the governor is paused already: Enter brings it back"},
-		{voyage.Stopped, voyage.Delete, true, ""},
-	} {
-		can, err := GovernorCan(c.state, c.step)
-		why := ""
-		if err != nil {
-			why = err.Error()
-		}
-		if can != c.can || why != c.why {
-			t.Errorf("%s when %s: %v, %q", c.step, c.state, can, why)
-		}
-	}
-}
-
 func TestWords(t *testing.T) {
 	for state, want := range map[string]string{voyage.Working: "●", voyage.Waiting: "◆", voyage.Stopped: "■", voyage.Idle: "○", voyage.NotStarted: "○"} {
 		if got := Mark(state); got != want {

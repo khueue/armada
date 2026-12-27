@@ -15,11 +15,11 @@ import (
 func TestSettings(t *testing.T) {
 	var opened int
 	var openErr, endedWith, leftErr error
-	var left fleet.Settled
-	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, fleet.Actions{
-		Settings: func() (fleet.Session, error) {
+	var left Settled
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, Actions{
+		Settings: func() (Session, error) {
 			opened++
-			return fleet.Session{Run: exec.Command("true"), After: func(ended error) (fleet.Settled, error) {
+			return Session{Run: exec.Command("true"), After: func(ended error) (Settled, error) {
 				endedWith = ended
 				return left, leftErr
 			}}, openErr
@@ -55,21 +55,21 @@ func TestSettings(t *testing.T) {
 		}
 	}
 
-	left = fleet.Settled{Said: "planner has no description.", News: "admiral.md waits.", Switches: fleet.Switches{Keys: true}}
+	left = Settled{Said: "planner has no description.", News: "admiral.md waits.", Switches: Switches{Keys: true}}
 	session(nil)
 	if got := shown(m); endedWith != nil || !strings.Contains(got, "\n admiral.md waits.\n s goes through it with Claude") || !strings.Contains(got, "\n ✓ planner has no description.\n") ||
 		!strings.Contains(got, "\n s      change the roles and settings with Claude, in this terminal") {
 		t.Errorf("what the session left: %v, %s", endedWith, got)
 	}
 	// With nothing to say, nothing is said.
-	left = fleet.Settled{}
+	left = Settled{}
 	session(nil)
 	if got := shown(m); m.said != "" || m.news != "" || !strings.Contains(got, "s settings") {
 		t.Errorf("a session with nothing to say of it: %s", got)
 	}
 	// What went wrong stands over what there is to say.
 	ended := errors.New("exit status 1")
-	left, leftErr = fleet.Settled{Said: "Agents keep it.", News: "still"}, errors.New("claude: exit status 1")
+	left, leftErr = Settled{Said: "Agents keep it.", News: "still"}, errors.New("claude: exit status 1")
 	session(ended)
 	if got := shown(m); endedWith != ended || !strings.Contains(got, "\n ✗ Error: claude: exit status 1\n   Agents keep it.\n") || !strings.Contains(got, "\n still\n") {
 		t.Errorf("a session that failed: %v, %s", endedWith, got)

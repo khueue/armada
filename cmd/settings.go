@@ -10,9 +10,9 @@ import (
 	"strings"
 
 	"github.com/khueue/armada/internal/claude"
-	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/role"
+	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/update"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/spf13/cobra"
@@ -61,17 +61,17 @@ var settingsCmd = &cobra.Command{
 // first, so that the session finds the files that wait. An update that failed,
 // or a role file that does not read, is something for the session to know, and
 // keeps it from starting only in a folder that this build cannot use.
-func settingsSession(root string) (fleet.Session, error) {
+func settingsSession(root string) (ui.Session, error) {
 	unread, waiting, failed := pending(root)
 	if update.Check(root) != nil {
-		return fleet.Session{}, failed // which says why, and is there whenever Check fails
+		return ui.Session{}, failed // which says why, and is there whenever Check fails
 	}
 	_, broken := role.Load(root)
 	broken = unsaid(broken, failed)
 	before := roleFiles(root)
-	return fleet.Session{
+	return ui.Session{
 		Run:   claude.Interactive(root, settingsBrief(root, unread, waiting, failed, broken)),
-		After: func(ended error) (fleet.Settled, error) { return afterSettings(root, before, ended) },
+		After: func(ended error) (ui.Settled, error) { return afterSettings(root, before, ended) },
 	}, nil
 }
 
@@ -79,7 +79,7 @@ func settingsSession(root string) (fleet.Session, error) {
 // screen and the command alike. before is the role files as they were, and
 // ended the error that the session ended with, if any: the news then stays
 // unread.
-func afterSettings(root string, before map[string]string, ended error) (fleet.Settled, error) {
+func afterSettings(root string, before map[string]string, ended error) (ui.Settled, error) {
 	var errs []error
 	if ended != nil {
 		errs = append(errs, fmt.Errorf("claude: %w", ended))
@@ -104,7 +104,7 @@ func afterSettings(root string, before map[string]string, ended error) (fleet.Se
 	}
 	still, err := news(root)
 	errs = append(errs, unsaid(broken, err), err)
-	return fleet.Settled{Said: strings.Join(said, "\n"), News: still, Switches: switches(root)}, errors.Join(errs...)
+	return ui.Settled{Said: strings.Join(said, "\n"), News: still, Switches: switches(root)}, errors.Join(errs...)
 }
 
 // unsaid returns the error, or nil when the other one tells of it already: a role

@@ -106,7 +106,7 @@ func (m *Model) key(key string) tea.Cmd {
 	case "p":
 		if m.on(governorRow) && m.busy == "" && m.governorCan(voyage.Pause) {
 			m.mode = modeConfirm
-			m.ask = askMsg{fleet.AskPauseGovernor, "Pausing the governor…", m.act.PauseGovernor}
+			m.ask = askMsg{"Pause the governor? Its session stops, and Enter brings it back with its conversation.", "Pausing the governor…", m.act.PauseGovernor}
 		}
 		if name != "" && m.busy == "" && m.can(voyage.Pause) {
 			m.mode = modeConfirm
@@ -130,7 +130,7 @@ func (m *Model) key(key string) tea.Cmd {
 	case "d":
 		if m.on(governorRow) && m.busy == "" && m.governorCan(voyage.Delete) {
 			m.mode = modeConfirm
-			m.ask = askMsg{fleet.AskEndGovernor, "Ending the governor's session…", m.act.EndGovernor}
+			m.ask = askMsg{"End the governor's session? The next one starts anew.", "Ending the governor's session…", m.act.EndGovernor}
 		}
 		if name != "" && m.busy == "" && m.can(voyage.Delete) {
 			return func() tea.Msg {
@@ -174,14 +174,22 @@ func (m *Model) can(step string) bool {
 	return true
 }
 
-// governorCan says whether the governor can take the step. When it cannot, the
-// line under the tree says why, if there is something to say.
+// governorCan says whether the governor can take the step: a pause when its
+// session runs, and an end, the governor's delete, when it is paused. A
+// governor that never started can take neither, and nothing is said. When it
+// cannot, the line under the tree says why.
 func (m *Model) governorCan(step string) bool {
-	ok, err := fleet.GovernorCan(m.governor.State, step)
-	if err != nil {
-		m.fail(err)
+	switch state := m.governor.State; {
+	case state == voyage.NotStarted:
+		return false
+	case step == voyage.Pause && state == voyage.Stopped:
+		m.fail(errors.New("the governor is paused already: Enter brings it back"))
+		return false
+	case step == voyage.Delete && state != voyage.Stopped:
+		m.fail(errors.New("the governor runs: pause it first"))
+		return false
 	}
-	return ok
+	return true
 }
 
 // typeFilter handles a key while the filter is typed. The tree follows

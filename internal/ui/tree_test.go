@@ -133,7 +133,7 @@ func TestPausedVoyage(t *testing.T) {
 }
 
 func TestSections(t *testing.T) {
-	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, fleet.Actions{})
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, Actions{})
 	m.Update(m.refresh())
 	if name, _ := selection(m); name != "solo" {
 		t.Fatalf("the first voyage is selected, not the heading: %s", name)

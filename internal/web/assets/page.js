@@ -5,8 +5,9 @@
 "use strict";
 
 const every = 3000; // as often as the terminal screen
-const tree = document.getElementById("tree");
-const filter = document.getElementById("filter");
+const byId = (id) => document.getElementById(id);
+const tree = byId("tree");
+const filter = byId("filter");
 
 let shown = "";      // the tree as the server last sent it
 let unfolded = false;
@@ -74,7 +75,7 @@ function draw(html) {
 	}
 	shown = html;
 	tree.innerHTML = html;
-	const fold = document.getElementById("fold");
+	const fold = byId("fold");
 	if (fold) {
 		fold.open = unfolded;
 	}
@@ -222,8 +223,6 @@ function out() {
 		select(line.closest("article").querySelector(".voyage"));
 	}
 }
-
-const byId = (id) => document.getElementById(id);
 
 // voyageLine is the line of the selected voyage, also from one of its agents'.
 function voyageLine() {

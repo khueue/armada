@@ -52,11 +52,11 @@ func switchesFile(root string) string {
 
 // switches returns the screen's switches as the last one left them. They are
 // all off when there is no telling: that is worth no error.
-func switches(root string) fleet.Switches {
-	var s fleet.Switches
+func switches(root string) ui.Switches {
+	var s ui.Switches
 	data, err := os.ReadFile(switchesFile(root))
 	if err != nil || json.Unmarshal(data, &s) != nil {
-		return fleet.Switches{}
+		return ui.Switches{}
 	}
 	return s
 }
@@ -106,8 +106,8 @@ func changed(path string) func() bool {
 // governor. In Rex Enter shows a voyage, or the governor, in panes, and a
 // new or resumed voyage is shown at once; elsewhere the screen attaches the
 // terminal itself.
-func screenActions(root string, inRex bool) fleet.Actions {
-	act := fleet.Actions{
+func screenActions(root string, inRex bool) ui.Actions {
+	act := ui.Actions{
 		New: func() (string, string, error) {
 			v, err := createVoyage(root, "", "", "", "")
 			if err == nil && inRex {
@@ -144,7 +144,7 @@ func screenActions(root string, inRex bool) fleet.Actions {
 			return "The fleet is ready in " + folder.Name + "/. n starts a voyage, g opens the governor, who starts them on your word, and s changes the roles and settings with Claude.", err
 		},
 		News: func() (string, error) { return news(root) },
-		Settings: func() (fleet.Session, error) {
+		Settings: func() (ui.Session, error) {
 			session, err := settingsSession(root)
 			if err == nil && inRex {
 				// It runs in the tree's pane, which is narrow beside others.
@@ -153,7 +153,7 @@ func screenActions(root string, inRex bool) fleet.Actions {
 			return session, err
 		},
 		Read: func() error { return update.Read(root) },
-		Keep: func(s fleet.Switches) error { return jsonfmt.Write(switchesFile(root), s) },
+		Keep: func(s ui.Switches) error { return jsonfmt.Write(switchesFile(root), s) },
 		// What verbose mode shows about the voyages and the agents.
 		Work:      git.WorkIn,
 		PR:        func(number int) (gh.Status, error) { return gh.StatusOf(root, number) },

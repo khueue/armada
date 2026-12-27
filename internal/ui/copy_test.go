@@ -37,7 +37,7 @@ func goToGovernor(m *Model) {
 // c copies the path of the selected line's folder through the terminal, in
 // Rex or not, and also while an action runs.
 func TestCopyKey(t *testing.T) {
-	m := NewModel("repo", folders, fleet.Actions{Pause: func(name string) (string, error) { return "paused", nil }})
+	m := NewModel("repo", folders, Actions{Pause: func(name string) (string, error) { return "paused", nil }})
 	m.Root = "/repo"
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 60})
@@ -81,7 +81,7 @@ func TestCopyKey(t *testing.T) {
 // of keys says whose path it is.
 func TestCopyKeyElsewhere(t *testing.T) {
 	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
-	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Governor: &governor, Voyages: closedViews(10)}, nil }, fleet.Actions{})
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Governor: &governor, Voyages: closedViews(10)}, nil }, Actions{})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 300, Height: 60})
 	press(m, "?")

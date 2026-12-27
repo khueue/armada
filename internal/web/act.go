@@ -43,6 +43,9 @@ func stepsOf(v voyage.View) []string {
 	})
 }
 
+// errNoVoyage says that the voyage the page names is deleted or forgotten.
+var errNoVoyage = errors.New("the voyage is not in the tree any more")
+
 // answer is what the page is told of an action.
 type answer struct {
 	Said  string `json:"said,omitempty"`  // what it did
@@ -89,7 +92,7 @@ func (s *Server) take(step, id, yes string) answer {
 	}
 	i := slices.IndexFunc(f.Voyages, func(v voyage.View) bool { return v.ID == id })
 	if i < 0 {
-		return failed(errors.New("the voyage is not in the tree any more"))
+		return failed(errNoVoyage)
 	}
 	v := f.Voyages[i]
 	if err := check(v, step); err != nil {
