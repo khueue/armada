@@ -80,11 +80,16 @@ The name is Armada in prose and `armada` as the command.
    agents. Rex opens the panes, each running `claude attach`, to the right
    of the tree in the same tab. Armada keeps no Rex ids: a pane is labelled
    `<role> · <voyage>`, the role first as it tells a voyage's panes apart
-   when the label is cut short, and Armada finds the pane by that label: a
-   pane is Armada's when its label names one of the voyages. The governor's
-   pane is labelled `governor · <repo>`. Two repos may each have a voyage of
-   one name, in one Rex session, or be in folders of one name: their agents'
-   panes are then taken for each other's, which loses nothing.
+   when the label is cut short, and Armada finds the pane by that label, in
+   any Rex session: a pane is Armada's when its label names one of the
+   voyages. The governor's pane is labelled `governor · <repo>`. Two repos may
+   show a voyage of one name at the same time, in one Rex session or in two:
+   their agents' panes are then taken for each other's. `armada send` takes
+   the first tab it finds, so a new agent's pane may open in the other repo's
+   tab, or not at all when that tab has a pane for the role, and a rename, a
+   pause or an archive relabels or closes the panes of both. No session and no
+   letter is touched. The governors of two repos in folders of one name are
+   mixed up in the same way.
 4. **Letters between agents.** Agents write to each other in plain files in
    the voyage's folder. The chain is governor, admiral, roles, both ways.
    In a melee the roles also write to each other. The guides keep all this:
@@ -424,10 +429,10 @@ reader hears of it. What it does follows from the reader's session:
 | Is an admiral or a governor that does not run | Does nothing: they are the user's sessions, which no letter stops, continues or starts. The letter waits, and the tree shows it |
 | Is an idle admiral or governor that runs another build of Claude Code | Restarts it on the build that is installed, and knocks once more, see below. This is the one exception: no letter restarts a session of the user's otherwise |
 
-A role that is started gets its pane where a tab shows the voyage; continuing
-closes the pane an agent had, so Armada opens it again in the same place. If a
-role does not start or continue, the letter stays in the inbox and
-`armada send` says so.
+A role that is started gets its pane where a tab shows the voyage, in whatever
+Rex session, and none when no tab does; continuing closes the pane an agent
+had, so Armada opens it again in the same place. If a role does not start or
+continue, the letter stays in the inbox and `armada send` says so.
 
 When a knock fails, an idle role is stopped and continued with the prompt. A
 role that works is left alone, and so are the admiral and the governor, but for
@@ -1355,10 +1360,10 @@ For the user:
 | `armada role ls` | Lists the roles with their model, tools and description, a role that is turned off as such, and for a file that follows a default whether it is unchanged or changed. |
 | `armada settings` | Opens Claude Code in the terminal, in the main checkout, to change the roles and settings with the user, and to go through the news, as `s` does in the screen, see Settings under Roles. When the session ends it lists the roles, says what is wrong with a role file and what still waits, and when the governor follows an old guide how it gets the new one. In a repo without `.armada/` it fails, and says to run `armada init`. |
 | `armada new [name]` | Creates the voyage: worktree, folder, and the admiral. `--base` and `--branch` name another base and branch than those under State. Text after `--` is the voyage's first letter, to the admiral. More than one word before the `--`, and a `--` with no text after it, are refused. |
-| `armada governor` | Makes sure the governor's session runs, see The governor. In Rex it then shows the governor to the right of the pane it is run in, in place of a voyage shown there, and focuses it; elsewhere it says how to attach. `--pause` pauses it, and `--end` ends a paused one's session. |
-| `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter on its line does in the screen, see there: it too resumes first a voyage that needs it. It says what the resume did, and fails after showing the voyage when an agent could not be brought back. Outside Rex it fails, and says that panes need Rex. |
+| `armada governor` | Makes sure the governor's session runs, see The governor. In Rex it then shows the governor to the right of the pane it is run in, in place of a voyage shown there, and focuses it; elsewhere, and in a Claude Code session, it only says how to attach. `--pause` pauses it, and `--end` ends a paused one's session. |
+| `armada open <name>` | Shows the voyage in panes to the right of the pane it is run in, as Enter on its line does in the screen, see there: it too resumes first a voyage that needs it. It says what the resume did, and fails after showing the voyage when an agent could not be brought back. Outside Rex, and in a Claude Code session, it fails, and says that panes need Rex. |
 | `armada pause <name>` | Pauses the voyage, see A voyage's life. With `--idle` it refuses, changes nothing and names the agents when one has a turn under way or about to start: one that works, one on a permission prompt or another question in the middle of a turn, and one that is about to start, see Letters. |
-| `armada resume <name>` | Brings a voyage back after a restart, or opens a paused or archived one again, see A voyage's life, and says which agents it restarted. In Rex it then shows the voyage, as `armada open` does, unless the governor runs it: the voyage would take the governor's place. |
+| `armada resume <name>` | Brings a voyage back after a restart, or opens a paused or archived one again, see A voyage's life, and says which agents it restarted. In Rex it then shows the voyage, as `armada open` does, unless it is run in a Claude Code session, as the governor's: then it shows nothing. |
 | `armada archive <name>` | Archives a paused voyage, after a question that `--yes`, or `-y`, skips, see A voyage's life. |
 | `armada delete <name>` | Deletes an archived voyage for good, after a question that `--yes`, or `-y`, skips, see A voyage's life. |
 | `armada forget [name]` | Takes a paused or archived voyage off the tree, without a name lists the forgotten ones, and with `--undo <name>` brings one back, see A voyage's life. |
@@ -1373,7 +1378,7 @@ For the agents. Inside a voyage's worktree the worktree names the voyage:
 | `armada send <to> <file>` | Files a letter to a role, the admiral or the governor, and tells it so, see Letters. `-` reads the letter from stdin. `--voyage <name>` names the voyage from outside its worktree. It prints the letter's number, where it is and what was done with its reader. |
 | `armada inbox` | Prints the caller's unread letters and marks them read, see Letters. With none it says so. |
 | `armada log` | Prints the voyage's letters and marks none read, see Letters and the commands for the user. `--brief` prints one line per letter. |
-| `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the admiral's guide says to change the name and the branch with this command only, and the guides of the roles it directs leave the branch alone. |
+| `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels; when one does not, the others still do, the voyage is renamed all the same, and the command says what went wrong. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the admiral's guide says to change the name and the branch with this command only, and the guides of the roles it directs leave the branch alone. |
 | `armada pr [number]` | Records the voyage's pull request, so the tree shows it. Without a number it looks up the branch's PR with `gh`. |
 | `armada stop <role>...` | Stops the named agents in the middle of their work, for when the user calls something off. The next letter to one continues the same conversation. A name that is no agent of the voyage is refused, and so are the admiral and the governor: none of those named is stopped then. |
 | `armada wait` | Returns when the caller has unread letters, when an agent waits on a permission prompt or another question in the middle of a turn, or when nobody else is at work, see Letters. `--past <role>...` leaves out the prompt that each named role is on when it starts. |
@@ -1510,14 +1515,15 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | After a reboot | `claude agents --json --all`, `claude attach <id>` | Sessions that had ended their turn are still listed as `done`, with no status and no process, and attaching shows the whole conversation. One that had been removed comes back from its transcript with the restart above. | 2026-12-16 |
 | Shared worktree | Sessions started inside one worktree | Both write there; `claude rm` leaves the worktree. | |
 | Who runs a command | `CLAUDE_CODE_SESSION_ID` in the environment | Claude Code sets it to the session's id for the commands a session runs, and its changelog says so. Who writes a letter, whose inbox is read and which guide the governor has read rest on it. | 2026-12-17, 2.1.352 |
-| Whether Armada is in Rex, and in which pane | `REX_BLOCK` in the environment | Rex sets it to the pane's id in a terminal it opens, and `rex skill show` says so. | 2026-12-17 |
-| Open an agent's pane | `rex split -b <block> --split=right --ratio <n> --label <label> ... -- claude attach <id>` | Claude Code's own interface in each pane. | |
-| Find panes | `rex window ls --json`, with `-s <session>` for each session of `rex ls --json` | Tabs and panes with their labels. One call takes 0.02 s, so the screen makes one at each refresh. | 2026-12-17 |
+| Whether Armada is in Rex, and in which pane | `REX_BLOCK` in the environment | Rex sets it to the pane's id in a terminal it opens, and `rex skill show` says so. In a Claude Code session it may be another pane's, see below, and Armada goes by it only to tell that Rex is around. | 2026-12-27, Rex 1.0.1 |
+| Open an agent's pane | `rex split -s <block> -b <block> --split=right --ratio <n> --label <label> ... -- claude attach <id>` | Claude Code's own interface in each pane. | 2026-12-27, Rex 1.0.1 |
+| Find panes by label | `rex window ls -s <session> --json` for each session of `rex ls --json` | Tabs and panes with their labels. | 2026-12-27, Rex 1.0.1 |
+| Find the tab of a pane | `rex window ls -s <block> --json` | The tabs of the session the pane is in: `-s` takes a pane's full id. One call takes 0.02 s, so the screen makes one at each refresh. For a pane that is gone it fails with `session target "<block>" not found`, and Armada goes by those words. | 2026-12-27, Rex 1.0.1 |
 | The share a pane gets | `ratio` and `--ratio` | A first guess. The user drags borders, and Rex's app can balance the splits of a tab (`pane.balance`), which the server never does by itself: a tab of the user's stood at half and half between the tree and the admiral, with no border dragged. | 2026-12-23, Rex 1.0.1 |
-| Close panes | `rex block close <block>...` | The sessions keep running. What else runs in the pane ends, also the command itself when it is run there. | 2026-12-22, Rex 1.0.1 |
+| Close panes | `rex block close -s <block> <block>`, once for each pane | The sessions keep running. What else runs in the pane ends, also the command itself when it is run there. For a pane that is gone it fails with `block target "<block>" not found`, and Armada goes by those words. | 2026-12-27, Rex 1.0.1 |
 | Copy a text | OSC 52: `ESC ] 52 ; c ; <base64> BEL`, written by the screen | In a Rex pane the text is on the Mac's clipboard: `pbpaste` printed it. | 2026-12-22, Rex 1.0.1 |
-| Relabel a pane | `rex block rename <block> <label>` | The pane is listed under its new label. | 2026-12-15 |
-| Show a pane | `rex focus <block>` | Switches to the pane's tab and focuses it. | |
+| Relabel a pane | `rex block rename -s <block> <block> <label>` | The pane is listed under its new label. | 2026-12-27, Rex 1.0.1 |
+| Show a pane | `rex focus -s <block> <block>` | Switches to the pane's tab and focuses it. | 2026-12-27, Rex 1.0.1 |
 
 A background session started outside a worktree refuses file edits until it has
 made a worktree of its own. Starting it inside the voyage's worktree avoids
@@ -1553,13 +1559,37 @@ too. Last seen on 2026-12-18 in the voyage's folder, and on 2026-12-15 for the
 rest.
 
 Armada never starts a Rex server: it calls `rex` with `--autostart=false`.
-`armada send` asks Rex about panes whenever there is a `rex` to ask. The
-admiral's session is not in a pane Rex knows, and `rex window ls` has failed
-there with "requires one session". On 2026-12-25, with Rex server 1.0.1 and one
-session on the server, it succeeded from a Claude Code background session, also
-with `REX_BLOCK` unset. When it fails is not known. Whenever it does, Armada
-lists the sessions with `rex ls` and looks in each for the tab that shows the
-voyage.
+`armada send` asks Rex about panes whenever there is a `rex` to ask.
+
+**Which Rex session.** Without `-s`, `rex` answers for the session that the pane
+in `REX_BLOCK` is in. In a Claude Code background session that pane is no sign
+of anything: Claude Code's service hands every session, in any repo, the
+`REX_BLOCK` of the pane it was itself started from. When that pane is alive,
+`rex window ls` lists its session and not the voyage's, and a pane of another
+session is "not found". When it is gone, and there are two sessions, `rex
+window ls` fails with "requires one session". Both were seen on 2026-12-27 with
+Rex 1.0.1. So Armada never leaves the session to Rex: it looks for labels in
+every session, and names the session with `-s` when it acts on a pane, by the
+pane's own id. In a Claude Code session, one with `CLAUDE_CODE_SESSION_ID`, it
+takes itself to be in no pane. The cost is that a `claude` the user runs in a
+pane of their own cannot open a voyage beside itself: the tree or a shell does.
+What goes wrong in Rex is told to an agent all the same, for as long as
+`REX_BLOCK` is set. A session that closes while Armada looks through them is
+passed over; any other failure ends the search. A pane that is gone when Armada
+comes to close it, as `claude rm` closes the pane of the session it removes,
+counts as closed; any other failure to close is an error, after the other panes
+are closed. Armada tells what is gone by Rex's words, read from the real Rex
+1.0.1 on 2026-12-27: `session target "<id>" not found` from `rex window ls`, and
+`block target "<id>" not found` from a command that acts on a pane, also when it
+is the id for `-s` that Rex does not find.
+
+`rex split`, `rex focus`, `rex block close` and `rex block rename` take a pane's
+id for `-s`, as `rex window ls` does. That was tried on 2026-12-27 with Rex
+1.0.1 and two sessions, from a Claude Code session whose `REX_BLOCK` named a
+pane of the other one: a role that was started got its pane in the voyage's
+tab, a rename relabelled all panes, a pause closed a pane with the admiral's
+label, and `armada resume` resumed, showed nothing and ended without an error.
+`rex focus` was run by hand. What was not tried is under Open questions.
 
 What `claude`, `rex` and `gh` print, and Claude Code's `state.json`, is read
 leniently: text that is not valid Unicode and a name given twice are let
@@ -1637,6 +1667,10 @@ tests only:
   wrote to a governor that did not run.
 - An agent that was in the middle of a turn when the machine went down.
 - `armada governor` from a shell, outside Rex.
+- Closing panes that are in two Rex sessions at once, as a pause does when the
+  voyage has panes in both.
+- Enter in the tree, and `armada open` from a shell, since Armada names the Rex
+  session by a pane's id.
 - A session on the settings in a repo with running agents, or with a governor
   that follows an old guide.
 - `s` in Rex with panes beside the tree: that they close first, and that nothing
@@ -1703,8 +1737,7 @@ takes it out in the same commit.
 
 Bugs:
 
-- **Resume from a background session in Rex:** `armada resume` ends on "no tab
-  holds the pane Armada runs in" after it has resumed the voyage.
+None known.
 
 Follow-ups:
 

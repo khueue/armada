@@ -804,7 +804,7 @@ func TestSendAndRenameWhenRexFails(t *testing.T) {
 	// The same for a rename and the panes' labels.
 	stderr.Reset()
 	says(t, "Voyage two: branch two\n", worktree, "rename", "two")
-	if got := stderr.String(); !strings.HasPrefix(got, "The voyage is renamed, but its panes are not: ") {
+	if got := stderr.String(); !strings.HasPrefix(got, "The voyage is renamed, but not all of its panes are: ") {
 		t.Errorf("rename said: %q", got)
 	}
 
@@ -907,7 +907,6 @@ func TestWhenClaudeFails(t *testing.T) {
 		args []string
 	}{
 		{dir, []string{"status"}},
-		{dir, []string{"open", "one"}},
 		{dir, []string{"pause", "one"}},
 		{dir, []string{"resume", "one"}},
 		{worktree, []string{"stop", "surveyor"}},
@@ -917,6 +916,9 @@ func TestWhenClaudeFails(t *testing.T) {
 		stdin = "More."
 		refused(t, "claude agents", c.dir, c.args...)
 	}
+	by(t, "") // an agent opens nothing
+	refused(t, "claude agents", dir, "open", "one")
+	by(t, "aaaaaaaa")
 	if v := one(); v.State != voyage.Open || len(v.Letters) != 2 || v.Agents["surveyor"].Told != 1 {
 		t.Errorf("voyage: %+v", v)
 	}

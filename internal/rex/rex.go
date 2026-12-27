@@ -1,10 +1,12 @@
 // Package rex holds the Rex commands Armada calls. In Rex's CLI a tab is a
 // window and a pane is a block. Armada keeps no Rex ids: it finds an
-// agent's pane by its label.
+// agent's pane by its label, in whatever Rex session it is. Every call but
+// the one that lists the sessions says with "-s" which session it is about.
 package rex
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,12 +14,23 @@ import (
 	"strings"
 	"time"
 
+	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/jsonfmt"
 )
 
-// Self returns the pane Armada runs in, or "" outside Rex.
+// Self returns the pane Armada runs in, or "" outside Rex. In a Claude Code
+// session it is "" too: a background session has the REX_BLOCK of whichever
+// pane Claude Code's service was started from.
 func Self() string {
+	if os.Getenv(claude.SessionEnv) != "" {
+		return ""
+	}
 	return os.Getenv("REX_BLOCK")
+}
+
+// Around says whether Armada runs somewhere under Rex, if not in which pane.
+func Around() bool {
+	return os.Getenv("REX_BLOCK") != ""
 }
 
 // Pane is a pane of a tab.
@@ -41,13 +54,13 @@ func (t Tab) Has(pane string) bool {
 	return false
 }
 
-// Tabs lists the tabs of the Rex session Armada runs in. Where Rex cannot
-// tell which session that is, as in a Claude Code background session, it
-// lists the tabs of every session. It gives up when the context ends.
+// ErrGone says that Rex has no such pane, or no such session.
+var ErrGone = errors.New("rex has no such pane or session")
+
+// Tabs lists the tabs of every Rex session. It does not ask Rex for those of
+// the session Armada runs in: in a Claude Code session Rex may take that for
+// another one. A session that closes meanwhile has none.
 func Tabs(ctx context.Context) ([]Tab, error) {
-	if out, err := runWithin(ctx, "window", "ls", "--json"); err == nil {
-		return tabs(out)
-	}
 	out, err := runWithin(ctx, "ls", "--json")
 	if err != nil {
 		return nil, err
@@ -62,11 +75,10 @@ func Tabs(ctx context.Context) ([]Tab, error) {
 	}
 	all := []Tab{}
 	for _, session := range listing.Sessions {
-		out, err := runWithin(ctx, "window", "ls", "-s", session.SessionID, "--json")
-		if err != nil {
-			return nil, err
+		found, err := tabsOf(ctx, session.SessionID)
+		if errors.Is(err, ErrGone) {
+			continue
 		}
-		found, err := tabs(out)
 		if err != nil {
 			return nil, err
 		}
@@ -75,7 +87,44 @@ func Tabs(ctx context.Context) ([]Tab, error) {
 	return all, nil
 }
 
-func tabs(out []byte) ([]Tab, error) {
+// TabWith returns the tab that holds the pane, whatever session it is in,
+// with one call to Rex. A pane that is gone gives ErrGone.
+func TabWith(ctx context.Context, pane string) (Tab, error) {
+	found, err := tabsOf(ctx, sessionOf(pane))
+	if err != nil {
+		return Tab{}, err
+	}
+	for _, tab := range found {
+		if tab.Has(pane) {
+			return tab, nil
+		}
+	}
+	return Tab{}, ErrGone
+}
+
+// sessionOf names the pane's session to Rex, for "-s". Rex takes a pane's
+// full id for that.
+func sessionOf(pane string) string {
+	return pane
+}
+
+// notFound says whether the error is Rex not finding what the call named: a
+// "session" for a listing, and a "block" for a call that acts on a pane, also
+// when it is the pane's id for "-s" that Rex does not find.
+func notFound(err error, kind, id string) bool {
+	return strings.Contains(err.Error(), fmt.Sprintf("%s target %q not found", kind, id))
+}
+
+// tabsOf lists the tabs of one session. One that Rex does not find gives
+// ErrGone.
+func tabsOf(ctx context.Context, session string) ([]Tab, error) {
+	out, err := runWithin(ctx, "window", "ls", "-s", session, "--json")
+	if err != nil {
+		if notFound(err, "session", session) {
+			return nil, ErrGone
+		}
+		return nil, err
+	}
 	var listing struct {
 		Windows []struct {
 			Layers []struct {
@@ -107,7 +156,7 @@ func tabs(out []byte) ([]Tab, error) {
 // returns the new pane.
 func Split(anchor, direction string, ratio int, label, dir string, command ...string) (string, error) {
 	args := append([]string{
-		"split", "-b", anchor, "--split=" + direction, "--ratio", strconv.Itoa(ratio),
+		"split", "-s", sessionOf(anchor), "-b", anchor, "--split=" + direction, "--ratio", strconv.Itoa(ratio),
 		"--label", label, "--focus=false", "-c", dir, "--json", "--",
 	}, command...)
 	out, err := run(args...)
@@ -125,23 +174,27 @@ func Split(anchor, direction string, ratio int, label, dir string, command ...st
 
 // Relabel changes a pane's label.
 func Relabel(pane, label string) error {
-	_, err := run("block", "rename", pane, label)
+	_, err := run("block", "rename", "-s", sessionOf(pane), pane, label)
 	return err
 }
 
 // Close closes panes. What runs in them is another matter: a pane attached
-// to a Claude Code session leaves the session running.
+// to a Claude Code session leaves the session running. Each pane is a call of
+// its own, as they may be in different Rex sessions. One that is gone already
+// counts as closed, and one that does not close keeps no other open.
 func Close(panes ...string) error {
-	if len(panes) == 0 {
-		return nil
+	var errs []error
+	for _, pane := range panes {
+		if _, err := run("block", "close", "-s", sessionOf(pane), pane); err != nil && !notFound(err, "block", pane) {
+			errs = append(errs, err)
+		}
 	}
-	_, err := run(append([]string{"block", "close"}, panes...)...)
-	return err
+	return errors.Join(errs...)
 }
 
 // Focus shows a pane, switching to its tab.
 func Focus(pane string) error {
-	_, err := run("focus", pane)
+	_, err := run("focus", "-s", sessionOf(pane), pane)
 	return err
 }
 

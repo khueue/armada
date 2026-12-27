@@ -120,7 +120,7 @@ func TestOpenResumes(t *testing.T) {
 
 	// Running: shown, and nothing restarted.
 	says(t, "", dir, "open", "one")
-	if got := calls(); strings.Contains(got, "resume") || !strings.HasSuffix(got, "focus block:admiral · one\n") {
+	if got := calls(); strings.Contains(got, "resume") || !strings.HasSuffix(got, focused("block:admiral · one")) {
 		t.Errorf("open: %s", got)
 	}
 
@@ -180,7 +180,7 @@ func TestArchiveTakesWhatIsLeft(t *testing.T) {
 	if got := calls(); !strings.Contains(got, "rm aaaaaaaa\n") {
 		t.Errorf("claude calls: %s", got)
 	}
-	if got := rexCalls(); !strings.Contains(got, "block close block:l\n") {
+	if got := rexCalls(); !strings.Contains(got, closed("block:l")) {
 		t.Errorf("rex calls: %s", got)
 	}
 	if testkit.Exists(worktree) || find(t, dir, "one").State != voyage.Archived {
@@ -213,7 +213,7 @@ func TestOpenResumesOnTheAgent(t *testing.T) {
 	if err := screenActions(dir, true).Open("one", "surveyor"); err != nil {
 		t.Fatal(err)
 	}
-	if got := calls(); !strings.HasSuffix(got, "focus block:surveyor · one\n") {
+	if got := calls(); !strings.HasSuffix(got, focused("block:surveyor · one")) {
 		t.Errorf("rex calls: %s", got)
 	}
 	if find(t, dir, "one").State != voyage.Open {
@@ -301,14 +301,14 @@ func TestShownWithoutAnAgent(t *testing.T) {
 			if _, err := armada(t, dir, "open", "one"); err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("open: %v", err)
 			}
-			if got := calls(); !strings.HasSuffix(got, "focus block:admiral · one\n") {
+			if got := calls(); !strings.HasSuffix(got, focused("block:admiral · one")) {
 				t.Errorf("open shows: %s", got)
 			}
 			for _, role := range []string{"admiral", "surveyor"} {
 				if err := screenActions(dir, true).Open("one", role); err == nil || !strings.Contains(err.Error(), c.want) {
 					t.Errorf("enter on the %s: %v", role, err)
 				}
-				if got := calls(); !strings.HasSuffix(got, "focus block:admiral · one\n") {
+				if got := calls(); !strings.HasSuffix(got, focused("block:admiral · one")) {
 					t.Errorf("enter on the %s shows: %s", role, got)
 				}
 			}
@@ -379,7 +379,7 @@ func TestShownWithoutTheAdmiral(t *testing.T) {
 		if err := show(); err == nil || !strings.Contains(err.Error(), `admiral: no role "admiral"`) {
 			t.Errorf("%s: %v", what, err)
 		}
-		if got := calls(); !strings.HasSuffix(got, "focus block:surveyor · one\n") {
+		if got := calls(); !strings.HasSuffix(got, focused("block:surveyor · one")) {
 			t.Errorf("%s shows: %s", what, got)
 		}
 	}

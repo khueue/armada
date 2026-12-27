@@ -175,3 +175,24 @@ func by(t *testing.T, id string) {
 func beside(panes ...string) string {
 	return fakerex.Tab("w", append([]string{"test=shell"}, panes...)...)
 }
+
+// What Armada asks Rex to find panes by their labels, and to find the tab it
+// runs in.
+const (
+	everySession = "ls --json\nwindow ls -s session:s1 --json\nwindow ls -s session:s2 --json\n"
+	ownTab       = "window ls -s block:test --json\n"
+)
+
+// closed is what Armada asks Rex to close the panes.
+func closed(panes ...string) string {
+	asked := ""
+	for _, pane := range panes {
+		asked += "block close -s " + pane + " " + pane + "\n"
+	}
+	return asked
+}
+
+// focused is what Armada asks Rex to focus the pane.
+func focused(pane string) string {
+	return "focus -s " + pane + " " + pane + "\n"
+}

@@ -41,7 +41,7 @@ var renameCmd = &cobra.Command{
 		fmt.Fprintf(cmd.OutOrStdout(), "Voyage %s: branch %s\n", v.Name, v.Branch)
 		// The panes are found by their labels, so those follow the name.
 		if err := withRex(func() error { return relabelPanes(old, name) }); err != nil {
-			fmt.Fprintf(cmd.ErrOrStderr(), "The voyage is renamed, but its panes are not: %v\n", err)
+			fmt.Fprintf(cmd.ErrOrStderr(), "The voyage is renamed, but not all of its panes are: %v\n", err)
 		}
 		return nil
 	},
