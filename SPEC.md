@@ -1378,7 +1378,7 @@ For the agents. Inside a voyage's worktree the worktree names the voyage:
 | `armada send <to> <file>` | Files a letter to a role, the admiral or the governor, and tells it so, see Letters. `-` reads the letter from stdin. `--voyage <name>` names the voyage from outside its worktree. It prints the letter's number, where it is and what was done with its reader. |
 | `armada inbox` | Prints the caller's unread letters and marks them read, see Letters. With none it says so. |
 | `armada log` | Prints the voyage's letters and marks none read, see Letters and the commands for the user. `--brief` prints one line per letter. |
-| `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the admiral's guide says to change the name and the branch with this command only, and the guides of the roles it directs leave the branch alone. |
+| `armada rename <name>` | Gives the voyage a name. The branch follows, unless the user chose it with `--branch`: then only the name changes. When the branch would follow and is pushed already, or has a PR, the rename is refused. The voyage's panes get their new labels; when one does not, the others still do, the voyage is renamed all the same, and the command says what went wrong. The folder and the worktree stay where they are. Armada reads the branch from `voyage.json`, not from git, so the admiral's guide says to change the name and the branch with this command only, and the guides of the roles it directs leave the branch alone. |
 | `armada pr [number]` | Records the voyage's pull request, so the tree shows it. Without a number it looks up the branch's PR with `gh`. |
 | `armada stop <role>...` | Stops the named agents in the middle of their work, for when the user calls something off. The next letter to one continues the same conversation. A name that is no agent of the voyage is refused, and so are the admiral and the governor: none of those named is stopped then. |
 | `armada wait` | Returns when the caller has unread letters, when an agent waits on a permission prompt or another question in the middle of a turn, or when nobody else is at work, see Letters. `--past <role>...` leaves out the prompt that each named role is on when it starts. |
@@ -1581,9 +1581,9 @@ passed over; any other failure ends the search.
 id for `-s`, as `rex window ls` does. That was tried on 2026-12-27 with Rex
 1.0.1 and two sessions, from a Claude Code session whose `REX_BLOCK` named a
 pane of the other one: a role that was started got its pane in the voyage's
-tab, a rename relabelled all panes, a pause closed the voyage's pane, and
-`armada resume` resumed, showed nothing and ended without an error. Closing
-panes that are in two sessions at once was not tried: only the tests hold it.
+tab, a rename relabelled all panes, a pause closed a pane with the admiral's
+label, and `armada resume` resumed, showed nothing and ended without an error.
+`rex focus` was run by hand. What was not tried is under Open questions.
 
 What `claude`, `rex` and `gh` print, and Claude Code's `state.json`, is read
 leniently: text that is not valid Unicode and a name given twice are let
@@ -1663,6 +1663,8 @@ tests only:
 - `armada governor` from a shell, outside Rex.
 - Closing panes that are in two Rex sessions at once, as a pause does when the
   voyage has panes in both.
+- Enter in the tree, and `armada open` from a shell, since Armada names the Rex
+  session by a pane's id.
 - A session on the settings in a repo with running agents, or with a governor
   that follows an old guide.
 - `s` in Rex with panes beside the tree: that they close first, and that nothing

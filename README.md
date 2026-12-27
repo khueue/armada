@@ -117,7 +117,9 @@ now.
 
 From a shell: `armada new [name] [--branch <branch>] [-- <first letter>]`,
 `armada status`, `armada open|pause|archive|resume|forget|delete <name>`,
-`armada settings`. A name you give to `new` stays.
+`armada settings`. A name you give to `new` stays. `open` shows the voyage
+beside the shell, so it needs a Rex pane, and does not work from inside Claude
+Code. `resume` works there, but shows nothing.
 
 ## Letters
 
