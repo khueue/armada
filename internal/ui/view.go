@@ -203,7 +203,7 @@ func (m *Model) footer(explain bool) string {
 	}
 	// Esc quits too, when it has nothing to clear or hide first.
 	quit := "q/esc quit"
-	if !m.fresh && (m.said != "" || m.filter != "" || m.news.Line != "") {
+	if !m.fresh && (m.said != "" || m.filter != "" || m.news != "") {
 		quit = "q quit"
 	}
 	// The keys stand in groups, a line each with its label: getting around,
@@ -212,7 +212,7 @@ func (m *Model) footer(explain bool) string {
 	if m.said != "" || m.filter != "" {
 		nav = append(nav, "esc clear")
 	}
-	groups := []keyGroup{{"nav", append(nav, "? keys", "v verbose", quit)}}
+	groups := []keyGroup{{"nav", append(nav, "s settings", "? keys", "v verbose", quit)}}
 	if m.governor != nil {
 		groups = append(groups, keyGroup{"governor", []string{"g open", "c path", "p pause", "d end"}})
 	}
@@ -243,12 +243,8 @@ func (m *Model) footer(explain bool) string {
 	}
 	// What a new build did to the folder stands over that, until the user has
 	// gone through it or put it away.
-	if m.news.Line != "" && !m.fresh {
-		hint := "esc hides this"
-		if m.news.Discuss {
-			hint = "u goes through it with Claude · " + hint
-		}
-		lines = slices.Insert(lines, 0, wide.Render(m.news.Line), dimStyle.Render(hint), "")
+	if m.news != "" && !m.fresh {
+		lines = slices.Insert(lines, 0, wide.Render(m.news), dimStyle.Render("s goes through it with Claude · esc hides this"), "")
 	}
 	// The screen keeps running the build it was started from.
 	if m.stale {
@@ -315,7 +311,12 @@ func (m *Model) keys() []keyHelp {
 	if m.governor != nil {
 		keys = append(keys, keyHelp{"g", "open the governor, who starts, pauses, archives, resumes and forgets voyages, makes small changes itself and answers questions"})
 	}
+	settings := "change the roles and settings with Claude, in this terminal, and go through the news of a build. The tree is back when you leave the session"
+	if m.act.Open != nil {
+		settings = "change the roles and settings with Claude, in this pane, and go through the news of a build. The panes beside the tree close first, and the agents keep running. The tree is back when you leave the session"
+	}
 	return append(keys,
+		keyHelp{"s", settings},
 		keyHelp{"?", "show or hide this list of the keys. The next start has it as you leave it"},
 		keyHelp{"v", "show or hide the details of the voyages and the agents. The next start has them as you leave them"},
 		keyHelp{"q", quit},

@@ -4,4 +4,5 @@ here=$(cd "$(dirname "$0")" && pwd)
 case "$1" in
 agents) cat "$here/agents.json" ;;
 attach) echo "This is where \"claude attach $2\" would open the session. Press Enter."; read -r _ ;;
+"Help me with the settings of Armada"*) echo "This is where Claude would change the roles and settings with you. Press Enter."; read -r _ ;;
 esac

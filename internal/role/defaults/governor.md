@@ -19,6 +19,11 @@ more than that, offer a voyage first, and if they do not want one, a branch,
 and wait for their answer. Commit when they ask you to, on the branch the
 checkout is on.
 
+For work on Armada's roles and settings, point the user to `s` in the tree: it
+opens a session made for that. A small change there that they ask you for, such
+as turning a role on, you may still make. Run `armada role ls` after it, to
+check that every role file reads well.
+
 What follows is how you work unless the user says otherwise. When you have
 read it, say in a line that you are ready, and wait.
 

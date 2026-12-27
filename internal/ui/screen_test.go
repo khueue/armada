@@ -389,7 +389,7 @@ func TestGovernor(t *testing.T) {
 	if name, _ := selection(m); name != "solo" || m.on(governorRow) {
 		t.Fatalf("first selection: %q, on the governor: %v", name, m.on(governorRow))
 	}
-	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "\n   governor         ○ idle\n\n / filter\n\n OLDER\n   solo") || !strings.Contains(got, "\n nav:       ↑↓←→ move · enter open · / filter · ? keys · v verbose · q/esc quit\n governor:  g open · c path · p pause · d end\n voyage:    n new · c path · p pause") {
+	if got := ansi.Strip(m.View().Content); !strings.Contains(got, "\n   governor         ○ idle\n\n / filter\n\n OLDER\n   solo") || !strings.Contains(got, "\n nav:       ↑↓←→ move · enter open · / filter · s settings · ? keys · v verbose · q/esc quit\n governor:  g open · c path · p pause · d end\n voyage:    n new · c path · p pause") {
 		t.Errorf("view: %s", got)
 	}
 	press(m, "k")
@@ -698,8 +698,8 @@ func TestExplainedKeys(t *testing.T) {
 	}
 	// With no room left for the list, the short keys stand in its place,
 	// and the tree keeps its selected line.
-	m.Update(tea.WindowSizeMsg{Width: 40, Height: 17})
-	if got := shown(m); strings.Count(got, "\n") >= 17 || !strings.Contains(got, "ARCHIVED (10)") || !strings.Contains(got, "? keys") || strings.Contains(got, "…") {
+	m.Update(tea.WindowSizeMsg{Width: 40, Height: 18})
+	if got := shown(m); strings.Count(got, "\n") >= 18 || !strings.Contains(got, "ARCHIVED (10)") || !strings.Contains(got, "? keys") || strings.Contains(got, "…") {
 		t.Errorf("in a low pane: %s", got)
 	}
 

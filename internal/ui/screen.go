@@ -54,12 +54,15 @@ type Actions struct {
 	// SetUp gives a repo without a fleet its fleet, and returns a line
 	// saying what to do next.
 	SetUp func() (string, error)
-	// News updates the repo's folder to this build's and returns what the
-	// user has not gone through yet, also beside an error.
-	News func() (News, error)
-	// Discuss returns the Claude Code session that goes through the news
-	// with the user, to run in this terminal.
-	Discuss func() (*exec.Cmd, error)
+	// News updates the repo's folder to this build's and returns, in a line,
+	// what it did and what waits there for the user, until they have gone
+	// through it. It is "" for nothing, and comes also beside an error.
+	News func() (string, error)
+	// Settings returns the Claude Code session in which the user changes the
+	// roles and settings, and goes through the news when there is any. In
+	// Rex it first closes the panes beside the tree, as the session runs in
+	// the tree's own.
+	Settings func() (Session, error)
 	// Read notes that the user has gone through the news, or put it away.
 	Read func() error
 	// Keep notes the switches as they are now, for the next start. Nil
@@ -86,12 +89,19 @@ type Switches struct {
 	Details bool `json:"details"`
 }
 
-// News is what a new build did to the repo's folder, and what waits there for
-// the user. The zero News is none.
-type News struct {
-	Line string
-	// Discuss says that there is something in it to go through with Claude.
-	Discuss bool
+// Session is a Claude Code session on the settings.
+type Session struct {
+	Run *exec.Cmd // takes the terminal
+	// After is called when the session has ended, with the error it ended
+	// with, if any. What it found comes also beside an error.
+	After func(ended error) (Settled, error)
+}
+
+// Settled is how things stand after a session on the settings.
+type Settled struct {
+	Said     string // what the user should know of what changed, if anything
+	News     string // the news there still is
+	Switches Switches
 }
 
 type loadedMsg struct {
@@ -155,7 +165,7 @@ type Model struct {
 	fresh    bool              // the repo has no fleet yet
 	welcome  string            // what setting one up writes
 	stale    bool              // a new build is installed over the one running
-	news     News              // what a new build did to the folder, until read
+	news     string            // what a new build did to the folder, until read
 	governor *voyage.AgentView // the governor, when the loader has one
 	all      []voyage.View     // every voyage
 	beside   Beside            // what is shown beside the tree
@@ -246,13 +256,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.take(msg.loaded)
 	case loadedMsg:
 		return m, m.take(msg)
-	case talkedMsg:
-		if msg.err != nil {
-			m.fail(msg.err)
-		}
-		return m, m.talked
-	case newsMsg:
-		m.setNews(msg)
+	case endedMsg:
+		return m, msg.after
+	case settledMsg:
+		m.settled(msg)
 		return m, m.reload
 	case tickMsg:
 		return m, m.refresh
@@ -280,7 +287,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, m.reload
 	case sessionMsg:
-		return m, tea.ExecProcess(msg.session, func(err error) tea.Msg { return talkedMsg{err} })
+		return m, tea.ExecProcess(msg.session.Run, func(err error) tea.Msg { return endedMsg{msg.session, err} })
 	case workMsg, prMsg, turnMsg:
 		m.took(msg)
 	case askMsg:

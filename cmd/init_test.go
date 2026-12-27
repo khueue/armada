@@ -12,7 +12,6 @@ import (
 	"github.com/khueue/armada/internal/folder"
 	"github.com/khueue/armada/internal/role"
 	"github.com/khueue/armada/internal/testkit"
-	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/update"
 	"github.com/khueue/armada/internal/version"
 )
@@ -33,7 +32,7 @@ func TestOutsideARepoAndWithoutInit(t *testing.T) {
 		{"wait"},
 		{"rename", "x"},
 		{"pr", "1"},
-		{"role", "edit"},
+		{"settings"},
 	}
 	fakeclaude.Install(t)
 	fakerex.Install(t) // "open" asks for Rex before anything else
@@ -129,7 +128,7 @@ func TestOlderLayout(t *testing.T) {
 		t.Error("a command other than init moved the folder")
 	}
 	// init moves it, says so once, and the voyage is as it was.
-	says(t, ".armada is ready in "+dir+"\n"+moved+"\n", dir, "init")
+	says(t, ".armada is ready in "+dir+"\n"+moved+"\n`armada settings`, or s in the tree, goes through it with Claude.\n", dir, "init")
 	says(t, ".armada is ready in "+dir+"\n", dir, "init")
 	if !strings.Contains(must(t, dir, "status"), "one") {
 		t.Error("the voyage is gone")
@@ -146,12 +145,12 @@ func TestOlderLayout(t *testing.T) {
 	}
 	// Its first news is of that update, and the next are asked for anew.
 	asked := 0
-	told := after(first, func() (ui.News, error) { asked++; return ui.News{Line: "anew"}, nil })
-	if got, err := told(); err != nil || got != (ui.News{Line: moved}) || asked != 0 {
+	told := after(first, func() (string, error) { asked++; return "anew", nil })
+	if got, err := told(); err != nil || got != moved || asked != 0 {
 		t.Errorf("the first news: %+v, %v, asked for %d times", got, err, asked)
 	}
 	for want := 1; want < 3; want++ {
-		if got, err := told(); err != nil || got.Line != "anew" || asked != want {
+		if got, err := told(); err != nil || got != "anew" || asked != want {
 			t.Errorf("the next news: %+v, %v, asked for %d times", got, err, asked)
 		}
 	}
@@ -173,44 +172,44 @@ func TestOlderLayout(t *testing.T) {
 	}
 }
 
-// A move alone is news to hide, and nothing to go through with Claude. With a role
-// file that changed or waits there is, and Claude is told of the move too.
+// A move is news like any other: Claude is told of it, alone and with role files
+// that changed or wait.
 func TestNewsOfAMove(t *testing.T) {
 	dir := testkit.Repo(t)
 	must(t, dir, "init")
 	firstLayout(t, dir)
 	act := screenActions(dir, false)
-	if got, err := act.News(); err != nil || got != (ui.News{Line: moved}) {
+	if got, err := act.News(); err != nil || got != moved {
 		t.Fatalf("a move alone: %+v, %v", got, err)
 	}
-	if _, err := act.Discuss(); err == nil || !strings.Contains(err.Error(), "nothing to go through") {
+	if session, err := act.Settings(); err != nil || !strings.Contains(session.Run.Args[1], "\nWhat the build did: "+moved+"\n\nGo through ") {
 		t.Errorf("a session on a move alone: %v", err)
 	}
 	// A file that waits, and then one that changed, with the move unread.
 	testkit.Write(t, role.File(dir, "governor"), "---\ndescription: Theirs.\ndefault: 0123456789ab\n---\n\nGovern.\n")
-	if got, err := act.News(); err != nil || !got.Discuss || got.Line != moved+" governor.md is marked with a default this repo has no copy of." {
+	if got, err := act.News(); err != nil || got != moved+" governor.md is marked with a default this repo has no copy of." {
 		t.Errorf("a file that waits: %+v, %v", got, err)
 	}
-	if session, err := act.Discuss(); err != nil || !strings.Contains(session.Args[1], "\nWhat the build did: "+moved+"\n\nThese files wait for us") {
+	if session, err := act.Settings(); err != nil || !strings.Contains(session.Run.Args[1], "\nWhat the build did: "+moved+"\n\nThese files wait for us") {
 		t.Errorf("the session on it: %v", err)
 	}
 	earlier(t, dir, "admiral", nil)
 	did := moved + " This build of Armada replaced admiral.md with its new default."
-	if got, err := act.News(); err != nil || !got.Discuss || !strings.HasPrefix(got.Line, did) {
+	if got, err := act.News(); err != nil || !strings.HasPrefix(got, did) {
 		t.Errorf("a file that changed: %+v, %v", got, err)
 	}
-	if session, err := act.Discuss(); err != nil || !strings.Contains(session.Args[1], "\nWhat the build did: "+did+" The files as they were are in ") {
+	if session, err := act.Settings(); err != nil || !strings.Contains(session.Run.Args[1], "\nWhat the build did: "+did+" The files as they were are in ") {
 		t.Errorf("the session on that: %v", err)
 	}
 	// Esc puts all of it away.
 	if err := act.Read(); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := act.News(); err != nil || strings.Contains(got.Line, "moved") {
+	if got, err := act.News(); err != nil || strings.Contains(got, "moved") {
 		t.Errorf("after reading: %+v, %v", got, err)
 	}
 
-	// init says the same line, and names u and the files kept only when role
+	// init says the same line, and names the files kept only when role
 	// files are in it. One that cannot go on after the move says the move.
 	firstLayout(t, dir)
 	file := role.File(dir, "admiral")

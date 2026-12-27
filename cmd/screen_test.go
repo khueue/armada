@@ -160,7 +160,7 @@ func TestFirstRun(t *testing.T) {
 	// next. The screen then shows the fleet, with the governor not started.
 	fakeclaude.Install(t)
 	said, err := screenActions(dir, false).SetUp()
-	if err != nil || said != "The fleet is ready in .armada/. n starts a voyage, and g opens the governor, who starts them on your word." {
+	if err != nil || said != "The fleet is ready in .armada/. n starts a voyage, g opens the governor, who starts them on your word, and s changes the roles and settings with Claude." {
 		t.Errorf("set up: %q, %v", said, err)
 	}
 	if got := testkit.Git(t, dir, "status", "--porcelain"); got != "" || !hasFleet(dir) {

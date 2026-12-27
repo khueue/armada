@@ -2,7 +2,6 @@ package ui
 
 import (
 	"errors"
-	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -12,19 +11,15 @@ import (
 )
 
 func TestNews(t *testing.T) {
-	// What a new build did to the role files stands over the keys, with a
-	// session on offer, until the user has gone through it or put it away.
+	// What a new build did to the folder stands over the keys, until the user
+	// has gone through it or put it away.
 	line := "This build of Armada replaced admiral.md with its new default."
-	var newsErr, discussErr, readErr error
+	var newsErr, readErr error
 	var calls []string
 	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{
-		News: func() (News, error) {
+		News: func() (string, error) {
 			calls = append(calls, "news")
-			return News{Line: line, Discuss: true}, newsErr
-		},
-		Discuss: func() (*exec.Cmd, error) {
-			calls = append(calls, "discuss")
-			return exec.Command("true"), discussErr
+			return line, newsErr
 		},
 		Read: func() error {
 			calls = append(calls, "read")
@@ -38,49 +33,14 @@ func TestNews(t *testing.T) {
 	if tick == nil || !m.loaded || !slices.Equal(calls, []string{"news"}) {
 		t.Fatalf("the start: loaded %v, calls %v", m.loaded, calls)
 	}
-	want := "\n This build of Armada replaced admiral.md with its new default.\n u goes through it with Claude · esc hides this\n\n nav:       ↑↓←→ move"
+	want := "\n This build of Armada replaced admiral.md with its new default.\n s goes through it with Claude · esc hides this\n\n nav:       ↑↓←→ move"
 	if got := shown(m); !strings.Contains(got, want) {
 		t.Errorf("the news: %s", got)
 	}
 
-	// u opens the session in this terminal. When it ends the news is
-	// read, and asked for again: what still waits for the user stays.
-	msg := press(m, "u")()
-	session, ok := msg.(sessionMsg)
-	if !ok || session.session.Path == "" {
-		t.Fatalf("u: %T", msg)
-	}
-	if _, run := m.Update(msg); run == nil {
-		t.Error("the session does not take the terminal")
-	}
-	line = "admiral.md has a new default that does not merge with your changes."
-	_, after := m.Update(talkedMsg{})
-	_, reload := m.Update(after())
-	if reload == nil || !slices.Equal(calls, []string{"news", "discuss", "read", "news"}) || !strings.Contains(shown(m), "\n admiral.md has a new default that does not merge with your changes.\n u goes") {
-		t.Errorf("after the session: calls %v\n%s", calls, shown(m))
-	}
-	// A session that ended badly is said, and so is a read that failed.
-	readErr = errors.New("disk full")
-	_, after = m.Update(talkedMsg{err: errors.New("exit status 1")})
-	if !strings.Contains(shown(m), "Error: exit status 1") {
-		t.Errorf("a session that failed: %s", shown(m))
-	}
-	m.Update(after())
-	if got := shown(m); !strings.Contains(got, "Error: disk full") || !strings.Contains(got, "\n u goes through") {
-		t.Errorf("a read that failed: %s", got)
-	}
-	readErr = nil
-
-	// A session that cannot start is said too.
-	m.setNews(newsMsg{news: News{Line: line, Discuss: true}})
-	discussErr = errors.New("nothing to go through")
-	m.Update(press(m, "u")())
-	if !strings.Contains(shown(m), "Error: nothing to go through") {
-		t.Errorf("a session that cannot start: %s", shown(m))
-	}
-
 	// Esc takes away how the last action went first, then a filter, then
 	// the news, and then quits.
+	m.fail(errors.New("no such thing"))
 	m.filter = "solo"
 	if got := shown(m); !strings.Contains(got, "esc clear") || strings.Contains(got, "q/esc") {
 		t.Errorf("the keys under a notice: %s", got)
@@ -89,13 +49,13 @@ func TestNews(t *testing.T) {
 		t.Errorf("esc with a notice: said %q, filter %q", m.said, m.filter)
 	}
 	press(m, "esc")
-	if m.filter != "" || m.news.Line == "" {
-		t.Errorf("esc with a filter: filter %q, news %+v", m.filter, m.news)
+	if m.filter != "" || m.news == "" {
+		t.Errorf("esc with a filter: filter %q, news %q", m.filter, m.news)
 	}
 	calls = nil
 	hide := press(m, "esc")
-	if m.news != (News{}) || hide == nil || hide() != nil || !slices.Equal(calls, []string{"read"}) || strings.Contains(shown(m), "esc hides this") {
-		t.Errorf("esc with news: %+v, calls %v", m.news, calls)
+	if m.news != "" || hide == nil || hide() != nil || !slices.Equal(calls, []string{"read"}) || strings.Contains(shown(m), "esc hides this") {
+		t.Errorf("esc with news: %q, calls %v", m.news, calls)
 	}
 	if quit := press(m, "esc"); quit == nil {
 		t.Error("esc with nothing to take away does not quit")
@@ -103,49 +63,31 @@ func TestNews(t *testing.T) {
 		t.Error("esc with nothing to take away does not quit")
 	}
 	// A read that fails when the news is put away is said.
-	m.setNews(newsMsg{news: News{Line: line, Discuss: true}})
+	m.setNews(newsMsg{news: line})
 	readErr = errors.New("disk full")
 	m.Update(press(m, "esc")())
 	if !strings.Contains(shown(m), "Error: disk full") {
 		t.Errorf("hiding with a read that failed: %s", shown(m))
 	}
 
-	// News with nothing to go through is only there to hide: u is off.
-	m.said, m.failed = "", false
-	readErr, calls = nil, nil
-	m.setNews(newsMsg{news: News{Line: "This build of Armada moved its own files."}})
-	if got := shown(m); !strings.Contains(got, "\n This build of Armada moved its own files.\n esc hides this\n\n nav:") || strings.Contains(got, "u goes through") {
-		t.Errorf("news to hide: %s", got)
-	}
-	if press(m, "u") != nil {
-		t.Error("u opens a session on news with nothing to go through")
-	}
-	if hide := press(m, "esc"); hide == nil || hide() != nil || m.news != (News{}) || !slices.Equal(calls, []string{"read"}) {
-		t.Errorf("hiding it: %+v, calls %v", m.news, calls)
-	}
-
-	// An update that failed is an error, and the news there is stands with it, u
-	// too.
+	// An update that failed is an error, and the news there is stands with it.
 	m.said = ""
 	newsErr = errors.New("no such role")
 	m.Update(m.first())
-	if got := shown(m); !strings.Contains(got, "Error: no such role") || !strings.Contains(got, "\n "+line+"\n u goes through it with Claude · esc hides this\n") || !strings.Contains(got, "solo") {
+	if got := shown(m); !strings.Contains(got, "Error: no such role") || !strings.Contains(got, "\n "+line+"\n s goes through it with Claude · esc hides this\n") || !strings.Contains(got, "solo") {
 		t.Errorf("news beside an error: %s", got)
-	}
-	if press(m, "u") == nil {
-		t.Error("u is off beside an error")
 	}
 	// Without news the error stands alone, and the tree goes on.
 	m.said = ""
-	newsErr, m.act.News = nil, func() (News, error) { return News{}, errors.New("no record") }
+	m.act.News = func() (string, error) { return "", errors.New("no record") }
 	m.Update(m.first())
 	if got := shown(m); !strings.Contains(got, "Error: no record") || strings.Contains(got, "esc hides this") || !strings.Contains(got, "solo") {
 		t.Errorf("news that cannot be had: %s", got)
 	}
-	// Without news nothing is shown, and u does nothing.
+	// Without news nothing is shown of any.
 	quiet := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{})
 	quiet.Update(quiet.Init()())
-	if strings.Contains(shown(quiet), "esc hides") || press(quiet, "u") != nil {
+	if strings.Contains(shown(quiet), "esc hides") {
 		t.Error("a screen without news shows some")
 	}
 }
