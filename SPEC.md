@@ -1078,10 +1078,18 @@ asks nothing. Any other voyage is refused. In the screen that is a part of
 Enter. `c` copies the path of the worktree, or on the governor's line of the main
 checkout, with the browser's clipboard.
 
-A click selects a line, and a double click on a voyage's or an agent's shows its
-letters, as Enter does. Esc takes one thing away at a time: the line on how the last action went,
-then the letters, then the filter. It ends nothing, and there is no `q`: closing
-the tab is enough, and leaves the server running.
+A click selects a line, and a double click on a voyage's or an agent's shows
+its letters, as Enter does. Opening the letters puts the focus in them: the
+arrows, `j` and `k` then scroll the letters, and the selection stays on the
+voyage being read, so that `p` or `a` acts on that one. Esc, which closes them,
+or a click on the tree goes back to moving there. Esc takes one thing away at a
+time: the line on how the last action went, then the letters, then the filter.
+It ends nothing, and there is no `q`: closing the tab is enough, and leaves the
+server running.
+
+A question has a button for yes, with `y`, and one for no, which names Esc. Any
+other key is a no too, as in the screen. The button does not name `n`, which
+without a question starts a voyage: pressed once too often it would do that.
 
 The page opens no panes, and ending the server closes none. Pausing and
 archiving close the voyage's panes, as the commands do.

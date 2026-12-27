@@ -138,7 +138,8 @@ now has a button too.
 
 Enter does something else than in the terminal: it shows the letters of the
 voyage, or of the agent you are on, as formatted text beside the tree. Reading
-them there leaves them unread for the agents.
+them there leaves them unread for the agents. The arrows scroll the letters
+while you read, and Esc closes them.
 
 To talk to an agent you still need the terminal: where one waits for you, the
 page has the `claude attach` command to copy. The governor's line is there to

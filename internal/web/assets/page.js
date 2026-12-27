@@ -385,6 +385,18 @@ const keys = {
 	d: () => step("delete"),
 };
 
+// These move in the tree. In the letters they do not, or the selection would go
+// to another voyage than the one being read, and the next key act on that.
+const moves = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "k", "j", "h", "l", "Enter"];
+
+// scrollLetters scrolls the letters by some lines, or in a narrow window the
+// page, which they then are.
+function scrollLetters(lines) {
+	const panel = byId("letters");
+	const by = lines * 30;
+	(panel.scrollHeight > panel.clientHeight ? panel : window).scrollBy(0, by);
+}
+
 document.addEventListener("keydown", (event) => {
 	// What goes with these is the browser's, as Cmd+R and Cmd+C are.
 	if (gone || event.metaKey || event.ctrlKey || event.altKey) {
@@ -415,6 +427,13 @@ document.addEventListener("keydown", (event) => {
 		return;
 	}
 	if (pressed || event.repeat && !event.key.startsWith("Arrow") && !"jk".includes(event.key)) {
+		return;
+	}
+	if (byId("letters").contains(document.activeElement) && moves.includes(event.key)) {
+		// The arrows are the browser's here, and scroll what has the focus.
+		if (event.key === "j" || event.key === "k") {
+			scrollLetters(event.key === "j" ? 2 : -2);
+		}
 		return;
 	}
 	if (Object.hasOwn(keys, event.key)) {
