@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -32,13 +33,13 @@ func TestFold(t *testing.T) {
 	if got := ansi.Strip(drawn(closedViews(10), foldOpen)); !strings.Contains(got, "\nARCHIVED (10)\nc00\n") {
 		t.Errorf("ten unfolded: %s", got)
 	}
-	if got := ansi.Strip(Plain(Fleet{Voyages: closedViews(10)}, now)); !strings.Contains(got, "\nARCHIVED\nc00\n") || !strings.HasSuffix(got, "c09\n") {
+	if got := ansi.Strip(Plain(fleet.Fleet{Voyages: closedViews(10)}, now)); !strings.Contains(got, "\nARCHIVED\nc00\n") || !strings.HasSuffix(got, "c09\n") {
 		t.Errorf("ten printed: %s", got)
 	}
 
 	views := closedViews(12)
 	var closed []string
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil }, fleet.Actions{
 		Open:  func(name, role string) error { return nil },
 		Pause: func(name string) (string, error) { closed = append(closed, name); return "closed", nil },
 	})
@@ -113,7 +114,7 @@ func TestFold(t *testing.T) {
 // f forgets a voyage, without a question: nothing of it is lost.
 func TestForget(t *testing.T) {
 	var forgot []string
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: closedViews(2)}, nil }, Actions{
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: closedViews(2)}, nil }, fleet.Actions{
 		Forget: func(name string) (string, error) {
 			forgot = append(forgot, name)
 			return "Voyage " + name + " forgotten", nil
@@ -143,7 +144,7 @@ func TestForget(t *testing.T) {
 	// its place, so that the next can be forgotten too; the last leaves it
 	// on the one above.
 	views := closedViews(3)
-	m = NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{})
+	m = NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil }, fleet.Actions{})
 	m.Update(m.refresh())
 	for range 2 {
 		press(m, "j")
@@ -173,7 +174,7 @@ func TestForget(t *testing.T) {
 func TestFilter(t *testing.T) {
 	views := sample()
 	next := "" // what the next voyage started goes by
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil }, fleet.Actions{
 		New:   func() (string, string, error) { return next, "started", nil },
 		Pause: func(name string) (string, error) { return "closed", nil },
 	})
@@ -334,7 +335,7 @@ func TestFilter(t *testing.T) {
 // another place in the tree.
 func TestRenameKeepsTheSelection(t *testing.T) {
 	views := sample()
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{})
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil }, fleet.Actions{})
 	m.Update(m.refresh())
 	m.Update(doneMsg{want: "group/one"})
 	m.Update(m.reload())
@@ -350,7 +351,7 @@ func TestRenameKeepsTheSelection(t *testing.T) {
 // A voyage started from the heading of the closed ones is selected.
 func TestNewFromTheFold(t *testing.T) {
 	views := closedViews(12)
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil }, fleet.Actions{
 		New: func() (string, string, error) { return "new", "started", nil },
 	})
 	m.Update(m.refresh())
@@ -369,7 +370,7 @@ func TestNewFromTheFold(t *testing.T) {
 }
 
 func TestSelectionBar(t *testing.T) {
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{})
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, fleet.Actions{})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 40})
 	press(m, "l")
@@ -400,8 +401,8 @@ func TestSelectionBar(t *testing.T) {
 // look, and the other lines have room for it. The headings have none.
 func TestBeside(t *testing.T) {
 	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
-	fleet := Fleet{Governor: &governor, Voyages: append(sample(), voyage.View{ID: "old", Name: "old", State: voyage.Archived, Active: now})}
-	m := NewModel("repo", func() (Fleet, error) { return fleet, nil }, Actions{})
+	all := fleet.Fleet{Governor: &governor, Voyages: append(sample(), voyage.View{ID: "old", Name: "old", State: voyage.Archived, Active: now})}
+	m := NewModel("repo", func() (fleet.Fleet, error) { return all, nil }, fleet.Actions{})
 	// tree is the drawn tree, from the governor's line down, without its
 	// margin.
 	tree := func() string {
@@ -417,26 +418,26 @@ func TestBeside(t *testing.T) {
 		t.Errorf("nothing shown:%s", got)
 	}
 	for _, c := range []struct {
-		beside Beside
+		beside fleet.Beside
 		want   string
 	}{
-		{Beside{Voyages: []string{"group/one"}}, "\n▸ group/one  PR #12\n  ├─ admiral "},
-		{Beside{Governor: true}, "\n▸ governor         ○ idle\n"},
-		{Beside{Voyages: []string{"old"}}, "\nARCHIVED\n▸ old"},
+		{fleet.Beside{Voyages: []string{"group/one"}}, "\n▸ group/one  PR #12\n  ├─ admiral "},
+		{fleet.Beside{Governor: true}, "\n▸ governor         ○ idle\n"},
+		{fleet.Beside{Voyages: []string{"old"}}, "\nARCHIVED\n▸ old"},
 	} {
-		fleet.Beside = c.beside
+		all.Beside = c.beside
 		if got := tree(); !strings.Contains(got, c.want) || strings.Count(got, "▸") != 1 {
 			t.Errorf("%+v:%s", c.beside, got)
 		}
 	}
 	// "armada status" draws the same fleet without the mark and its room.
-	if got := ansi.Strip(Plain(fleet, now)); strings.Contains(got, "▸") || !strings.Contains(got, "\nsolo\n└─ admiral ") {
+	if got := ansi.Strip(Plain(all, now)); strings.Contains(got, "▸") || !strings.Contains(got, "\nsolo\n└─ admiral ") {
 		t.Errorf("plain: %s", got)
 	}
 
 	// The mark has a colour of its own, also on the selection's bar and
 	// before a closed voyage.
-	fleet.Beside = Beside{Voyages: []string{"solo", "old"}}
+	all.Beside = fleet.Beside{Voyages: []string{"solo", "old"}}
 	m.Update(m.reload())
 	got := m.View().Content
 	for _, want := range []string{barLook.shown.Render("▸ ") + barLook.voyage.Render("solo"), treeLook.shown.Render("▸ ") + treeLook.dim.Render("old")} {
@@ -452,7 +453,7 @@ func TestBeside(t *testing.T) {
 func TestSteppingIn(t *testing.T) {
 	governor := voyage.AgentView{Role: "governor", State: voyage.Idle, SessionID: "g"}
 	views := append(sample(), voyage.View{ID: "c", Name: "c", State: voyage.Archived, Active: now.Add(-72 * time.Hour)})
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Governor: &governor, Voyages: views}, nil }, Actions{})
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Governor: &governor, Voyages: views}, nil }, fleet.Actions{})
 	m.Update(m.refresh())
 	at := func(name, role, why string) {
 		t.Helper()
@@ -531,7 +532,7 @@ func TestSteppingIn(t *testing.T) {
 	at("solo", "admiral", "after a reload")
 
 	// The fold and an archived voyage have no agents to step into.
-	m = NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: closedViews(10)}, nil }, Actions{})
+	m = NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: closedViews(10)}, nil }, fleet.Actions{})
 	m.Update(m.refresh())
 	press(m, "j")
 	if !m.on(foldRow) {
@@ -548,7 +549,7 @@ func TestSteppingIn(t *testing.T) {
 // on the voyage's.
 func TestOnlyRightStepsIn(t *testing.T) {
 	views := sample()
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{})
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil }, fleet.Actions{})
 	m.Update(m.refresh())
 	m.want = "group/two"
 	m.show()
@@ -578,7 +579,7 @@ func TestGoneFromAnAgent(t *testing.T) {
 		{ID: "b", Name: "b", Active: now.Add(-time.Minute), Agents: agents("admiral")},
 		{ID: "c", Name: "c", Active: now.Add(-2 * time.Minute), Agents: agents("admiral", "surveyor")},
 	}
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{})
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil }, fleet.Actions{})
 	m.Update(m.refresh())
 	goTo(t, m, "a", "mutineer")
 	views = views[1:]
@@ -590,7 +591,7 @@ func TestGoneFromAnAgent(t *testing.T) {
 
 // In Rex, the list of keys says that Enter on an agent's line focuses its pane.
 func TestEnterOnAnAgentInRex(t *testing.T) {
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{Open: func(string, string) error { return nil }})
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, fleet.Actions{Open: func(string, string) error { return nil }})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 200, Height: 80})
 	press(m, "?")
@@ -612,7 +613,7 @@ func TestCursorOnAPausedVoyage(t *testing.T) {
 		{ID: "p", Name: "p", State: voyage.Paused, Active: now.Add(-time.Minute), Agents: agents},
 		{ID: "c", Name: "c", Active: now.Add(-2 * time.Minute), Agents: agents},
 	}
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: views}, nil }, Actions{})
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: views}, nil }, fleet.Actions{})
 	m.Update(m.refresh())
 	for _, step := range []struct{ key, name string }{{"j", "p"}, {"l", "p"}, {"h", "p"}, {"j", "c"}, {"k", "p"}} {
 		press(m, step.key)

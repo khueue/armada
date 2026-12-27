@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/khueue/armada/internal/fleet"
 )
 
 func TestNews(t *testing.T) {
@@ -16,7 +17,7 @@ func TestNews(t *testing.T) {
 	line := "This build of Armada replaced admiral.md with its new default."
 	var newsErr, readErr error
 	var calls []string
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, fleet.Actions{
 		News: func() (string, error) {
 			calls = append(calls, "news")
 			return line, newsErr
@@ -85,7 +86,7 @@ func TestNews(t *testing.T) {
 		t.Errorf("news that cannot be had: %s", got)
 	}
 	// Without news nothing is shown of any.
-	quiet := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{})
+	quiet := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, fleet.Actions{})
 	quiet.Update(quiet.Init()())
 	if strings.Contains(shown(quiet), "esc hides") {
 		t.Error("a screen without news shows some")
@@ -96,7 +97,7 @@ func TestStaleBuild(t *testing.T) {
 	// When a new build is installed over the one that draws the screen,
 	// the screen says so, over whatever else it has to say.
 	stale := false
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample(), Stale: stale}, nil }, Actions{})
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample(), Stale: stale}, nil }, fleet.Actions{})
 	m.Update(m.refresh())
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
 	if got := m.View().Content; strings.Contains(got, "A new build") {

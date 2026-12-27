@@ -25,7 +25,7 @@ var statusCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		fleet, err := fleet(root)
+		fleet, err := loadFleet(root)
 		if err != nil {
 			return err
 		}

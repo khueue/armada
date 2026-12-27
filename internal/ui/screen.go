@@ -2,110 +2,18 @@ package ui
 
 import (
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/khueue/armada/internal/claude"
-	"github.com/khueue/armada/internal/gh"
+	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/voyage"
 )
 
-const refreshEvery = 3 * time.Second
-
-// Loader returns the fleet as the screen shows it.
-type Loader func() (Fleet, error)
-
-// Actions is what the screen can do to voyages and to the governor. Each of
-// New, Pause, Archive, Resume, Delete, Forget, PauseGovernor and
-// EndGovernor returns a line saying what happened.
-type Actions struct {
-	// Open shows a voyage's panes and focuses the role's. It is nil
-	// outside Rex, where Enter attaches this terminal instead.
-	Open func(name, role string) error
-	// New starts a voyage and returns what it goes by: its id, until its
-	// admiral names it.
-	New   func() (created, said string, err error)
-	Pause func(name string) (string, error)
-	// AskArchive returns the question to put before Archive, which removes
-	// a paused voyage's worktree, naming what is lost.
-	AskArchive func(name string) (string, error)
-	Archive    func(name string) (string, error)
-	Resume     func(name string) (string, error)
-	// AskDelete returns the question to put before Delete, which deletes an
-	// archived voyage, naming what is lost.
-	AskDelete func(name string) (string, error)
-	Delete    func(name string) (string, error)
-	// Forget takes a paused or archived voyage off the tree, and keeps
-	// everything of it.
-	Forget func(name string) (string, error)
-	// Governor makes sure the governor's session runs and returns its id.
-	// In Rex it shows the governor's pane too; elsewhere the screen
-	// attaches this terminal to the session.
-	Governor func() (sessionID string, err error)
-	// PauseGovernor stops the governor's session, and keeps it: opening
-	// the governor brings it back, with its conversation.
-	PauseGovernor func() (string, error)
-	// EndGovernor ends a paused governor's session, so that the next one
-	// starts anew.
-	EndGovernor func() (string, error)
-	// SetUp gives a repo without a fleet its fleet, and returns a line
-	// saying what to do next.
-	SetUp func() (string, error)
-	// News updates the repo's folder to this build's and returns, in a line,
-	// what it did and what waits there for the user, until they have gone
-	// through it. It is "" for nothing, and comes also beside an error.
-	News func() (string, error)
-	// Settings returns the Claude Code session in which the user changes the
-	// roles and settings, and goes through the news when there is any. In
-	// Rex it first closes the panes beside the tree, as the session runs in
-	// the tree's own.
-	Settings func() (Session, error)
-	// Read notes that the user has gone through the news, or put it away.
-	Read func() error
-	// Keep notes the switches as they are now, for the next start. Nil
-	// keeps them nowhere.
-	Keep func(Switches) error
-
-	// What verbose mode shows, each read off the screen's thread. Work
-	// reads the work in a voyage's worktree, PR the state and checks of a
-	// pull request, TurnEnd when a session's last turn ended, and
-	// TurnStart when its turn started. Each that is nil leaves
-	// its part out.
-	Work      func(worktree string) (git.Work, error)
-	PR        func(number int) (gh.Status, error)
-	TurnEnd   func(sessionID string) (time.Time, bool)
-	TurnStart func(sessionID string) (time.Time, bool)
-}
-
-// Switches is what the user turns on and off in the screen, each by its own
-// key. The screen starts as it was left.
-type Switches struct {
-	// Keys lists the keys with what each does, by "?".
-	Keys bool `json:"keys"`
-	// Details is verbose mode, by "v": more about the voyages and agents.
-	Details bool `json:"details"`
-}
-
-// Session is a Claude Code session on the settings.
-type Session struct {
-	Run *exec.Cmd // takes the terminal
-	// After is called when the session has ended, with the error it ended
-	// with, if any. What it found comes also beside an error.
-	After func(ended error) (Settled, error)
-}
-
-// Settled is how things stand after a session on the settings.
-type Settled struct {
-	Said     string // what the user should know of what changed, if anything
-	News     string // the news there still is
-	Switches Switches
-}
-
 type loadedMsg struct {
-	fleet Fleet
+	fleet fleet.Fleet
 	err   error
 	again bool // schedule the next refresh
 }
@@ -159,8 +67,8 @@ type Model struct {
 	// Root is the main checkout, whose path c copies on the governor's line.
 	Root string
 
-	load     Loader
-	act      Actions
+	load     fleet.Loader
+	act      fleet.Actions
 	repo     string
 	fresh    bool              // the repo has no fleet yet
 	welcome  string            // what setting one up writes
@@ -168,12 +76,12 @@ type Model struct {
 	news     string            // what a new build did to the folder, until read
 	governor *voyage.AgentView // the governor, when the loader has one
 	all      []voyage.View     // every voyage
-	beside   Beside            // what is shown beside the tree
+	beside   fleet.Beside      // what is shown beside the tree
 	shown    int               // how many of them the filter lets through
 	rows     []row
 	selected int  // index into rows
 	unfolded bool // the archived voyages are shown, also when they fold
-	switches Switches
+	switches fleet.Switches
 	err      error
 	loaded   bool
 	height   int
@@ -197,14 +105,14 @@ type Model struct {
 }
 
 // NewModel returns the screen for the repo with the given name.
-func NewModel(repo string, load Loader, act Actions) *Model {
+func NewModel(repo string, load fleet.Loader, act fleet.Actions) *Model {
 	return &Model{load: load, act: act, repo: repo}
 }
 
 // Run shows the screen for the repo with the given main checkout until the
 // user quits. version is the build's, and stands in the logo's top left.
 // switches are as the last screen left them.
-func Run(root, version string, switches Switches, load Loader, act Actions) error {
+func Run(root, version string, switches fleet.Switches, load fleet.Loader, act fleet.Actions) error {
 	m := NewModel(filepath.Base(root), load, act)
 	m.Version, m.Root, m.switches = version, root, switches
 	_, err := tea.NewProgram(m).Run()
@@ -229,7 +137,7 @@ func (m *Model) take(msg loadedMsg) tea.Cmd {
 	m.setFleet(msg.fleet, msg.err)
 	var next tea.Cmd
 	if msg.again {
-		next = tea.Tick(refreshEvery, func(time.Time) tea.Msg { return tickMsg{} })
+		next = tea.Tick(fleet.RefreshEvery, func(time.Time) tea.Msg { return tickMsg{} })
 	}
 	return tea.Batch(next, m.fetch())
 }

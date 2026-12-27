@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/khueue/armada/internal/claude"
+	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -105,11 +106,11 @@ func (m *Model) key(key string) tea.Cmd {
 	case "p":
 		if m.on(governorRow) && m.busy == "" && m.governorCan(voyage.Pause) {
 			m.mode = modeConfirm
-			m.ask = askMsg{"Pause the governor? Its session stops, and Enter brings it back with its conversation.", "Pausing the governor…", m.act.PauseGovernor}
+			m.ask = askMsg{fleet.AskPauseGovernor, "Pausing the governor…", m.act.PauseGovernor}
 		}
 		if name != "" && m.busy == "" && m.can(voyage.Pause) {
 			m.mode = modeConfirm
-			m.ask = askMsg{"Pause " + name + "? Its agents stop.", "Pausing " + name + "…", func() (string, error) { return m.act.Pause(name) }}
+			m.ask = askMsg{fleet.AskPause(name), "Pausing " + name + "…", func() (string, error) { return m.act.Pause(name) }}
 		}
 	case "a":
 		if name != "" && m.busy == "" && m.can(voyage.Archive) {
@@ -122,16 +123,14 @@ func (m *Model) key(key string) tea.Cmd {
 			}
 		}
 	case "f":
-		// Forgetting loses nothing, but the voyage leaves the tree: it asks
-		// first, as a slip of the key would be hard to see.
 		if name != "" && m.busy == "" && m.can(voyage.Forget) {
 			m.mode = modeConfirm
-			m.ask = askMsg{"Forget " + name + "? It leaves the tree, and nothing is deleted: armada forget --undo brings it back.", "Forgetting " + name + "…", func() (string, error) { return m.act.Forget(name) }}
+			m.ask = askMsg{fleet.AskForget(name), "Forgetting " + name + "…", func() (string, error) { return m.act.Forget(name) }}
 		}
 	case "d":
 		if m.on(governorRow) && m.busy == "" && m.governorCan(voyage.Delete) {
 			m.mode = modeConfirm
-			m.ask = askMsg{"End the governor's session? The next one starts anew.", "Ending the governor's session…", m.act.EndGovernor}
+			m.ask = askMsg{fleet.AskEndGovernor, "Ending the governor's session…", m.act.EndGovernor}
 		}
 		if name != "" && m.busy == "" && m.can(voyage.Delete) {
 			return func() tea.Msg {
@@ -175,22 +174,14 @@ func (m *Model) can(step string) bool {
 	return true
 }
 
-// governorCan says whether the governor can take the step: a pause when its
-// session runs, and an end, the governor's delete, when it is paused. A
-// governor that never started can take neither, and nothing is said. When it
-// cannot, the line under the tree says why.
+// governorCan says whether the governor can take the step. When it cannot, the
+// line under the tree says why, if there is something to say.
 func (m *Model) governorCan(step string) bool {
-	switch state := m.governor.State; {
-	case state == voyage.NotStarted:
-		return false
-	case step == voyage.Pause && state == voyage.Stopped:
-		m.fail(errors.New("the governor is paused already: Enter brings it back"))
-		return false
-	case step == voyage.Delete && state != voyage.Stopped:
-		m.fail(errors.New("the governor runs: pause it first"))
-		return false
+	ok, err := fleet.GovernorCan(m.governor.State, step)
+	if err != nil {
+		m.fail(err)
 	}
-	return true
+	return ok
 }
 
 // typeFilter handles a key while the filter is typed. The tree follows

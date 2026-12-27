@@ -1608,6 +1608,9 @@ few that belong together, and `internal/`:
 - `internal/rex`: the Rex commands Armada calls.
 - `internal/git`: worktrees, branches and the checks before removal.
 - `internal/gh`: the GitHub CLI commands Armada calls.
+- `internal/fleet`: what a front end shows and can do, without how it is drawn:
+  the tree's sections and their order, the filter, the questions before a step
+  and the words for states, ages and pull requests.
 - `internal/ui`: the screen (Bubble Tea, Lip Gloss).
 - `internal/role`: role files, and the ones Armada comes with, embedded.
 - `internal/version`: the build's version, from Go's build info.

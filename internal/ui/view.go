@@ -82,9 +82,9 @@ func (m *Model) body(room int) string {
 	line := func(i int) {
 		if i == m.selected {
 			b.WriteString(barMark)
-			b.WriteString(m.cut(m.beside.gutter(m.rows[i], barLook) + m.rows[i].lit))
+			b.WriteString(m.cut(gutter(m.beside, m.rows[i], barLook) + m.rows[i].lit))
 		} else {
-			b.WriteString(m.cut(m.beside.gutter(m.rows[i], treeLook) + m.rows[i].text))
+			b.WriteString(m.cut(gutter(m.beside, m.rows[i], treeLook) + m.rows[i].text))
 		}
 		b.WriteString("\n")
 	}

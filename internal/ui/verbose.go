@@ -6,6 +6,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/gh"
 	"github.com/khueue/armada/internal/git"
 	"github.com/khueue/armada/internal/voyage"
@@ -96,7 +97,7 @@ func (m *Model) details() *details {
 // since it was told of its letter. What was there at the first load is not
 // known, but for the agents whose transcripts say it: when the last turn of
 // one between turns ended, and when the turn of one at work started.
-func (m *Model) track(fleet Fleet, now time.Time) {
+func (m *Model) track(fleet fleet.Fleet, now time.Time) {
 	first := m.marks == nil
 	marks := map[string]stateMark{}
 	note := func(key string, a voyage.AgentView) {

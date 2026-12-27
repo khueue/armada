@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
+	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -59,20 +60,6 @@ func (l look) state(state string) lipgloss.Style {
 	return l.plain
 }
 
-// mark is the sign before an agent's state, which tells the states apart
-// without their colours.
-func mark(state string) string {
-	switch state {
-	case voyage.Working:
-		return "●"
-	case voyage.Waiting:
-		return "◆"
-	case voyage.Stopped:
-		return "■"
-	}
-	return "○"
-}
-
 // kind is what a line of the tree stands for.
 type kind int
 
@@ -115,11 +102,7 @@ func (r row) outer() bool {
 	return r.selectable() && r.kind != agentRow
 }
 
-// foldOver is how many archived voyages the screen shows before it folds
-// them into their heading.
-const foldOver = 9
-
-// folding is what becomes of more archived voyages than foldOver.
+// folding is what becomes of more archived voyages than fleet.FoldOver.
 type folding int
 
 const (
@@ -128,30 +111,6 @@ const (
 	foldOpen                 // they are shown, under a heading that folds them
 )
 
-// Fleet is what the tree shows: the repo's governor, when there is one to
-// show, over the voyages.
-type Fleet struct {
-	// Fresh is set for a repo that has no fleet yet. The screen then shows
-	// Welcome, which says what setting one up writes, and asks before it
-	// does.
-	Fresh   bool
-	Welcome string
-	// Stale is set when the build that draws the screen is no longer the
-	// one installed: a new one was put in its place.
-	Stale bool
-
-	Governor *voyage.AgentView
-	Voyages  []voyage.View
-
-	Beside Beside
-}
-
-// Beside is what has panes beside the tree.
-type Beside struct {
-	Governor bool
-	Voyages  []string // by id
-}
-
 // gutterWidth is how far the screen sets the governor, the voyages and the
 // agents in from the headings. The mark of what is shown beside the tree
 // stands there.
@@ -159,7 +118,7 @@ const gutterWidth = 2
 
 // gutter is what the screen draws before a line: the mark, in a colour of
 // its own, or the room for it. A heading has neither.
-func (b Beside) gutter(r row, l look) string {
+func gutter(b fleet.Beside, r row, l look) string {
 	shown := false
 	switch r.kind {
 	case plainRow, foldRow:
@@ -175,24 +134,16 @@ func (b Beside) gutter(r row, l look) string {
 	return l.plain.Render(strings.Repeat(" ", gutterWidth))
 }
 
-// governorTitle is what the governor's line reads, in lower case as the
-// agents' roles are, and bold as a voyage's name is.
-const governorTitle = "governor"
-
-// oldGuide is what the governor's line says when its guide has changed
-// since its session read it.
-const oldGuide = "old guide"
-
 // governorLine is the governor's line: its name stands where a voyage's
 // does, and its state lines up with the agents'.
 func governorLine(g voyage.AgentView, d *details, now time.Time, l look) string {
-	text := l.voyage.Render(fmt.Sprintf("%-15s  ", governorTitle)) +
-		l.state(g.State).Render(mark(g.State)+" "+g.State)
+	text := l.voyage.Render(fmt.Sprintf("%-15s  ", fleet.GovernorTitle)) +
+		l.state(g.State).Render(fleet.Mark(g.State)+" "+g.State)
 	if in, ok := d.since(governorKey, now); ok {
-		text += l.dim.Render("  " + age(in))
+		text += l.dim.Render("  " + fleet.Age(in))
 	}
 	if g.OldGuide {
-		text += l.plain.Render("  " + oldGuide)
+		text += l.plain.Render("  " + fleet.OldGuide)
 	}
 	return text + unread(g, l)
 }
@@ -215,19 +166,11 @@ func unread(a voyage.AgentView, l look) string {
 // archived last first.
 func layout(governor *voyage.AgentView, views []voyage.View, d *details, now time.Time, fold folding) []row {
 	nameWidth := 0
-	var today, older, archived []voyage.View
 	for _, v := range views {
 		nameWidth = max(nameWidth, len(v.Name))
-		switch {
-		case v.State == voyage.Archived:
-			archived = append(archived, v)
-		case sameDay(v.Active, now):
-			today = append(today, v)
-		default:
-			older = append(older, v)
-		}
 	}
-	slices.SortStableFunc(archived, func(a, b voyage.View) int { return b.Active.Compare(a.Active) })
+	sections := fleet.Split(views, now)
+	archived := sections.Archived
 
 	var rows []row
 	// add adds lines under an empty one, unless they are the first.
@@ -247,7 +190,7 @@ func layout(governor *voyage.AgentView, views []voyage.View, d *details, now tim
 	for _, section := range []struct {
 		title   string
 		voyages []voyage.View
-	}{{"TODAY", today}, {"OLDER", older}} {
+	}{{"TODAY", sections.Today}, {"OLDER", sections.Older}} {
 		for i, v := range section.voyages {
 			lines := voyageRows(v, nameWidth, d, now)
 			if i == 0 {
@@ -260,7 +203,7 @@ func layout(governor *voyage.AgentView, views []voyage.View, d *details, now tim
 		return rows
 	}
 	heading := row{text: dimStyle.Render("ARCHIVED")}
-	if fold != foldNever && len(archived) > foldOver {
+	if fold != foldNever && len(archived) > fleet.FoldOver {
 		title := fmt.Sprintf("ARCHIVED (%d)", len(archived))
 		heading = row{kind: foldRow, text: treeLook.dim.Render(title), lit: barLook.dim.Render(title)}
 		if fold == foldShut {
@@ -274,13 +217,6 @@ func layout(governor *voyage.AgentView, views []voyage.View, d *details, now tim
 	return rows
 }
 
-// sameDay says whether two times are on the same day, here.
-func sameDay(a, b time.Time) bool {
-	ay, am, ad := a.Local().Date()
-	by, bm, bd := b.Local().Date()
-	return ay == by && am == bm && ad == bd
-}
-
 // voyageRows are a voyage's line, its details in verbose mode and, while it
 // is open, the lines of its agents that have started, or that a letter waits
 // for, which hang off it.
@@ -291,14 +227,7 @@ func voyageRows(v voyage.View, nameWidth int, d *details, now time.Time) []row {
 		lit:    voyageLine(v, nameWidth, barLook),
 		voyage: v,
 	}}
-	var agents []voyage.AgentView
-	if v.State != voyage.Paused && v.State != voyage.Archived {
-		for _, a := range v.Agents {
-			if a.State != voyage.NotStarted || a.Unread > 0 {
-				agents = append(agents, a)
-			}
-		}
-	}
+	agents := fleet.Agents(v)
 	rows = append(rows, detailRows(v, d, len(agents) > 0, now)...)
 	for i, a := range agents {
 		branch := "├─ "
@@ -325,7 +254,7 @@ func voyageLine(v voyage.View, nameWidth int, l look) string {
 	case v.State == voyage.Paused:
 		more = "  " + voyage.Paused
 	case v.PR != 0:
-		more = "  " + prText(v.PR)
+		more = "  " + fleet.PRText(v.PR)
 	}
 	if more != "" {
 		name = fmt.Sprintf("%-*s", nameWidth, name)
@@ -345,18 +274,18 @@ func voyageLine(v voyage.View, nameWidth int, l look) string {
 // has been in its state, where that is known.
 func branchLine(a voyage.AgentView, branch string, d *details, key string, now time.Time, l look) string {
 	text := l.dim.Render(branch) + l.plain.Render(fmt.Sprintf("%-12s  ", a.Role)) +
-		l.state(a.State).Render(mark(a.State)+" "+a.State)
+		l.state(a.State).Render(fleet.Mark(a.State)+" "+a.State)
 	if in, ok := d.since(key, now); ok {
-		text += l.dim.Render("  " + age(in))
+		text += l.dim.Render("  " + fleet.Age(in))
 	} else if !a.Since.IsZero() {
-		text += l.dim.Render("  " + age(now.Sub(a.Since)))
+		text += l.dim.Render("  " + fleet.Age(now.Sub(a.Since)))
 	}
 	return text + unread(a, l)
 }
 
 // Plain renders the tree for "armada status": without a selection, and without
 // the gutter, as nothing is shown beside it.
-func Plain(f Fleet, now time.Time) string {
+func Plain(f fleet.Fleet, now time.Time) string {
 	var b strings.Builder
 	for _, r := range layout(f.Governor, f.Voyages, nil, now, foldNever) {
 		b.WriteString(r.text)
@@ -369,23 +298,4 @@ func Plain(f Fleet, now time.Time) string {
 		b.WriteString("No voyages.\n")
 	}
 	return b.String()
-}
-
-// prText is a pull request as the tree shows it and the filter finds it, or
-// nothing when there is none.
-func prText(pr int) string {
-	if pr == 0 {
-		return ""
-	}
-	return fmt.Sprintf("PR #%d", pr)
-}
-
-func age(d time.Duration) string {
-	switch {
-	case d < time.Minute:
-		return fmt.Sprintf("%ds", int(d.Seconds()))
-	case d < time.Hour:
-		return fmt.Sprintf("%dm", int(d.Minutes()))
-	}
-	return fmt.Sprintf("%dh%02dm", int(d.Hours()), int(d.Minutes())%60)
 }

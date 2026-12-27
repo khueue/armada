@@ -11,9 +11,9 @@ import (
 	"github.com/khueue/armada/internal/fakeclaude"
 	"github.com/khueue/armada/internal/fakegh"
 	"github.com/khueue/armada/internal/fakerex"
+	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/governor"
 	"github.com/khueue/armada/internal/testkit"
-	"github.com/khueue/armada/internal/ui"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -316,7 +316,7 @@ func TestBesideTheTree(t *testing.T) {
 	must(t, dir, "new", "two", "--base", "main")
 	calls := fakerex.Install(t)
 	one, governs := []string{find(t, dir, "one").ID}, "g=governor · "+filepath.Base(dir)
-	load := func(inRex bool) ui.Beside {
+	load := func(inRex bool) fleet.Beside {
 		t.Helper()
 		f, err := screenLoader(dir, inRex, func() bool { return false })()
 		if err != nil || len(f.Voyages) != 2 {
@@ -327,14 +327,14 @@ func TestBesideTheTree(t *testing.T) {
 	other := fakerex.Tab("other", "x=admiral · two", governs)
 	for _, c := range []struct {
 		panes []string
-		want  ui.Beside
+		want  fleet.Beside
 	}{
-		{nil, ui.Beside{}},
-		{[]string{"n=my notes", "z=admiral · of-another-repo", "y=governor · of-another-repo"}, ui.Beside{}},
-		{[]string{"l=admiral · one", "r=surveyor · one"}, ui.Beside{Voyages: one}},
+		{nil, fleet.Beside{}},
+		{[]string{"n=my notes", "z=admiral · of-another-repo", "y=governor · of-another-repo"}, fleet.Beside{}},
+		{[]string{"l=admiral · one", "r=surveyor · one"}, fleet.Beside{Voyages: one}},
 		// The user closed the admiral's pane: the voyage is still shown.
-		{[]string{"r=surveyor · one"}, ui.Beside{Voyages: one}},
-		{[]string{governs}, ui.Beside{Governor: true}},
+		{[]string{"r=surveyor · one"}, fleet.Beside{Voyages: one}},
+		{[]string{governs}, fleet.Beside{Governor: true}},
 	} {
 		fakerex.SetTabs(t, other, beside(c.panes...))
 		if got := load(true); !reflect.DeepEqual(got, c.want) {
@@ -347,12 +347,12 @@ func TestBesideTheTree(t *testing.T) {
 	if got := calls(); got != ownTab {
 		t.Errorf("calls: %s", got)
 	}
-	if got := load(false); !reflect.DeepEqual(got, ui.Beside{}) || calls() != "" {
+	if got := load(false); !reflect.DeepEqual(got, fleet.Beside{}) || calls() != "" {
 		t.Errorf("outside Rex: %+v", got)
 	}
 	// Without an answer the tree is drawn, with nothing marked.
 	fakerex.SetWindows(t, "")
-	if got := load(true); !reflect.DeepEqual(got, ui.Beside{}) {
+	if got := load(true); !reflect.DeepEqual(got, fleet.Beside{}) {
 		t.Errorf("with Rex failing: %+v", got)
 	}
 	// Nor does a Rex that hangs hold the tree up.
@@ -362,7 +362,7 @@ func TestBesideTheTree(t *testing.T) {
 	besideWithin = 200 * time.Millisecond
 	t.Cleanup(func() { besideWithin = was })
 	start := time.Now()
-	if got := load(true); !reflect.DeepEqual(got, ui.Beside{}) {
+	if got := load(true); !reflect.DeepEqual(got, fleet.Beside{}) {
 		t.Errorf("with Rex hanging: %+v", got)
 	}
 	if took := time.Since(start); took > 10*time.Second {

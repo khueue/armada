@@ -1,13 +1,16 @@
 package ui
 
-import tea "charm.land/bubbletea/v2"
+import (
+	tea "charm.land/bubbletea/v2"
+	"github.com/khueue/armada/internal/fleet"
+)
 
 // sessionMsg is the session on the settings, ready to take the terminal.
-type sessionMsg struct{ session Session }
+type sessionMsg struct{ session fleet.Session }
 
 // endedMsg says that the session on the settings has ended.
 type endedMsg struct {
-	session Session
+	session fleet.Session
 	err     error
 }
 
@@ -19,7 +22,7 @@ func (e endedMsg) after() tea.Msg {
 
 // settledMsg is how the session on the settings left things.
 type settledMsg struct {
-	Settled
+	fleet.Settled
 	err error
 }
 

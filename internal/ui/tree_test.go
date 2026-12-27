@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/khueue/armada/internal/fleet"
 	"github.com/khueue/armada/internal/voyage"
 )
 
@@ -64,10 +65,10 @@ func TestPlain(t *testing.T) {
 		"└─ admiral       ■ stopped",
 		"",
 	}, "\n")
-	if got := ansi.Strip(Plain(Fleet{Voyages: sample()}, now)); got != want {
+	if got := ansi.Strip(Plain(fleet.Fleet{Voyages: sample()}, now)); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
-	if got := Plain(Fleet{}, now); got != "No voyages.\n" {
+	if got := Plain(fleet.Fleet{}, now); got != "No voyages.\n" {
 		t.Errorf("got %q", got)
 	}
 }
@@ -76,7 +77,7 @@ func TestAge(t *testing.T) {
 	for d, want := range map[time.Duration]string{
 		5 * time.Second: "5s", 12 * time.Minute: "12m", 125 * time.Minute: "2h05m",
 	} {
-		if got := age(d); got != want {
+		if got := fleet.Age(d); got != want {
 			t.Errorf("%v: got %s, want %s", d, got, want)
 		}
 	}
@@ -86,7 +87,7 @@ func TestAge(t *testing.T) {
 // whose admiral waits has no mark on its own line: the admiral's says it.
 func TestNoPullRequest(t *testing.T) {
 	views := []voyage.View{{ID: "bare", Name: "bare", Agents: []voyage.AgentView{{Role: "admiral", State: voyage.Waiting, SessionID: "s"}}}}
-	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != "OLDER\nbare\n└─ admiral       ◆ awaiting you\n" {
+	if got := ansi.Strip(Plain(fleet.Fleet{Voyages: views}, now)); got != "OLDER\nbare\n└─ admiral       ◆ awaiting you\n" {
 		t.Errorf("got %q", got)
 	}
 }
@@ -95,7 +96,7 @@ func TestArchivedVoyage(t *testing.T) {
 	views := []voyage.View{{ID: "old", Name: "old", PR: 5, State: voyage.Archived, Agents: []voyage.AgentView{
 		{Role: "admiral", State: voyage.Stopped, SessionID: "s"},
 	}}}
-	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != "ARCHIVED\nold  PR #5\n" {
+	if got := ansi.Strip(Plain(fleet.Fleet{Voyages: views}, now)); got != "ARCHIVED\nold  PR #5\n" {
 		t.Errorf("got %q", got)
 	}
 	// Archived voyages come last, under their own heading, a line each
@@ -111,7 +112,7 @@ func TestArchivedVoyage(t *testing.T) {
 			{Role: "surveyor", State: voyage.Working, SessionID: "b", Since: now.Add(-time.Minute), Unread: 12},
 		}})
 	want := "OLDER\nopen\n├─ admiral       ○ idle  ✉ 1\n├─ shipwright    ○ not started  ✉ 2\n└─ surveyor      ● working  1m  ✉ 12\n\nARCHIVED\nolder\nold    PR #5\n"
-	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != want {
+	if got := ansi.Strip(Plain(fleet.Fleet{Voyages: views}, now)); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
@@ -126,13 +127,13 @@ func TestPausedVoyage(t *testing.T) {
 		{ID: "c", Name: "c", State: voyage.Open, Active: now},
 	}
 	want := "TODAY\na         PR #3\n└─ admiral       ○ idle\n\nb-paused  paused\n\nc\n"
-	if got := ansi.Strip(Plain(Fleet{Voyages: views}, now)); got != want {
+	if got := ansi.Strip(Plain(fleet.Fleet{Voyages: views}, now)); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
 
 func TestSections(t *testing.T) {
-	m := NewModel("repo", func() (Fleet, error) { return Fleet{Voyages: sample()}, nil }, Actions{})
+	m := NewModel("repo", func() (fleet.Fleet, error) { return fleet.Fleet{Voyages: sample()}, nil }, fleet.Actions{})
 	m.Update(m.refresh())
 	if name, _ := selection(m); name != "solo" {
 		t.Fatalf("the first voyage is selected, not the heading: %s", name)
