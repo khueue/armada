@@ -108,10 +108,11 @@ func sessionOf(pane string) string {
 	return pane
 }
 
-// notFound says whether the error is Rex not finding the session that "-s"
-// named, which for a pane's id means that the pane is gone.
-func notFound(err error, session string) bool {
-	return strings.Contains(err.Error(), fmt.Sprintf("session target %q not found", session))
+// notFound says whether the error is Rex not finding what the call named: a
+// "session" for a listing, and a "block" for a call that acts on a pane, also
+// when it is the pane's id for "-s" that Rex does not find.
+func notFound(err error, kind, id string) bool {
+	return strings.Contains(err.Error(), fmt.Sprintf("%s target %q not found", kind, id))
 }
 
 // tabsOf lists the tabs of one session. One that Rex does not find gives
@@ -119,7 +120,7 @@ func notFound(err error, session string) bool {
 func tabsOf(ctx context.Context, session string) ([]Tab, error) {
 	out, err := runWithin(ctx, "window", "ls", "-s", session, "--json")
 	if err != nil {
-		if notFound(err, session) {
+		if notFound(err, "session", session) {
 			return nil, ErrGone
 		}
 		return nil, err
@@ -184,8 +185,7 @@ func Relabel(pane, label string) error {
 func Close(panes ...string) error {
 	var errs []error
 	for _, pane := range panes {
-		session := sessionOf(pane)
-		if _, err := run("block", "close", "-s", session, pane); err != nil && !notFound(err, session) {
+		if _, err := run("block", "close", "-s", sessionOf(pane), pane); err != nil && !notFound(err, "block", pane) {
 			errs = append(errs, err)
 		}
 	}

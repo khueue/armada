@@ -1520,7 +1520,7 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | Find panes by label | `rex window ls -s <session> --json` for each session of `rex ls --json` | Tabs and panes with their labels. | 2026-12-27, Rex 1.0.1 |
 | Find the tab of a pane | `rex window ls -s <block> --json` | The tabs of the session the pane is in: `-s` takes a pane's full id. One call takes 0.02 s, so the screen makes one at each refresh. For a pane that is gone it fails with `session target "<block>" not found`, and Armada goes by those words. | 2026-12-27, Rex 1.0.1 |
 | The share a pane gets | `ratio` and `--ratio` | A first guess. The user drags borders, and Rex's app can balance the splits of a tab (`pane.balance`), which the server never does by itself: a tab of the user's stood at half and half between the tree and the admiral, with no border dragged. | 2026-12-23, Rex 1.0.1 |
-| Close panes | `rex block close -s <block> <block>`, once for each pane | The sessions keep running. What else runs in the pane ends, also the command itself when it is run there. | 2026-12-27, Rex 1.0.1 |
+| Close panes | `rex block close -s <block> <block>`, once for each pane | The sessions keep running. What else runs in the pane ends, also the command itself when it is run there. For a pane that is gone it fails with `block target "<block>" not found`, and Armada goes by those words. | 2026-12-27, Rex 1.0.1 |
 | Copy a text | OSC 52: `ESC ] 52 ; c ; <base64> BEL`, written by the screen | In a Rex pane the text is on the Mac's clipboard: `pbpaste` printed it. | 2026-12-22, Rex 1.0.1 |
 | Relabel a pane | `rex block rename -s <block> <block> <label>` | The pane is listed under its new label. | 2026-12-27, Rex 1.0.1 |
 | Show a pane | `rex focus -s <block> <block>` | Switches to the pane's tab and focuses it. | 2026-12-27, Rex 1.0.1 |
@@ -1578,7 +1578,10 @@ What goes wrong in Rex is told to an agent all the same, for as long as
 passed over; any other failure ends the search. A pane that is gone when Armada
 comes to close it, as `claude rm` closes the pane of the session it removes,
 counts as closed; any other failure to close is an error, after the other panes
-are closed.
+are closed. Armada tells what is gone by Rex's words, read from the real Rex
+1.0.1 on 2026-12-27: `session target "<id>" not found` from `rex window ls`, and
+`block target "<id>" not found` from a command that acts on a pane, also when it
+is the id for `-s` that Rex does not find.
 
 `rex split`, `rex focus`, `rex block close` and `rex block rename` take a pane's
 id for `-s`, as `rex window ls` does. That was tried on 2026-12-27 with Rex

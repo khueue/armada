@@ -76,7 +76,12 @@ func run(args []string) int {
 	in := find(sessions, target)
 	switch {
 	case target != "" && (in == nil || target == gone):
-		fmt.Fprintf(os.Stderr, "Error: session target %q not found\n", target)
+		// Only "window ls" calls it a session that is not found.
+		if strings.HasPrefix(line, "window ls") {
+			fmt.Fprintf(os.Stderr, "Error: session target %q not found: no open block has ID %q\n", target, target)
+		} else {
+			fmt.Fprintf(os.Stderr, "Error: block target %q not found: session scope: no open block has ID %q\n", target, target)
+		}
 		return 3
 	case target == "":
 		// The session is that of the pane rex is run in, if that is alive.
@@ -110,7 +115,7 @@ func run(args []string) int {
 		in = find(sessions, pane)
 	}
 	if in == nil || !in.holds(pane) {
-		fmt.Fprintln(os.Stderr, "Error: block target not found")
+		fmt.Fprintf(os.Stderr, "Error: block target %q not found\n", pane)
 		return 3
 	}
 	if args[0] == "split" {
