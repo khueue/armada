@@ -106,10 +106,11 @@ func worktreeLosses(worktree string) []string {
 // The branch and the folder stay. A voyage whose worktree is gone already is
 // only marked archived. It returns what it did, in a sentence.
 func archiveVoyage(root, name string) (string, error) {
-	v, err := stepVoyage(root, name, voyage.Archive)
+	v, release, err := holdStep(root, name, voyage.Archive)
 	if err != nil {
 		return "", err
 	}
+	defer release()
 	sessions, err := claude.Sessions()
 	if err != nil {
 		return "", err
@@ -129,14 +130,7 @@ func archiveVoyage(root, name string) (string, error) {
 	if err := git.DiscardWorktree(root, v.WorktreePath(root)); err != nil {
 		return "", err
 	}
-	err = v.TryChange(func(v *voyage.Voyage) error {
-		if err := voyage.CheckStep(v.Name, v.State, voyage.Archive); err != nil {
-			return err
-		}
-		v.State = voyage.Archived
-		return nil
-	})
-	if err != nil {
+	if err := v.Change(func(v *voyage.Voyage) { v.State = voyage.Archived }); err != nil {
 		return "", err
 	}
 	return "Voyage " + name + " archived: " + said, nil

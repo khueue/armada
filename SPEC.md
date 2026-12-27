@@ -393,6 +393,12 @@ ran in. It holds what is committed on the branch. When the branch is gone, or
 is checked out elsewhere, such as in the main checkout, resume refuses and
 names the cause, and the voyage stays as it was.
 
+**One step at a time.** While one command pauses, resumes, archives, forgets or
+deletes a voyage, another that would take a step with it is refused, also from
+another terminal or the web page, and says that it can be tried again when the
+first is done. It does not wait: a step can take a while, and nothing would say
+why. So no agent starts in a worktree that is being removed.
+
 ## Letters
 
 **A letter** is a file in the inbox of the one it is to:
@@ -1501,7 +1507,9 @@ So a command that changes it locks the voyage for a moment, with the file
 `locks/voyage` in its folder, reads the record again, and writes only its
 own change. A command that starts or continues an agent, or knocks on it,
 holds a lock of that agent's for as long as it takes, the file
-`locks/agent-<role>`, and the voyage is free meanwhile. The governor's session
+`locks/agent-<role>`, and the voyage is free meanwhile. A step of the
+voyage's life, which is a pause, a resume, an archive, a forgetting or a delete,
+holds the file `locks/step` for as long as it takes. The governor's session
 has such a lock too, `.armada/internal/locks/governor`, one for all voyages, as
 their letters go to the same governor. So have `armada.json`, the layout and the
 updates of role files, `.armada/internal/locks/update`: whoever takes that one

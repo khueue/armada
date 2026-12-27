@@ -2,6 +2,7 @@ package voyage
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -139,6 +140,34 @@ func Find(root, name string) (Voyage, error) {
 		}
 	}
 	return Voyage{}, fmt.Errorf("no voyage %q", name)
+}
+
+// Hold finds the voyage with the given name for a step of its life, and keeps
+// every other command from taking one with it until release is called: a step is
+// more than one change, and two at once could leave an open voyage without its
+// worktree. A step takes seconds, so when another command is at one Hold does
+// not wait: it says so. The voyage is as recorded once no other is.
+func Hold(root, name string) (v Voyage, release func(), err error) {
+	v, err = Find(root, name)
+	if err != nil {
+		return v, nil, err
+	}
+	release, err = lock.Try(filepath.Join(v.Folder, "locks", "step"))
+	if err == nil {
+		if err = v.Reload(); err != nil {
+			release()
+		}
+	}
+	switch {
+	case errors.Is(err, lock.ErrTaken):
+		err = fmt.Errorf("another command is pausing, resuming, archiving, forgetting or deleting voyage %s: try again when it is done", name)
+	case errors.Is(err, os.ErrNotExist):
+		err = fmt.Errorf("no voyage %q", name) // deleted since it was found
+	}
+	if err != nil {
+		return v, nil, err
+	}
+	return v, release, nil
 }
 
 // ForWorktree loads the voyage whose worktree is the given folder.
