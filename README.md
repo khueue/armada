@@ -132,16 +132,19 @@ light or dark as your system is. The tree, its states and the filter are the
 same as in the terminal, and it follows what happens by itself. Ctrl-C ends it;
 the agents keep running.
 
-`n`, `p`, `a`, `f`, `d` and `c` work as in the terminal and ask the same
-questions first, and `r` resumes a voyage. Each has a button too.
+`n` starts a voyage, and on one `p`, `a`, `f`, `d` and `c` work as in the
+terminal, with the same questions first. `r` resumes it. What the voyage can do
+now has a button too.
 
 Enter does something else than in the terminal: it shows the letters of the
 voyage, or of the agent you are on, as formatted text beside the tree. Reading
 them there leaves them unread for the agents.
 
 To talk to an agent you still need the terminal: where one waits for you, the
-page has the `claude attach` command to copy. Use `armada settings` for the
-settings, and `armada governor` for the governor.
+page has the `claude attach` command to copy. The governor's line is there to
+look at: open, pause or end the governor with `armada governor`, `--pause` or
+`--end`. Verbose mode and the settings are not on the page either: use the tree
+in the terminal, or `armada settings`.
 
 The page can be reached from this machine only, and its address holds a secret
 that is new each time. Do not share the address: whoever has it, on this

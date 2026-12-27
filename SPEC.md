@@ -1048,14 +1048,15 @@ and what is folded.
 
 **The look.** Names and running text are in a serif font that the system has:
 the binary holds no font and the page fetches none, so it looks a little
-different from one system to the next. Only code, ids and paths are in a
-monospaced font. The page is light or dark as the system is.
+different from one system to the next. Only code, commands, keys and the build's
+version are in a monospaced font. The page is light or dark as the system is.
 
 **Refreshing.** The page asks for the tree about every 3 seconds. All tabs
 share one load of the fleet, and nothing is loaded while no page asks. A tab
 that is hidden asks nothing. When a load fails, the page shows why in place of
 the tree. When the server is gone it says so and stops asking for good: another
-program may have the port by then.
+program may have the port by then. When a new build is installed, the page says
+over the tree that the server is to be ended and started again.
 
 **An agent that waits for the user** has the command `claude attach <id>` on
 the page, to copy. The page shows no conversation and cannot talk to an agent.
@@ -1074,7 +1075,13 @@ halfway. So `git` cannot ask for a password there, and fails instead.
 
 `r` resumes a paused or archived voyage, or one with agents to bring back, and
 asks nothing. Any other voyage is refused. In the screen that is a part of
-Enter. `c` copies the path of the worktree with the browser's clipboard.
+Enter. `c` copies the path of the worktree, or on the governor's line of the main
+checkout, with the browser's clipboard.
+
+A click selects a line, and a double click on a voyage's or an agent's shows its
+letters, as Enter does. Esc takes one thing away at a time: the line on how the last action went,
+then the letters, then the filter. It ends nothing, and there is no `q`: closing
+the tab is enough, and leaves the server running.
 
 The page opens no panes, and ending the server closes none. Pausing and
 archiving close the voyage's panes, as the commands do.
@@ -1092,13 +1099,15 @@ the web and to mail addresses stay links, and open in a tab of their own. An
 image is not loaded: it becomes a link to it.
 
 The governor's letters stand with the voyages they are about, so Enter on its
-line shows none and says so. Esc closes the letters. In a narrow window they
-stand in place of the tree.
+line shows none and says so. In a narrow window the letters stand in place of
+the tree.
 
 **Not on the page:** verbose mode, the list of keys that `?` opens, the mark of
-what stands beside the tree, the settings and opening the governor. The
-governor's line and its state are shown, and the page names `armada settings`
-and `armada governor` for the rest. It neither reads nor writes `screen.json`.
+what stands beside the tree, the settings, and opening, pausing and ending the
+governor. The governor's line and its state are there to look at, and `p` and
+`d` do nothing on it: `armada governor`, with `--pause` or `--end`, does that
+from a shell. The page names `armada governor` and `armada settings`. It neither
+reads nor writes `screen.json`.
 
 **Protection.** Any website open in the browser can send requests to a server
 on the same machine, and so can the machine's other users. Beside what rule 11
@@ -1890,6 +1899,10 @@ Follow-ups:
 - **Where the PR stands in the tree:** two columns after the longest name of
   any voyage, so a short name's PR stands far from it. It could stand in the
   states' column, with a longer name pushing only its own.
+- **The web page's script is not tested:** the tests cover the server and what
+  it sends, and nothing in the repo runs `page.js`. So a change to the page's
+  keys, or to what it does with an answer, can break it with every check green,
+  and has to be tried in a browser.
 - **`armada forget` asks nothing:** the `f` key asks first, and the command
   does not.
 
