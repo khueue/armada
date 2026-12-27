@@ -98,7 +98,6 @@ func TestPanes(t *testing.T) {
 	}
 
 	// One that runs keeps the pane it has or lacks: a knock opens none.
-	calls()
 	fakeclaude.SetSessions(t, "aaaaaaaa "+done, "bbbbbbbb "+busy, "cccccccc "+busy)
 	write(t, worktree, "surveyor")
 	if got := calls(); got != "" {

@@ -1,7 +1,7 @@
 // Package rex holds the Rex commands Armada calls. In Rex's CLI a tab is a
 // window and a pane is a block. Armada keeps no Rex ids: it finds an
-// agent's pane by its label, in whatever Rex session it is. Every call says
-// with "-s" which session it is about.
+// agent's pane by its label, in whatever Rex session it is. Every call but
+// the one that lists the sessions says with "-s" which session it is about.
 package rex
 
 import (
@@ -87,9 +87,10 @@ func Tabs(ctx context.Context) ([]Tab, error) {
 // TabWith returns the tab that holds the pane, whatever session it is in,
 // with one call to Rex. A pane that is gone gives ErrGone.
 func TabWith(ctx context.Context, pane string) (Tab, error) {
-	found, err := tabsOf(ctx, sessionOf(pane))
+	session := sessionOf(pane)
+	found, err := tabsOf(ctx, session)
 	if err != nil {
-		if strings.Contains(err.Error(), fmt.Sprintf("session target %q not found", sessionOf(pane))) {
+		if strings.Contains(err.Error(), fmt.Sprintf("session target %q not found", session)) {
 			return Tab{}, ErrGone
 		}
 		return Tab{}, err
@@ -114,10 +115,6 @@ func tabsOf(ctx context.Context, session string) ([]Tab, error) {
 	if err != nil {
 		return nil, err
 	}
-	return tabs(out)
-}
-
-func tabs(out []byte) ([]Tab, error) {
 	var listing struct {
 		Windows []struct {
 			Layers []struct {

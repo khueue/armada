@@ -50,11 +50,11 @@ func run(args []string) int {
 		time.Sleep(time.Minute)
 	}
 	if line == "ls --json" {
-		fmt.Println(`{"sessions":[{"session_id":"session:s1","label":"one"},{"session_id":"session:s2","label":"two"}]}`)
+		fmt.Println(`{"sessions":[{"session_id":"session:s1"},{"session_id":"session:s2"}]}`)
 		return 0
 	}
 	var sessions []session
-	for _, s := range []session{{id: "session:s1", label: "one", env: windowsEnv}, {id: "session:s2", label: "two", env: otherEnv}} {
+	for _, s := range []session{{id: "session:s1", env: windowsEnv}, {id: "session:s2", env: otherEnv}} {
 		data, err := os.ReadFile(os.Getenv(s.env))
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "fake rex: boom")
@@ -74,35 +74,52 @@ func run(args []string) int {
 		in = find(sessions, os.Getenv("REX_BLOCK"))
 	}
 
-	switch {
-	case strings.HasPrefix(line, "window ls"):
+	if strings.HasPrefix(line, "window ls") {
 		if in == nil {
 			fmt.Fprintf(os.Stderr, "Error: rex %s requires one session. Pass -s SESSION\n", line)
 			return 2
 		}
 		fmt.Print(in.windows)
 		return 0
-	case args[0] == "split":
-		return act(in, sessions, flag(args, "-b"), func(s *session) error {
-			block := "block:" + flag(args, "--label")
-			fmt.Println(`{"block_ids":["` + block + `"]}`)
-			return fake.Log(os.Getenv(splitEnv), s.id+" "+block)
-		})
-	case args[0] == "focus":
-		return act(in, sessions, args[len(args)-1], nil)
-	case strings.HasPrefix(line, "block rename"):
-		return act(in, sessions, args[len(args)-2], nil)
-	case strings.HasPrefix(line, "block close"):
-		return act(in, sessions, args[len(args)-1], nil)
 	}
-	fmt.Fprintln(os.Stderr, "fake rex: no such command:", line)
-	return 98
+
+	// The rest act on a pane, which has to be in the session. Without a
+	// session any will do.
+	var pane string
+	switch {
+	case args[0] == "split":
+		pane = flag(args, "-b")
+	case args[0] == "focus", strings.HasPrefix(line, "block close"):
+		pane = args[len(args)-1]
+	case strings.HasPrefix(line, "block rename"):
+		pane = args[len(args)-2]
+	default:
+		fmt.Fprintln(os.Stderr, "fake rex: no such command:", line)
+		return 98
+	}
+	if in == nil {
+		in = find(sessions, pane)
+	}
+	if in == nil || !in.holds(pane) {
+		fmt.Fprintln(os.Stderr, "Error: block target not found")
+		return 3
+	}
+	if args[0] == "split" {
+		added := "block:" + flag(args, "--label")
+		if err := fake.Log(os.Getenv(splitEnv), in.id+" "+added); err != nil {
+			fmt.Fprintln(os.Stderr, "fake rex:", err)
+			return 99
+		}
+		fmt.Println(`{"block_ids":["` + added + `"]}`)
+	}
+	return 0
 }
 
 // session is one of the two Rex sessions the fake has.
 type session struct {
-	id, label, env string
-	windows        string // what "window ls --json" prints for it
+	id      string
+	env     string // names the file with its windows
+	windows string // what "window ls --json" prints for it
 }
 
 // holds says whether the pane is in the session: in its tabs, or added by a
@@ -113,34 +130,14 @@ func (s session) holds(pane string) bool {
 		strings.Contains("\n"+string(added), "\n"+s.id+" "+pane+"\n")
 }
 
-// find returns the session with the id or the label, or with the pane of
-// that id, or nil.
+// find returns the session with the id, or with the pane of that id, or nil.
 func find(sessions []session, target string) *session {
 	for i, s := range sessions {
-		if target == s.id || target == s.label || target != "" && s.holds(target) {
+		if target == s.id || target != "" && s.holds(target) {
 			return &sessions[i]
 		}
 	}
 	return nil
-}
-
-// act does something to a pane, which has to be in the session. Without a
-// session any will do.
-func act(in *session, sessions []session, pane string, do func(*session) error) int {
-	if in == nil {
-		in = find(sessions, pane)
-	}
-	if in == nil || !in.holds(pane) {
-		fmt.Fprintln(os.Stderr, "Error: block target not found")
-		return 3
-	}
-	if do != nil {
-		if err := do(in); err != nil {
-			fmt.Fprintln(os.Stderr, "fake rex:", err)
-			return 99
-		}
-	}
-	return 0
 }
 
 // flag returns the value of a flag of rex's own, or "".
