@@ -132,6 +132,9 @@ light or dark as your system is. The tree, its states and the filter are the
 same as in the terminal, and it follows what happens by itself. Ctrl-C ends it;
 the agents keep running.
 
+`n`, `p`, `a`, `f`, `d` and `c` work as in the terminal and ask the same
+questions first, and `r` resumes a voyage. Each has a button too.
+
 To talk to an agent you still need the terminal: where one waits for you, the
 page has the `claude attach` command to copy. Use `armada settings` for the
 settings, and `armada governor` for the governor.

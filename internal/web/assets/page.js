@@ -1,6 +1,7 @@
 // The page's script. The server works out what the tree shows. What is here is
 // what belongs to one tab: the selected line, whether the archived voyages are
-// folded, the filter's text, the keys, and asking for the tree again.
+// folded, the filter's text, the keys, asking for the tree again, and which
+// question of the server's is open.
 "use strict";
 
 const every = 3000; // as often as the terminal screen
@@ -14,6 +15,8 @@ let index = 0;       // where that line was
 let gone = false;    // the server does not answer any more
 let asked = 0;       // counts the requests, to drop an answer that is overtaken
 let timer;
+let busy = false;    // an action that this tab asked for is under way
+let question = null; // the open question: the step, the voyage's id and the text
 
 // spot is what a line stands for, also after the tree has changed.
 function spot(line) {
@@ -37,6 +40,7 @@ const current = () => tree.querySelector(".line.selected");
 function select(line, scroll = true) {
 	current()?.classList.remove("selected");
 	if (!line) {
+		showSteps();
 		return;
 	}
 	line.classList.add("selected");
@@ -45,6 +49,7 @@ function select(line, scroll = true) {
 	if (scroll) {
 		line.scrollIntoView({ block: "nearest" });
 	}
+	showSteps();
 }
 
 // reselect finds the selected line in a new tree: the same one, else its
@@ -94,9 +99,7 @@ async function refresh() {
 			draw(html);
 		}
 	} catch {
-		gone = true;
-		document.body.classList.add("gone");
-		document.getElementById("gone").hidden = false;
+		lost();
 		return;
 	}
 	if (mine === asked) {
@@ -104,9 +107,9 @@ async function refresh() {
 	}
 }
 
-// step moves to the next line up or down: among a voyage's agents it stays
+// move goes to the next line up or down: among a voyage's agents it stays
 // among them, and elsewhere it passes over them.
-function step(dir) {
+function move(dir) {
 	const all = lines();
 	const from = all.indexOf(current());
 	if (from >= 0 && !outer(all[from])) {
@@ -141,28 +144,176 @@ function out() {
 	}
 }
 
+const byId = (id) => document.getElementById(id);
+
+// voyageLine is the line of the selected voyage, also from one of its agents'.
+function voyageLine() {
+	return current()?.closest("article")?.querySelector(".voyage");
+}
+
+// showSteps shows the buttons for what can be done with the selected voyage, as
+// the server says it.
+function showSteps() {
+	const voyage = voyageLine();
+	const can = (voyage?.dataset.steps ?? "").split(" ");
+	byId("of").textContent = voyage?.querySelector(".name").textContent ?? "";
+	for (const button of byId("steps").querySelectorAll("button")) {
+		const step = button.dataset.step;
+		button.disabled = busy;
+		button.hidden = !(step === "new" || can.includes(step) || (step === "copy" && path() !== ""));
+	}
+}
+
+// path is the folder of the selected line: the voyage's worktree, and on the
+// governor's line the main checkout. "" is none.
+function path() {
+	return voyageLine()?.dataset.path ?? current()?.closest(".governor")?.dataset.path ?? "";
+}
+
+function say(text, failed = false) {
+	byId("said").textContent = text;
+	byId("said").classList.toggle("failed", failed);
+	byId("said").hidden = text === "";
+}
+
+function ask(open) {
+	question = open;
+	byId("ask").hidden = !open;
+	byId("steps").hidden = Boolean(open);
+	byId("question").textContent = open?.text ?? "";
+}
+
+// copy puts the text on the clipboard, which a browser may refuse.
+async function copy(text) {
+	try {
+		await navigator.clipboard.writeText(text);
+		say("Copied " + text);
+	} catch {
+		say("The browser does not let the page copy: " + text, true);
+	}
+}
+
+function copyPath() {
+	const folder = path();
+	if (folder !== "") {
+		copy(folder);
+	} else if (voyageLine()) {
+		say("This voyage is archived, and its worktree is removed: r brings it back.", true);
+	}
+}
+
+const doing = { resume: "Resuming…", pause: "Pausing…", archive: "Archiving…", forget: "Forgetting…", delete: "Deleting…", new: "Starting a voyage…" };
+
+// take asks the server to take a step with a voyage. The server answers with
+// a question first, where there is one, and the yes sends that back.
+async function take(step, id, yes = "") {
+	if (busy || gone) {
+		return;
+	}
+	busy = true;
+	say(step === "new" || yes || step === "resume" ? doing[step] : "");
+	showSteps();
+	let answer;
+	try {
+		const response = await fetch("do", { method: "POST", body: new URLSearchParams({ step, id, yes }) });
+		if (!response.ok) {
+			throw new Error(response.statusText);
+		}
+		answer = await response.json();
+	} catch {
+		lost();
+		return;
+	}
+	busy = false;
+	say([answer.said, answer.error].filter(Boolean).join("\n"), Boolean(answer.error));
+	if (answer.ask) {
+		if (answer.changed) {
+			say("This has changed since you were asked, and nothing is done yet.", true);
+		}
+		ask({ step, id, text: answer.ask });
+	}
+	if (answer.created) {
+		// A voyage just started is selected, and not hidden by the filter.
+		at = { kind: "voyage", id: answer.created, role: "" };
+		filter.value = "";
+	}
+	showSteps();
+	refresh();
+}
+
+function step(name) {
+	if (name === "copy") {
+		copyPath();
+	} else if (name === "new") {
+		take("new", "");
+	} else if (voyageLine()) {
+		take(name, voyageLine().dataset.id);
+	}
+}
+
+function reply(yes) {
+	const { step, id, text } = question;
+	ask(null);
+	say("");
+	if (yes) {
+		take(step, id, text);
+	}
+}
+
+// escape takes away how the last action went, and then the filter.
+function escape() {
+	if (!byId("said").hidden && !busy) {
+		say("");
+	} else if (filter.value) {
+		setFilter("");
+	}
+}
+
+// lost says that the server does not answer, for good.
+function lost() {
+	gone = true;
+	document.body.classList.add("gone");
+	byId("gone").hidden = false;
+}
+
 function setFilter(text) {
 	filter.value = text;
 	refresh();
 }
 
 const keys = {
-	ArrowUp: () => step(-1),
-	k: () => step(-1),
-	ArrowDown: () => step(1),
-	j: () => step(1),
+	ArrowUp: () => move(-1),
+	k: () => move(-1),
+	ArrowDown: () => move(1),
+	j: () => move(1),
 	ArrowRight: into,
 	l: into,
 	ArrowLeft: out,
 	h: out,
 	"/": () => filter.focus(),
 	Enter: () => current()?.dataset.kind === "fold" && current().click(),
-	Escape: () => filter.value && setFilter(""),
+	Escape: escape,
+	n: () => step("new"),
+	c: () => step("copy"),
+	r: () => step("resume"),
+	p: () => step("pause"),
+	a: () => step("archive"),
+	f: () => step("forget"),
+	d: () => step("delete"),
 };
 
 document.addEventListener("keydown", (event) => {
 	// What goes with these is the browser's, as Cmd+R and Cmd+C are.
 	if (gone || event.metaKey || event.ctrlKey || event.altKey) {
+		return;
+	}
+	const pressed = event.key === "Enter" || event.key === " " ? event.target.closest("button, a, summary") : null;
+	if (question && event.target !== filter) {
+		// Only y is yes. Tab goes to the buttons, and Enter presses one.
+		if (!pressed && !["Tab", "Shift", "CapsLock"].includes(event.key)) {
+			event.preventDefault();
+			reply(event.key === "y");
+		}
 		return;
 	}
 	if (event.target === filter) {
@@ -180,8 +331,7 @@ document.addEventListener("keydown", (event) => {
 		event.preventDefault();
 		return;
 	}
-	// Enter on a button or a link presses that.
-	if (event.key === "Enter" && event.target.closest("button, a")) {
+	if (pressed || event.repeat && !event.key.startsWith("Arrow") && !"jk".includes(event.key)) {
 		return;
 	}
 	if (Object.hasOwn(keys, event.key)) {
@@ -190,17 +340,23 @@ document.addEventListener("keydown", (event) => {
 	}
 });
 
-document.addEventListener("click", async (event) => {
+document.addEventListener("click", (event) => {
 	const line = event.target.closest(".line");
 	if (line) {
 		select(line, false);
 	}
-	const copy = event.target.closest("[data-copy]");
-	if (copy) {
-		await navigator.clipboard.writeText(copy.dataset.copy);
-		copy.textContent = "Copied";
+	const command = event.target.closest("[data-copy]");
+	if (command) {
+		copy(command.dataset.copy);
+	}
+	const button = event.target.closest("[data-step]");
+	if (button) {
+		step(button.dataset.step);
 	}
 });
+
+byId("yes").addEventListener("click", () => reply(true));
+byId("no").addEventListener("click", () => reply(false));
 
 // toggle does not bubble.
 tree.addEventListener("toggle", (event) => {

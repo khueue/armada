@@ -6,6 +6,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/khueue/armada/internal/proc"
 	"github.com/khueue/armada/internal/version"
 	"github.com/khueue/armada/internal/voyage"
 	"github.com/khueue/armada/internal/web"
@@ -24,20 +25,26 @@ var webCmd = &cobra.Command{
 		if err := voyage.NeedFleet(root); err != nil {
 			return err
 		}
+		// What an action calls must not end by the Ctrl-C that ends the server.
+		proc.Apart = true
 		root, told, err := updatedRoot()
 		if err != nil {
 			return err
 		}
-		server, err := web.New(root, screenLoader(root, false, replaced()))
+		server, err := web.New(root, screenLoader(root, false, replaced()), screenActions(root, false))
 		if err != nil {
 			return err
 		}
 		server.Version = version.Short()
 		ctx, stop := signal.NotifyContext(cmd.Context(), syscall.SIGINT, syscall.SIGTERM)
 		defer stop()
-		// A second Ctrl-C ends the command at once.
-		context.AfterFunc(ctx, stop)
 		out := cmd.OutOrStdout()
+		context.AfterFunc(ctx, func() {
+			stop() // a second Ctrl-C ends the command at once
+			if busy := server.Busy(); busy != "" {
+				fmt.Fprintf(out, "\n%s The server ends when that is done.\n", busy)
+			}
+		})
 		// What the update did is told here, once, and not on the page.
 		switch line, err := told(); {
 		case err != nil:

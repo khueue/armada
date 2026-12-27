@@ -10,9 +10,9 @@ import (
 	"errors"
 	"net"
 	"net/http"
-	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/khueue/armada/internal/fleet"
@@ -31,8 +31,9 @@ type Server struct {
 	// Version is the build's version, shown beside the name.
 	Version string
 
-	repo   string
+	root   string
 	load   fleet.Loader
+	act    fleet.Actions
 	listen net.Listener
 	secret string // the first part of every path
 
@@ -40,16 +41,19 @@ type Server struct {
 	loaded time.Time
 	last   fleet.Fleet
 	err    error
+
+	acting sync.Mutex             // held by the one action that may run
+	busy   atomic.Pointer[string] // what that action does, for who has to wait
 }
 
 // New returns a server for the repo with the given main checkout. It listens
 // already, on a free port that only this machine can reach.
-func New(root string, load fleet.Loader) (*Server, error) {
+func New(root string, load fleet.Loader, act fleet.Actions) (*Server, error) {
 	listen, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
 	}
-	return &Server{repo: filepath.Base(root), load: load, listen: listen, secret: rand.Text()}, nil
+	return &Server{root: root, load: load, act: act, listen: listen, secret: rand.Text()}, nil
 }
 
 // URL is the page's address. Whoever has it can use the page.
@@ -62,8 +66,8 @@ func (s *Server) host() string {
 	return s.listen.Addr().String()
 }
 
-// Serve serves the page until the context ends, and then lets the requests
-// under way finish.
+// Serve serves the page until the context ends, and then lets the requests and
+// the action under way finish.
 func (s *Server) Serve(ctx context.Context) error {
 	server := &http.Server{Handler: s.handler(), ReadHeaderTimeout: 10 * time.Second}
 	ended := make(chan error, 1)
@@ -77,6 +81,9 @@ func (s *Server) Serve(ctx context.Context) error {
 	if served := <-ended; !errors.Is(served, http.ErrServerClosed) {
 		err = errors.Join(err, served)
 	}
+	// An action goes on when the page that asked for it is gone.
+	s.acting.Lock()
+	defer s.acting.Unlock()
 	return err
 }
 
@@ -85,6 +92,7 @@ func (s *Server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.page)
 	mux.HandleFunc("GET /tree", s.tree)
+	mux.HandleFunc("POST /do", s.do)
 	mux.HandleFunc("GET /style.css", asset)
 	mux.HandleFunc("GET /page.js", asset)
 	return s.guard(http.NewCrossOriginProtection().Handler(mux))
@@ -131,4 +139,11 @@ func (s *Server) fleet() (fleet.Fleet, error) {
 		s.loaded = time.Now()
 	}
 	return s.last, s.err
+}
+
+// outdate has the next page that asks get a new load.
+func (s *Server) outdate() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loaded = time.Time{}
 }

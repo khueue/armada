@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/khueue/armada/internal/jsonfmt"
+	"github.com/khueue/armada/internal/proc"
 )
 
 // Session is one entry of "claude agents --json".
@@ -386,7 +387,7 @@ func Remove(id string) error {
 
 // run runs one of Claude Code's commands and returns what it prints.
 func run(args ...string) ([]byte, error) {
-	cmd := exec.Command("claude", args...)
+	cmd := proc.Prepare(exec.Command("claude", args...))
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
@@ -404,7 +405,7 @@ func run(args ...string) ([]byte, error) {
 }
 
 func background(dir string, args []string) (string, error) {
-	cmd := exec.Command("claude", args...)
+	cmd := proc.Prepare(exec.Command("claude", args...))
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {

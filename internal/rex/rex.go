@@ -16,6 +16,7 @@ import (
 
 	"github.com/khueue/armada/internal/claude"
 	"github.com/khueue/armada/internal/jsonfmt"
+	"github.com/khueue/armada/internal/proc"
 )
 
 // Self returns the pane Armada runs in, or "" outside Rex. In a Claude Code
@@ -205,7 +206,7 @@ func run(args ...string) ([]byte, error) {
 // runWithin runs rex, and stops it when the context ends.
 func runWithin(ctx context.Context, args ...string) ([]byte, error) {
 	// Never start a Rex server: Armada only uses one that runs.
-	cmd := exec.CommandContext(ctx, "rex", append([]string{"--autostart=false"}, args...)...)
+	cmd := proc.Prepare(exec.CommandContext(ctx, "rex", append([]string{"--autostart=false"}, args...)...))
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	if _, limited := ctx.Deadline(); limited {

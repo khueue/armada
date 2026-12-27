@@ -136,8 +136,9 @@ The name is Armada in prose and `armada` as the command.
 11. **The web page is the user's alone.** The server listens on 127.0.0.1 only
     and its address holds a secret, new at each start. It answers only requests
     for its own host, and acts only on a POST from its own page. The page
-    cannot be framed, and runs and loads nothing but what the binary holds. See
-    The web page.
+    cannot be framed, and runs and loads nothing but what the binary holds. The
+    server puts the screen's questions before the same steps, and checks the
+    step again when it acts. See The web page.
 
 ## A voyage's life
 
@@ -393,11 +394,11 @@ ran in. It holds what is committed on the branch. When the branch is gone, or
 is checked out elsewhere, such as in the main checkout, resume refuses and
 names the cause, and the voyage stays as it was.
 
-**One step at a time.** While one command pauses, resumes, archives, forgets or
-deletes a voyage, another that would take a step with it is refused, also from
-another terminal or the web page, and says that it can be tried again when the
-first is done. It does not wait: a step can take a while, and nothing would say
-why. So no agent starts in a worktree that is being removed.
+**One step at a time.** While one command starts, pauses, resumes, archives,
+forgets or deletes a voyage, another that would take a step with it is refused,
+also from another terminal or the web page, and says that it can be tried again
+when the first is done. It does not wait: a step can take a while, and nothing
+would say why. So no agent starts in a worktree that is being removed.
 
 ## Letters
 
@@ -1059,6 +1060,25 @@ program may have the port by then.
 **An agent that waits for the user** has the command `claude attach <id>` on
 the page, to copy. The page shows no conversation and cannot talk to an agent.
 
+**Acting.** `n`, `p`, `a`, `f` and `d` do what they do in the screen, with the
+same questions first, and each has a button, which is there only when the
+selected voyage can take the step. The server puts the question, works it out
+again on the yes, and asks again when it has changed, as when an agent has
+written a file since. The page names a voyage by its id, so a rename in between
+does no harm. The server runs one action at a time: a second one, also from
+another tab, is refused with a line that says what is under way. Ctrl-C waits
+for the one under way, and a second Ctrl-C does not. The screen may be open
+too, and so may a shell: see One step at a time under A voyage's life. What the
+server starts runs away from its terminal, so that Ctrl-C does not end it
+halfway. So `git` cannot ask for a password there, and fails instead.
+
+`r` resumes a paused or archived voyage, or one with agents to bring back, and
+asks nothing. Any other voyage is refused. In the screen that is a part of
+Enter. `c` copies the path of the worktree with the browser's clipboard.
+
+The page opens no panes, and ending the server closes none. Pausing and
+archiving close the voyage's panes, as the commands do.
+
 **Not on the page:** verbose mode, the list of keys that `?` opens, the mark of
 what stands beside the tree, the settings and opening the governor. The
 governor's line and its state are shown, and the page names `armada settings`
@@ -1501,20 +1521,20 @@ checkout through git (`git rev-parse --git-common-dir`) and uses the
 stops and says so. In a repo without `.armada/` the screen offers to set it
 up, `init` does, and the other commands say to run `armada init`.
 
-When `voyage.json` was last written is when the voyage last changed.
-Commands write it at the same time, as two agents that send a letter do.
-So a command that changes it locks the voyage for a moment, with the file
-`locks/voyage` in its folder, reads the record again, and writes only its
-own change. A command that starts or continues an agent, or knocks on it,
-holds a lock of that agent's for as long as it takes, the file
-`locks/agent-<role>`, and the voyage is free meanwhile. A step of the
-voyage's life, which is a pause, a resume, an archive, a forgetting or a delete,
-holds the file `locks/step` for as long as it takes. The governor's session
-has such a lock too, `.armada/internal/locks/governor`, one for all voyages, as
-their letters go to the same governor. So have `armada.json`, the layout and the
-updates of role files, `.armada/internal/locks/update`: whoever takes that one
-reads `armada.json` after it has it. A lock goes with the process, so nothing is
-left locked.
+When `voyage.json` was last written is when the voyage last changed. Commands
+write it at the same time, as two agents that send a letter do. So a command
+that changes it locks the voyage for a moment, with the file `locks/voyage` in
+its folder, reads the record again, and writes only its own change. A command
+that starts or continues an agent, or knocks on it, holds a lock of that
+agent's for as long as it takes, the file `locks/agent-<role>`, and the voyage
+is free meanwhile. A step of the voyage's life, which is its start, a pause, a
+resume, an archive, a forgetting or a delete, holds the file `locks/step` for
+as long as it takes. The governor's session has such a lock too,
+`.armada/internal/locks/governor`, one for all voyages, as their letters go to
+the same governor. So have `armada.json`, the layout and the updates of role
+files, `.armada/internal/locks/update`: whoever takes that one reads
+`armada.json` after it has it. A lock goes with the process, so nothing is left
+locked.
 
 `voyage.json` holds the voyage's name, branch, base, worktree, PR number, its
 `state`, which is `open`, `paused` or `archived`, and whether it is forgotten;
@@ -1684,6 +1704,7 @@ few that belong together, and `internal/`:
   from the main checkout.
 - `internal/atomicfile`: replacing a file in one step, with its mode kept.
 - `internal/lock`: the locks that have commands take turns.
+- `internal/proc`: how the programs that Armada calls are started.
 - `internal/jsonfmt`: the format of the JSON that Armada writes, and the
   lenient reading of what other tools write.
 - `internal/fakeclaude`, `internal/fakerex`, `internal/fakegh`: stand-ins

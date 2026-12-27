@@ -41,7 +41,7 @@ func sample(now time.Time) fleet.Fleet {
 // serve returns a server over the loader. It listens until the test ends.
 func serve(t *testing.T, load fleet.Loader) *Server {
 	t.Helper()
-	s, err := New("/repos/infra", load)
+	s, err := New("/repos/infra", load, fleet.Actions{})
 	if err != nil {
 		t.Fatal(err)
 	}

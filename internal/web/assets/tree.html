@@ -2,7 +2,7 @@
 {{- else if .Fresh}}<p class="problem" role="alert">This repo has no fleet any more. Run <code>armada init</code> to set one up.</p>
 {{- else}}
 {{- if .Stale}}<p class="problem">A new build of Armada is installed. End this server with Ctrl-C and start it again.</p>{{end}}
-{{- with .Governor}}<div class="governor">{{template "agent" .}}</div>{{end}}
+{{- with .Governor}}<div class="governor" data-path="{{$.Root}}">{{template "agent" .}}</div>{{end}}
 {{- if .Filter}}<p class="quiet count">{{.Shown}} of {{.All}}</p>{{end}}
 {{- range .Sections}}
 <section>
@@ -28,7 +28,7 @@
 
 {{- define "voyage"}}
 <article>
-<div class="line voyage" data-kind="voyage" data-id="{{.ID}}"><span class="name">{{.Name}}</span>{{with .More}} <span class="more">{{.}}</span>{{end}}</div>
+<div class="line voyage" data-kind="voyage" data-id="{{.ID}}" data-path="{{.Worktree}}" data-steps="{{range .Steps}}{{.}} {{end}}"><span class="name">{{.Name}}</span>{{with .More}} <span class="more">{{.}}</span>{{end}}</div>
 {{- $id := .ID}}
 {{- range .Agents}}
 <div class="agent" data-id="{{$id}}">{{template "agent" .}}</div>

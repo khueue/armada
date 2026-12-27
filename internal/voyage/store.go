@@ -152,7 +152,7 @@ func Hold(root, name string) (v Voyage, release func(), err error) {
 	if err != nil {
 		return v, nil, err
 	}
-	release, err = lock.Try(filepath.Join(v.Folder, "locks", "step"))
+	release, err = v.hold()
 	if err == nil {
 		if err = v.Reload(); err != nil {
 			release()
@@ -160,7 +160,7 @@ func Hold(root, name string) (v Voyage, release func(), err error) {
 	}
 	switch {
 	case errors.Is(err, lock.ErrTaken):
-		err = fmt.Errorf("another command is pausing, resuming, archiving, forgetting or deleting voyage %s: try again when it is done", name)
+		err = fmt.Errorf("another command is starting, pausing, resuming, archiving, forgetting or deleting voyage %s: try again when it is done", name)
 	case errors.Is(err, os.ErrNotExist):
 		err = fmt.Errorf("no voyage %q", name) // deleted since it was found
 	}
@@ -168,6 +168,29 @@ func Hold(root, name string) (v Voyage, release func(), err error) {
 		return v, nil, err
 	}
 	return v, release, nil
+}
+
+// hold takes the lock that Hold holds, or gives lock.ErrTaken.
+func (v Voyage) hold() (release func(), err error) {
+	return lock.Try(filepath.Join(v.Folder, "locks", "step"))
+}
+
+// Create writes the record of a new voyage, and holds the voyage as Hold does
+// until release is called: a voyage is not ready for a step before its admiral
+// has started.
+func (v Voyage) Create() (release func(), err error) {
+	if err := os.MkdirAll(v.Folder, 0o755); err != nil {
+		return nil, err
+	}
+	release, err = v.hold()
+	if err != nil {
+		return nil, err
+	}
+	if err := v.Save(); err != nil {
+		release()
+		return nil, err
+	}
+	return release, nil
 }
 
 // ForWorktree loads the voyage whose worktree is the given folder.

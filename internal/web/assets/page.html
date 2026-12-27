@@ -20,8 +20,26 @@
 <div id="tree"><p class="quiet">Loading…</p></div>
 </main>
 <footer>
-<p><kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>→</kbd> <kbd>←</kbd> into a voyage and out, <kbd>/</kbd> filter, <kbd>Esc</kbd> clears it, <kbd>Enter</kbd> on the archived voyages folds them.</p>
+<p><kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>→</kbd> <kbd>←</kbd> into a voyage and out, <kbd>/</kbd> filter, <kbd>Esc</kbd> clears, <kbd>Enter</kbd> on the archived voyages folds them. A button's letter is its key.</p>
 <p>In a terminal, <code>armada governor</code> opens the governor and <code>armada settings</code> the settings.</p>
 </footer>
+<div id="bar">
+<p id="said" role="status" hidden></p>
+<div id="ask" role="alertdialog" aria-labelledby="question" hidden>
+<p id="question"></p>
+<button type="button" id="yes">Yes <kbd>y</kbd></button>
+<button type="button" id="no">No <kbd>n</kbd></button>
+</div>
+<div id="steps">
+<span id="of"></span>
+<button type="button" data-step="copy">Copy path <kbd>c</kbd></button>
+<button type="button" data-step="resume">Resume <kbd>r</kbd></button>
+<button type="button" data-step="pause">Pause <kbd>p</kbd></button>
+<button type="button" data-step="archive">Archive <kbd>a</kbd></button>
+<button type="button" data-step="forget">Forget <kbd>f</kbd></button>
+<button type="button" data-step="delete">Delete <kbd>d</kbd></button>
+<button type="button" data-step="new">New voyage <kbd>n</kbd></button>
+</div>
+</div>
 </body>
 </html>

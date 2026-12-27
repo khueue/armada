@@ -17,7 +17,7 @@
 
 body {
 	margin: 0 auto;
-	padding: 3rem 1.5rem 4rem;
+	padding: 3rem 1.5rem 0;
 	max-width: 44rem;
 	background: var(--paper);
 	color: var(--ink);
@@ -50,7 +50,7 @@ article { margin: 0.5rem 0 1.25rem; }
 summary { cursor: pointer; }
 
 /* A line is as wide as the page, so that a click beside its text hits it. */
-.line { margin: 0 -0.6rem; padding: 0.05rem 0.6rem; border-radius: 0.35rem; cursor: default; }
+.line { margin: 0 -0.6rem; padding: 0.05rem 0.6rem; border-radius: 0.35rem; cursor: default; scroll-margin: 4rem 0 9rem; }
 .line.selected { background: var(--lit); box-shadow: inset 3px 0 var(--ink); }
 .name { font-size: 1.25rem; font-weight: 600; overflow-wrap: anywhere; }
 .archived .name { font-size: inherit; font-weight: 400; color: var(--quiet); }
@@ -78,6 +78,21 @@ body.gone main { opacity: 0.4; }
 
 footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--quiet); font-size: 0.95rem; }
 footer p { margin: 0.25rem 0; }
+
+/* The bar stays in sight, as the lines under the terminal's tree do. */
+#bar {
+	position: sticky; bottom: 0; margin: 2rem -0.6rem 0; padding: 0.7rem 0.6rem 1rem;
+	border-top: 1px solid var(--rule); background: var(--paper);
+}
+#bar p { margin: 0 0 0.6rem; white-space: pre-line; overflow-wrap: anywhere; }
+#steps { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+#of { margin-right: 0.3rem; font-weight: 600; overflow-wrap: anywhere; }
+#of:empty { display: none; }
+[data-step="new"] { margin-left: auto; }
+#said.failed, #question { color: var(--waiting); font-weight: 600; }
+button kbd { margin-left: 0.2rem; color: var(--quiet); }
+button:disabled { opacity: 0.5; cursor: default; }
+body.gone #bar { display: none; }
 
 @media (max-width: 36rem) {
 	body { padding-top: 1.5rem; }

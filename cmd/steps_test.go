@@ -78,7 +78,7 @@ func TestOneStepAtATime(t *testing.T) {
 				// An archive and a delete put their question first, which the
 				// state may refuse already.
 				byState := (step == "archive" || step == "delete") && (strings.Contains(out, "first") || strings.Contains(out, "already"))
-				if err == nil || !strings.Contains(out, "another command is pausing") && !byState {
+				if err == nil || !strings.Contains(out, "another command is starting") && !byState {
 					t.Errorf("%s meanwhile: %v, %s", step, err, out)
 				}
 			}
@@ -101,6 +101,35 @@ func TestOneStepAtATime(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A voyage that is being started takes no step before its admiral runs: a
+// resume then would start a second admiral.
+func TestResumeWhileStarting(t *testing.T) {
+	dir := testkit.Repo(t)
+	must(t, dir, "init")
+	calls := fakeclaude.Install(t)
+	fakeclaude.SetSessions(t, "aaaaaaaa "+done)
+	t.Setenv(fakeclaude.IDEnv, "aaaaaaaa")
+	held, release := fakeclaude.Hold(t, "--bg")
+	first := make(chan error, 1)
+	go func() {
+		_, err := process(t, dir, "new", "one", "--base", "main")
+		first <- err
+	}()
+	held()
+	out, err := process(t, dir, "resume", "one")
+	if err == nil || !strings.Contains(out, "another command is starting") {
+		t.Errorf("a resume meanwhile: %v, %s", err, out)
+	}
+	release()
+	if err := <-first; err != nil {
+		t.Errorf("the start: %v", err)
+	}
+	if got := calls(); strings.Count(got, "--bg") != 1 {
+		t.Errorf("admirals started: %s", got)
+	}
+	must(t, dir, "pause", "one")
 }
 
 // A voyage that is deleted while another command looks for it is gone, and the

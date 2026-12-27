@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"html/template"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -20,6 +21,7 @@ type treeData struct {
 	Fresh bool // the repo's fleet is gone
 	Stale bool
 
+	Root     string // the main checkout, which is the governor's folder
 	Governor *agentLine
 	Sections []section
 	Archived []voyageLine
@@ -39,6 +41,8 @@ type voyageLine struct {
 	ID, Name string
 	More     string // its pull request, or that it is paused
 	Archived bool
+	Worktree string   // "" for one that has none
+	Steps    []string // what can be done with it now
 	Agents   []agentLine
 }
 
@@ -89,7 +93,7 @@ func treeOf(f fleet.Fleet, err error, filter string, now time.Time) treeData {
 func voyageLines(views []voyage.View, now time.Time) []voyageLine {
 	lines := make([]voyageLine, 0, len(views))
 	for _, v := range views {
-		line := voyageLine{ID: v.ID, Name: v.Name, More: fleet.PRText(v.PR), Archived: v.State == voyage.Archived}
+		line := voyageLine{ID: v.ID, Name: v.Name, More: fleet.PRText(v.PR), Archived: v.State == voyage.Archived, Worktree: v.Worktree, Steps: stepsOf(v)}
 		if v.State == voyage.Paused {
 			line.More = voyage.Paused
 		}
@@ -123,14 +127,16 @@ func agentLineOf(a voyage.AgentView, now time.Time) agentLine {
 // page answers with the whole page. It loads no fleet: the script asks for the
 // tree at once.
 func (s *Server) page(w http.ResponseWriter, _ *http.Request) {
-	render(w, "page.html", struct{ Repo, Version string }{s.repo, s.Version})
+	render(w, "page.html", struct{ Repo, Version string }{filepath.Base(s.root), s.Version})
 }
 
 // tree answers with the tree alone, for the page to put in place of the one
 // it shows.
 func (s *Server) tree(w http.ResponseWriter, r *http.Request) {
 	f, err := s.fleet()
-	render(w, "tree.html", treeOf(f, err, r.URL.Query().Get("q"), time.Now()))
+	data := treeOf(f, err, r.URL.Query().Get("q"), time.Now())
+	data.Root = s.root
+	render(w, "tree.html", data)
 }
 
 // render answers with the template, whole or not at all.
