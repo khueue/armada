@@ -133,8 +133,8 @@ func TestPanes(t *testing.T) {
 	if err := rex.Close("block:x", "block:y"); err != nil {
 		t.Errorf("close: %v", err)
 	}
-	// One that does not close keeps no other open.
-	if err := rex.Close("block:gone", "block:x"); err == nil || !strings.Contains(err.Error(), "not found") {
+	// One that is gone counts as closed, and the next is closed too.
+	if err := rex.Close("block:gone", "block:x"); err != nil {
 		t.Errorf("close a pane that is gone: %v", err)
 	}
 	// Closing no panes asks Rex nothing.
@@ -148,6 +148,15 @@ func TestPanes(t *testing.T) {
 		"block close -s block:gone block:gone\nblock close -s block:x block:x\n"
 	if got := calls(); got != want {
 		t.Errorf("calls:\n%s\nwant:\n%s", got, want)
+	}
+
+	// One that fails to close keeps no other open, and each is told of.
+	fakerex.SetWindows(t, "")
+	if err := rex.Close("block:x", "block:y"); err == nil || strings.Count(err.Error(), "fake rex: boom") != 2 {
+		t.Errorf("close with a rex that fails: %v", err)
+	}
+	if got := calls(); got != "block close -s block:x block:x\nblock close -s block:y block:y\n" {
+		t.Errorf("calls with a rex that fails: %s", got)
 	}
 }
 

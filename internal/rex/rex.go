@@ -108,12 +108,18 @@ func sessionOf(pane string) string {
 	return pane
 }
 
+// notFound says whether the error is Rex not finding the session that "-s"
+// named, which for a pane's id means that the pane is gone.
+func notFound(err error, session string) bool {
+	return strings.Contains(err.Error(), fmt.Sprintf("session target %q not found", session))
+}
+
 // tabsOf lists the tabs of one session. One that Rex does not find gives
 // ErrGone.
 func tabsOf(ctx context.Context, session string) ([]Tab, error) {
 	out, err := runWithin(ctx, "window", "ls", "-s", session, "--json")
 	if err != nil {
-		if strings.Contains(err.Error(), fmt.Sprintf("session target %q not found", session)) {
+		if notFound(err, session) {
 			return nil, ErrGone
 		}
 		return nil, err
@@ -173,13 +179,15 @@ func Relabel(pane, label string) error {
 
 // Close closes panes. What runs in them is another matter: a pane attached
 // to a Claude Code session leaves the session running. Each pane is a call of
-// its own, as they may be in different Rex sessions, and one that does not
-// close keeps no other open.
+// its own, as they may be in different Rex sessions. One that is gone already
+// counts as closed, and one that does not close keeps no other open.
 func Close(panes ...string) error {
 	var errs []error
 	for _, pane := range panes {
-		_, err := run("block", "close", "-s", sessionOf(pane), pane)
-		errs = append(errs, err)
+		session := sessionOf(pane)
+		if _, err := run("block", "close", "-s", session, pane); err != nil && !notFound(err, session) {
+			errs = append(errs, err)
+		}
 	}
 	return errors.Join(errs...)
 }

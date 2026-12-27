@@ -237,6 +237,23 @@ func TestPanesInAnotherRexSession(t *testing.T) {
 	}
 }
 
+// Removing a role's session closes its pane, which Rex may still list. A pane
+// that is gone when its turn to close comes does not fail the pause.
+func TestPauseWithAPaneGone(t *testing.T) {
+	dir, _ := started(t, "one")
+	fakegh.Install(t, "[]")
+	calls := fakerex.Install(t)
+	fakerex.SetTabs(t, beside("g=surveyor · one", "l=admiral · one"))
+	t.Setenv(fakerex.GoneEnv, "block:g")
+	must(t, dir, "pause", "one")
+	if got := calls(); got != everySession+closed("block:g", "block:l") {
+		t.Errorf("pause: %s", got)
+	}
+	if state := find(t, dir, "one").State; state != voyage.Paused {
+		t.Errorf("the voyage is %s", state)
+	}
+}
+
 // A Claude Code session has no pane of its own to show anything beside,
 // whatever REX_BLOCK says, also where that pane is alive.
 func TestNothingIsShownFromAClaudeSession(t *testing.T) {

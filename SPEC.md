@@ -1575,7 +1575,10 @@ takes itself to be in no pane. The cost is that a `claude` the user runs in a
 pane of their own cannot open a voyage beside itself: the tree or a shell does.
 What goes wrong in Rex is told to an agent all the same, for as long as
 `REX_BLOCK` is set. A session that closes while Armada looks through them is
-passed over; any other failure ends the search.
+passed over; any other failure ends the search. A pane that is gone when Armada
+comes to close it, as `claude rm` closes the pane of the session it removes,
+counts as closed; any other failure to close is an error, after the other panes
+are closed.
 
 `rex split`, `rex focus`, `rex block close` and `rex block rename` take a pane's
 id for `-s`, as `rex window ls` does. That was tried on 2026-12-27 with Rex
