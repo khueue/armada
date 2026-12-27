@@ -167,8 +167,8 @@ var (
 	tag    = regexp.MustCompile(`<[^>]*>`)
 )
 
-// text is what the page's tree reads, in words, without the command to attach.
-func text(page string) string {
+// words is what the page's tree reads, in words, without the command to attach.
+func words(page string) string {
 	page = tag.ReplaceAllString(attach.ReplaceAllString(page, ""), " ")
 	return strings.Join(strings.Fields(html.UnescapeString(page)), " ")
 }
@@ -181,7 +181,7 @@ func TestSameTreeAsTheScreen(t *testing.T) {
 	f := sample(now)
 	screen := strings.NewReplacer("├─", "", "└─", "", "TODAY", "Today", "OLDER", "Older", "ARCHIVED", "Archived").Replace(ansi.Strip(ui.Plain(f, now)))
 	want := strings.Join(strings.Fields(screen), " ")
-	if got := text(ask(serve(t, steady(f)), "GET", "tree", nil).Body.String()); got != want {
+	if got := words(ask(serve(t, steady(f)), "GET", "tree", nil).Body.String()); got != want {
 		t.Errorf("the page:   %s\nthe screen: %s", got, want)
 	}
 	if !strings.Contains(want, "Today docs admiral ◆ awaiting you ✉ 1 scribe ■ stopped rest paused Older api/limit PR #12 admiral ○ idle surveyor ● working 12m Archived old PR #3 older") {
@@ -202,10 +202,10 @@ func TestTree(t *testing.T) {
 		t.Errorf("the command: %s", got)
 	}
 	// The filter is the asking page's own.
-	if got := text(tree("?q=doc")); !strings.HasSuffix(got, "1 of 5 Today docs admiral ◆ awaiting you ✉ 1 scribe ■ stopped") {
+	if got := words(tree("?q=doc")); !strings.HasSuffix(got, "1 of 5 Today docs admiral ◆ awaiting you ✉ 1 scribe ■ stopped") {
 		t.Errorf("filtered: %s", got)
 	}
-	if got := text(tree("?q=zzz")); !strings.HasSuffix(got, "0 of 5 No voyages match.") {
+	if got := words(tree("?q=zzz")); !strings.HasSuffix(got, "0 of 5 No voyages match.") {
 		t.Errorf("filtered to nothing: %s", got)
 	}
 	// Names are text.
@@ -228,11 +228,11 @@ func TestTree(t *testing.T) {
 		t.Errorf("folded while filtered: %s", got)
 	}
 	f = fleet.Fleet{}
-	if got := text(tree("")); got != "No voyages." {
+	if got := words(tree("")); got != "No voyages." {
 		t.Errorf("no voyages: %q", got)
 	}
 	f = fleet.Fleet{Fresh: true}
-	if got := text(tree("")); got != "This repo has no fleet any more. Run armada init to set one up." {
+	if got := words(tree("")); got != "This repo has no fleet any more. Run armada init to set one up." {
 		t.Errorf("no fleet: %q", got)
 	}
 }
@@ -241,7 +241,7 @@ func TestTree(t *testing.T) {
 func TestFailedLoad(t *testing.T) {
 	f, err := sample(time.Now()), errors.New("claude agents: <b>gone</b>")
 	s := serve(t, func() (fleet.Fleet, error) { return f, err })
-	if got := ask(s, "GET", "tree", nil).Body.String(); text(got) != "Error: claude agents: <b>gone</b>" || strings.Contains(got, "<b>") {
+	if got := ask(s, "GET", "tree", nil).Body.String(); words(got) != "Error: claude agents: <b>gone</b>" || strings.Contains(got, "<b>") {
 		t.Errorf("a failed load: %s", got)
 	}
 }
@@ -282,7 +282,7 @@ func TestServe(t *testing.T) {
 		}
 		defer r.Body.Close()
 		body, _ := io.ReadAll(r.Body)
-		answer <- text(string(body))
+		answer <- words(string(body))
 	}()
 	<-under
 	stop()

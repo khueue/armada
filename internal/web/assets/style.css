@@ -16,18 +16,17 @@
 [hidden] { display: none !important; }
 
 body {
-	margin: 0 auto;
-	padding: 3rem 1.5rem 0;
-	max-width: 44rem;
+	margin: 0;
 	background: var(--paper);
 	color: var(--ink);
 	font: 1.125rem/1.6 var(--serif);
 	font-variant-numeric: oldstyle-nums;
 }
 
-header { margin-bottom: 2rem; }
+#fleet { margin: 0 auto; padding: 3rem 1.5rem 0; max-width: 44rem; }
+#fleet > header { margin-bottom: 2rem; }
 h1 { margin: 0; font-size: 2.25rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }
-header p { margin: 0.25rem 0 0; color: var(--quiet); font-style: italic; }
+#fleet > header p { margin: 0.25rem 0 0; color: var(--quiet); font-style: italic; }
 
 code, kbd, .version { font-family: var(--mono); font-size: 0.8em; font-style: normal; }
 kbd { padding: 0.05em 0.4em; border: 1px solid var(--rule); border-radius: 0.25em; }
@@ -94,7 +93,43 @@ button kbd { margin-left: 0.2rem; color: var(--quiet); }
 button:disabled { opacity: 0.5; cursor: default; }
 body.gone #bar { display: none; }
 
+/* The letters stand beside the tree, and in a narrow window in its place. */
+body.reading { display: grid; grid-template-columns: minmax(26rem, 2fr) 3fr; }
+body.reading #fleet { width: 100%; max-width: 38rem; margin-right: 0; }
+#letters {
+	position: sticky; top: 0; height: 100vh; overflow: auto; overscroll-behavior: contain;
+	padding: 0 3rem 4rem; border-left: 1px solid var(--rule);
+}
+#letters:focus { outline: 0; }
+.top {
+	position: sticky; top: 0; display: flex; gap: 1rem; align-items: baseline; justify-content: space-between;
+	max-width: 40rem; padding: 3rem 0 0.75rem; background: var(--paper);
+}
+.letter { max-width: 40rem; margin: 0; padding: 1.5rem 0; border-top: 1px solid var(--rule); scroll-margin-top: 6rem; overflow-wrap: break-word; }
+.letter > header { margin-bottom: 0.75rem; }
+.letter :is(h1, h2, h3, h4, h5, h6) { display: block; margin: 1.6em 0 0.4em; color: inherit; font-size: 1.2rem; font-weight: 600; font-style: normal; line-height: 1.3; letter-spacing: 0; }
+.letter h1 { font-size: 1.4rem; }
+.letter :is(p, ul, ol) { margin: 0.75em 0; }
+.letter :is(ul, ol) { padding-left: 1.4em; }
+.letter li > :is(ul, ol) { margin: 0.2em 0; }
+.letter a { color: var(--working); text-underline-offset: 0.15em; }
+.letter pre { padding: 0.8rem 1rem; border-radius: 0.35rem; background: var(--lit); overflow-x: auto; line-height: 1.5; tab-size: 4; }
+.letter blockquote { margin: 1em 0; padding-left: 1rem; border-left: 3px solid var(--rule); color: var(--quiet); font-style: italic; }
+.letter table { display: block; overflow-x: auto; margin: 1em 0; border-collapse: collapse; font-size: 1rem; line-height: 1.45; font-variant-numeric: lining-nums tabular-nums; }
+.letter :is(th, td) { padding: 0.35rem 1.2rem 0.35rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.letter th { font-weight: 600; }
+.letter :is(th, td):not([align]) { text-align: left; }
+.letter hr { border: 0; border-top: 1px solid var(--rule); }
+
 @media (max-width: 36rem) {
-	body { padding-top: 1.5rem; }
+	#fleet { padding-top: 1.5rem; }
 	.attach { margin-left: 0; }
+}
+
+@media (max-width: 62rem) {
+	body.reading { display: block; }
+	body.reading #fleet { display: none; }
+	#letters { height: auto; min-height: 100vh; overflow: visible; padding: 0 1.5rem 3rem; border: 0; }
+	.top, .letter { margin: 0 auto; }
+	.top { padding-top: 1.5rem; }
 }

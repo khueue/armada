@@ -1079,6 +1079,22 @@ Enter. `c` copies the path of the worktree with the browser's clipboard.
 The page opens no panes, and ending the server closes none. Pausing and
 archiving close the voyage's panes, as the commands do.
 
+**Enter shows letters.** This is the largest difference from the screen, where
+Enter opens the agents. On a voyage it shows all of its letters beside the
+tree, in the order they were written, and on an agent those to and from it. It
+opens at the newest one, and new ones come under it. They are formatted from
+their Markdown. Reading them here marks none read, resumes nothing and starts
+nobody.
+
+A letter is text that an agent wrote and that may quote anything, so HTML in it
+never reaches the page as HTML, nor does a `javascript:` link. Only links to
+the web and to mail addresses stay links, and open in a tab of their own. An
+image is not loaded: it becomes a link to it.
+
+The governor's letters stand with the voyages they are about, so Enter on its
+line shows none and says so. Esc closes the letters. In a narrow window they
+stand in place of the tree.
+
 **Not on the page:** verbose mode, the list of keys that `?` opens, the mark of
 what stands beside the tree, the settings and opening the governor. The
 governor's line and its state are shown, and the page names `armada settings`
@@ -1693,7 +1709,7 @@ few that belong together, and `internal/`:
   and the words for states, ages and pull requests.
 - `internal/ui`: the screen (Bubble Tea, Lip Gloss).
 - `internal/web`: the web page: its server, templates, style and script,
-  embedded.
+  embedded, and the letters' Markdown as HTML (goldmark).
 - `internal/role`: role files, and the ones Armada comes with, embedded.
 - `internal/version`: the build's version, from Go's build info.
 - `internal/update`: the upgrader, which brings a repo's folder up to a build:

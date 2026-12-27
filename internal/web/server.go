@@ -92,6 +92,7 @@ func (s *Server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.page)
 	mux.HandleFunc("GET /tree", s.tree)
+	mux.HandleFunc("GET /letters", s.letters)
 	mux.HandleFunc("POST /do", s.do)
 	mux.HandleFunc("GET /style.css", asset)
 	mux.HandleFunc("GET /page.js", asset)

@@ -1,7 +1,7 @@
 // The page's script. The server works out what the tree shows. What is here is
 // what belongs to one tab: the selected line, whether the archived voyages are
 // folded, the filter's text, the keys, asking for the tree again, and which
-// question of the server's is open.
+// question of the server's is open and whose letters are shown.
 "use strict";
 
 const every = 3000; // as often as the terminal screen
@@ -16,6 +16,7 @@ let gone = false;    // the server does not answer any more
 let asked = 0;       // counts the requests, to drop an answer that is overtaken
 let timer;
 let busy = false;    // an action that this tab asked for is under way
+let reading = null;  // whose letters are shown: a voyage's id, and a role or ""
 let question = null; // the open question: the step, the voyage's id and the text
 
 // spot is what a line stands for, also after the tree has changed.
@@ -105,6 +106,84 @@ async function refresh() {
 	if (mine === asked) {
 		timer = setTimeout(refresh, every);
 	}
+	readOn();
+}
+
+// readOn asks for the letters that the page does not show yet, and puts them
+// under the others. Those stay as they are, with what is selected in them.
+async function readOn() {
+	const whose = reading;
+	if (!whose || whose.asking) {
+		return;
+	}
+	whose.asking = true;
+	const post = byId("post");
+	const after = post.lastElementChild?.dataset.number ?? 0;
+	try {
+		const answer = await fetch("letters?" + new URLSearchParams({ id: whose.id, role: whose.role, after }));
+		if (whose !== reading) {
+			return;
+		}
+		if (!answer.ok) {
+			const why = await answer.text();
+			close();
+			say(why, true);
+			return;
+		}
+		const html = await answer.text();
+		if (whose !== reading) {
+			return;
+		}
+		post.insertAdjacentHTML("beforeend", html);
+		byId("none").hidden = post.childElementCount > 0;
+		if (after === 0 && post.lastElementChild) {
+			show(post.lastElementChild);
+		}
+	} catch {
+		lost();
+	} finally {
+		whose.asking = false;
+	}
+}
+
+// show scrolls to the start of a letter. Beside the tree the letters scroll by
+// themselves, and the tree stays where it is.
+function show(letter) {
+	const panel = byId("letters");
+	if (panel.scrollHeight > panel.clientHeight) {
+		panel.scrollTop = letter.offsetTop - panel.querySelector(".top").offsetHeight;
+	} else {
+		letter.scrollIntoView();
+	}
+}
+
+// read shows the letters of the selected voyage, or of the selected agent.
+function read() {
+	const line = current();
+	const voyage = voyageLine();
+	if (!voyage) {
+		if (line) {
+			say("The governor's letters stand with the voyages they are about.");
+		}
+		return;
+	}
+	const { role } = spot(line);
+	const name = voyage.querySelector(".name").textContent;
+	reading = { id: voyage.dataset.id, role };
+	byId("whose").textContent = role ? `Letters to and from the ${role} of ${name}` : `Letters of ${name}`;
+	byId("post").replaceChildren();
+	byId("none").hidden = true;
+	byId("letters").hidden = false;
+	document.body.classList.add("reading");
+	byId("letters").focus({ preventScroll: true }); // Space and Page Down scroll it
+	readOn();
+}
+
+function close() {
+	reading = null;
+	byId("letters").hidden = true;
+	document.body.classList.remove("reading");
+	current()?.scrollIntoView({ block: "nearest" });
 }
 
 // move goes to the next line up or down: among a voyage's agents it stays
@@ -160,7 +239,7 @@ function showSteps() {
 	for (const button of byId("steps").querySelectorAll("button")) {
 		const step = button.dataset.step;
 		button.disabled = busy;
-		button.hidden = !(step === "new" || can.includes(step) || (step === "copy" && path() !== ""));
+		button.hidden = !(step === "new" || (step === "letters" && voyage) || can.includes(step) || (step === "copy" && path() !== ""));
 	}
 }
 
@@ -242,7 +321,9 @@ async function take(step, id, yes = "") {
 }
 
 function step(name) {
-	if (name === "copy") {
+	if (name === "letters") {
+		read();
+	} else if (name === "copy") {
 		copyPath();
 	} else if (name === "new") {
 		take("new", "");
@@ -260,10 +341,13 @@ function reply(yes) {
 	}
 }
 
-// escape takes away how the last action went, and then the filter.
+// escape takes away how the last action went, then the letters, and then the
+// filter.
 function escape() {
 	if (!byId("said").hidden && !busy) {
 		say("");
+	} else if (reading) {
+		close();
 	} else if (filter.value) {
 		setFilter("");
 	}
@@ -291,7 +375,7 @@ const keys = {
 	ArrowLeft: out,
 	h: out,
 	"/": () => filter.focus(),
-	Enter: () => current()?.dataset.kind === "fold" && current().click(),
+	Enter: () => current()?.dataset.kind === "fold" ? current().click() : read(),
 	Escape: escape,
 	n: () => step("new"),
 	c: () => step("copy"),
@@ -355,6 +439,14 @@ document.addEventListener("click", (event) => {
 	}
 });
 
+document.addEventListener("dblclick", (event) => {
+	const line = event.target.closest(".line");
+	if (line && line.dataset.kind !== "fold") {
+		read();
+	}
+});
+
+byId("close").addEventListener("click", close);
 byId("yes").addEventListener("click", () => reply(true));
 byId("no").addEventListener("click", () => reply(false));
 

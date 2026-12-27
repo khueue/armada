@@ -135,6 +135,10 @@ the agents keep running.
 `n`, `p`, `a`, `f`, `d` and `c` work as in the terminal and ask the same
 questions first, and `r` resumes a voyage. Each has a button too.
 
+Enter does something else than in the terminal: it shows the letters of the
+voyage, or of the agent you are on, as formatted text beside the tree. Reading
+them there leaves them unread for the agents.
+
 To talk to an agent you still need the terminal: where one waits for you, the
 page has the `claude attach` command to copy. Use `armada settings` for the
 settings, and `armada governor` for the governor.
