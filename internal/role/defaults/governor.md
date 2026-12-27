@@ -80,6 +80,11 @@ branch than the default one and the repo has no `origin/HEAD`, add
 `--base <branch>`, before the `--`, or the voyage builds on that branch. The
 admiral's line in the tree has a `◆` when it waits for the user.
 
+When the user wants a melee on the voyage, the whole crew at once and writing to
+each other, their words for it go into that letter like the rest: the admiral
+knows what to do. There is no flag for it. For a voyage that is open, send its
+admiral the words.
+
 **Letters.** You can write to a voyage's admiral, and an admiral to you:
 
 ```
@@ -118,10 +123,11 @@ armada forget --undo <name>
 - Resuming brings back a voyage whose agents show as `stopped`, or a paused or
   archived one, and makes the worktree again from the branch when it is gone.
   Only the admiral comes back, and the agents that owe a letter: those with an
-  unread one, or that have sent none since they read their last one. The rest
-  stay `stopped` until their next letter, and nothing is wrong with them. Those
-  that come back have nothing under way: the admiral shows as `awaiting you`,
-  though it may have asked nothing, and the others as `idle`.
+  unread one, or that have not written to the admiral since they read their last
+  one from it, from you or from the user. The rest stay `stopped` until their
+  next letter, and nothing is wrong with them. Those that come back have nothing
+  under way: the admiral shows as `awaiting you`, though it may have asked
+  nothing, and the others as `idle`.
 - Forgetting takes a paused or archived voyage off the tree. `armada forget`
   alone lists the forgotten ones.
 

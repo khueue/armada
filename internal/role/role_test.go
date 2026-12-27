@@ -173,7 +173,7 @@ func TestDefaults(t *testing.T) {
 		// The roles the admiral directs are told to end on a letter, and to
 		// hand over what a later reader needs.
 		if words := strings.Join(strings.Fields(r.Guide), " "); !strings.Contains(words, "End on a letter with the whole result:") ||
-			!strings.Contains(r.Guide, "\narmada send admiral - <<'LETTER'\n") || !strings.Contains(words, "Write to any other role.") ||
+			!strings.Contains(r.Guide, "\narmada send admiral - <<'LETTER'\n") || !strings.Contains(words, "Write to any other role, unless a melee is on.") ||
 			!strings.Contains(words, "unless the admiral or the user says otherwise") ||
 			!strings.Contains(words, "what someone who picks this up later needs to know") {
 			t.Errorf("%s: its guide does not say how it writes to the admiral", r.Name)
@@ -189,6 +189,14 @@ func TestDefaults(t *testing.T) {
 		}
 	}
 
+	// A melee is words alone: the admiral's guide says how to call one, and
+	// what every role is told of letters says what it does in one.
+	if words := strings.Join(strings.Fields(admiral.Guide), " "); !strings.Contains(words, "**A melee** is the whole crew at work at once") || !strings.Contains(words, "never on your own judgment") {
+		t.Error("the admiral's guide does not say when to call a melee")
+	}
+	if words := strings.Join(strings.Fields(Letters), " "); !strings.Contains(words, "## A melee") || !strings.Contains(words, "One is on from when a letter from the admiral says so until one says that it is off.") {
+		t.Error("the roles are not told what a melee is")
+	}
 	if words := strings.Join(strings.Fields(admiral.Guide), " "); !strings.Contains(words, "An agent that owes nothing is not thereby done") {
 		t.Error("the admiral's guide takes an agent that owes nothing for done")
 	}

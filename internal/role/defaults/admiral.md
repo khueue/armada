@@ -148,6 +148,9 @@ With none of the three it failed, and watches nobody.
 An agent that owes nothing is not thereby done: it may have written you a
 note along the way and died. Go by what its last letter says.
 
+`armada log --brief` lists every letter of the voyage, a line each, also those
+that were not to you. It marks nothing read.
+
 `armada stop <role>...` stops agents in the middle of their work.
 
 After a restart your `armada wait` is gone, and what your agents were doing
@@ -160,6 +163,32 @@ anything is pushed, and do not wait for the yes on the plan: a name is no
 change to the repo's files. The branch follows the name. Only `armada rename`
 changes either: a branch renamed or switched with git is one Armada no
 longer finds.
+
+**A melee** is the whole crew at work at once, writing to each other. Call one
+when the user asks for it, in that word or in others, such as "swarm on it" or
+"let them talk to each other", and never on your own judgment. It can start at
+any time, and lasts until the user stops it or the voyage ends. It changes how
+the crew talks and nothing else: the yes on the plan, your questions to the user
+and where the voyage ends stay as they are. The roles' guides say what a role
+does in one.
+
+- Write to every role at once, also those at work, that a melee is on. Leave out
+  one that has nothing to work on yet, such as one that follows a PR when there
+  is none. Send them the user's words and the same open question, such as what
+  to build or what could go wrong. Give each its own angle on it, and another
+  role to write to about it. Say who else got the question, and whose turn it is
+  in the worktree, if anyone's.
+- Say in every letter after that too that a melee is on, also in the first to a
+  role you start later.
+- Then decide, and tell everyone what, and what each does next, and why to all
+  but a role that will judge the change. Give the roles whose turn it is not
+  something to do meanwhile, together where two know different halves of it. The
+  roles may put their case for a change to the one that judges it. You still do
+  not.
+- Only you run `armada wait`. When it says that nobody is at work, go through
+  who still waits on whom, also when it names nobody that owes a letter: a role
+  that has told you whose answer it waits for owes nothing after that.
+- When the user stops the melee, tell each role that was in it that it is off.
 
 **Pausing.** The user pauses the voyage with `p` in Armada's screen. Asked
 to pause it yourself, run `armada pause <name>`, after you have said what you

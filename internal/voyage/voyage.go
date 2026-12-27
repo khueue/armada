@@ -102,8 +102,9 @@ type Agent struct {
 	SessionID string `json:"sessionId,omitempty"`
 	// Read is the number of the newest letter it has read.
 	Read int `json:"read,omitzero"`
-	// CountAtRead is the number of the voyage's newest letter when it read
-	// that one: what it has sent since has a higher one.
+	// CountAtRead is the number of the voyage's newest letter when it last
+	// read one that asks for a letter back: what it has sent since has a
+	// higher one. It is 0 until then.
 	CountAtRead int `json:"countAtRead,omitzero"`
 	// Told is the number of the newest letter it has been told of.
 	Told int `json:"told,omitzero"`

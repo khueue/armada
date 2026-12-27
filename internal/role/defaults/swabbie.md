@@ -35,7 +35,7 @@ work unless the admiral or the user says otherwise.
 
 ## Don't
 
-- Write to any other role.
+- Write to any other role, unless a melee is on.
 - Change what the code does, or rework its structure: report that.
 - Amend, rebase, or rename or switch the branch.
 - Push, write on a PR or an issue, or change anything live.
