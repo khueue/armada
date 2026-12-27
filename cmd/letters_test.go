@@ -804,7 +804,7 @@ func TestSendAndRenameWhenRexFails(t *testing.T) {
 	// The same for a rename and the panes' labels.
 	stderr.Reset()
 	says(t, "Voyage two: branch two\n", worktree, "rename", "two")
-	if got := stderr.String(); !strings.HasPrefix(got, "The voyage is renamed, but its panes are not: ") {
+	if got := stderr.String(); !strings.HasPrefix(got, "The voyage is renamed, but not all of its panes are: ") {
 		t.Errorf("rename said: %q", got)
 	}
 

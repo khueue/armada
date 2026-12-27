@@ -54,12 +54,12 @@ func (t Tab) Has(pane string) bool {
 	return false
 }
 
-// ErrGone says that Rex has no such pane.
-var ErrGone = errors.New("rex has no such pane")
+// ErrGone says that Rex has no such pane, or no such session.
+var ErrGone = errors.New("rex has no such pane or session")
 
 // Tabs lists the tabs of every Rex session. It does not ask Rex for those of
 // the session Armada runs in: in a Claude Code session Rex may take that for
-// another one.
+// another one. A session that closes meanwhile has none.
 func Tabs(ctx context.Context) ([]Tab, error) {
 	out, err := runWithin(ctx, "ls", "--json")
 	if err != nil {
@@ -76,6 +76,9 @@ func Tabs(ctx context.Context) ([]Tab, error) {
 	all := []Tab{}
 	for _, session := range listing.Sessions {
 		found, err := tabsOf(ctx, session.SessionID)
+		if errors.Is(err, ErrGone) {
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -87,12 +90,8 @@ func Tabs(ctx context.Context) ([]Tab, error) {
 // TabWith returns the tab that holds the pane, whatever session it is in,
 // with one call to Rex. A pane that is gone gives ErrGone.
 func TabWith(ctx context.Context, pane string) (Tab, error) {
-	session := sessionOf(pane)
-	found, err := tabsOf(ctx, session)
+	found, err := tabsOf(ctx, sessionOf(pane))
 	if err != nil {
-		if strings.Contains(err.Error(), fmt.Sprintf("session target %q not found", session)) {
-			return Tab{}, ErrGone
-		}
 		return Tab{}, err
 	}
 	for _, tab := range found {
@@ -109,10 +108,14 @@ func sessionOf(pane string) string {
 	return pane
 }
 
-// tabsOf lists the tabs of one session.
+// tabsOf lists the tabs of one session. One that Rex does not find gives
+// ErrGone.
 func tabsOf(ctx context.Context, session string) ([]Tab, error) {
 	out, err := runWithin(ctx, "window", "ls", "-s", session, "--json")
 	if err != nil {
+		if strings.Contains(err.Error(), fmt.Sprintf("session target %q not found", session)) {
+			return nil, ErrGone
+		}
 		return nil, err
 	}
 	var listing struct {

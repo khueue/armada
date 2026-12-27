@@ -17,6 +17,10 @@ import (
 // hangs.
 const HangEnv = "FAKE_REX_HANG"
 
+// GoneEnv, when set, names a session or a pane that the fake lists and then
+// does not find, as one that closes in between.
+const GoneEnv = "FAKE_REX_GONE"
+
 const (
 	logEnv     = "FAKE_REX_LOG"     // file that calls are appended to
 	splitEnv   = "FAKE_REX_SPLIT"   // file with the panes that were added
@@ -49,8 +53,13 @@ func run(args []string) int {
 	if strings.HasPrefix(line, "window ls") && os.Getenv(HangEnv) != "" {
 		time.Sleep(time.Minute)
 	}
+	gone := os.Getenv(GoneEnv)
 	if line == "ls --json" {
-		fmt.Println(`{"sessions":[{"session_id":"session:s1"},{"session_id":"session:s2"}]}`)
+		first := ""
+		if strings.HasPrefix(gone, "session:") {
+			first = `{"session_id":"` + gone + `"},`
+		}
+		fmt.Println(`{"sessions":[` + first + `{"session_id":"session:s1"},{"session_id":"session:s2"}]}`)
 		return 0
 	}
 	var sessions []session
@@ -66,7 +75,7 @@ func run(args []string) int {
 	target := flag(args, "-s")
 	in := find(sessions, target)
 	switch {
-	case target != "" && in == nil:
+	case target != "" && (in == nil || target == gone):
 		fmt.Fprintf(os.Stderr, "Error: session target %q not found\n", target)
 		return 3
 	case target == "":

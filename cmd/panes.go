@@ -320,7 +320,8 @@ func closeVoyagePanes(name string) error {
 }
 
 // relabelPanes gives the panes of a voyage that changed its name their new
-// labels, in whatever tab they are.
+// labels, in whatever tab they are. One that does not get it keeps no other
+// from it.
 func relabelPanes(old, name string) error {
 	found, err := labelled(func(label string) bool {
 		of, _, ok := paneParts(label)
@@ -329,13 +330,12 @@ func relabelPanes(old, name string) error {
 	if err != nil {
 		return err
 	}
+	var errs []error
 	for _, p := range found {
 		_, agent, _ := paneParts(p.Label)
-		if err := rex.Relabel(p.ID, paneLabel(name, agent)); err != nil {
-			return err
-		}
+		errs = append(errs, rex.Relabel(p.ID, paneLabel(name, agent)))
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // governorPane is the label of the governor's pane. Where a voyage's pane

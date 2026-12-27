@@ -1516,14 +1516,14 @@ without a day was tried with Claude Code 2.1.347 and Rex on 2026-12-14.
 | Shared worktree | Sessions started inside one worktree | Both write there; `claude rm` leaves the worktree. | |
 | Who runs a command | `CLAUDE_CODE_SESSION_ID` in the environment | Claude Code sets it to the session's id for the commands a session runs, and its changelog says so. Who writes a letter, whose inbox is read and which guide the governor has read rest on it. | 2026-12-17, 2.1.352 |
 | Whether Armada is in Rex, and in which pane | `REX_BLOCK` in the environment | Rex sets it to the pane's id in a terminal it opens, and `rex skill show` says so. In a Claude Code session it may be another pane's, see below, and Armada goes by it only to tell that Rex is around. | 2026-12-27, Rex 1.0.1 |
-| Open an agent's pane | `rex split -s <block> -b <block> --split=right --ratio <n> --label <label> ... -- claude attach <id>` | Claude Code's own interface in each pane. | |
+| Open an agent's pane | `rex split -s <block> -b <block> --split=right --ratio <n> --label <label> ... -- claude attach <id>` | Claude Code's own interface in each pane. | 2026-12-27, Rex 1.0.1 |
 | Find panes by label | `rex window ls -s <session> --json` for each session of `rex ls --json` | Tabs and panes with their labels. | 2026-12-27, Rex 1.0.1 |
 | Find the tab of a pane | `rex window ls -s <block> --json` | The tabs of the session the pane is in: `-s` takes a pane's full id. One call takes 0.02 s, so the screen makes one at each refresh. For a pane that is gone it fails with `session target "<block>" not found`, and Armada goes by those words. | 2026-12-27, Rex 1.0.1 |
 | The share a pane gets | `ratio` and `--ratio` | A first guess. The user drags borders, and Rex's app can balance the splits of a tab (`pane.balance`), which the server never does by itself: a tab of the user's stood at half and half between the tree and the admiral, with no border dragged. | 2026-12-23, Rex 1.0.1 |
-| Close panes | `rex block close -s <block> <block>`, once for each pane | The sessions keep running. What else runs in the pane ends, also the command itself when it is run there. | 2026-12-22, Rex 1.0.1 |
+| Close panes | `rex block close -s <block> <block>`, once for each pane | The sessions keep running. What else runs in the pane ends, also the command itself when it is run there. | 2026-12-27, Rex 1.0.1 |
 | Copy a text | OSC 52: `ESC ] 52 ; c ; <base64> BEL`, written by the screen | In a Rex pane the text is on the Mac's clipboard: `pbpaste` printed it. | 2026-12-22, Rex 1.0.1 |
-| Relabel a pane | `rex block rename -s <block> <block> <label>` | The pane is listed under its new label. | 2026-12-15 |
-| Show a pane | `rex focus -s <block> <block>` | Switches to the pane's tab and focuses it. | |
+| Relabel a pane | `rex block rename -s <block> <block> <label>` | The pane is listed under its new label. | 2026-12-27, Rex 1.0.1 |
+| Show a pane | `rex focus -s <block> <block>` | Switches to the pane's tab and focuses it. | 2026-12-27, Rex 1.0.1 |
 
 A background session started outside a worktree refuses file edits until it has
 made a worktree of its own. Starting it inside the voyage's worktree avoids
@@ -1574,9 +1574,16 @@ pane's own id. In a Claude Code session, one with `CLAUDE_CODE_SESSION_ID`, it
 takes itself to be in no pane. The cost is that a `claude` the user runs in a
 pane of their own cannot open a voyage beside itself: the tree or a shell does.
 What goes wrong in Rex is told to an agent all the same, for as long as
-`REX_BLOCK` is set. That `rex split`, `rex focus`, `rex block close` and
-`rex block rename` take a pane's id for `-s`, as `rex window ls` does, is not
-tried: `rex skill show` says that a pane's full id names its session.
+`REX_BLOCK` is set. A session that closes while Armada looks through them is
+passed over; any other failure ends the search.
+
+`rex split`, `rex focus`, `rex block close` and `rex block rename` take a pane's
+id for `-s`, as `rex window ls` does. That was tried on 2026-12-27 with Rex
+1.0.1 and two sessions, from a Claude Code session whose `REX_BLOCK` named a
+pane of the other one: a role that was started got its pane in the voyage's
+tab, a rename relabelled all panes, a pause closed the voyage's pane, and
+`armada resume` resumed, showed nothing and ended without an error. Closing
+panes that are in two sessions at once was not tried: only the tests hold it.
 
 What `claude`, `rex` and `gh` print, and Claude Code's `state.json`, is read
 leniently: text that is not valid Unicode and a name given twice are let
@@ -1654,9 +1661,8 @@ tests only:
   wrote to a governor that did not run.
 - An agent that was in the middle of a turn when the machine went down.
 - `armada governor` from a shell, outside Rex.
-- Panes in two Rex sessions at once: that an agent whose `REX_BLOCK` is in
-  another session gets its pane in the voyage's tab, and that a pause closes the
-  panes in both.
+- Closing panes that are in two Rex sessions at once, as a pause does when the
+  voyage has panes in both.
 - A session on the settings in a repo with running agents, or with a governor
   that follows an old guide.
 - `s` in Rex with panes beside the tree: that they close first, and that nothing

@@ -208,6 +208,22 @@ func TestPanesInAnotherRexSession(t *testing.T) {
 		t.Errorf("rename: %s", got)
 	}
 
+	// A pane that closes meanwhile keeps no other from its new label, and is
+	// told of.
+	fakerex.SetOtherTabs(t, fakerex.Tab("v", "g=admiral · two", "r=surveyor · two"))
+	t.Setenv(fakerex.GoneEnv, "block:g")
+	must(t, worktree, "rename", "three")
+	if got := calls(); got != everySession+"block rename -s block:g block:g admiral · three\nblock rename -s block:r block:r surveyor · three\n" {
+		t.Errorf("rename with a pane gone: %s", got)
+	}
+	if got := stderr.String(); !strings.HasPrefix(got, "The voyage is renamed, but not all of its panes are: ") || !strings.Contains(got, "block:g") {
+		t.Errorf("rename with a pane gone said: %q", got)
+	}
+	t.Setenv(fakerex.GoneEnv, "")
+	must(t, worktree, "rename", "two")
+	calls()
+	stderr.Reset()
+
 	// From a shell in a pane it is the same.
 	by(t, "")
 	fakerex.SetTabs(t, beside("r=surveyor · two"))

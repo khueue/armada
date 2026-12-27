@@ -64,6 +64,13 @@ func TestTabs(t *testing.T) {
 		}
 	}
 
+	// A session that closes between the two calls is passed over.
+	t.Setenv(fakerex.GoneEnv, "session:gone")
+	tabs, err := rex.Tabs(t.Context())
+	if got := calls(); err != nil || len(tabs) != 3 || !strings.Contains(got, "window ls -s session:gone --json\n") {
+		t.Errorf("with a session that closes: %+v, %v, calls: %s", tabs, err, got)
+	}
+
 	// Output that is not what Rex prints, and a Rex that fails, are errors.
 	fakerex.SetWindows(t, "not json")
 	if _, err := rex.Tabs(t.Context()); err == nil || !strings.Contains(err.Error(), "rex window ls") {
