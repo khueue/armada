@@ -1087,6 +1087,9 @@ time: the line on how the last action went, then the letters, then the filter.
 It ends nothing, and there is no `q`: closing the tab is enough, and leaves the
 server running.
 
+A button that is clicked does not keep the focus, so Enter shows the letters after
+it too.
+
 A question has a button for yes, with `y`, and one for no, which names Esc. Any
 other key is a no too, as in the screen. The button does not name `n`, which
 without a question starts a voyage: pressed once too often it would do that.
@@ -1108,7 +1111,10 @@ image is not loaded: it becomes a link to it.
 
 The governor's letters stand with the voyages they are about, so Enter on its
 line shows none and says so. In a narrow window the letters stand in place of
-the tree.
+the tree. The line with the buttons, the questions and how the last action went
+stays under them. The page acts only while that line is in sight, and takes a
+yes only to a question that is. Starting a voyage closes the letters, as the
+new one is selected.
 
 **Not on the page:** verbose mode, the list of keys that `?` opens, the mark of
 what stands beside the tree, the settings, and opening, pausing and ending the

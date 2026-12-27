@@ -28,9 +28,16 @@ function spot(line) {
 
 const same = (a, b) => a.kind === b.kind && a.id === b.id && a.role === b.role;
 
-// lines are the lines that can be seen, from the top.
+// lines are the tree's lines from the top, without those folded away. The
+// letters may cover them all.
 function lines() {
-	return [...tree.querySelectorAll(".line")].filter((line) => line.checkVisibility());
+	return [...tree.querySelectorAll(".line")].filter((line) => line.dataset.kind === "fold" || !line.closest("details:not([open])"));
+}
+
+// inSight says whether the user can see the element now.
+function inSight(element) {
+	const { top, bottom } = element.getBoundingClientRect();
+	return element.checkVisibility() && top < innerHeight && bottom > 0;
 }
 
 // outer says whether up and down stop on the line from outside a voyage. The
@@ -128,7 +135,9 @@ async function readOn() {
 		if (!answer.ok) {
 			const why = await answer.text();
 			close();
-			say(why, true);
+			if (byId("said").hidden) { // else it says how the voyage went
+				say(why, true);
+			}
 			return;
 		}
 		const html = await answer.text();
@@ -284,8 +293,9 @@ const doing = { resume: "Resuming…", pause: "Pausing…", archive: "Archiving�
 
 // take asks the server to take a step with a voyage. The server answers with
 // a question first, where there is one, and the yes sends that back.
+// Nothing is done while the bar that says all this is out of sight.
 async function take(step, id, yes = "") {
-	if (busy || gone) {
+	if (busy || gone || !inSight(byId("bar"))) {
 		return;
 	}
 	busy = true;
@@ -311,7 +321,11 @@ async function take(step, id, yes = "") {
 		ask({ step, id, text: answer.ask });
 	}
 	if (answer.created) {
-		// A voyage just started is selected, and not hidden by the filter.
+		// A voyage just started is selected, and not hidden by the filter or by the
+		// letters of another.
+		if (reading) {
+			close();
+		}
 		at = { kind: "voyage", id: answer.created, role: "" };
 		filter.value = "";
 	}
@@ -333,9 +347,10 @@ function step(name) {
 
 function reply(yes) {
 	const { step, id, text } = question;
+	const seen = inSight(byId("question"));
 	ask(null);
 	say("");
-	if (yes) {
+	if (yes && seen) {
 		take(step, id, text);
 	}
 }
@@ -436,6 +451,10 @@ document.addEventListener("keydown", (event) => {
 		}
 		return;
 	}
+	if (moves.includes(event.key)) {
+		// Enter is then for the line moved to, and not for a button.
+		document.activeElement.blur();
+	}
 	if (Object.hasOwn(keys, event.key)) {
 		event.preventDefault();
 		keys[event.key]();
@@ -454,6 +473,15 @@ document.addEventListener("click", (event) => {
 	const button = event.target.closest("[data-step]");
 	if (button) {
 		step(button.dataset.step);
+	}
+	// A button that was clicked does not keep the focus, or Enter would press it
+	// again. A click by the keyboard has no detail, and leaves the focus there.
+	const pressed = event.target.closest("button, summary");
+	if (pressed && event.detail > 0) {
+		pressed.blur();
+		if (reading && !pressed.closest("#tree")) {
+			byId("letters").focus({ preventScroll: true });
+		}
 	}
 });
 

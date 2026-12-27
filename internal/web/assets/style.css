@@ -83,6 +83,8 @@ footer p { margin: 0.25rem 0; }
 	position: sticky; bottom: 0; margin: 2rem -0.6rem 0; padding: 0.7rem 0.6rem 1rem;
 	border-top: 1px solid var(--rule); background: var(--paper);
 }
+#bar { max-height: 70vh; overflow: auto; }
+#gone { position: sticky; top: 0; z-index: 1; }
 #bar p { margin: 0 0 0.6rem; white-space: pre-line; overflow-wrap: anywhere; }
 #steps { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 #of { margin-right: 0.3rem; font-weight: 600; overflow-wrap: anywhere; }
@@ -127,9 +129,13 @@ body.reading #fleet { width: 100%; max-width: 38rem; margin-right: 0; }
 }
 
 @media (max-width: 62rem) {
-	body.reading { display: block; }
-	body.reading #fleet { display: none; }
-	#letters { height: auto; min-height: 100vh; overflow: visible; padding: 0 1.5rem 3rem; border: 0; }
+	/* The letters stand in place of the tree. The bar under them, with the
+	   questions, and the word that the server is gone stay in sight. */
+	body.reading { display: flex; flex-direction: column; min-height: 100vh; }
+	body.reading #fleet { display: contents; }
+	body.reading #fleet > :not(#bar, #gone) { display: none; }
+	#letters { order: 1; flex: 1; position: static; height: auto; overflow: visible; padding: 0 1.5rem 3rem; border: 0; }
+	body.reading #bar { order: 2; margin: 0; padding: 0.7rem 1.5rem 1rem; }
 	.top, .letter { margin: 0 auto; }
 	.top { padding-top: 1.5rem; }
 }

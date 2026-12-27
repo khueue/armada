@@ -76,7 +76,11 @@ func (s *Server) do(w http.ResponseWriter, r *http.Request) {
 // that the user has said yes to, or "".
 func (s *Server) take(step, id, yes string) answer {
 	if !s.acting.TryLock() {
-		return answer{Error: "Another action is under way: " + s.Busy() + " Try again when it is done."}
+		under := "Another action is under way."
+		if busy := s.Busy(); busy != "" { // "" in the moment that one starts or ends
+			under = "Another action is under way: " + busy
+		}
+		return answer{Error: under + " Try again when it is done."}
 	}
 	defer s.acting.Unlock()
 	defer s.busy.Store(nil)
@@ -85,6 +89,7 @@ func (s *Server) take(step, id, yes string) answer {
 		created, said, err := s.act.New()
 		return s.ended(answer{Created: created}, said, err)
 	}
+	s.begin("Looking at a voyage before a step…")
 	// The voyage may have a new name or state since the page was drawn.
 	f, err := s.load()
 	if err != nil {

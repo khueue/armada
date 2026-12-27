@@ -193,6 +193,31 @@ func TestOneActionAtATime(t *testing.T) {
 	s.mu.Unlock()
 }
 
+// The question before a step can take a while to work out. That is under way
+// too, and is named.
+func TestQuestionUnderWay(t *testing.T) {
+	d := &dock{voyages: []voyage.View{{ID: "2", Name: "two", State: voyage.Paused}}}
+	s, do := acts(t, d)
+	under, finish := make(chan bool), make(chan bool)
+	s.act.AskArchive = func(string) (string, error) { under <- true; <-finish; return "Archive two?", nil }
+	first := make(chan answer)
+	go func() { first <- do("archive", "2", "") }()
+	<-under
+	if got := do("new", "", ""); got.Error != "Another action is under way: Looking at a voyage before a step… Try again when it is done." || len(d.did) > 0 {
+		t.Errorf("meanwhile: %+v, did %v", got, d.did)
+	}
+	finish <- true
+	if got := <-first; got.Ask != "Archive two?" || s.Busy() != "" {
+		t.Errorf("the question: %+v, busy with %q", got, s.Busy())
+	}
+	// In the moment that an action starts or ends there is nothing to name.
+	s.acting.Lock()
+	defer s.acting.Unlock()
+	if got := do("new", "", ""); got.Error != "Another action is under way. Try again when it is done." {
+		t.Errorf("nothing to name: %+v", got)
+	}
+}
+
 func TestFailedLoadBeforeAnAction(t *testing.T) {
 	s := serve(t, func() (fleet.Fleet, error) { return fleet.Fleet{}, errors.New("claude agents: gone") })
 	if got := s.take("pause", "1", ""); got.Error != "Error: claude agents: gone" {
